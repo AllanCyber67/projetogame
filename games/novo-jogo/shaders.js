@@ -7,6 +7,7 @@ export const grassVertex = /* glsl */ `
   uniform vec2 interactionOrigin;
   uniform float interactionSize;
   uniform vec2 fieldOffset;
+  uniform float castleClearing;
   varying float bladeHeight;
   varying float tint;
   varying float lighting;
@@ -42,7 +43,7 @@ export const grassVertex = /* glsl */ `
     float clearing = smoothstep(0.0, 2.5, max(outside.x, outside.y));
     float gatePath = smoothstep(2.7, 4.0, abs(base.x));
     if (base.z > 14.0 && base.z < 22.0) clearing *= gatePath;
-    world.y = mix(-0.15, world.y, clearing);
+    world.y = mix(world.y, mix(-0.15, world.y, clearing), castleClearing);
     vec3 normal = normalize(mat3(modelMatrix) * vec3(-sin(angle), 0.16, cos(angle)));
     lighting = 0.65 + 0.35 * abs(dot(normal, sunDirection));
     bladeHeight = height;
@@ -91,12 +92,47 @@ export const skyFragment = /* glsl */ `
     vec3 horizon = vec3(0.40, 0.66, 0.87);
     vec3 zenith = vec3(0.018, 0.18, 0.52);
     vec3 color = mix(horizon, zenith, pow(altitude, 0.45));
+    // The far meadow dissolves into haze, without a dark horizontal cutoff.
+    color = mix(vec3(0.40, 0.49, 0.29), color, smoothstep(0.0, 0.055, ray.y));
     float alignment = max(0.0, dot(ray, sunDirection));
     float halo = pow(alignment, 60.0) * 0.24 + pow(alignment, 900.0) * 0.35;
     color += vec3(1.0, 0.86, 0.60) * halo;
     float sun = smoothstep(0.99980, 0.99988, alignment);
     color = mix(color, vec3(5.0, 4.7, 3.7), sun);
     gl_FragColor = vec4(color, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+export const meadowVertex = /* glsl */ `
+  varying vec3 worldPoint;
+  void main() {
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    world.y += sin(world.x * 0.11) * sin(world.z * 0.09) * 0.14;
+    worldPoint = world.xyz;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;
+
+export const meadowFragment = /* glsl */ `
+  uniform float time;
+  uniform vec3 hazeColor;
+  varying vec3 worldPoint;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  void main() {
+    float distanceXZ = length(worldPoint.xz - cameraPosition.xz);
+    float coverage = smoothstep(25.0, 40.0, distanceXZ);
+    if (coverage < 0.001) discard;
+    vec2 p = worldPoint.xz;
+    float gust = sin(p.x * 0.18 + p.y * 0.13 - time * 0.95);
+    float grain = hash(floor(p * 8.0));
+    float detail = 1.0 - smoothstep(0.1, 1.5, length(fwidth(p)));
+    float stems = pow(abs(sin(p.x * 27.0 + p.y * 3.7 + gust * 0.4)), 4.0);
+    vec3 color = mix(vec3(0.22, 0.31, 0.065), vec3(0.46, 0.49, 0.16), grain * detail * 0.5 + stems * detail * 0.3 + 0.2);
+    float haze = 1.0 - exp(-pow(distanceXZ / 66.0, 2.0));
+    color = mix(color, hazeColor, haze);
+    gl_FragColor = vec4(color, coverage);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

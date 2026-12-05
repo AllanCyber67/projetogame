@@ -5,9 +5,11 @@ Os jogos ficam em diretórios independentes.
 - `games/mansao/` contém Jojo · A mansão, com seus scripts, imagens e controles.
 - `games/novo-jogo/` contém Campo, uma cena 3D em primeira pessoa com mato alto, céu azul e sol.
 
-A página da raiz oferece os dois acessos. Em Campo, use WASD para andar, segure Shift para correr, Espaço (ou o botão de pulo) para saltar e clique na cena para controlar a câmera com o mouse. Esc libera o mouse. Quando a captura do mouse estiver indisponível, segure e arraste para olhar.
+A página da raiz oferece os dois acessos. Em Campo, use WASD para andar, segure Shift para correr, Espaço (ou o botão de pulo) para saltar e clique na cena para controlar a câmera com o mouse. **E** levanta ou guarda o portátil; enquanto ele está aberto, o jogador fica parado. Esc também guarda o aparelho e libera o mouse. Quando a captura do mouse estiver indisponível, segure e arraste para olhar. Em telas de toque, há um botão para o portátil.
 
-O castelo vazio fica no centro do campo e pode ser explorado pelo portão aberto. O jogador começa a sudeste, olhando para o castelo. Na periferia, a distância para fora se comprime gradualmente até um horizonte inalcançável, enquanto a vegetação continua passando; voltar em direção ao centro funciona normalmente. O mato se dobra durante a passagem e se recupera aos poucos.
+O campo permite caminhar livremente, com uma camada de vegetação distante que continua além das folhas individuais. O mato se dobra durante a passagem e se recupera aos poucos. O portátil está sem cartucho, reservado para um jogo novo que ainda será definido; a mansão não é carregada nele.
+
+O castelo está desativado por `castleEnabled = false` em `game.js`, com a construção preservada em `castle.js`. A antiga restrição paradoxal está preservada em `world-motion.js`, sem ser aplicada ao movimento atual.
 
 Os testes de movimento, limite, colisão e pulo rodam com `node --test games/novo-jogo/tests/world-motion.test.mjs`.
 

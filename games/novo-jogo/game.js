@@ -1,9 +1,10 @@
 import * as THREE from "./vendor/three.module.js";
 import { createGrassInteraction } from "./grass-interaction.js";
 import { createCastle } from "./castle.js";
-import { FIELD, moveInParadox, createJump, moveWithCollisions } from "./world-motion.js";
+import { FIELD, createJump, moveWithCollisions } from "./world-motion.js";
+import { createHandheld } from "./handheld.js";
 import {
-  grassVertex, grassFragment, skyVertex, skyFragment,
+  grassVertex, grassFragment, skyVertex, skyFragment, meadowVertex, meadowFragment,
 } from "./shaders.js";
 
 const canvas = document.querySelector("#game");
@@ -37,7 +38,11 @@ function startField() {
   const sunlight = new THREE.DirectionalLight(0xffeed0, 2.7);
   sunlight.position.copy(sunDirection).multiplyScalar(120);
   scene.add(sunlight);
-  const castle = createCastle(scene);
+  // Preserve the castle builder and collisions for a later stage of the game.
+  const castleEnabled = false;
+  const castle = castleEnabled ? createCastle(scene) : null;
+  scene.add(camera);
+  const handheld = createHandheld(camera);
   const vegetationOffset = new THREE.Vector2();
   const fieldPosition = new THREE.Vector2();
   const jump = createJump();
@@ -59,6 +64,18 @@ function startField() {
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
+  // A continuous, textured canopy covers the space beyond individual blades.
+  // Both its distant color and the sky converge to the same atmospheric haze.
+  const meadowMaterial = new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 }, hazeColor: { value: hazeColor } },
+    vertexShader: meadowVertex, fragmentShader: meadowFragment,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const meadow = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000, 96, 96), meadowMaterial);
+  meadow.rotation.x = -Math.PI / 2;
+  meadow.frustumCulled = false;
+  scene.add(meadow);
+
   const patchSize = 14;
   const grassGeometry = createGrassGeometry(patchSize, 3800);
   const distantGrassGeometry = createGrassGeometry(patchSize, 900);
@@ -72,6 +89,7 @@ function startField() {
       interactionOrigin: { value: grassInteraction.origin },
       interactionSize: { value: grassInteraction.size },
       fieldOffset: { value: vegetationOffset },
+      castleClearing: { value: castleEnabled ? 1 : 0 },
     },
     vertexShader: grassVertex,
     fragmentShader: grassFragment,
@@ -102,18 +120,32 @@ function startField() {
   jumpButton.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    jump.request();
+    if (!handheld.open) jump.request();
   });
   jumpButton.addEventListener("click", (event) => {
-    if (event.detail === 0) jump.request();
+    if (event.detail === 0 && !handheld.open) jump.request();
   });
 
+  const deviceButton = document.querySelector("#device");
+  function toggleHandheld() {
+    handheld.toggle();
+    resetInput();
+    jumpButton.hidden = handheld.open;
+    document.querySelector("#aim").hidden = handheld.open;
+    deviceButton.setAttribute("aria-pressed", String(handheld.open));
+    deviceButton.setAttribute("aria-label", handheld.open ? "Guardar portátil" : "Abrir portátil");
+    if (handheld.open && document.pointerLockElement) document.exitPointerLock();
+  }
+  deviceButton.addEventListener("click", toggleHandheld);
+
   function look(dx, dy) {
+    if (handheld.open) return;
     yaw -= dx * 0.0022;
     pitch = THREE.MathUtils.clamp(pitch - dy * 0.0022, -1.35, 1.35);
   }
 
   canvas.addEventListener("click", () => {
+    if (handheld.open) return;
     if (document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
     // Dragging also works when the embedding client does not permit pointer lock.
     try {
@@ -125,6 +157,7 @@ function startField() {
   });
 
   canvas.addEventListener("pointerdown", (event) => {
+    if (handheld.open) return;
     if (event.button !== 0) return;
     lookDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
@@ -149,8 +182,14 @@ function startField() {
   const runSpeed = 6.8;
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
   window.addEventListener("keydown", (event) => {
+    if (event.code === "KeyE" || (event.code === "Escape" && handheld.open)) {
+      event.preventDefault();
+      if (!event.repeat) toggleHandheld();
+      return;
+    }
     if (!movementKeys.has(event.code)) return;
     event.preventDefault();
+    if (handheld.open) return;
     keys.add(event.code);
     if (event.code === "Space" && !event.repeat) jump.request();
   });
@@ -205,10 +244,11 @@ function startField() {
     const cos = Math.cos(yaw);
     const dx = (velocity.x * cos - velocity.y * sin) * seconds;
     const dz = (-velocity.x * sin - velocity.y * cos) * seconds;
-    if (Math.hypot(camera.position.x, camera.position.z) < 35) {
+    if (castle && Math.hypot(camera.position.x, camera.position.z) < 35) {
       moveWithCollisions(camera.position, dx, dz, castle.colliders, jump.height);
     } else {
-      moveInParadox(camera.position, dx, dz, vegetationOffset);
+      camera.position.x += dx;
+      camera.position.z += dz;
     }
     jump.update(seconds);
     const speed = velocity.length();
@@ -233,9 +273,13 @@ function startField() {
     }
     sky.position.copy(camera.position);
     ground.position.set(camera.position.x, 0, camera.position.z);
+    meadow.position.set(camera.position.x, 1.2, camera.position.z);
     grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds);
     grassMaterial.uniforms.time.value = elapsed;
+    meadowMaterial.uniforms.time.value = elapsed;
+    handheld.update(seconds, elapsed, camera.aspect);
     renderer.render(scene, camera);
+    handheld.render(renderer);
   }
   requestAnimationFrame(frame);
 }

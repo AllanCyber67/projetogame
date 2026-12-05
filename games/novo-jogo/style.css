@@ -46,7 +46,7 @@ html, body {
   display: grid;
 }
 
-#jump {
+#jump, #device {
   position: fixed;
   display: grid;
   place-items: center;
@@ -67,3 +67,9 @@ html, body {
 
 #jump:active { background: #ffffff35; }
 #jump:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+
+#jump[hidden] { display: none; }
+#device { display: none; left: max(22px, env(safe-area-inset-left)); right: auto; }
+#device:active { background: #ffffff35; }
+#device:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+@media (pointer: coarse) { #device { display: grid; } }
