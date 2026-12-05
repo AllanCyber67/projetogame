@@ -48,9 +48,9 @@ function startField() {
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
-  const patchSize = 20;
-  const grassGeometry = createGrassGeometry(patchSize, 2400);
-  const distantGrassGeometry = createGrassGeometry(patchSize, 600);
+  const patchSize = 14;
+  const grassGeometry = createGrassGeometry(patchSize, 3800);
+  const distantGrassGeometry = createGrassGeometry(patchSize, 900);
   const grassMaterial = new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, sunDirection: { value: sunDirection }, hazeColor: { value: hazeColor } },
     vertexShader: grassVertex,
@@ -58,8 +58,8 @@ function startField() {
     side: THREE.DoubleSide,
   });
   const patches = [];
-  for (let z = -2; z <= 2; z++) {
-    for (let x = -2; x <= 2; x++) {
+  for (let z = -3; z <= 3; z++) {
+    for (let x = -3; x <= 3; x++) {
       const close = Math.abs(x) <= 1 && Math.abs(z) <= 1;
       const grass = new THREE.Mesh(close ? grassGeometry : distantGrassGeometry, grassMaterial);
       grass.frustumCulled = true;
@@ -116,7 +116,9 @@ function startField() {
   canvas.addEventListener("pointercancel", releaseLook);
   canvas.addEventListener("lostpointercapture", releaseLook);
 
-  const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
+  const walkSpeed = 3.4;
+  const runSpeed = 6.8;
+  const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight"]);
   window.addEventListener("keydown", (event) => {
     if (!movementKeys.has(event.code)) return;
     event.preventDefault();
@@ -163,7 +165,8 @@ function startField() {
     const sideways = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
     intended.set(sideways, forward);
     if (intended.lengthSq() > 1) intended.normalize();
-    intended.multiplyScalar(3.4);
+    const sprinting = keys.has("ShiftLeft") || keys.has("ShiftRight");
+    intended.multiplyScalar(sprinting ? runSpeed : walkSpeed);
     const response = 1 - Math.exp(-seconds * (forward || sideways ? 12 : 16));
     velocity.lerp(intended, response);
 
@@ -172,7 +175,10 @@ function startField() {
     camera.position.x += (velocity.x * cos - velocity.y * sin) * seconds;
     camera.position.z += (-velocity.x * sin - velocity.y * cos) * seconds;
     const speed = velocity.length();
-    walkPhase += speed * seconds * 3.4;
+    const strideRate = THREE.MathUtils.mapLinear(
+      THREE.MathUtils.clamp(speed, walkSpeed, runSpeed), walkSpeed, runSpeed, 3.4, 2.2
+    );
+    walkPhase += speed * seconds * strideRate;
     const bob = Math.sin(walkPhase * 2) * 0.019 * Math.min(1, speed);
     camera.position.y = eyeHeight + bob;
     camera.rotation.set(pitch, yaw, Math.sin(walkPhase) * 0.0015 * Math.min(1, speed));
