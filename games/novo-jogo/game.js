@@ -3,8 +3,9 @@ import { createGrassInteraction } from "./grass-interaction.js";
 import { createCastle } from "./castle.js";
 import { FIELD, createJump, moveWithCollisions } from "./world-motion.js";
 import { createHandheld } from "./handheld.js";
-import { createPillar } from "./pillar.js";
-import { GPS } from "./gps.js";
+import { createAltar } from "./altar.js";
+import { GPS, hitsSkyButton } from "./gps.js";
+import { createNightfall } from "./nightfall.js";
 import {
   grassVertex, grassFragment, skyVertex, skyFragment, meadowVertex, meadowFragment,
 } from "./shaders.js";
@@ -36,15 +37,19 @@ function startField() {
   camera.position.set(FIELD.spawnX, eyeHeight, FIELD.spawnZ);
   const sunDirection = new THREE.Vector3(0.42, 0.46, -0.78).normalize();
   const hazeColor = new THREE.Color(0.40, 0.49, 0.29);
-  scene.add(new THREE.HemisphereLight(0xd6eaff, 0x4e542f, 2));
+  const dayHaze = hazeColor.clone();
+  const nightHaze = new THREE.Color(0.001, 0.002, 0.006);
+  const daylight = new THREE.HemisphereLight(0xd6eaff, 0x4e542f, 2);
+  scene.add(daylight);
+  const nightfall = createNightfall();
   const sunlight = new THREE.DirectionalLight(0xffeed0, 2.7);
   sunlight.position.copy(sunDirection).multiplyScalar(120);
   scene.add(sunlight);
   // Preserve the castle builder and collisions for a later stage of the game.
   const castleEnabled = false;
   const castle = castleEnabled ? createCastle(scene) : null;
-  const pillar = createPillar(scene);
-  const worldColliders = [...pillar.colliders, ...(castle?.colliders ?? [])];
+  const altar = createAltar(scene);
+  const worldColliders = [...altar.colliders, ...(castle?.colliders ?? [])];
   scene.add(camera);
   const handheld = createHandheld(camera);
   const vegetationOffset = new THREE.Vector2();
@@ -52,7 +57,7 @@ function startField() {
   const jump = createJump();
 
   const skyMaterial = new THREE.ShaderMaterial({
-    uniforms: { sunDirection: { value: sunDirection } },
+    uniforms: { sunDirection: { value: sunDirection }, night: { value: 0 }, hazeColor: { value: hazeColor } },
     vertexShader: skyVertex,
     fragmentShader: skyFragment,
     side: THREE.BackSide,
@@ -64,6 +69,8 @@ function startField() {
   scene.add(sky);
 
   const groundMaterial = new THREE.MeshBasicMaterial({ color: 0x303d1c });
+  const dayGround = groundMaterial.color.clone();
+  const nightGround = new THREE.Color(0.0005, 0.001, 0.002);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(28000, 28000), groundMaterial);
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
@@ -71,7 +78,7 @@ function startField() {
   // A continuous, textured canopy covers the space beyond individual blades.
   // Both its distant color and the sky converge to the same atmospheric haze.
   const meadowMaterial = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, hazeColor: { value: hazeColor } },
+    uniforms: { time: { value: 0 }, hazeColor: { value: hazeColor }, night: { value: 0 } },
     vertexShader: meadowVertex, fragmentShader: meadowFragment,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
@@ -94,7 +101,8 @@ function startField() {
       interactionSize: { value: grassInteraction.size },
       fieldOffset: { value: vegetationOffset },
       castleClearing: { value: castleEnabled ? 1 : 0 },
-      pillarPosition: { value: new THREE.Vector2(GPS.target.x, GPS.target.z) },
+      altarPosition: { value: new THREE.Vector2(GPS.target.x, GPS.target.z) },
+      night: { value: 0 },
     },
     vertexShader: grassVertex,
     fragmentShader: grassFragment,
@@ -119,6 +127,9 @@ function startField() {
   let previousTime = null;
   let elapsed = 0;
   let active = true;
+  let interacting = false;
+  let cursorX = window.innerWidth / 2, cursorY = window.innerHeight / 2;
+  const cursor = document.querySelector("#cursor");
   const keys = new Set();
   const velocity = new THREE.Vector2();
   const intended = new THREE.Vector2();
@@ -133,7 +144,26 @@ function startField() {
   });
 
   const deviceButton = document.querySelector("#device");
+  const interactButton = document.querySelector("#interact");
+  function setInteraction(value) {
+    const next = value && handheld.open;
+    if (next === interacting) return;
+    interacting = next;
+    resetInput();
+    document.body.classList.toggle("interacting", interacting);
+    cursor.hidden = !interacting;
+    interactButton.setAttribute("aria-pressed", String(interacting));
+    if (interacting) {
+      if (document.pointerLockElement) {
+        cursorX = window.innerWidth / 2;
+        cursorY = window.innerHeight / 2;
+      }
+      cursor.style.left = `${cursorX}px`;
+      cursor.style.top = `${cursorY}px`;
+    }
+  }
   function toggleHandheld() {
+    setInteraction(false);
     handheld.toggle();
     if (handheld.open) {
       velocity.clampLength(0, handheldWalkSpeed);
@@ -143,20 +173,24 @@ function startField() {
       glanceRemaining = 0;
     }
     jumpButton.hidden = handheld.open;
+    interactButton.hidden = !handheld.open;
     document.querySelector("#aim").hidden = handheld.open;
     deviceButton.setAttribute("aria-pressed", String(handheld.open));
     deviceButton.setAttribute("aria-label", handheld.open ? "Guardar portátil" : "Abrir portátil");
   }
   deviceButton.addEventListener("click", toggleHandheld);
+  interactButton.addEventListener("click", () => setInteraction(!interacting));
 
   function look(dx, dy) {
+    if (interacting) return;
     // A deliberate mouse movement takes precedence over the opening glance.
     if (dx || dy) glanceRemaining = 0;
     yaw -= dx * 0.0022;
     pitch = THREE.MathUtils.clamp(pitch - dy * 0.0022, -1.35, 1.35);
   }
 
-  canvas.addEventListener("click", () => {
+  function requestLookLock() {
+    if (interacting) return;
     if (document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
     // Dragging also works when the embedding client does not permit pointer lock.
     try {
@@ -165,14 +199,42 @@ function startField() {
     } catch {
       // The pointer-drag listener remains available.
     }
-  });
+  }
+  canvas.addEventListener("click", requestLookLock);
 
   canvas.addEventListener("pointerdown", (event) => {
+    if (event.button === 2) {
+      event.preventDefault();
+      toggleHandheld();
+      return;
+    }
     if (event.button !== 0) return;
+    if (interacting) {
+      const point = handheld.hitDisplay(document.pointerLockElement ? cursorX : event.clientX,
+        document.pointerLockElement ? cursorY : event.clientY, window.innerWidth, window.innerHeight);
+      if (hitsSkyButton(point)) nightfall.start();
+      return;
+    }
     lookDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   });
   document.addEventListener("pointermove", (event) => {
+    if (interacting) {
+      if (document.pointerLockElement) {
+        cursorX = THREE.MathUtils.clamp(cursorX + event.movementX, 0, window.innerWidth);
+        cursorY = THREE.MathUtils.clamp(cursorY + event.movementY, 0, window.innerHeight);
+      } else {
+        cursorX = event.clientX;
+        cursorY = event.clientY;
+      }
+      cursor.style.left = `${cursorX}px`;
+      cursor.style.top = `${cursorY}px`;
+      return;
+    }
+    if (!document.pointerLockElement) {
+      cursorX = event.clientX;
+      cursorY = event.clientY;
+    }
     if (document.pointerLockElement === canvas) {
       look(event.movementX, event.movementY);
     } else if (lookDrag?.id === event.pointerId) {
@@ -187,19 +249,32 @@ function startField() {
   canvas.addEventListener("pointerup", releaseLook);
   canvas.addEventListener("pointercancel", releaseLook);
   canvas.addEventListener("lostpointercapture", releaseLook);
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 
   const walkSpeed = 3.4;
   const runSpeed = 6.8;
   const handheldWalkSpeed = 1.55;
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
   window.addEventListener("keydown", (event) => {
-    if (event.code === "KeyE" || (event.code === "Escape" && handheld.open)) {
+    if (event.code === "KeyE" && handheld.open) {
       event.preventDefault();
-      if (!event.repeat) toggleHandheld();
+      if (!event.repeat) {
+        setInteraction(!interacting);
+        if (!interacting) requestLookLock();
+      }
+      return;
+    }
+    if (event.code === "Escape" && handheld.open) {
+      event.preventDefault();
+      if (!event.repeat) {
+        if (interacting) setInteraction(false);
+        else toggleHandheld();
+      }
       return;
     }
     if (!movementKeys.has(event.code)) return;
     event.preventDefault();
+    if (interacting) return;
     keys.add(event.code);
     if (event.code === "Space" && !event.repeat && !handheld.open) jump.request();
   });
@@ -242,6 +317,17 @@ function startField() {
     const seconds = previousTime === null ? 0 : Math.min((now - previousTime) / 1000, 0.05);
     previousTime = now;
     elapsed += seconds;
+    nightfall.update(seconds);
+    const darkness = nightfall.progress;
+    hazeColor.copy(dayHaze).lerp(nightHaze, darkness);
+    sunDirection.set(0.42, THREE.MathUtils.lerp(0.46, -0.33, darkness), -0.78).normalize();
+    sunlight.position.copy(sunDirection).multiplyScalar(120);
+    sunlight.intensity = 2.7 * (1 - darkness);
+    daylight.intensity = THREE.MathUtils.lerp(2, 0.018, darkness);
+    groundMaterial.color.copy(dayGround).lerp(nightGround, darkness);
+    skyMaterial.uniforms.night.value = darkness;
+    grassMaterial.uniforms.night.value = darkness;
+    meadowMaterial.uniforms.night.value = darkness;
     const glanceStep = glanceRemaining * (1 - Math.exp(-seconds * 8));
     pitch = THREE.MathUtils.clamp(pitch + glanceStep, -1.35, 1.35);
     glanceRemaining -= glanceStep;
@@ -286,8 +372,18 @@ function startField() {
     grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds);
     grassMaterial.uniforms.time.value = elapsed;
     meadowMaterial.uniforms.time.value = elapsed;
-    handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw);
+    handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw,
+      { night: nightfall.triggered, darkness, interactive: interacting });
+    // Render-only tremor: movement, collisions and GPS keep their exact positions.
+    const logicalPosition = camera.position.clone();
+    const logicalRotation = camera.rotation.clone();
+    const shake = nightfall.shake;
+    camera.position.x += Math.sin(elapsed * 49) * shake;
+    camera.position.y += Math.sin(elapsed * 61) * shake * 0.65;
+    camera.rotation.z += Math.sin(elapsed * 39) * shake * 0.12;
     renderer.render(scene, camera);
+    camera.position.copy(logicalPosition);
+    camera.rotation.copy(logicalRotation);
     handheld.render(renderer);
   }
   requestAnimationFrame(frame);

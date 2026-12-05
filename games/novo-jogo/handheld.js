@@ -7,7 +7,8 @@ export function createHandheld(camera) {
   const viewScene = new THREE.Scene();
   const viewCamera = new THREE.PerspectiveCamera(camera.fov, camera.aspect, 0.01, 4);
   viewScene.add(viewCamera);
-  viewScene.add(new THREE.HemisphereLight(0xe7eddf, 0x293027, 1.3));
+  const ambient = new THREE.HemisphereLight(0xe7eddf, 0x293027, 1.3);
+  viewScene.add(ambient);
   const softLight = new THREE.DirectionalLight(0xfff3de, 1.5);
   softLight.position.set(-2, 3, 3);
   viewScene.add(softLight);
@@ -108,6 +109,9 @@ export function createHandheld(camera) {
   let open = false;
   let raise = 0;
   let mapTime = 0;
+  let nightMode = false;
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
   root.visible = false;
   paintGPS(ctx, camera.position, camera.rotation.y, 0);
   return {
@@ -115,7 +119,25 @@ export function createHandheld(camera) {
     display,
     texture,
     toggle() { open = !open; mapTime = 1; },
-    update(seconds, elapsed, aspect, player = camera.position, heading = camera.rotation.y) {
+    hitDisplay(x, y, width, height) {
+      if (!open || raise < 0.5) return null;
+      viewScene.updateMatrixWorld(true);
+      pointer.set(x / width * 2 - 1, 1 - y / height * 2);
+      raycaster.setFromCamera(pointer, viewCamera);
+      const hit = raycaster.intersectObject(screen)[0];
+      return hit ? { x: hit.uv.x * GPS.width, y: (1 - hit.uv.y) * GPS.height } : null;
+    },
+    displayToClient(x, y, width, height) {
+      viewScene.updateMatrixWorld(true);
+      const point = new THREE.Vector3((x / GPS.width - 0.5) * 0.525, (0.5 - y / GPS.height) * 0.303, 0);
+      screen.localToWorld(point);
+      point.project(viewCamera);
+      return { x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2 };
+    },
+    update(seconds, elapsed, aspect, player = camera.position, heading = camera.rotation.y, state = {}) {
+      if (nightMode !== !!state.night) { nightMode = !!state.night; mapTime = 1; }
+      ambient.intensity = 1.3 * (1 - (state.darkness ?? 0) * 0.85);
+      softLight.intensity = 1.5 * (1 - (state.darkness ?? 0) * 0.9);
       if (viewCamera.aspect !== aspect) {
         viewCamera.aspect = aspect;
         viewCamera.updateProjectionMatrix();
@@ -130,11 +152,11 @@ export function createHandheld(camera) {
       root.position.set(0, -0.82 + smooth * (0.66 + (1 - scale) * 0.08), -0.59);
       root.rotation.set(-0.65 * (1 - smooth) + 0.045, 0, 0.04 * (1 - smooth));
       if (open) {
-        root.position.y += Math.sin(elapsed * 1.7) * 0.0015;
+        if (!state.interactive) root.position.y += Math.sin(elapsed * 1.7) * 0.0015;
         mapTime += seconds;
         // 20 Hz keeps the pixel display responsive without redrawing it while shut.
         if (mapTime >= 0.05) {
-          paintGPS(ctx, player, heading, elapsed);
+          paintGPS(ctx, player, heading, elapsed, nightMode);
           texture.needsUpdate = true;
           mapTime %= 0.05;
         }

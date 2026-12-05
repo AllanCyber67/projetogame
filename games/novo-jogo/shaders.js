@@ -8,7 +8,7 @@ export const grassVertex = /* glsl */ `
   uniform float interactionSize;
   uniform vec2 fieldOffset;
   uniform float castleClearing;
-  uniform vec2 pillarPosition;
+  uniform vec2 altarPosition;
   varying float bladeHeight;
   varying float tint;
   varying float lighting;
@@ -45,7 +45,7 @@ export const grassVertex = /* glsl */ `
     float gatePath = smoothstep(2.7, 4.0, abs(base.x));
     if (base.z > 14.0 && base.z < 22.0) clearing *= gatePath;
     world.y = mix(world.y, mix(-0.15, world.y, clearing), castleClearing);
-    world.y = mix(-0.12, world.y, smoothstep(2.1, 3.0, length(base.xz - pillarPosition)));
+    world.y = mix(-0.12, world.y, smoothstep(2.1, 3.0, length(base.xz - altarPosition)));
     vec3 normal = normalize(mat3(modelMatrix) * vec3(-sin(angle), 0.16, cos(angle)));
     lighting = 0.65 + 0.35 * abs(dot(normal, sunDirection));
     bladeHeight = height;
@@ -57,6 +57,7 @@ export const grassVertex = /* glsl */ `
 
 export const grassFragment = /* glsl */ `
   uniform vec3 hazeColor;
+  uniform float night;
   varying float bladeHeight;
   varying float tint;
   varying float lighting;
@@ -71,6 +72,7 @@ export const grassFragment = /* glsl */ `
     float vein = 0.975 + 0.025 * sin(bladeHeight * 100.0 + tint * 50.0);
     color *= vein;
     float haze = 1.0 - exp(-pow(distanceToCamera / 260.0, 2.0));
+    color *= mix(vec3(1.0), vec3(0.015, 0.025, 0.045), night);
     gl_FragColor = vec4(mix(color, hazeColor, haze), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -87,6 +89,8 @@ export const skyVertex = /* glsl */ `
 
 export const skyFragment = /* glsl */ `
   uniform vec3 sunDirection;
+  uniform float night;
+  uniform vec3 hazeColor;
   varying vec3 direction;
   void main() {
     vec3 ray = normalize(direction);
@@ -95,12 +99,16 @@ export const skyFragment = /* glsl */ `
     vec3 zenith = vec3(0.018, 0.18, 0.52);
     vec3 color = mix(horizon, zenith, pow(altitude, 0.45));
     // The far meadow dissolves into haze, without a dark horizontal cutoff.
-    color = mix(vec3(0.40, 0.49, 0.29), color, smoothstep(0.0, 0.055, ray.y));
+    color = mix(hazeColor, color, smoothstep(0.0, 0.055, ray.y));
     float alignment = max(0.0, dot(ray, sunDirection));
+    float dusk = sin(night * 3.14159265) * pow(1.0 - altitude, 4.0);
+    color = mix(color, vec3(0.68, 0.18, 0.055), dusk * 0.8);
+    vec3 nightSky = mix(vec3(0.002, 0.003, 0.007), vec3(0.0005, 0.001, 0.003), altitude);
+    color = mix(color, nightSky, night);
     float halo = pow(alignment, 60.0) * 0.24 + pow(alignment, 900.0) * 0.35;
-    color += vec3(1.0, 0.86, 0.60) * halo;
+    color += vec3(1.0, 0.65, 0.32) * halo * (1.0 - night);
     float sun = smoothstep(0.99980, 0.99988, alignment);
-    color = mix(color, vec3(5.0, 4.7, 3.7), sun);
+    color = mix(color, mix(vec3(5.0, 4.7, 3.7), vec3(2.0, 0.35, 0.06), night), sun * (1.0 - smoothstep(0.65, 0.9, night)));
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -119,6 +127,7 @@ export const meadowVertex = /* glsl */ `
 
 export const meadowFragment = /* glsl */ `
   uniform float time;
+  uniform float night;
   uniform vec3 hazeColor;
   varying vec3 worldPoint;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -133,6 +142,7 @@ export const meadowFragment = /* glsl */ `
     float stems = pow(abs(sin(p.x * 27.0 + p.y * 3.7 + gust * 0.4)), 4.0);
     vec3 color = mix(vec3(0.22, 0.31, 0.065), vec3(0.46, 0.49, 0.16), grain * detail * 0.5 + stems * detail * 0.3 + 0.2);
     float haze = 1.0 - exp(-pow(distanceXZ / 260.0, 2.0));
+    color *= mix(vec3(1.0), vec3(0.015, 0.025, 0.045), night);
     color = mix(color, hazeColor, haze);
     gl_FragColor = vec4(color, coverage);
     #include <tonemapping_fragment>
