@@ -1,4 +1,5 @@
 import * as THREE from "./vendor/three.module.js";
+import { createGrassInteraction } from "./grass-interaction.js";
 import {
   grassVertex, grassFragment, skyVertex, skyFragment,
 } from "./shaders.js";
@@ -51,8 +52,16 @@ function startField() {
   const patchSize = 14;
   const grassGeometry = createGrassGeometry(patchSize, 3800);
   const distantGrassGeometry = createGrassGeometry(patchSize, 900);
+  const grassInteraction = createGrassInteraction();
   const grassMaterial = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, sunDirection: { value: sunDirection }, hazeColor: { value: hazeColor } },
+    uniforms: {
+      time: { value: 0 },
+      sunDirection: { value: sunDirection },
+      hazeColor: { value: hazeColor },
+      interactionMap: { value: grassInteraction.texture },
+      interactionOrigin: { value: grassInteraction.origin },
+      interactionSize: { value: grassInteraction.size },
+    },
     vertexShader: grassVertex,
     fragmentShader: grassFragment,
     side: THREE.DoubleSide,
@@ -193,6 +202,7 @@ function startField() {
     }
     sky.position.copy(camera.position);
     ground.position.set(camera.position.x, 0, camera.position.z);
+    grassInteraction.update(camera.position.x, camera.position.z, seconds);
     grassMaterial.uniforms.time.value = elapsed;
     renderer.render(scene, camera);
   }
