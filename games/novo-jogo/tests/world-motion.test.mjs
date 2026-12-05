@@ -4,33 +4,33 @@ import { FIELD, moveInParadox, createJump, moveWithCollisions } from "../world-m
 
 test("outward travel stays inside the horizon indefinitely while vegetation flows", () => {
   for (const angle of [0, 0.7, 2.3, 4.9]) {
-    const position = { x: Math.cos(angle) * 80, z: Math.sin(angle) * 80 };
+    const position = { x: Math.cos(angle) * (FIELD.softRadius - 6), z: Math.sin(angle) * (FIELD.softRadius - 6) };
     const offset = { x: 0, y: 0 };
     for (let frame = 0; frame < 60000; frame++) {
       const radius = Math.hypot(position.x, position.z);
       moveInParadox(position, position.x / radius * 0.34, position.z / radius * 0.34, offset);
       assert.ok(Math.hypot(position.x, position.z) <= FIELD.radius + 1e-8);
     }
-    assert.ok(Math.hypot(offset.x, offset.y) > 20000);
+    assert.ok(Math.hypot(offset.x, offset.y) > 19000);
     assert.ok(Math.hypot(position.x, position.z) > FIELD.radius - 0.01);
   }
 });
 
 test("inward travel is immediate and one-to-one, tangential travel cannot leak out", () => {
-  const position = { x: 113.5, z: 0 };
+  const position = { x: FIELD.radius - 0.5, z: 0 };
   const offset = { x: 0, y: 0 };
   moveInParadox(position, -3.4, 0, offset);
-  assert.ok(Math.abs(position.x - 110.1) < 1e-9);
+  assert.ok(Math.abs(position.x - (FIELD.radius - 3.9)) < 1e-9);
   assert.equal(offset.x, 0);
   for (let i = 0; i < 20000; i++) {
     const r = Math.hypot(position.x, position.z);
     moveInParadox(position, -position.z / r * 0.2, position.x / r * 0.2, offset);
   }
-  assert.ok(Math.abs(Math.hypot(position.x, position.z) - 110.1) < 1e-7);
+  assert.ok(Math.abs(Math.hypot(position.x, position.z) - (FIELD.radius - 3.9)) < 1e-7);
 });
 
 test("outward slowdown is continuous at the transition and independent of timestep", () => {
-  const a = { x: 85, z: 0 }, b = { ...a };
+  const a = { x: FIELD.softRadius - 1, z: 0 }, b = { ...a };
   const offsetA = { x: 0, y: 0 }, offsetB = { ...offsetA };
   moveInParadox(a, 30, 0, offsetA);
   for (let i = 0; i < 300; i++) moveInParadox(b, 0.1, 0, offsetB);

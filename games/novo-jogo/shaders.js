@@ -68,7 +68,7 @@ export const grassFragment = /* glsl */ `
     color += vec3(0.09, 0.115, 0.025) * pow(bladeHeight, 3.0);
     float vein = 0.975 + 0.025 * sin(bladeHeight * 100.0 + tint * 50.0);
     color *= vein;
-    float haze = 1.0 - exp(-pow(distanceToCamera / 66.0, 2.0));
+    float haze = 1.0 - exp(-pow(distanceToCamera / 180.0, 2.0));
     gl_FragColor = vec4(mix(color, hazeColor, haze), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -130,7 +130,7 @@ export const meadowFragment = /* glsl */ `
     float detail = 1.0 - smoothstep(0.1, 1.5, length(fwidth(p)));
     float stems = pow(abs(sin(p.x * 27.0 + p.y * 3.7 + gust * 0.4)), 4.0);
     vec3 color = mix(vec3(0.22, 0.31, 0.065), vec3(0.46, 0.49, 0.16), grain * detail * 0.5 + stems * detail * 0.3 + 0.2);
-    float haze = 1.0 - exp(-pow(distanceXZ / 66.0, 2.0));
+    float haze = 1.0 - exp(-pow(distanceXZ / 180.0, 2.0));
     color = mix(color, hazeColor, haze);
     gl_FragColor = vec4(color, coverage);
     #include <tonemapping_fragment>

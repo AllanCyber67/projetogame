@@ -7,11 +7,11 @@ Os jogos ficam em diretórios independentes.
 
 A página da raiz oferece os dois acessos. Em Campo, use WASD para andar, segure Shift para correr, Espaço (ou o botão de pulo) para saltar e clique na cena para controlar a câmera com o mouse. **E** levanta ou guarda o portátil; enquanto ele está aberto, é possível andar devagar e olhar livremente, sem correr ou pular. Ao levantar o aparelho, o olhar desce suavemente; mover o mouse cancela esse ajuste. Esc também guarda o aparelho e libera o mouse. Quando a captura do mouse estiver indisponível, segure e arraste para olhar. Em telas de toque, há um botão para o portátil.
 
-O campo permite caminhar livremente, com uma camada de vegetação distante que continua além das folhas individuais. O mato se dobra durante a passagem e se recupera aos poucos. O portátil está sem cartucho, reservado para um jogo novo que ainda será definido; a mansão não é carregada nele.
+O cenário tem uma escala de referência de 4,4 km de diâmetro, alcance visual de 6 km e movimento livre além dessa referência; a vegetação é reposicionada conforme o jogador avança. O campo permite caminhar livremente, com uma camada de vegetação distante que continua além das folhas individuais. O mato se dobra durante a passagem e se recupera aos poucos. O portátil mostra um GPS retrô verde: a seta aponta sempre para cima, o mapa acompanha a posição e a direção reais, e um destino fixo em `(670, 360)` pisca em vermelho. Fora do mapa, o ponto fica na borda correta. Chegar ao destino não dispara eventos no mundo. A mansão não é carregada no aparelho.
 
 O castelo está desativado por `castleEnabled = false` em `game.js`, com a construção preservada em `castle.js`. A antiga restrição paradoxal está preservada em `world-motion.js`, sem ser aplicada ao movimento atual.
 
-Os testes de movimento, limite, colisão e pulo rodam com `node --test games/novo-jogo/tests/world-motion.test.mjs`.
+Os testes de GPS, movimento, limite arquivado, colisão e pulo rodam com `node --test games/novo-jogo/tests/*.test.mjs`.
 
 Campo inclui Three.js 0.180.0 localmente em `games/novo-jogo/vendor/`, com a licença MIT. O jogo funciona sem depender de uma CDN.
 

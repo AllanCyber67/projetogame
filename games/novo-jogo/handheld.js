@@ -1,4 +1,5 @@
 import * as THREE from "./vendor/three.module.js";
+import { GPS, paintGPS } from "./gps.js";
 
 // The display is a replaceable canvas, ready for the new game's renderer.
 // No mansion code or game state is loaded by the handheld.
@@ -60,8 +61,8 @@ export function createHandheld(camera) {
   bezel.position.y = 0.02;
 
   const display = document.createElement("canvas");
-  display.width = 240;
-  display.height = 144;
+  display.width = GPS.width;
+  display.height = GPS.height;
   const ctx = display.getContext("2d");
   const texture = new THREE.CanvasTexture(display);
   texture.magFilter = THREE.NearestFilter;
@@ -84,51 +85,37 @@ export function createHandheld(camera) {
   for (const x of [-0.35, 0.35]) {
     for (const y of [-0.17, 0.17]) disk(x, y, 0.004, edge, 0.049);
   }
-  // Most of the grip stays behind the shell, leaving only a hint of fingertips.
+  // Palms cup the underside, with continuous wrists and narrow sleeves extending
+  // below the viewport. The grip stays behind the display and never floats.
   for (const side of [-1, 1]) {
-    const cuff = box(side * 0.35, -0.235, -0.045, 0.06, 0.065, 0.06, sleeve);
-    cuff.rotation.z = side * 0.15;
-    const hand = roundRect(0.055, 0.085, 0.02, 0.03, handMaterial, -0.04);
-    hand.position.set(side * 0.35, -0.185, -0.04);
+    function limb(start, end, topRadius, bottomRadius, material) {
+      const a = new THREE.Vector3(...start), b = new THREE.Vector3(...end);
+      const geometry = new THREE.CylinderGeometry(topRadius, bottomRadius, a.distanceTo(b), 12);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.copy(a).add(b).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize());
+      root.add(mesh);
+    }
+    limb([side * 0.342, -0.255, -0.005], [side * 0.354, -0.33, -0.005], 0.028, 0.031, handMaterial);
+    limb([side * 0.35, -0.3, -0.012], [side * 0.46, -1.15, 0.015], 0.035, 0.048, sleeve);
+    const hand = roundRect(0.067, 0.115, 0.025, 0.04, handMaterial, -0.033);
+    hand.position.set(side * 0.339, -0.224, -0.033);
     hand.rotation.z = side * -0.12;
-    const thumb = box(side * 0.35, -0.18, 0.065, 0.023, 0.043, 0.018, handMaterial);
+    const thumb = box(side * 0.35, -0.188, 0.065, 0.023, 0.05, 0.018, handMaterial);
     thumb.rotation.z = side * -0.4;
   }
 
   let open = false;
   let raise = 0;
-  let lastBlink = -1;
+  let mapTime = 0;
   root.visible = false;
-  function paintWaiting(blink) {
-    ctx.fillStyle = "#17251e";
-    ctx.fillRect(0, 0, display.width, display.height);
-    ctx.strokeStyle = "#41563c";
-    ctx.strokeRect(9.5, 9.5, 221, 125);
-    // A cartridge silhouette is a deliberate empty slot, not a mock playable game.
-    ctx.fillStyle = "#789362";
-    ctx.fillRect(107, 35, 26, 32);
-    ctx.fillStyle = "#17251e";
-    ctx.fillRect(112, 40, 16, 12);
-    ctx.fillStyle = "#a4bc83";
-    ctx.textAlign = "center";
-    ctx.font = "10px monospace";
-    ctx.fillText("SEM CARTUCHO", 120, 88);
-    if (blink) {
-      ctx.fillStyle = "#647e53";
-      ctx.fillRect(116, 105, 8, 2);
-    }
-    // Subtle LCD rows are part of the screen, never a filter on the outside world.
-    ctx.fillStyle = "#00000012";
-    for (let y = 0; y < 144; y += 2) ctx.fillRect(0, y, 240, 1);
-    texture.needsUpdate = true;
-  }
-  paintWaiting(true);
+  paintGPS(ctx, camera.position, camera.rotation.y, 0);
   return {
     get open() { return open; },
     display,
     texture,
-    toggle() { open = !open; },
-    update(seconds, elapsed, aspect) {
+    toggle() { open = !open; mapTime = 1; },
+    update(seconds, elapsed, aspect, player = camera.position, heading = camera.rotation.y) {
       if (viewCamera.aspect !== aspect) {
         viewCamera.aspect = aspect;
         viewCamera.updateProjectionMatrix();
@@ -144,8 +131,13 @@ export function createHandheld(camera) {
       root.rotation.set(-0.65 * (1 - smooth) + 0.045, 0, 0.04 * (1 - smooth));
       if (open) {
         root.position.y += Math.sin(elapsed * 1.7) * 0.0015;
-        const blink = Math.floor(elapsed * 1.5) % 2;
-        if (blink !== lastBlink) { paintWaiting(blink); lastBlink = blink; }
+        mapTime += seconds;
+        // 20 Hz keeps the pixel display responsive without redrawing it while shut.
+        if (mapTime >= 0.05) {
+          paintGPS(ctx, player, heading, elapsed);
+          texture.needsUpdate = true;
+          mapTime %= 0.05;
+        }
       }
     },
     render(renderer) {

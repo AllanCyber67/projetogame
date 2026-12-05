@@ -28,7 +28,7 @@ function startField() {
   renderer.toneMappingExposure = 0.9;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 900);
+  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 6000);
   camera.rotation.order = "YXZ";
   const eyeHeight = 1.66;
   camera.position.set(FIELD.spawnX, eyeHeight, FIELD.spawnZ);
@@ -54,13 +54,13 @@ function startField() {
     side: THREE.BackSide,
     depthWrite: false,
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 24), skyMaterial);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), skyMaterial);
   sky.frustumCulled = false;
   sky.renderOrder = -1;
   scene.add(sky);
 
   const groundMaterial = new THREE.MeshBasicMaterial({ color: 0x303d1c });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), groundMaterial);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000), groundMaterial);
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
@@ -71,7 +71,7 @@ function startField() {
     vertexShader: meadowVertex, fragmentShader: meadowFragment,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
-  const meadow = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000, 96, 96), meadowMaterial);
+  const meadow = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000, 160, 160), meadowMaterial);
   meadow.rotation.x = -Math.PI / 2;
   meadow.frustumCulled = false;
   scene.add(meadow);
@@ -286,7 +286,7 @@ function startField() {
     grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds);
     grassMaterial.uniforms.time.value = elapsed;
     meadowMaterial.uniforms.time.value = elapsed;
-    handheld.update(seconds, elapsed, camera.aspect);
+    handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw);
     renderer.render(scene, camera);
     handheld.render(renderer);
   }
