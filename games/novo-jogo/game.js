@@ -108,6 +108,7 @@ function startField() {
 
   let yaw = Math.atan2(FIELD.spawnX, FIELD.spawnZ);
   let pitch = -0.025;
+  let glanceRemaining = 0;
   let walkPhase = 0;
   let lookDrag = null;
   let previousTime = null;
@@ -129,23 +130,28 @@ function startField() {
   const deviceButton = document.querySelector("#device");
   function toggleHandheld() {
     handheld.toggle();
-    resetInput();
+    if (handheld.open) {
+      velocity.clampLength(0, handheldWalkSpeed);
+      jump.cancel();
+      glanceRemaining = -0.2;
+    } else {
+      glanceRemaining = 0;
+    }
     jumpButton.hidden = handheld.open;
     document.querySelector("#aim").hidden = handheld.open;
     deviceButton.setAttribute("aria-pressed", String(handheld.open));
     deviceButton.setAttribute("aria-label", handheld.open ? "Guardar portátil" : "Abrir portátil");
-    if (handheld.open && document.pointerLockElement) document.exitPointerLock();
   }
   deviceButton.addEventListener("click", toggleHandheld);
 
   function look(dx, dy) {
-    if (handheld.open) return;
+    // A deliberate mouse movement takes precedence over the opening glance.
+    if (dx || dy) glanceRemaining = 0;
     yaw -= dx * 0.0022;
     pitch = THREE.MathUtils.clamp(pitch - dy * 0.0022, -1.35, 1.35);
   }
 
   canvas.addEventListener("click", () => {
-    if (handheld.open) return;
     if (document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
     // Dragging also works when the embedding client does not permit pointer lock.
     try {
@@ -157,7 +163,6 @@ function startField() {
   });
 
   canvas.addEventListener("pointerdown", (event) => {
-    if (handheld.open) return;
     if (event.button !== 0) return;
     lookDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
@@ -180,6 +185,7 @@ function startField() {
 
   const walkSpeed = 3.4;
   const runSpeed = 6.8;
+  const handheldWalkSpeed = 1.55;
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
   window.addEventListener("keydown", (event) => {
     if (event.code === "KeyE" || (event.code === "Escape" && handheld.open)) {
@@ -189,9 +195,8 @@ function startField() {
     }
     if (!movementKeys.has(event.code)) return;
     event.preventDefault();
-    if (handheld.open) return;
     keys.add(event.code);
-    if (event.code === "Space" && !event.repeat) jump.request();
+    if (event.code === "Space" && !event.repeat && !handheld.open) jump.request();
   });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   function resetInput() {
@@ -199,6 +204,7 @@ function startField() {
     velocity.set(0, 0);
     lookDrag = null;
     jump.cancel();
+    glanceRemaining = 0;
   }
   window.addEventListener("blur", resetInput);
   document.addEventListener("pointerlockchange", () => {
@@ -231,12 +237,15 @@ function startField() {
     const seconds = previousTime === null ? 0 : Math.min((now - previousTime) / 1000, 0.05);
     previousTime = now;
     elapsed += seconds;
+    const glanceStep = glanceRemaining * (1 - Math.exp(-seconds * 8));
+    pitch = THREE.MathUtils.clamp(pitch + glanceStep, -1.35, 1.35);
+    glanceRemaining -= glanceStep;
     const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
     const sideways = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
     intended.set(sideways, forward);
     if (intended.lengthSq() > 1) intended.normalize();
     const sprinting = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    intended.multiplyScalar(sprinting ? runSpeed : walkSpeed);
+    intended.multiplyScalar(handheld.open ? handheldWalkSpeed : sprinting ? runSpeed : walkSpeed);
     const response = 1 - Math.exp(-seconds * (forward || sideways ? 12 : 16));
     velocity.lerp(intended, response);
 

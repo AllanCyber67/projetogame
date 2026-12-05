@@ -5,7 +5,7 @@ Os jogos ficam em diretórios independentes.
 - `games/mansao/` contém Jojo · A mansão, com seus scripts, imagens e controles.
 - `games/novo-jogo/` contém Campo, uma cena 3D em primeira pessoa com mato alto, céu azul e sol.
 
-A página da raiz oferece os dois acessos. Em Campo, use WASD para andar, segure Shift para correr, Espaço (ou o botão de pulo) para saltar e clique na cena para controlar a câmera com o mouse. **E** levanta ou guarda o portátil; enquanto ele está aberto, o jogador fica parado. Esc também guarda o aparelho e libera o mouse. Quando a captura do mouse estiver indisponível, segure e arraste para olhar. Em telas de toque, há um botão para o portátil.
+A página da raiz oferece os dois acessos. Em Campo, use WASD para andar, segure Shift para correr, Espaço (ou o botão de pulo) para saltar e clique na cena para controlar a câmera com o mouse. **E** levanta ou guarda o portátil; enquanto ele está aberto, é possível andar devagar e olhar livremente, sem correr ou pular. Ao levantar o aparelho, o olhar desce suavemente; mover o mouse cancela esse ajuste. Esc também guarda o aparelho e libera o mouse. Quando a captura do mouse estiver indisponível, segure e arraste para olhar. Em telas de toque, há um botão para o portátil.
 
 O campo permite caminhar livremente, com uma camada de vegetação distante que continua além das folhas individuais. O mato se dobra durante a passagem e se recupera aos poucos. O portátil está sem cartucho, reservado para um jogo novo que ainda será definido; a mansão não é carregada nele.
 

@@ -56,8 +56,8 @@ export function createHandheld(camera) {
   }
   roundRect(0.77, 0.43, 0.055, 0.045, edge, -0.025);
   roundRect(0.76, 0.418, 0.05, 0.025, plastic, 0.014);
-  const bezel = roundRect(0.49, 0.305, 0.012, 0.005, dark, 0.044);
-  bezel.position.y = 0.025;
+  const bezel = roundRect(0.555, 0.335, 0.012, 0.005, dark, 0.044);
+  bezel.position.y = 0.02;
 
   const display = document.createElement("canvas");
   display.width = 240;
@@ -67,31 +67,31 @@ export function createHandheld(camera) {
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
   texture.colorSpace = THREE.SRGBColorSpace;
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.455, 0.273),
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.525, 0.303),
     new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
-  screen.position.set(0, 0.025, 0.059);
+  screen.position.set(0, 0.02, 0.059);
   root.add(screen);
   // Recessed D-pad, two action keys, Start/Select, screws and a speaker grille.
-  disk(-0.305, -0.015, 0.057, edge, 0.052);
-  box(-0.305, -0.015, 0.068, 0.03, 0.09, 0.015, rubber);
-  box(-0.305, -0.015, 0.069, 0.09, 0.03, 0.016, rubber);
-  disk(0.286, -0.04, 0.025, buttonMaterial);
-  disk(0.336, 0.015, 0.025, buttonMaterial);
-  box(-0.044, -0.158, 0.056, 0.041, 0.011, 0.01, rubber).rotation.z = 0.1;
-  box(0.03, -0.158, 0.056, 0.041, 0.011, 0.01, rubber).rotation.z = 0.1;
-  for (let i = 0; i < 5; i++) box(0.255 + i * 0.016, -0.145, 0.05, 0.005, 0.043, 0.005, dark);
-  disk(-0.29, 0.133, 0.0055, ledMaterial, 0.05);
+  disk(-0.328, -0.015, 0.042, edge, 0.052);
+  box(-0.328, -0.015, 0.068, 0.023, 0.068, 0.015, rubber);
+  box(-0.328, -0.015, 0.069, 0.068, 0.023, 0.016, rubber);
+  disk(0.315, -0.04, 0.019, buttonMaterial);
+  disk(0.343, 0.012, 0.019, buttonMaterial);
+  box(-0.044, -0.177, 0.056, 0.041, 0.011, 0.01, rubber).rotation.z = 0.1;
+  box(0.03, -0.177, 0.056, 0.041, 0.011, 0.01, rubber).rotation.z = 0.1;
+  for (let i = 0; i < 5; i++) box(0.29 + i * 0.012, -0.145, 0.05, 0.004, 0.035, 0.005, dark);
+  disk(-0.326, 0.133, 0.0055, ledMaterial, 0.05);
   for (const x of [-0.35, 0.35]) {
     for (const y of [-0.17, 0.17]) disk(x, y, 0.004, edge, 0.049);
   }
-  // Sleeves approach from below; the thumbs rest against the shell's outer grips.
+  // Most of the grip stays behind the shell, leaving only a hint of fingertips.
   for (const side of [-1, 1]) {
-    const arm = box(side * 0.443, -0.64, 0.005, 0.105, 0.96, 0.11, sleeve);
-    arm.rotation.z = side * 0.18;
-    const hand = roundRect(0.085, 0.16, 0.03, 0.055, handMaterial, -0.005);
-    hand.position.set(side * 0.363, -0.12, -0.005);
+    const cuff = box(side * 0.35, -0.235, -0.045, 0.06, 0.065, 0.06, sleeve);
+    cuff.rotation.z = side * 0.15;
+    const hand = roundRect(0.055, 0.085, 0.02, 0.03, handMaterial, -0.04);
+    hand.position.set(side * 0.35, -0.185, -0.04);
     hand.rotation.z = side * -0.12;
-    const thumb = box(side * 0.342, -0.07, 0.083, 0.035, 0.085, 0.026, handMaterial);
+    const thumb = box(side * 0.35, -0.18, 0.065, 0.023, 0.043, 0.018, handMaterial);
     thumb.rotation.z = side * -0.4;
   }
 
@@ -138,9 +138,9 @@ export function createHandheld(camera) {
       if (Math.abs(raise - target) < 0.0005) raise = target;
       root.visible = raise > 0;
       const smooth = raise * raise * (3 - 2 * raise);
-      const scale = Math.min(1, aspect / 1.1);
+      const scale = Math.min(1.03, aspect / 1.05);
       root.scale.setScalar(scale);
-      root.position.set(0, -0.78 + smooth * (0.66 + (1 - scale) * 0.06), -0.66);
+      root.position.set(0, -0.82 + smooth * (0.66 + (1 - scale) * 0.08), -0.59);
       root.rotation.set(-0.65 * (1 - smooth) + 0.045, 0, 0.04 * (1 - smooth));
       if (open) {
         root.position.y += Math.sin(elapsed * 1.7) * 0.0015;
