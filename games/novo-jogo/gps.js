@@ -27,7 +27,7 @@ export function paintGPS(ctx, player, heading, elapsed) {
   ctx.fillStyle = "#4b7035";
   ctx.fillRect(0, 0, GPS.width, GPS.height);
   const span = Math.hypot(GPS.width, GPS.height) * GPS.metersPerPixel / 2 + 16;
-  const step = 12;
+  const step = 20;
   const lowX = Math.floor((player.x - span) / step);
   const highX = Math.ceil((player.x + span) / step);
   const lowZ = Math.floor((player.z - span) / step);
@@ -38,26 +38,20 @@ export function paintGPS(ctx, player, heading, elapsed) {
       const point = projectGPS({ x: (x + noise) * step, z: (z + randomCell(z, x + 23)) * step }, player, heading, false);
       if (point.x < -5 || point.y < -5 || point.x > GPS.width + 5 || point.y > GPS.height + 5) continue;
       const px = Math.round(point.x), py = Math.round(point.y);
-      ctx.fillStyle = noise > 0.5 ? "#577f3d" : "#426430";
-      ctx.fillRect(px - 2, py - 1, 4, 2);
-      ctx.fillRect(px, py - 3, 1, 3);
+      ctx.fillStyle = noise > 0.5 ? "#52763b" : "#466a32";
+      ctx.fillRect(px, py, 1, 2);
+      if (noise > 0.6) ctx.fillRect(px + 1, py + 1, 1, 1);
     }
   }
   // The map scrolls and rotates, but this pixel arrow never rotates.
   const cx = GPS.width / 2, cy = GPS.height / 2;
-  ctx.fillStyle = "#233a21";
-  ctx.fillRect(cx - 6, cy - 6, 13, 15);
-  // A square pulse remains fully visible even when the destination is outside.
+  // A small round pixel pulse, with no square background or border.
   const marker = projectGPS(GPS.target, player, heading);
   if (Math.floor(elapsed * 2.5) % 2 === 0) {
     const mx = Math.round(marker.x), my = Math.round(marker.y);
-    ctx.fillStyle = "#522b25";
-    ctx.fillRect(mx - 4, my - 4, 9, 9);
     ctx.fillStyle = "#ff5347";
-    ctx.fillRect(mx - 2, my - 3, 5, 7);
-    ctx.fillRect(mx - 3, my - 2, 7, 5);
-    ctx.fillStyle = "#ffc077";
-    ctx.fillRect(mx - 1, my - 1, 2, 2);
+    ctx.fillRect(mx - 1, my - 2, 3, 5);
+    ctx.fillRect(mx - 2, my - 1, 5, 3);
   }
   // Keep the forward arrow readable even when standing directly on the beacon.
   ctx.fillStyle = "#e2efb2";
@@ -66,9 +60,5 @@ export function paintGPS(ctx, player, heading, elapsed) {
     ctx.fillRect(cx - half, cy - 5 + row, half * 2 + 1, 1);
   }
   ctx.fillRect(cx - 1, cy + 3, 3, 4);
-  ctx.strokeStyle = "#294624";
-  ctx.strokeRect(1.5, 1.5, GPS.width - 3, GPS.height - 3);
-  ctx.fillStyle = "#0000000c";
-  for (let row = 0; row < GPS.height; row += 2) ctx.fillRect(0, row, GPS.width, 1);
   return marker;
 }

@@ -1,4 +1,4 @@
-export const FIELD = Object.freeze({ softRadius: 1600, radius: 2200, spawnX: 490, spawnZ: 640 });
+export const FIELD = Object.freeze({ softRadius: 4000, radius: 5000, spawnX: 490, spawnZ: 640 });
 
 // Keep inward and tangential movement intact. Outward distance approaches a finite
 // horizon continuously, while the refused displacement scrolls the vegetation.

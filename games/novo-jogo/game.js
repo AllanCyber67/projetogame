@@ -3,6 +3,8 @@ import { createGrassInteraction } from "./grass-interaction.js";
 import { createCastle } from "./castle.js";
 import { FIELD, createJump, moveWithCollisions } from "./world-motion.js";
 import { createHandheld } from "./handheld.js";
+import { createPillar } from "./pillar.js";
+import { GPS } from "./gps.js";
 import {
   grassVertex, grassFragment, skyVertex, skyFragment, meadowVertex, meadowFragment,
 } from "./shaders.js";
@@ -28,7 +30,7 @@ function startField() {
   renderer.toneMappingExposure = 0.9;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 6000);
+  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 12000);
   camera.rotation.order = "YXZ";
   const eyeHeight = 1.66;
   camera.position.set(FIELD.spawnX, eyeHeight, FIELD.spawnZ);
@@ -41,6 +43,8 @@ function startField() {
   // Preserve the castle builder and collisions for a later stage of the game.
   const castleEnabled = false;
   const castle = castleEnabled ? createCastle(scene) : null;
+  const pillar = createPillar(scene);
+  const worldColliders = [...pillar.colliders, ...(castle?.colliders ?? [])];
   scene.add(camera);
   const handheld = createHandheld(camera);
   const vegetationOffset = new THREE.Vector2();
@@ -54,13 +58,13 @@ function startField() {
     side: THREE.BackSide,
     depthWrite: false,
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), skyMaterial);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(10000, 48, 24), skyMaterial);
   sky.frustumCulled = false;
   sky.renderOrder = -1;
   scene.add(sky);
 
   const groundMaterial = new THREE.MeshBasicMaterial({ color: 0x303d1c });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000), groundMaterial);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(28000, 28000), groundMaterial);
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
@@ -71,7 +75,7 @@ function startField() {
     vertexShader: meadowVertex, fragmentShader: meadowFragment,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
-  const meadow = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000, 160, 160), meadowMaterial);
+  const meadow = new THREE.Mesh(new THREE.PlaneGeometry(28000, 28000, 256, 256), meadowMaterial);
   meadow.rotation.x = -Math.PI / 2;
   meadow.frustumCulled = false;
   scene.add(meadow);
@@ -90,6 +94,7 @@ function startField() {
       interactionSize: { value: grassInteraction.size },
       fieldOffset: { value: vegetationOffset },
       castleClearing: { value: castleEnabled ? 1 : 0 },
+      pillarPosition: { value: new THREE.Vector2(GPS.target.x, GPS.target.z) },
     },
     vertexShader: grassVertex,
     fragmentShader: grassFragment,
@@ -106,7 +111,7 @@ function startField() {
     }
   }
 
-  let yaw = Math.atan2(FIELD.spawnX, FIELD.spawnZ);
+  let yaw = Math.atan2(FIELD.spawnX - GPS.target.x, FIELD.spawnZ - GPS.target.z);
   let pitch = -0.025;
   let glanceRemaining = 0;
   let walkPhase = 0;
@@ -253,12 +258,7 @@ function startField() {
     const cos = Math.cos(yaw);
     const dx = (velocity.x * cos - velocity.y * sin) * seconds;
     const dz = (-velocity.x * sin - velocity.y * cos) * seconds;
-    if (castle && Math.hypot(camera.position.x, camera.position.z) < 35) {
-      moveWithCollisions(camera.position, dx, dz, castle.colliders, jump.height);
-    } else {
-      camera.position.x += dx;
-      camera.position.z += dz;
-    }
+    moveWithCollisions(camera.position, dx, dz, worldColliders, jump.height);
     jump.update(seconds);
     const speed = velocity.length();
     const strideRate = THREE.MathUtils.mapLinear(
