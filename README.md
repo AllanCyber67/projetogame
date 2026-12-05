@@ -3,9 +3,11 @@
 Os jogos ficam em diretórios independentes.
 
 - `games/mansao/` contém Jojo · A mansão, com seus scripts, imagens e controles.
-- `games/novo-jogo/` contém a tela inicial vazia para começar o novo jogo.
+- `games/novo-jogo/` contém Campo, uma cena 3D em primeira pessoa com mato alto, céu azul e sol.
 
-A página da raiz oferece os dois acessos.
+A página da raiz oferece os dois acessos. Em Campo, use WASD para andar e clique na cena para controlar a câmera com o mouse. Esc libera o mouse. Quando a captura do mouse estiver indisponível, segure e arraste para olhar.
+
+Campo inclui Three.js 0.180.0 localmente em `games/novo-jogo/vendor/`, com a licença MIT. O jogo funciona sem depender de uma CDN.
 
 ## Rodar localmente
 

@@ -3,15 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
-  <title>Novo jogo</title>
-  <style>
-    :root { color-scheme: dark; background: #000; }
-    body { margin: 0; overflow: hidden; }
-    canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; }
-  </style>
+  <meta name="theme-color" content="#7ab8df">
+  <title>Campo</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="game.js"></script>
 </head>
 <body>
-  <canvas id="game" width="640" height="360" role="img" aria-label="Área do novo jogo"></canvas>
+  <canvas id="game" aria-label="Campo em primeira pessoa. Use WASD para andar e clique para olhar com o mouse."></canvas>
+  <span id="aim" aria-hidden="true"></span>
+  <p id="error" role="alert" hidden></p>
 </body>
 </html>

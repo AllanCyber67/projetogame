@@ -1,0 +1,86 @@
+export const grassVertex = /* glsl */ `
+  attribute vec4 plant;
+  attribute float variation;
+  uniform float time;
+  uniform vec3 sunDirection;
+  varying float bladeHeight;
+  varying float tint;
+  varying float lighting;
+  varying float distanceToCamera;
+
+  void main() {
+    float height = position.y;
+    float angle = plant.w;
+    vec3 base = (modelMatrix * vec4(plant.x, 0.0, plant.y, 1.0)).xyz;
+    float gust = sin(base.x * 0.18 + base.z * 0.13 - time * 0.95);
+    float flutter = sin(base.x * 0.7 - base.z * 0.35 + time * 1.8);
+    float bend = height * height;
+    float width = 0.055 + variation * 0.065;
+    float curve = (0.12 + variation * 0.2) * bend;
+    vec3 local = vec3(
+      plant.x + cos(angle) * position.x * width + sin(angle) * curve,
+      height * plant.z,
+      plant.y + sin(angle) * position.x * width - cos(angle) * curve
+    );
+    vec3 world = (modelMatrix * vec4(local, 1.0)).xyz;
+    world.x += (gust * 0.16 + flutter * 0.035 + 0.12) * bend;
+    world.z += (gust * 0.08 + 0.06) * bend;
+    vec3 normal = normalize(mat3(modelMatrix) * vec3(-sin(angle), 0.16, cos(angle)));
+    lighting = 0.65 + 0.35 * abs(dot(normal, sunDirection));
+    bladeHeight = height;
+    tint = variation;
+    distanceToCamera = length(world - cameraPosition);
+    gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+  }
+`;
+
+export const grassFragment = /* glsl */ `
+  uniform vec3 hazeColor;
+  varying float bladeHeight;
+  varying float tint;
+  varying float lighting;
+  varying float distanceToCamera;
+
+  void main() {
+    vec3 root = mix(vec3(0.075, 0.15, 0.035), vec3(0.14, 0.205, 0.045), tint);
+    vec3 tip = mix(vec3(0.32, 0.46, 0.09), vec3(0.59, 0.57, 0.22), pow(tint, 3.0));
+    vec3 color = mix(root, tip, pow(bladeHeight, 0.8));
+    color *= lighting;
+    color += vec3(0.09, 0.115, 0.025) * pow(bladeHeight, 3.0);
+    float vein = 0.975 + 0.025 * sin(bladeHeight * 100.0 + tint * 50.0);
+    color *= vein;
+    float haze = 1.0 - exp(-pow(distanceToCamera / 66.0, 2.0));
+    gl_FragColor = vec4(mix(color, hazeColor, haze), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+export const skyVertex = /* glsl */ `
+  varying vec3 direction;
+  void main() {
+    direction = position;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+export const skyFragment = /* glsl */ `
+  uniform vec3 sunDirection;
+  varying vec3 direction;
+  void main() {
+    vec3 ray = normalize(direction);
+    float altitude = max(0.0, ray.y);
+    vec3 horizon = vec3(0.40, 0.66, 0.87);
+    vec3 zenith = vec3(0.018, 0.18, 0.52);
+    vec3 color = mix(horizon, zenith, pow(altitude, 0.45));
+    float alignment = max(0.0, dot(ray, sunDirection));
+    float halo = pow(alignment, 60.0) * 0.24 + pow(alignment, 900.0) * 0.35;
+    color += vec3(1.0, 0.86, 0.60) * halo;
+    float sun = smoothstep(0.99980, 0.99988, alignment);
+    color = mix(color, vec3(5.0, 4.7, 3.7), sun);
+    gl_FragColor = vec4(color, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
