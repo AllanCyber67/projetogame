@@ -6,6 +6,7 @@ export const grassVertex = /* glsl */ `
   uniform sampler2D interactionMap;
   uniform vec2 interactionOrigin;
   uniform float interactionSize;
+  uniform vec2 fieldOffset;
   varying float bladeHeight;
   varying float tint;
   varying float lighting;
@@ -15,8 +16,9 @@ export const grassVertex = /* glsl */ `
     float height = position.y;
     float angle = plant.w;
     vec3 base = (modelMatrix * vec4(plant.x, 0.0, plant.y, 1.0)).xyz;
-    float gust = sin(base.x * 0.18 + base.z * 0.13 - time * 0.95);
-    float flutter = sin(base.x * 0.7 - base.z * 0.35 + time * 1.8);
+    vec2 fieldBase = base.xz + fieldOffset;
+    float gust = sin(fieldBase.x * 0.18 + fieldBase.y * 0.13 - time * 0.95);
+    float flutter = sin(fieldBase.x * 0.7 - fieldBase.y * 0.35 + time * 1.8);
     float bend = height * height;
     float width = 0.055 + variation * 0.065;
     float curve = (0.12 + variation * 0.2) * bend;
@@ -28,13 +30,19 @@ export const grassVertex = /* glsl */ `
     vec3 world = (modelMatrix * vec4(local, 1.0)).xyz;
     world.x += (gust * 0.16 + flutter * 0.035 + 0.12) * bend;
     world.z += (gust * 0.08 + 0.06) * bend;
-    vec2 interactionUV = (base.xz - interactionOrigin) / interactionSize;
+    vec2 interactionUV = (fieldBase - interactionOrigin) / interactionSize;
     if (interactionUV.x >= 0.0 && interactionUV.y >= 0.0 &&
         interactionUV.x <= 1.0 && interactionUV.y <= 1.0) {
       vec3 contact = texture2D(interactionMap, interactionUV).rgb;
       world.xz += contact.xy * bend * 1.12;
       world.y -= contact.z * bend * height * min(plant.z * 0.5, 0.75);
     }
+    // Clear paving and the hall, with short shoots around the perimeter.
+    vec2 outside = abs(base.xz) - vec2(19.5, 17.5);
+    float clearing = smoothstep(0.0, 2.5, max(outside.x, outside.y));
+    float gatePath = smoothstep(2.7, 4.0, abs(base.x));
+    if (base.z > 14.0 && base.z < 22.0) clearing *= gatePath;
+    world.y = mix(-0.15, world.y, clearing);
     vec3 normal = normalize(mat3(modelMatrix) * vec3(-sin(angle), 0.16, cos(angle)));
     lighting = 0.65 + 0.35 * abs(dot(normal, sunDirection));
     bladeHeight = height;

@@ -1,5 +1,7 @@
 import * as THREE from "./vendor/three.module.js";
 import { createGrassInteraction } from "./grass-interaction.js";
+import { createCastle } from "./castle.js";
+import { FIELD, moveInParadox, createJump, moveWithCollisions } from "./world-motion.js";
 import {
   grassVertex, grassFragment, skyVertex, skyFragment,
 } from "./shaders.js";
@@ -28,9 +30,17 @@ function startField() {
   const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 900);
   camera.rotation.order = "YXZ";
   const eyeHeight = 1.66;
-  camera.position.set(0, eyeHeight, 0);
+  camera.position.set(FIELD.spawnX, eyeHeight, FIELD.spawnZ);
   const sunDirection = new THREE.Vector3(0.42, 0.46, -0.78).normalize();
   const hazeColor = new THREE.Color(0.40, 0.49, 0.29);
+  scene.add(new THREE.HemisphereLight(0xd6eaff, 0x4e542f, 2));
+  const sunlight = new THREE.DirectionalLight(0xffeed0, 2.7);
+  sunlight.position.copy(sunDirection).multiplyScalar(120);
+  scene.add(sunlight);
+  const castle = createCastle(scene);
+  const vegetationOffset = new THREE.Vector2();
+  const fieldPosition = new THREE.Vector2();
+  const jump = createJump();
 
   const skyMaterial = new THREE.ShaderMaterial({
     uniforms: { sunDirection: { value: sunDirection } },
@@ -61,6 +71,7 @@ function startField() {
       interactionMap: { value: grassInteraction.texture },
       interactionOrigin: { value: grassInteraction.origin },
       interactionSize: { value: grassInteraction.size },
+      fieldOffset: { value: vegetationOffset },
     },
     vertexShader: grassVertex,
     fragmentShader: grassFragment,
@@ -77,7 +88,7 @@ function startField() {
     }
   }
 
-  let yaw = 0;
+  let yaw = Math.atan2(FIELD.spawnX, FIELD.spawnZ);
   let pitch = -0.025;
   let walkPhase = 0;
   let lookDrag = null;
@@ -87,6 +98,15 @@ function startField() {
   const keys = new Set();
   const velocity = new THREE.Vector2();
   const intended = new THREE.Vector2();
+  const jumpButton = document.querySelector("#jump");
+  jumpButton.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    jump.request();
+  });
+  jumpButton.addEventListener("click", (event) => {
+    if (event.detail === 0) jump.request();
+  });
 
   function look(dx, dy) {
     yaw -= dx * 0.0022;
@@ -127,17 +147,19 @@ function startField() {
 
   const walkSpeed = 3.4;
   const runSpeed = 6.8;
-  const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight"]);
+  const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
   window.addEventListener("keydown", (event) => {
     if (!movementKeys.has(event.code)) return;
     event.preventDefault();
     keys.add(event.code);
+    if (event.code === "Space" && !event.repeat) jump.request();
   });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   function resetInput() {
     keys.clear();
     velocity.set(0, 0);
     lookDrag = null;
+    jump.cancel();
   }
   window.addEventListener("blur", resetInput);
   document.addEventListener("pointerlockchange", () => {
@@ -181,28 +203,37 @@ function startField() {
 
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
-    camera.position.x += (velocity.x * cos - velocity.y * sin) * seconds;
-    camera.position.z += (-velocity.x * sin - velocity.y * cos) * seconds;
+    const dx = (velocity.x * cos - velocity.y * sin) * seconds;
+    const dz = (-velocity.x * sin - velocity.y * cos) * seconds;
+    if (Math.hypot(camera.position.x, camera.position.z) < 35) {
+      moveWithCollisions(camera.position, dx, dz, castle.colliders, jump.height);
+    } else {
+      moveInParadox(camera.position, dx, dz, vegetationOffset);
+    }
+    jump.update(seconds);
     const speed = velocity.length();
     const strideRate = THREE.MathUtils.mapLinear(
       THREE.MathUtils.clamp(speed, walkSpeed, runSpeed), walkSpeed, runSpeed, 3.4, 2.2
     );
     walkPhase += speed * seconds * strideRate;
-    const bob = Math.sin(walkPhase * 2) * 0.019 * Math.min(1, speed);
-    camera.position.y = eyeHeight + bob;
-    camera.rotation.set(pitch, yaw, Math.sin(walkPhase) * 0.0015 * Math.min(1, speed));
+    const groundedBlend = Math.exp(-jump.height * 8);
+    const bob = Math.sin(walkPhase * 2) * 0.019 * Math.min(1, speed) * groundedBlend;
+    camera.position.y = eyeHeight + jump.height + jump.cameraOffset + bob;
+    camera.rotation.set(pitch + jump.cameraOffset * 0.16, yaw,
+      Math.sin(walkPhase) * 0.0015 * Math.min(1, speed) * groundedBlend);
 
-    const cellX = Math.floor(camera.position.x / patchSize);
-    const cellZ = Math.floor(camera.position.z / patchSize);
+    fieldPosition.set(camera.position.x + vegetationOffset.x, camera.position.z + vegetationOffset.y);
+    const cellX = Math.floor(fieldPosition.x / patchSize);
+    const cellZ = Math.floor(fieldPosition.y / patchSize);
     for (const patch of patches) {
       const x = cellX + patch.x;
       const z = cellZ + patch.z;
-      patch.mesh.position.set(x * patchSize, 0, z * patchSize);
+      patch.mesh.position.set(x * patchSize - vegetationOffset.x, 0, z * patchSize - vegetationOffset.y);
       patch.mesh.rotation.y = (Math.abs(x * 7 + z * 11) % 4) * Math.PI / 2;
     }
     sky.position.copy(camera.position);
     ground.position.set(camera.position.x, 0, camera.position.z);
-    grassInteraction.update(camera.position.x, camera.position.z, seconds);
+    grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds);
     grassMaterial.uniforms.time.value = elapsed;
     renderer.render(scene, camera);
   }

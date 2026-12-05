@@ -45,3 +45,25 @@ html, body {
 #error:not([hidden]) {
   display: grid;
 }
+
+#jump {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: 1px solid #ffffff65;
+  border-radius: 50%;
+  background: #101c2020;
+  color: #ffffffe0;
+  font: 28px system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#jump:active { background: #ffffff35; }
+#jump:focus-visible { outline: 2px solid white; outline-offset: 4px; }
