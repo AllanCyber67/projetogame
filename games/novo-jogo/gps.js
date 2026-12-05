@@ -43,7 +43,7 @@ export function paintGPS(ctx, player, heading, elapsed) {
       if (noise > 0.6) ctx.fillRect(px + 1, py + 1, 1, 1);
     }
   }
-  // The map scrolls and rotates, but this pixel arrow never rotates.
+  // The map scrolls and rotates around the player's fixed center point.
   const cx = GPS.width / 2, cy = GPS.height / 2;
   // A small round pixel pulse, with no square background or border.
   const marker = projectGPS(GPS.target, player, heading);
@@ -53,12 +53,9 @@ export function paintGPS(ctx, player, heading, elapsed) {
     ctx.fillRect(mx - 1, my - 2, 3, 5);
     ctx.fillRect(mx - 2, my - 1, 5, 3);
   }
-  // Keep the forward arrow readable even when standing directly on the beacon.
-  ctx.fillStyle = "#e2efb2";
-  for (let row = 0; row < 9; row++) {
-    const half = Math.floor(row / 2);
-    ctx.fillRect(cx - half, cy - 5 + row, half * 2 + 1, 1);
-  }
-  ctx.fillRect(cx - 1, cy + 3, 3, 4);
+  // A small white pixel dot, without an outline or background.
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(cx - 1, cy - 2, 3, 5);
+  ctx.fillRect(cx - 2, cy - 1, 5, 3);
   return marker;
 }
