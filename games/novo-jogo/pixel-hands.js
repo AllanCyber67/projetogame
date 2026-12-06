@@ -1,10 +1,9 @@
 import * as THREE from "./vendor/three.module.js";
 
-// Two authored sprite poses. The PNG stays intact; each atlas region is sampled
+// A closed-grip sprite. The PNG stays intact; its atlas region is sampled
 // into a small logical canvas at load time, exactly like a 2D game's sprite atlas.
 const POSES = {
-  grip: { region: [92, 109, 442, 1102], pixels: [64, 160], width: 0.17, anchor: [0.433, 0.165] },
-  support: { region: [706, 109, 473, 1102], pixels: [68, 160], width: 0.19, anchor: [0.23, 0.20] },
+  grip: { region: [74, 51, 551, 2121], pixels: [48, 184], width: 0.15, anchor: [0.43, 0.18] },
 };
 
 export function createPixelHands() {
@@ -41,7 +40,7 @@ export function createPixelHands() {
         arm.imageSmoothingEnabled = false;
         // Continue the final wrist cross-section, rather than tiling veins or
         // silhouette changes: those would create visible bands on tall screens.
-        arm.drawImage(canvas, 0, 156, canvas.width, 1, 0, 0, armCanvas.width, 24);
+        arm.drawImage(canvas, 0, canvas.height - 3, canvas.width, 1, 0, 0, armCanvas.width, 24);
         armTexture.needsUpdate = true;
       }
       resolve();
@@ -49,7 +48,7 @@ export function createPixelHands() {
     image.onerror = () => reject(new Error("Não foi possível carregar os sprites das mãos."));
   });
   ready.catch(console.error);
-  image.src = new URL("./assets/hands-pixel-atlas.png", import.meta.url).href;
+  image.src = new URL("./assets/hand-grip-pixel.png", import.meta.url).href;
 
   return {
     ready,
@@ -91,7 +90,7 @@ export function createPixelHands() {
       root.add(arm);
       const sprite = new THREE.Mesh(geometry, material);
       sprite.name = `Mão pixel art · ${side < 0 ? "esquerda" : "direita"} · ${poseName}`;
-      sprite.position.set(x, y, poseName === "grip" ? 0.041 : 0.055);
+      sprite.position.set(x, y, 0.041);
       root.add(sprite);
       return sprite;
     },

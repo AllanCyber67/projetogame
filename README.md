@@ -13,7 +13,7 @@ O castelo está desativado por `castleEnabled = false` em `game.js`, com a const
 
 Os testes de GPS, altar, transição noturna, movimento, limite arquivado, colisão e pulo rodam com `node --test games/novo-jogo/tests/*.test.mjs`.
 
-O visual mistura 3D com 2D: cenário e aparelhos continuam tridimensionais, enquanto mãos e antebraços usam sprites pixel art com transparência e poses distintas de apoio e empunhadura. A arte está em `games/novo-jogo/assets/hands-pixel-atlas.png`, e o encaixe e a amostragem sem suavização ficam em `pixel-hands.js`. A pose esquerda é espelhada para o mecanismo de duas mãos; as cores recebem um ajuste frio e escuro durante a noite.
+O visual mistura 3D com 2D: cenário e aparelhos continuam tridimensionais, enquanto mãos e antebraços usam sprites pixel art com transparência, sombras simplificadas e uma pegada fechada alinhada às alças. A arte está em `games/novo-jogo/assets/hand-grip-pixel.png`, e o encaixe e a amostragem sem suavização ficam em `pixel-hands.js`. A pose esquerda é espelhada para o mecanismo de duas mãos; as cores recebem um ajuste frio e escuro durante a noite.
 
 Campo inclui Three.js 0.180.0 localmente em `games/novo-jogo/vendor/`, com a licença MIT. O jogo funciona sem depender de uma CDN.
 

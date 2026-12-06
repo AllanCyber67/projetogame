@@ -100,8 +100,8 @@ export function createHandheld(camera) {
       const screw=mesh(root,new THREE.CylinderGeometry(0.004,0.004,0.004,8),bronze,x,y,0.04);
       screw.rotation.x=Math.PI/2;
     }
-    box(root,0.03,-0.232,0,0.105,0.10,0.07,black);
-    pixelHands.attach(root, 1, 0.13, -0.16, "support");
+    box(root,0.03,-0.265,0,0.065,0.17,0.07,black);
+    pixelHands.attach(root, 1, 0.03, -0.265);
     root.visible=false;
     return { root,...panel,raise:0,clock:1 };
   }
@@ -198,7 +198,7 @@ export function createHandheld(camera) {
         device.root.scale.setScalar(scale);
         const sway=device===gps?Math.sin((state.walkPhase??0)*2)*0.004*Math.min(1,(state.speed??0)/6.8):0;
         const gpsX=THREE.MathUtils.lerp(0.19,0.285,THREE.MathUtils.clamp((aspect-0.5)/0.8,0,1));
-        device.root.position.set(device===gps?gpsX*scale:0,-0.9+lift*0.75+sway,-0.62);
+        device.root.position.set(device===gps?gpsX*scale:0,-0.9+lift*(device===gps?0.82:0.75)+sway,-0.62);
         device.root.rotation.set(-0.55*(1-lift)+0.06,device===gps?-0.1:0,device===gps?-0.04:0);
         if(selected){device.clock+=seconds;if(device.clock>=0.05){paint(device,player,heading,elapsed,lastNight);device.clock%=0.05;}}
       }
