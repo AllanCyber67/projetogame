@@ -23,3 +23,22 @@ test("nightfall starts once, progresses smoothly and settles into darkness", () 
   assert.equal(night.shake, 0);
   assert.equal(night.start(), false);
 });
+
+test("the mechanism returns night to day and can be used after each transition", () => {
+  const cycle = createNightfall();
+  assert.equal(cycle.toggle(), true);
+  assert.equal(cycle.triggered, true);
+  cycle.update(12);
+  assert.equal(cycle.progress, 1);
+  assert.equal(cycle.toggle(), true);
+  assert.equal(cycle.triggered, false);
+  assert.equal(cycle.toggle(), false);
+  cycle.update(6);
+  assert.ok(Math.abs(cycle.progress - 0.5) < 1e-8);
+  assert.ok(cycle.shake > 0.039);
+  cycle.update(6);
+  assert.equal(cycle.progress, 0);
+  assert.equal(cycle.transitioning, false);
+  assert.equal(cycle.shake, 0);
+  assert.equal(cycle.toggle(), true);
+});

@@ -61,6 +61,6 @@ html, body {
   font: 16px system-ui, sans-serif;
   touch-action: manipulation;
 }
-#gps-device { left: max(20px, env(safe-area-inset-left)); }
-#sun-device { right: max(20px, env(safe-area-inset-right)); }
+#sun-device { left: max(20px, env(safe-area-inset-left)); }
+#gps-device { right: max(20px, env(safe-area-inset-right)); }
 @media (pointer: coarse) { .phone-control { display: grid; } }

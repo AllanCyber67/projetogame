@@ -131,16 +131,21 @@ function startField() {
   const intended = new THREE.Vector2();
   const gpsButton = document.querySelector("#gps-device");
   const sunButton = document.querySelector("#sun-device");
-  function toggleGPS() {
-    handheld.toggleLeft();
-    gpsButton.setAttribute("aria-pressed", String(handheld.leftOpen));
+  function syncEquipmentButtons() {
+    gpsButton.setAttribute("aria-pressed", String(handheld.gpsOpen));
+    sunButton.setAttribute("aria-pressed", String(handheld.artifactOpen));
   }
-  function toggleSunPhone() {
-    handheld.toggleRight();
-    sunButton.setAttribute("aria-pressed", String(handheld.rightOpen));
+  function toggleGPS() {
+    handheld.toggleGPS();
+    syncEquipmentButtons();
+  }
+  function toggleArtifact() {
+    handheld.toggleArtifact();
+    if (handheld.movementLocked) resetInput();
+    syncEquipmentButtons();
   }
   gpsButton.addEventListener("click", toggleGPS);
-  sunButton.addEventListener("click", toggleSunPhone);
+  sunButton.addEventListener("click", toggleArtifact);
 
   function look(dx, dy) {
     yaw -= dx * 0.0022;
@@ -161,7 +166,7 @@ function startField() {
 
   canvas.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
-    if (handheld.rightOpen) nightfall.start();
+    if (handheld.artifactOpen) nightfall.toggle();
     if (document.pointerLockElement === canvas) return;
     lookDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
@@ -190,18 +195,19 @@ function startField() {
     if (event.code === "KeyQ" || event.code === "KeyE") {
       event.preventDefault();
       if (!event.repeat) {
-        if (event.code === "KeyQ") toggleGPS();
-        else toggleSunPhone();
+        if (event.code === "KeyQ") toggleArtifact();
+        else toggleGPS();
       }
       return;
     }
     if (event.code === "Escape") {
-      if (handheld.leftOpen) toggleGPS();
-      if (handheld.rightOpen) toggleSunPhone();
+      handheld.close();
+      syncEquipmentButtons();
       return;
     }
     if (!movementKeys.has(event.code)) return;
     event.preventDefault();
+    if (handheld.movementLocked) return;
     keys.add(event.code);
     if (event.code === "Space" && !event.repeat) jump.request();
   });
@@ -254,6 +260,7 @@ function startField() {
     skyMaterial.uniforms.night.value = darkness;
     grassMaterial.uniforms.night.value = darkness;
     meadowMaterial.uniforms.night.value = darkness;
+    if (handheld.movementLocked) { keys.clear(); velocity.set(0, 0); }
     const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
     const sideways = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
     intended.set(sideways, forward);
