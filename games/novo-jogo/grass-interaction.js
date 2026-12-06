@@ -2,7 +2,7 @@ import * as THREE from "./vendor/three.module.js";
 
 export function createGrassInteraction() {
   // Keep the recent route in world space, including enough room to look back
-  // after running. RGB opens the grass; alpha is a separate trampling memory.
+  // after running. RGB parts the leaves; alpha remembers the opened passage.
   const resolution = 256;
   const size = 96;
   const cell = size / resolution;
@@ -95,10 +95,9 @@ export function createGrassInteraction() {
           if (distance >= radius) continue;
           const falloff = 1 - THREE.MathUtils.smoothstep(distance, 0.15, radius);
           const index = (row * resolution + col) * 4;
-          // Only the grass under the feet is crushed. The wider shoulder band
-          // still parts as before, without leaving a flattened strip in midair.
-          const underFoot = grounded && distance < 0.72;
-          if (underFoot) {
+          // Remember a grounded passage, without leaving a trail in midair.
+          const passage = grounded && distance < 0.72;
+          if (passage) {
             const pressure = 1 - THREE.MathUtils.smoothstep(distance, 0.2, 0.72);
             data[index + 3] = Math.max(data[index + 3], pressure);
             hold[row * resolution + col] = holdSeconds;
@@ -107,17 +106,18 @@ export function createGrassInteraction() {
           const length = Math.max(0.001, distance);
           let pushX = distance > 0.001 ? awayX / length : 1;
           let pushZ = awayZ / length;
-          // Footprints lay stems along the direction of travel, leaving an actual
-          // mat of grass across the trail instead of sweeping it all to the sides.
-          if (underFoot) {
-            if (segmentLength > 0.000001) {
-              const stride = Math.sqrt(segmentLength);
-              pushX = dx / stride;
-              pushZ = dz / stride;
-            } else {
-              const stored = Math.hypot(data[index], data[index + 1]);
-              pushX = stored > 0.001 ? data[index] / stored : 0;
-              pushZ = stored > 0.001 ? data[index + 1] / stored : -1;
+          // Bend perpendicular to travel, away from the center of the path.
+          // Reversing direction keeps each bank bent toward the same world side.
+          if (segmentLength > 0.000001) {
+            const stride = Math.sqrt(segmentLength);
+            const side = awayX * -dz + awayZ * dx < 0 ? -1 : 1;
+            pushX = -dz / stride * side;
+            pushZ = dx / stride * side;
+          } else if (data[index + 3] > 0) {
+            const stored = Math.hypot(data[index], data[index + 1]);
+            if (stored > 0.001) {
+              pushX = data[index] / stored;
+              pushZ = data[index + 1] / stored;
             }
           }
           data[index] += (pushX * falloff - data[index]) * response;

@@ -36,15 +36,14 @@ export const grassVertex = /* glsl */ `
     if (interactionUV.x >= 0.0 && interactionUV.y >= 0.0 &&
         interactionUV.x <= 1.0 && interactionUV.y <= 1.0) {
       vec4 contact = texture2D(interactionMap, interactionUV);
-      float flattened = smoothstep(0.0, 1.0, contact.a);
+      float opened = smoothstep(0.0, 1.0, contact.a);
       vec2 direction = contact.xy / max(length(contact.xy), 0.001);
-      // Lay the whole blade almost horizontally, with roots fixed in the soil.
-      // The stored pressure fades gradually, rotating it back up rather than
-      // shortening it or letting it snap upright after the player moves away.
-      float tilt = flattened * 1.55;
-      world.xz += direction * sin(tilt) * height * plant.z * 0.85;
-      world.xz += direction * contact.z * bend * 1.12 * (1.0 - flattened * 0.75);
-      world.y = world.y * cos(tilt) + 0.035 * flattened * height;
+      // Bow the tops out of the passage while keeping stems upright near their
+      // roots. A limited angle preserves height instead of laying grass flat.
+      float tilt = opened * 0.95;
+      world.xz += direction * sin(tilt) * bend * plant.z * 0.95;
+      world.xz += direction * contact.z * bend * 1.12 * (1.0 - opened * 0.75);
+      world.y *= 1.0 - (1.0 - cos(tilt)) * height;
     }
     // Clear paving and the hall, with short shoots around the perimeter.
     vec2 outside = abs(base.xz) - vec2(19.5, 17.5);

@@ -10,7 +10,28 @@ function sample(field, x, z) {
   return Array.from(data.slice(offset, offset + 4));
 }
 
-test("footprints hold down, then recover progressively after the player leaves", () => {
+test("grass bends toward opposite banks and keeps its side when walking back", () => {
+  const field = createGrassInteraction();
+  field.update(0, 0, 0.1);
+  field.update(0, -4, 0.1);
+  const left = sample(field, -0.1875, -2);
+  const right = sample(field, 0.1875, -2);
+  assert.ok(left[0] < 0 && right[0] > 0);
+  assert.ok(Math.abs(left[1]) < 0.00001 && Math.abs(right[1]) < 0.00001);
+  assert.ok(left[3] > 0.9 && right[3] > 0.9);
+  field.update(0, 0, 0.1);
+  assert.ok(sample(field, -0.1875, -2)[0] < 0);
+  assert.ok(sample(field, 0.1875, -2)[0] > 0);
+
+  const diagonal = createGrassInteraction();
+  diagonal.update(0, 0, 0.1);
+  diagonal.update(4, 4, 0.1);
+  const bent = sample(diagonal, 1.5, 2);
+  assert.ok(bent[0] < 0 && bent[1] > 0);
+  assert.ok(Math.abs(bent[0] + bent[1]) < 0.00001);
+});
+
+test("an opened passage holds, then closes progressively after the player leaves", () => {
   const field = createGrassInteraction();
   field.update(0, 0, 0.1);
   field.update(3, 0, 0.05);
@@ -39,7 +60,7 @@ test("running stamps the whole step and moving the cache preserves the old trail
   assert.ok(sample(field, 0.1875, 0.1875)[3] < before[3]);
 });
 
-test("airborne movement parts leaves but only grounded feet make a flattened trail", () => {
+test("airborne movement parts leaves but only a grounded passage leaves a lasting opening", () => {
   const field = createGrassInteraction();
   field.update(0, 0, 0.1, false);
   field.update(4, 0, 0.1, false);
