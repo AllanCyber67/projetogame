@@ -179,7 +179,7 @@ export function createHandheld(camera) {
   return {
     get gpsOpen(){return equipped==="gps";},
     get artifactOpen(){return equipped==="artifact";},
-    get movementLocked(){return equipped==="artifact"||artifact.raise>0.12;},
+    get movementRestricted(){return equipped==="artifact"||artifact.raise>0.12;},
     gpsDisplay:gps.display,
     artifactDisplay:artifact.display,
     toggleGPS(){equipped=equipped==="gps"?null:"gps";gps.clock=1;},

@@ -141,7 +141,10 @@ function startField() {
   }
   function toggleArtifact() {
     handheld.toggleArtifact();
-    if (handheld.movementLocked) resetInput();
+    if (handheld.movementRestricted) {
+      velocity.clampLength(0, artifactWalkSpeed);
+      jump.cancel();
+    }
     syncEquipmentButtons();
   }
   gpsButton.addEventListener("click", toggleGPS);
@@ -190,6 +193,7 @@ function startField() {
 
   const walkSpeed = 3.4;
   const runSpeed = 6.8;
+  const artifactWalkSpeed = 1.55;
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
   window.addEventListener("keydown", (event) => {
     if (event.code === "KeyQ" || event.code === "KeyE") {
@@ -207,9 +211,8 @@ function startField() {
     }
     if (!movementKeys.has(event.code)) return;
     event.preventDefault();
-    if (handheld.movementLocked) return;
     keys.add(event.code);
-    if (event.code === "Space" && !event.repeat) jump.request();
+    if (event.code === "Space" && !event.repeat && !handheld.movementRestricted) jump.request();
   });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   function resetInput() {
@@ -260,15 +263,15 @@ function startField() {
     skyMaterial.uniforms.night.value = darkness;
     grassMaterial.uniforms.night.value = darkness;
     meadowMaterial.uniforms.night.value = darkness;
-    if (handheld.movementLocked) { keys.clear(); velocity.set(0, 0); }
     const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
     const sideways = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
     intended.set(sideways, forward);
     if (intended.lengthSq() > 1) intended.normalize();
     const sprinting = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    intended.multiplyScalar(sprinting ? runSpeed : walkSpeed);
+    intended.multiplyScalar(handheld.movementRestricted ? artifactWalkSpeed : sprinting ? runSpeed : walkSpeed);
     const response = 1 - Math.exp(-seconds * (forward || sideways ? 12 : 16));
     velocity.lerp(intended, response);
+    if (handheld.movementRestricted) velocity.clampLength(0, artifactWalkSpeed);
 
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
