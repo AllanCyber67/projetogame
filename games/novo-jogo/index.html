@@ -10,16 +10,10 @@
   <script type="module" src="game.js"></script>
 </head>
 <body>
-  <canvas id="game" aria-label="Campo em primeira pessoa. WASD para andar, Shift para correr, Espaço para pular. Botão direito abre o portátil; E entra ou sai da interação com a tela."></canvas>
+  <canvas id="game" aria-label="Campo em primeira pessoa. WASD para andar, Shift para correr, Espaço para pular. Q abre o GPS na mão esquerda; E abre o celular do sol na direita. Clique esquerdo ativa o sol com o celular direito aberto."></canvas>
   <span id="aim" aria-hidden="true"></span>
-  <span id="cursor" aria-hidden="true" hidden></span>
-  <button id="interact" type="button" aria-label="Interagir com a tela (E)" aria-pressed="false" hidden>E</button>
-  <button id="device" type="button" aria-label="Abrir portátil" aria-pressed="false" title="Portátil (botão direito)">
-    <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M8 8h8v8H8zM4 12h2m-1-1v2m14-2v1m1 1v1"/></svg>
-  </button>
-  <button id="jump" type="button" aria-label="Pular" title="Pular (Espaço)">
-    <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17V4m-5 5 5-5 5 5M5 20h14"/></svg>
-  </button>
+  <button id="gps-device" class="phone-control" type="button" aria-label="GPS esquerdo (Q)" aria-pressed="false">Q</button>
+  <button id="sun-device" class="phone-control" type="button" aria-label="Celular direito (E)" aria-pressed="false">E</button>
   <p id="error" role="alert" hidden></p>
 </body>
 </html>

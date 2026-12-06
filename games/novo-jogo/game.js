@@ -4,7 +4,7 @@ import { createCastle } from "./castle.js";
 import { FIELD, createJump, moveWithCollisions } from "./world-motion.js";
 import { createHandheld } from "./handheld.js";
 import { createAltar } from "./altar.js";
-import { GPS, hitsSkyButton } from "./gps.js";
+import { GPS } from "./gps.js";
 import { createNightfall } from "./nightfall.js";
 import {
   grassVertex, grassFragment, skyVertex, skyFragment, meadowVertex, meadowFragment,
@@ -121,76 +121,33 @@ function startField() {
 
   let yaw = Math.atan2(FIELD.spawnX - GPS.target.x, FIELD.spawnZ - GPS.target.z);
   let pitch = -0.025;
-  let glanceRemaining = 0;
   let walkPhase = 0;
   let lookDrag = null;
   let previousTime = null;
   let elapsed = 0;
   let active = true;
-  let interacting = false;
-  let cursorX = window.innerWidth / 2, cursorY = window.innerHeight / 2;
-  const cursor = document.querySelector("#cursor");
   const keys = new Set();
   const velocity = new THREE.Vector2();
   const intended = new THREE.Vector2();
-  const jumpButton = document.querySelector("#jump");
-  jumpButton.addEventListener("pointerdown", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!handheld.open) jump.request();
-  });
-  jumpButton.addEventListener("click", (event) => {
-    if (event.detail === 0 && !handheld.open) jump.request();
-  });
-
-  const deviceButton = document.querySelector("#device");
-  const interactButton = document.querySelector("#interact");
-  function setInteraction(value) {
-    const next = value && handheld.open;
-    if (next === interacting) return;
-    interacting = next;
-    resetInput();
-    document.body.classList.toggle("interacting", interacting);
-    cursor.hidden = !interacting;
-    interactButton.setAttribute("aria-pressed", String(interacting));
-    if (interacting) {
-      if (document.pointerLockElement) {
-        cursorX = window.innerWidth / 2;
-        cursorY = window.innerHeight / 2;
-      }
-      cursor.style.left = `${cursorX}px`;
-      cursor.style.top = `${cursorY}px`;
-    }
+  const gpsButton = document.querySelector("#gps-device");
+  const sunButton = document.querySelector("#sun-device");
+  function toggleGPS() {
+    handheld.toggleLeft();
+    gpsButton.setAttribute("aria-pressed", String(handheld.leftOpen));
   }
-  function toggleHandheld() {
-    setInteraction(false);
-    handheld.toggle();
-    if (handheld.open) {
-      velocity.clampLength(0, handheldWalkSpeed);
-      jump.cancel();
-      glanceRemaining = -0.2;
-    } else {
-      glanceRemaining = 0;
-    }
-    jumpButton.hidden = handheld.open;
-    interactButton.hidden = !handheld.open;
-    document.querySelector("#aim").hidden = handheld.open;
-    deviceButton.setAttribute("aria-pressed", String(handheld.open));
-    deviceButton.setAttribute("aria-label", handheld.open ? "Guardar portátil" : "Abrir portátil");
+  function toggleSunPhone() {
+    handheld.toggleRight();
+    sunButton.setAttribute("aria-pressed", String(handheld.rightOpen));
   }
-  deviceButton.addEventListener("click", toggleHandheld);
-  interactButton.addEventListener("click", () => setInteraction(!interacting));
+  gpsButton.addEventListener("click", toggleGPS);
+  sunButton.addEventListener("click", toggleSunPhone);
 
   function look(dx, dy) {
-    if (interacting) return;
-    // A deliberate mouse movement takes precedence over the opening glance.
-    if (dx || dy) glanceRemaining = 0;
     yaw -= dx * 0.0022;
     pitch = THREE.MathUtils.clamp(pitch - dy * 0.0022, -1.35, 1.35);
   }
 
   function requestLookLock() {
-    if (interacting) return;
     if (document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
     // Dragging also works when the embedding client does not permit pointer lock.
     try {
@@ -203,38 +160,13 @@ function startField() {
   canvas.addEventListener("click", requestLookLock);
 
   canvas.addEventListener("pointerdown", (event) => {
-    if (event.button === 2) {
-      event.preventDefault();
-      toggleHandheld();
-      return;
-    }
     if (event.button !== 0) return;
-    if (interacting) {
-      const point = handheld.hitDisplay(document.pointerLockElement ? cursorX : event.clientX,
-        document.pointerLockElement ? cursorY : event.clientY, window.innerWidth, window.innerHeight);
-      if (hitsSkyButton(point)) nightfall.start();
-      return;
-    }
+    if (handheld.rightOpen) nightfall.start();
+    if (document.pointerLockElement === canvas) return;
     lookDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   });
   document.addEventListener("pointermove", (event) => {
-    if (interacting) {
-      if (document.pointerLockElement) {
-        cursorX = THREE.MathUtils.clamp(cursorX + event.movementX, 0, window.innerWidth);
-        cursorY = THREE.MathUtils.clamp(cursorY + event.movementY, 0, window.innerHeight);
-      } else {
-        cursorX = event.clientX;
-        cursorY = event.clientY;
-      }
-      cursor.style.left = `${cursorX}px`;
-      cursor.style.top = `${cursorY}px`;
-      return;
-    }
-    if (!document.pointerLockElement) {
-      cursorX = event.clientX;
-      cursorY = event.clientY;
-    }
     if (document.pointerLockElement === canvas) {
       look(event.movementX, event.movementY);
     } else if (lookDrag?.id === event.pointerId) {
@@ -253,30 +185,25 @@ function startField() {
 
   const walkSpeed = 3.4;
   const runSpeed = 6.8;
-  const handheldWalkSpeed = 1.55;
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
   window.addEventListener("keydown", (event) => {
-    if (event.code === "KeyE" && handheld.open) {
+    if (event.code === "KeyQ" || event.code === "KeyE") {
       event.preventDefault();
       if (!event.repeat) {
-        setInteraction(!interacting);
-        if (!interacting) requestLookLock();
+        if (event.code === "KeyQ") toggleGPS();
+        else toggleSunPhone();
       }
       return;
     }
-    if (event.code === "Escape" && handheld.open) {
-      event.preventDefault();
-      if (!event.repeat) {
-        if (interacting) setInteraction(false);
-        else toggleHandheld();
-      }
+    if (event.code === "Escape") {
+      if (handheld.leftOpen) toggleGPS();
+      if (handheld.rightOpen) toggleSunPhone();
       return;
     }
     if (!movementKeys.has(event.code)) return;
     event.preventDefault();
-    if (interacting) return;
     keys.add(event.code);
-    if (event.code === "Space" && !event.repeat && !handheld.open) jump.request();
+    if (event.code === "Space" && !event.repeat) jump.request();
   });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   function resetInput() {
@@ -284,7 +211,6 @@ function startField() {
     velocity.set(0, 0);
     lookDrag = null;
     jump.cancel();
-    glanceRemaining = 0;
   }
   window.addEventListener("blur", resetInput);
   document.addEventListener("pointerlockchange", () => {
@@ -328,15 +254,12 @@ function startField() {
     skyMaterial.uniforms.night.value = darkness;
     grassMaterial.uniforms.night.value = darkness;
     meadowMaterial.uniforms.night.value = darkness;
-    const glanceStep = glanceRemaining * (1 - Math.exp(-seconds * 8));
-    pitch = THREE.MathUtils.clamp(pitch + glanceStep, -1.35, 1.35);
-    glanceRemaining -= glanceStep;
     const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
     const sideways = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
     intended.set(sideways, forward);
     if (intended.lengthSq() > 1) intended.normalize();
     const sprinting = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    intended.multiplyScalar(handheld.open ? handheldWalkSpeed : sprinting ? runSpeed : walkSpeed);
+    intended.multiplyScalar(sprinting ? runSpeed : walkSpeed);
     const response = 1 - Math.exp(-seconds * (forward || sideways ? 12 : 16));
     velocity.lerp(intended, response);
 
@@ -373,7 +296,7 @@ function startField() {
     grassMaterial.uniforms.time.value = elapsed;
     meadowMaterial.uniforms.time.value = elapsed;
     handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw,
-      { night: nightfall.triggered, darkness, interactive: interacting });
+      { night: nightfall.triggered, darkness, speed, walkPhase });
     // Render-only tremor: movement, collisions and GPS keep their exact positions.
     const logicalPosition = camera.position.clone();
     const logicalRotation = camera.rotation.clone();

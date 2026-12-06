@@ -46,44 +46,21 @@ html, body {
   display: grid;
 }
 
-#jump, #device, #interact {
+.phone-control {
   position: fixed;
-  display: grid;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  width: 44px;
+  height: 44px;
+  display: none;
   place-items: center;
-  right: max(22px, env(safe-area-inset-right));
-  bottom: max(22px, env(safe-area-inset-bottom));
-  width: 50px;
-  height: 50px;
   padding: 0;
-  border: 1px solid #ffffff65;
+  border: 1px solid #ffffff55;
   border-radius: 50%;
   background: #101c2020;
-  color: #ffffffe0;
-  font: 28px system-ui, sans-serif;
-  cursor: pointer;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
+  color: #fff;
+  font: 16px system-ui, sans-serif;
+  touch-action: manipulation;
 }
-
-#jump:active { background: #ffffff35; }
-#jump:focus-visible { outline: 2px solid white; outline-offset: 4px; }
-
-#jump[hidden], #interact[hidden] { display: none; }
-#interact { display: none; font-size: 18px; }
-#device { display: none; left: max(22px, env(safe-area-inset-left)); right: auto; }
-#device:active { background: #ffffff35; }
-#device:focus-visible { outline: 2px solid white; outline-offset: 4px; }
-@media (pointer: coarse) { #device, #interact:not([hidden]) { display: grid; } }
-
-body.interacting, body.interacting * { cursor: none !important; }
-#cursor {
-  position: fixed;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 0 2px #000a;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  z-index: 10;
-}
+#gps-device { left: max(20px, env(safe-area-inset-left)); }
+#sun-device { right: max(20px, env(safe-area-inset-right)); }
+@media (pointer: coarse) { .phone-control { display: grid; } }

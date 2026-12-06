@@ -1,10 +1,5 @@
-export const GPS = Object.freeze({ width: 240, height: 144, metersPerPixel: 1.8,
+export const GPS = Object.freeze({ width: 144, height: 240, metersPerPixel: 1.8,
   target: Object.freeze({ x: 670, z: 360 }), padding: 9 });
-export const SKY_BUTTON = Object.freeze({ x: 225, y: 15, radius: 12 });
-export function hitsSkyButton(point) {
-  return !!point && Math.hypot(point.x - SKY_BUTTON.x, point.y - SKY_BUTTON.y) <= SKY_BUTTON.radius;
-}
-
 // Heading-up projection: forward is always the top of the display. Destination
 // positions belong to the world, not to the player or the viewmodel camera.
 export function projectGPS(point, player, heading, clampToEdge = true) {
@@ -47,6 +42,10 @@ export function paintGPS(ctx, player, heading, elapsed, night = false) {
       if (noise > 0.6) ctx.fillRect(px + 1, py + 1, 1, 1);
     }
   }
+  if (night) {
+    ctx.fillStyle = "#000c18a0";
+    ctx.fillRect(0, 0, GPS.width, GPS.height);
+  }
   // The map scrolls and rotates around the player's fixed center point.
   const cx = GPS.width / 2, cy = GPS.height / 2;
   // A small round pixel pulse, with no square background or border.
@@ -61,11 +60,14 @@ export function paintGPS(ctx, player, heading, elapsed, night = false) {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(cx - 1, cy - 2, 3, 5);
   ctx.fillRect(cx - 2, cy - 1, 5, 3);
-  if (night) {
-    ctx.fillStyle = "#000c18a0";
-    ctx.fillRect(0, 0, GPS.width, GPS.height);
-  }
-  const sx = SKY_BUTTON.x, sy = SKY_BUTTON.y;
+  return marker;
+}
+
+export function paintSkyIcon(ctx, x, y, night = false, scale = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  const sx = 0, sy = 0;
   if (night) {
     ctx.fillStyle = "#d7e4b6";
     for (let y = -6; y <= 6; y++) {
@@ -81,5 +83,5 @@ export function paintGPS(ctx, player, heading, elapsed, night = false) {
       ctx.fillRect(sx + x, sy + y, 2, 2);
     }
   }
-  return marker;
+  ctx.restore();
 }
