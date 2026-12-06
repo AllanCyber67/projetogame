@@ -74,7 +74,7 @@ export function createGrassInteraction() {
       const dx = x - previousX;
       const dz = z - previousZ;
       const segmentLength = dx * dx + dz * dz;
-      const radius = 1.05;
+      const radius = 1.9;
       const startX = Math.max(0, Math.floor((Math.min(x, previousX) - radius - origin.x) / cell));
       const endX = Math.min(resolution - 1, Math.floor((Math.max(x, previousX) + radius - origin.x) / cell));
       const startZ = Math.max(0, Math.floor((Math.min(z, previousZ) - radius - origin.y) / cell));
@@ -93,12 +93,15 @@ export function createGrassInteraction() {
           const awayZ = plantZ - previousZ - dz * along;
           const distance = Math.hypot(awayX, awayZ);
           if (distance >= radius) continue;
-          const falloff = 1 - THREE.MathUtils.smoothstep(distance, 0.15, radius);
+          const core = 1 - THREE.MathUtils.smoothstep(distance, 0.15, 1.05);
+          const shoulder = 1 - THREE.MathUtils.smoothstep(distance, 0.5, radius);
+          const falloff = Math.max(core, shoulder * 0.3);
           const index = (row * resolution + col) * 4;
           // Remember a grounded passage, without leaving a trail in midair.
-          const passage = grounded && distance < 0.72;
-          if (passage) {
-            const pressure = 1 - THREE.MathUtils.smoothstep(distance, 0.2, 0.72);
+          if (grounded) {
+            // A soft outer band lets more distant leaves bow slightly, while
+            // the narrow center keeps the full strength of the opened path.
+            const pressure = Math.max(1 - THREE.MathUtils.smoothstep(distance, 0.2, 0.72), shoulder * 0.42);
             data[index + 3] = Math.max(data[index + 3], pressure);
             hold[row * resolution + col] = holdSeconds;
           }

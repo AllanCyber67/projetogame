@@ -31,6 +31,19 @@ test("grass bends toward opposite banks and keeps its side when walking back", (
   assert.ok(Math.abs(bent[0] + bent[1]) < 0.00001);
 });
 
+test("more distant grass bends gently and influence fades across the path edges", () => {
+  const field = createGrassInteraction();
+  field.update(0, 0, 0.1);
+  field.update(0, -4, 0.1);
+  const center = sample(field, 0.1875, -2);
+  const shoulder = sample(field, 0.9375, -2);
+  const outer = sample(field, 1.6875, -2);
+  assert.ok(center[3] > shoulder[3] && shoulder[3] > outer[3]);
+  assert.ok(shoulder[3] > 0.1 && outer[3] > 0);
+  assert.ok(shoulder[0] > 0 && outer[0] > 0);
+  assert.equal(sample(field, 2.4375, -2)[3], 0);
+});
+
 test("an opened passage holds, then closes progressively after the player leaves", () => {
   const field = createGrassInteraction();
   field.update(0, 0, 0.1);
