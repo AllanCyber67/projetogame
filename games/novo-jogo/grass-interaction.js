@@ -1,11 +1,17 @@
 import * as THREE from "./vendor/three.module.js";
 
 export function createGrassInteraction() {
-  const resolution = 128;
-  const size = 32;
+  // Keep the recent route in world space, including enough room to look back
+  // after running. RGB opens the grass; alpha is a separate trampling memory.
+  const resolution = 256;
+  const size = 96;
   const cell = size / resolution;
   let data = new Float32Array(resolution * resolution * 4);
   let buffer = new Float32Array(data.length);
+  let hold = new Float32Array(resolution * resolution);
+  let holdBuffer = new Float32Array(hold.length);
+  const holdSeconds = 2.5;
+  const recoverySeconds = 8;
   const origin = new THREE.Vector2(-size / 2, -size / 2);
   const texture = new THREE.DataTexture(data, resolution, resolution, THREE.RGBAFormat, THREE.FloatType);
   texture.minFilter = THREE.NearestFilter;
@@ -21,6 +27,7 @@ export function createGrassInteraction() {
     const shiftZ = Math.round((nextZ - origin.y) / cell);
     if (shiftX === 0 && shiftZ === 0) return;
     buffer.fill(0);
+    holdBuffer.fill(0);
     for (let row = 0; row < resolution; row++) {
       const oldZ = row + shiftZ;
       if (oldZ < 0 || oldZ >= resolution) continue;
@@ -32,9 +39,12 @@ export function createGrassInteraction() {
         buffer[to] = data[from];
         buffer[to + 1] = data[from + 1];
         buffer[to + 2] = data[from + 2];
+        buffer[to + 3] = data[from + 3];
+        holdBuffer[row * resolution + col] = hold[oldZ * resolution + oldX];
       }
     }
     [data, buffer] = [buffer, data];
+    [hold, holdBuffer] = [holdBuffer, hold];
     texture.image.data = data;
     origin.set(nextX, nextZ);
   }
@@ -43,13 +53,18 @@ export function createGrassInteraction() {
     texture,
     origin,
     size,
-    update(x, z, seconds) {
+    update(x, z, seconds, grounded = true) {
       recenter(x, z);
       const decay = Math.exp(-seconds * 1.9);
       for (let index = 0; index < data.length; index += 4) {
-        data[index] *= decay;
-        data[index + 1] *= decay;
         data[index + 2] *= decay;
+        const cellIndex = index / 4;
+        const recovering = Math.max(0, seconds - hold[cellIndex]);
+        hold[cellIndex] = Math.max(0, hold[cellIndex] - seconds);
+        data[index + 3] = Math.max(0, data[index + 3] - recovering / recoverySeconds);
+        if (data[index + 3] === 0 && data[index + 2] < 0.001) {
+          data[index] = data[index + 1] = 0;
+        }
       }
 
       if (Math.hypot(x - previousX, z - previousZ) > size / 2) {
@@ -80,10 +95,31 @@ export function createGrassInteraction() {
           if (distance >= radius) continue;
           const falloff = 1 - THREE.MathUtils.smoothstep(distance, 0.15, radius);
           const index = (row * resolution + col) * 4;
+          // Only the grass under the feet is crushed. The wider shoulder band
+          // still parts as before, without leaving a flattened strip in midair.
+          const underFoot = grounded && distance < 0.72;
+          if (underFoot) {
+            const pressure = 1 - THREE.MathUtils.smoothstep(distance, 0.2, 0.72);
+            data[index + 3] = Math.max(data[index + 3], pressure);
+            hold[row * resolution + col] = holdSeconds;
+          }
           if (falloff <= data[index + 2]) continue;
           const length = Math.max(0.001, distance);
-          const pushX = distance > 0.001 ? awayX / length : 1;
-          const pushZ = awayZ / length;
+          let pushX = distance > 0.001 ? awayX / length : 1;
+          let pushZ = awayZ / length;
+          // Footprints lay stems along the direction of travel, leaving an actual
+          // mat of grass across the trail instead of sweeping it all to the sides.
+          if (underFoot) {
+            if (segmentLength > 0.000001) {
+              const stride = Math.sqrt(segmentLength);
+              pushX = dx / stride;
+              pushZ = dz / stride;
+            } else {
+              const stored = Math.hypot(data[index], data[index + 1]);
+              pushX = stored > 0.001 ? data[index] / stored : 0;
+              pushZ = stored > 0.001 ? data[index + 1] / stored : -1;
+            }
+          }
           data[index] += (pushX * falloff - data[index]) * response;
           data[index + 1] += (pushZ * falloff - data[index + 1]) * response;
           data[index + 2] += (falloff - data[index + 2]) * response;

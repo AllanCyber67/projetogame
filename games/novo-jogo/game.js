@@ -302,7 +302,7 @@ function startField() {
     sky.position.copy(camera.position);
     ground.position.set(camera.position.x, 0, camera.position.z);
     meadow.position.set(camera.position.x, 1.2, camera.position.z);
-    grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds);
+    grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds, jump.grounded);
     grassMaterial.uniforms.time.value = elapsed;
     meadowMaterial.uniforms.time.value = elapsed;
     handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw,
