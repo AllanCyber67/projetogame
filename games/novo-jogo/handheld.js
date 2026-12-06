@@ -1,5 +1,6 @@
 import * as THREE from "./vendor/three.module.js";
 import { GPS, paintGPS, paintSkyIcon } from "./gps.js";
+import { createPixelHands } from "./pixel-hands.js";
 
 export function createHandheld(camera) {
   const scene = new THREE.Scene();
@@ -10,8 +11,7 @@ export function createHandheld(camera) {
   light.position.set(-2, 3, 3);
   scene.add(ambient, light);
   const black = new THREE.MeshStandardMaterial({ color: 0x242b27, roughness: 0.75 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0x9e9681, roughness: 0.94 });
-  const sleeve = new THREE.MeshStandardMaterial({ color: 0x202522, roughness: 1 });
+  const pixelHands = createPixelHands();
   const bezel = new THREE.MeshBasicMaterial({ color: 0x090d0c, toneMapped: false });
   const silver = new THREE.MeshBasicMaterial({ color: 0x707970, toneMapped: false });
 
@@ -75,12 +75,6 @@ export function createHandheld(camera) {
       new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }), x, y, z);
     return { display, texture, ctx: display.getContext("2d"), screen };
   }
-  function hand(group, side, x, y) {
-    roundedBox(group, 0.09, 0.13, 0.025, 0.05, skin, x, y, -0.035);
-    roundedBox(group, 0.027, 0.085, 0.012, 0.02, skin, x - side * 0.035, y + 0.055, 0.05);
-    limb(group, [x, y-0.04, -0.01], [x+side*0.02, y-0.13, -0.02], 0.033, 0.035, skin);
-    limb(group, [x+side*0.02,y-0.1,-0.02], [x+side*0.13,-1.1,0], 0.039, 0.051, sleeve);
-  }
   function tracker() {
     const root = new THREE.Group();
     root.name = "Rastreador GPS eletrônico · mão direita";
@@ -107,7 +101,7 @@ export function createHandheld(camera) {
       screw.rotation.x=Math.PI/2;
     }
     box(root,0.03,-0.232,0,0.105,0.10,0.07,black);
-    hand(root,1,0.04,-0.25);
+    pixelHands.attach(root, 1, 0.13, -0.16, "support");
     root.visible=false;
     return { root,...panel,raise:0,clock:1 };
   }
@@ -148,7 +142,7 @@ export function createHandheld(camera) {
       const cable=new THREE.CatmullRomCurve3([new THREE.Vector3(side*0.12,-0.13,-0.02),
         new THREE.Vector3(side*0.21,-0.23,-0.03),new THREE.Vector3(side*0.30,-0.14,-0.04)]);
       mesh(root,new THREE.TubeGeometry(cable,20,0.008,6,false),bronze);
-      hand(root,side,side*0.31,-0.19);
+      pixelHands.attach(root, side, side * 0.31, -0.08);
     }
     root.visible=false;
     return { root,...panel,raise:0,clock:1,orbit,crystal };
@@ -177,6 +171,7 @@ export function createHandheld(camera) {
   paint(gps,camera.position,camera.rotation.y,0,false);
   paint(artifact,camera.position,camera.rotation.y,0,false);
   return {
+    handsReady: pixelHands.ready,
     get gpsOpen(){return equipped==="gps";},
     get artifactOpen(){return equipped==="artifact";},
     get movementRestricted(){return equipped==="artifact"||artifact.raise>0.12;},
@@ -188,6 +183,7 @@ export function createHandheld(camera) {
     update(seconds,elapsed,aspect,player=camera.position,heading=camera.rotation.y,state={}) {
       if(viewCamera.aspect!==aspect){viewCamera.aspect=aspect;viewCamera.updateProjectionMatrix();}
       const darkness=state.darkness??0;
+      pixelHands.update(darkness);
       ambient.intensity=1.3*(1-darkness*0.85);light.intensity=1.5*(1-darkness*0.9);
       if(lastNight!==!!state.night){gps.clock=artifact.clock=1;lastNight=!!state.night;}
       for(const device of [gps,artifact]) {
@@ -201,7 +197,8 @@ export function createHandheld(camera) {
         const scale=Math.min(1,aspect/(device===gps?1.08:1.02));
         device.root.scale.setScalar(scale);
         const sway=device===gps?Math.sin((state.walkPhase??0)*2)*0.004*Math.min(1,(state.speed??0)/6.8):0;
-        device.root.position.set(device===gps?0.285*scale:0,-0.9+lift*(device===gps?0.69:0.75)+sway,-0.62);
+        const gpsX=THREE.MathUtils.lerp(0.19,0.285,THREE.MathUtils.clamp((aspect-0.5)/0.8,0,1));
+        device.root.position.set(device===gps?gpsX*scale:0,-0.9+lift*0.75+sway,-0.62);
         device.root.rotation.set(-0.55*(1-lift)+0.06,device===gps?-0.1:0,device===gps?-0.04:0);
         if(selected){device.clock+=seconds;if(device.clock>=0.05){paint(device,player,heading,elapsed,lastNight);device.clock%=0.05;}}
       }
