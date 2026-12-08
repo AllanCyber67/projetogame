@@ -193,34 +193,44 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
   ring(group,"Aro da base",.54,.035,.14,bronze);
   const terminal=new THREE.Group();terminal.name="Pilar giratório do computador";terminal.position.y=.14;group.add(terminal);
   cylinder(terminal,"Pé do pilar",.34,.46,.15,0,.075,0,lightStone);
-  cylinder(terminal,"Pilar de pedra",.25,.3,.88,0,.59,0,stone);
+  cylinder(terminal,"Pilar de pedra",.25,.3,.72,0,.51,0,stone);
   for(let i=0;i<12;i++) {
     const a=i*Math.PI/6;
-    cylinder(terminal,"Canelura do pilar",.02,.024,.72,Math.sin(a)*.27,.59,Math.cos(a)*.27,lightStone,5);
+    cylinder(terminal,"Canelura do pilar",.02,.024,.56,Math.sin(a)*.27,.51,Math.cos(a)*.27,lightStone,5);
   }
-  cylinder(terminal,"Capitel do suporte",.38,.31,.14,0,1.09,0,lightStone);
-  cylinder(terminal,"Junta giratória",.22,.22,.08,0,1.2,0,bronze);
+  cylinder(terminal,"Capitel do suporte",.38,.31,.14,0,.93,0,lightStone);
+  cylinder(terminal,"Junta giratória",.22,.22,.08,0,1.04,0,bronze);
+  mesh(terminal,"Encaixe do monitor",new THREE.BoxGeometry(.18,.12,.10),bronze,0,1.10,-.03);
   const screenRig=new THREE.Group();screenRig.position.set(0,1.48,0);screenRig.rotation.x=-.10;terminal.add(screenRig);
   mesh(screenRig,"Computador",new THREE.BoxGeometry(1.2,.76,.16),dark);
-  screenCanvas.width=512;screenCanvas.height=320;
+  screenCanvas.width=1024;screenCanvas.height=640;
   const ctx=screenCanvas.getContext("2d");
-  ctx.fillStyle="#081d25";ctx.fillRect(0,0,512,320);
-  ctx.strokeStyle="#24515c";ctx.lineWidth=1;
-  for(let i=16;i<512;i+=24){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,320);ctx.stroke();}
-  for(let i=16;i<320;i+=24){ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(512,i);ctx.stroke();}
-  ctx.strokeStyle="#71ded3";ctx.lineWidth=3;
-  for(const radius of [45,75,108]) {ctx.beginPath();ctx.arc(256,160,radius,0,Math.PI*2);ctx.stroke();}
-  ctx.fillStyle="#b5fff0";ctx.fillRect(251,155,10,10);
-  ctx.font="16px monospace";ctx.fillText("FIELD / TERMINAL 01",20,28);
-  ctx.fillStyle="#70b9b4";ctx.font="12px monospace";ctx.fillText("SYSTEM ONLINE",20,300);
+  ctx.fillStyle="#397ad6";ctx.fillRect(0,0,1024,640);
   const texture=new THREE.CanvasTexture(screenCanvas);texture.colorSpace=THREE.SRGBColorSpace;
-  const display=new THREE.Mesh(new THREE.PlaneGeometry(1.16,.72),new THREE.MeshBasicMaterial({map:texture}));
+  const display=new THREE.Mesh(new THREE.PlaneGeometry(1.16,.72),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
+  display.name="Área de trabalho do terminal";
   display.position.z=.081;screenRig.add(display);
+  if(typeof document!=="undefined") {
+    new THREE.TextureLoader().load(new URL("./assets/terminal-wallpaper.png",import.meta.url).href,wallpaper=>{
+      wallpaper.colorSpace=THREE.SRGBColorSpace;
+      display.material.map=wallpaper;display.material.needsUpdate=true;texture.dispose();
+    });
+  }
+  const arrow=new THREE.Shape();
+  arrow.moveTo(0,0);arrow.lineTo(0,-.047);arrow.lineTo(.012,-.035);
+  arrow.lineTo(.023,-.054);arrow.lineTo(.032,-.049);arrow.lineTo(.022,-.031);
+  arrow.lineTo(.042,-.031);arrow.closePath();
+  const cursor=new THREE.Group();cursor.name="Cursor da área de trabalho";cursor.visible=false;
+  const arrowGeometry=new THREE.ShapeGeometry(arrow);arrowGeometry.scale(.5,.5,1);
+  const outline=new THREE.Mesh(arrowGeometry,new THREE.MeshBasicMaterial({color:0x14212a,depthTest:false,toneMapped:false}));
+  outline.scale.set(1.18,1.18,1);outline.position.set(-.001,.001,0);outline.renderOrder=10;
+  const white=new THREE.Mesh(arrowGeometry,new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false,toneMapped:false}));
+  white.position.z=.001;white.renderOrder=11;cursor.add(outline,white);display.add(cursor);
   const tracking=createTerminalTracking();
   solid(0,0,1.4,1.4,0,2.02);
   solid(0,0,8,8,3.4,5.7);
   scene.add(group);
-  return {group,colliders,terminal,update(seconds,player){terminal.rotation.y=tracking.update(seconds,player);}};
+  return {group,colliders,terminal,display,cursor,update(seconds,player){if(!terminal.userData.focused)terminal.rotation.y=tracking.update(seconds,player);}};
 }
 
 export function getSupportHeight(x,z,feet,colliders) {

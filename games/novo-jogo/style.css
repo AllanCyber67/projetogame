@@ -84,3 +84,6 @@ html, body {
 #scenario-links a:focus-visible { outline: 2px solid #c8df9f; outline-offset: 4px; }
 #scenario-links strong, #scenario-links span { display: block; }
 #scenario-links span { margin-top: 6px; color: #b8c4ae; font-size: .9rem; }
+
+.using-terminal #game { cursor: none; }
+.using-terminal #aim, .using-terminal .phone-control { display: none; }

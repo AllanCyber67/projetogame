@@ -7,6 +7,7 @@ import { createHandheld } from "./handheld.js";
 import { createAltar } from "./altar.js";
 import { createGazebo, GAZEBO } from "./gazebo.js";
 import { GPS } from "./gps.js";
+import { createTerminalInteraction } from "./terminal-interaction.js";
 import { createCharacterController } from "./character-controller.js";
 import { createNightfall } from "./nightfall.js";
 import {
@@ -79,6 +80,9 @@ function startField(scenario) {
   const vegetationOffset = new THREE.Vector2();
   const fieldPosition = new THREE.Vector2();
   const character = createCharacterController(camera.position);
+  const terminalInteraction = createTerminalInteraction(camera,gazebo,locked=>{
+    document.body.classList.toggle("using-terminal",locked);
+  });
 
   const skyMaterial = new THREE.ShaderMaterial({
     uniforms: { sunDirection: { value: sunDirection }, night: { value: 0 }, hazeColor: { value: hazeColor } },
@@ -166,10 +170,17 @@ function startField(scenario) {
     document.querySelector("#aim").hidden = handheld.gpsOpen;
   }
   function toggleGPS() {
+    if (terminalInteraction.locked) { terminalInteraction.exit(); return; }
+    if (character.grounded && terminalInteraction.tryEnter()) {
+      resetInput();handheld.close();syncEquipmentButtons();
+      if (document.pointerLockElement) document.exitPointerLock();
+      return;
+    }
     handheld.toggleGPS();
     syncEquipmentButtons();
   }
   function toggleArtifact() {
+    if (terminalInteraction.locked) return;
     handheld.toggleArtifact();
     if (handheld.movementRestricted) {
       velocity.clampLength(0, artifactWalkSpeed);
@@ -181,11 +192,13 @@ function startField(scenario) {
   sunButton.addEventListener("click", toggleArtifact);
 
   function look(dx, dy) {
+    if (terminalInteraction.locked) return;
     yaw -= dx * 0.0022;
     pitch = THREE.MathUtils.clamp(pitch - dy * 0.0022, -1.35, 1.35);
   }
 
   function requestLookLock() {
+    if (terminalInteraction.locked) return;
     if (document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
     // Dragging also works when the embedding client does not permit pointer lock.
     try {
@@ -198,6 +211,9 @@ function startField(scenario) {
   canvas.addEventListener("click", requestLookLock);
 
   canvas.addEventListener("pointerdown", (event) => {
+    if (terminalInteraction.locked) {
+      terminalInteraction.moveCursor(event.clientX,event.clientY,innerWidth,innerHeight);return;
+    }
     if (event.button !== 0) return;
     if (handheld.artifactOpen) nightfall.toggle();
     if (document.pointerLockElement === canvas) return;
@@ -205,6 +221,9 @@ function startField(scenario) {
     canvas.setPointerCapture(event.pointerId);
   });
   document.addEventListener("pointermove", (event) => {
+    if (terminalInteraction.locked) {
+      terminalInteraction.moveCursor(event.clientX,event.clientY,innerWidth,innerHeight);return;
+    }
     if (document.pointerLockElement === canvas) {
       look(event.movementX, event.movementY);
     } else if (lookDrag?.id === event.pointerId) {
@@ -226,6 +245,11 @@ function startField(scenario) {
   const artifactWalkSpeed = 1.55;
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
   window.addEventListener("keydown", (event) => {
+    if (terminalInteraction.locked) {
+      if (movementKeys.has(event.code) || ["Escape","KeyE","KeyQ"].includes(event.code)) event.preventDefault();
+      if (!event.repeat && (event.code === "Escape" || event.code === "KeyE")) terminalInteraction.exit();
+      return;
+    }
     if (event.code === "KeyQ" || event.code === "KeyE") {
       event.preventDefault();
       if (!event.repeat) {
@@ -309,7 +333,7 @@ function startField(scenario) {
     const dx = (velocity.x * cos - velocity.y * sin) * seconds;
     const dz = (-velocity.x * sin - velocity.y * cos) * seconds;
     const previousX = camera.position.x, previousZ = camera.position.z;
-    character.update(seconds, dx, dz, worldColliders);
+    if (!terminalInteraction.locked) character.update(seconds, dx, dz, worldColliders);
     const floorHeight = character.groundHeight;
     const speed = seconds > 0 ? Math.hypot(camera.position.x-previousX, camera.position.z-previousZ)/seconds : 0;
     const strideRate = THREE.MathUtils.mapLinear(
@@ -343,13 +367,14 @@ function startField(scenario) {
     const logicalPosition = camera.position.clone();
     const logicalRotation = camera.rotation.clone();
     const shake = nightfall.shake;
-    camera.position.x += Math.sin(elapsed * 49) * shake;
-    camera.position.y += Math.sin(elapsed * 61) * shake * 0.65;
-    camera.rotation.z += Math.sin(elapsed * 39) * shake * 0.12;
+    terminalInteraction.apply(seconds);
+    camera.position.x += Math.sin(elapsed * 49) * (terminalInteraction.locked ? 0 : shake);
+    camera.position.y += Math.sin(elapsed * 61) * (terminalInteraction.locked ? 0 : shake) * 0.65;
+    camera.rotation.z += Math.sin(elapsed * 39) * (terminalInteraction.locked ? 0 : shake) * 0.12;
     renderer.render(scene, camera);
     camera.position.copy(logicalPosition);
     camera.rotation.copy(logicalRotation);
-    handheld.render(renderer);
+    if (!terminalInteraction.locked) handheld.render(renderer);
   }
   requestAnimationFrame(frame);
 }
