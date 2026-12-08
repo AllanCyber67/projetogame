@@ -1,3 +1,5 @@
+import {taskbarButton} from "./terminal-desktop.js";
+import {createPackageBrowser,drawPackageBrowser,drawClimarWindow} from "./terminal-web.js";
 import {createCentralSession} from "./central-session.js";
 import {GAME_START} from "./game-clock.js";
 import * as THREE from "./vendor/three.module.js";
@@ -16,7 +18,8 @@ export function createDesktopApps(display,canvas,storage=null) {
   layer.name="Ícones da área de trabalho";layer.position.z=.0004;layer.renderOrder=3;display.add(layer);
   let gameTime=GAME_START;
   const session=createCentralSession({storage,now:()=>gameTime});
-  const central=createCentralWindow(),cmd=createEditorWindow();
+  const central=createCentralWindow(),cmd=createEditorWindow(),macronet=createPackageBrowser(session),climar=createCentralWindow({x:252,y:132,width:520,height:320});
+  if(session.snapshot.installed)layout.addApp({id:"climar",label:"Climar_ar.exe"});
   central.setSession(session);cmd.setSession(session);
   if(typeof document!=="undefined"){
     const input=document.createElement("input");input.type="text";input.inputMode="decimal";input.autocomplete="off";input.setAttribute("aria-label","Saldo em Trix no CMD");
@@ -26,8 +29,16 @@ export function createDesktopApps(display,canvas,storage=null) {
     input.addEventListener("keydown",event=>{event.stopPropagation();if(event.key==="Enter"){event.preventDefault();cmd.applyBalance();}else if(event.key==="Escape"){event.preventDefault();cmd.blurBalance();}});
     cmd.setBalanceEditor({focus(value){input.value=value;input.focus({preventScroll:true});input.select();},blur(){input.blur();}});
   }
-  let front="central",surfaceRevision=0;
-  const entries=()=>[{id:"central",label:"CENTRAL.exe",app:central},...(cmd?[{id:"cmd",label:"CMD",app:cmd}]:[])];
+  let front="central",surfaceRevision=0,viewed=true;
+  central.setPackageHandler(()=>{macronet.open();front="macronet";cmd.blurBalance();surfaceRevision++;});
+  if(typeof document!=="undefined"){
+    const input=document.createElement("input");input.type="text";input.maxLength=512;input.autocomplete="off";input.setAttribute("aria-label","Localização de recebimento do pacote");
+    Object.assign(input.style,{position:"fixed",left:"0",bottom:"0",width:"1px",height:"1px",opacity:"0",pointerEvents:"none"});document.body.append(input);
+    input.addEventListener("input",()=>macronet.edit(input.value));input.addEventListener("blur",()=>macronet.blur());
+    input.addEventListener("keydown",event=>{event.stopPropagation();if(event.key==="Enter"){event.preventDefault();macronet.submit();}else if(event.key==="Escape"){event.preventDefault();macronet.blur();}});
+    macronet.setEditor({focus(value){input.value=value;input.focus({preventScroll:true});input.select();},blur(){input.blur();}});
+  }
+  const entries=()=>[{id:"central",label:"CENTRAL.exe",app:central,draw:drawCentralWindow},{id:"cmd",label:"CMD",app:cmd,draw:drawEditorWindow},{id:"macronet",label:"macronet",app:macronet,draw:drawPackageBrowser},{id:"climar",label:"Climar_ar.exe",app:climar,draw:drawClimarWindow}];
   const running=()=>entries().filter(entry=>entry.app.state.open);
   let revision=-1,windowRevision=-1,route=null,pressIcon=null,lastClick=null,pointer={x:0,y:0};
   function drawIcon(id,x,y) {
@@ -44,6 +55,9 @@ export function createDesktopApps(display,canvas,storage=null) {
       for(const w of [7,15]){ctx.beginPath();ctx.ellipse(x+17,y+20,w,17,0,0,Math.PI*2);ctx.stroke();}
       for(const offset of [-8,0,8]){ctx.beginPath();ctx.moveTo(x+3,y+20+offset);ctx.lineTo(x+31,y+20+offset);ctx.stroke();}
       ctx.strokeStyle="#eddc83";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x+17,y+20,23,7,-.4,0,Math.PI*2);ctx.stroke();
+    } else if(id==="climar") {
+      ctx.fillStyle="#d3ebef";ctx.beginPath();ctx.arc(x+10,y+23,9,0,Math.PI*2);ctx.arc(x+20,y+17,11,0,Math.PI*2);ctx.arc(x+29,y+23,8,0,Math.PI*2);ctx.fill();ctx.fillRect(x+10,y+23,20,8);
+      ctx.strokeStyle="#56a9dc";ctx.lineWidth=3;for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(x+9+i*9,y+33);ctx.lineTo(x+6+i*9,y+39);ctx.stroke();}
     } else if(id==="cmd") {
       ctx.fillStyle="#c3ccd3";ctx.fillRect(x-1,y+3,37,32);ctx.fillStyle="#12181d";ctx.fillRect(x+1,y+10,33,23);
       ctx.fillStyle="#67858b";ctx.fillRect(x+1,y+5,33,5);ctx.fillStyle="#e4f0e6";ctx.font="bold 13px monospace";ctx.textAlign="left";ctx.fillText(">_",x+5,y+27);
@@ -55,26 +69,27 @@ export function createDesktopApps(display,canvas,storage=null) {
       ctx.fillStyle="#e4faff";ctx.font="bold 12px monospace";ctx.textAlign="center";ctx.fillText("C",x+17.5,y+27);
     }
   }
-  return {layout,central,cmd,session,
+  return {layout,central,cmd,session,macronet,climar,
+    setViewed(value){viewed=value;if(!value){cmd.blurBalance();macronet.blur();}},
     wheel(delta){return front==="central"?central.wheel(delta):false;},
     get runningApps(){return running().map(entry=>({id:entry.id,label:entry.label,unread:entry.id==="central"?session.snapshot.unread:0,...entry.app.state}));},
     setEditorWorld(source){cmd?.setSource(source);},
     down(x,y){
       pointer={x,y};pressIcon=null;
-      const index=Math.floor((x-12)/196),task=running()[index];
-      if(task&&y>=592&&x>=12+index*196&&x<202+index*196){route=`task:${task.id}`;lastClick=null;return;}
+      const tasks=running(),index=tasks.findIndex((entry,i)=>{const r=taskbarButton(i,tasks.length);return x>=r.x&&x<r.x+r.width;}),task=tasks[index];
+      if(task&&y>=592){route=`task:${task.id}`;lastClick=null;return;}
       const order=entries().sort((a,b)=>Number(b.id===front)-Number(a.id===front));
-      for(const entry of order)if(entry.app.down(x,y)){if(entry.id!=="cmd")cmd.blurBalance();route=entry.id;front=entry.id;surfaceRevision++;lastClick=null;return;}
-      cmd.blurBalance();route="icons";layout.down(x,y);pressIcon=layout.icons.find(icon=>icon.selected)?.id??null;
+      for(const entry of order)if(entry.app.down(x,y)){if(entry.id!=="cmd")cmd.blurBalance();if(entry.id!=="macronet")macronet.blur();route=entry.id;front=entry.id;surfaceRevision++;lastClick=null;return;}
+      cmd.blurBalance();macronet.blur();route="icons";layout.down(x,y);pressIcon=layout.icons.find(icon=>icon.selected)?.id??null;
     },
-    move(x,y){pointer={x,y};central.move(x,y);cmd?.move(x,y);if(route==="icons")layout.move(x,y);},
+    move(x,y){pointer={x,y};for(const entry of entries())entry.app.move(x,y);if(route==="icons")layout.move(x,y);},
     up(now=typeof performance!=="undefined"?performance.now():Date.now()){
       const {x,y}=pointer;
       if(route?.startsWith("task:")){
         const id=route.slice(5),index=running().findIndex(entry=>entry.id===id),entry=running()[index];
-        if(entry&&y>=592&&x>=12+index*196&&x<202+index*196){if(entry.app.state.minimized||front!==id)entry.app.open();else entry.app.toggleTask();front=id;if(id!=="cmd")cmd.blurBalance();surfaceRevision++;}
-      } else if(route==="central")central.up(x,y);
-      else if(route==="cmd")cmd?.up(x,y);
+        const r=taskbarButton(index,running().length);
+        if(entry&&y>=592&&x>=r.x&&x<r.x+r.width){if(entry.app.state.minimized||front!==id)entry.app.open();else entry.app.toggleTask();front=id;if(id!=="cmd")cmd.blurBalance();if(id!=="macronet")macronet.blur();surfaceRevision++;}
+      } else if(entries().some(entry=>entry.id===route))entries().find(entry=>entry.id===route).app.up(x,y);
       else if(route==="icons") {
         const dragged=layout.dragging;layout.up();
         if(!dragged&&pressIcon) {
@@ -85,10 +100,11 @@ export function createDesktopApps(display,canvas,storage=null) {
       }
       route=null;pressIcon=null;
     },
-    cancel(){layout.cancel();central.cancel();cmd?.cancel();route=null;lastClick=null;pressIcon=null;},
+    cancel(){layout.cancel();for(const entry of entries())entry.app.cancel();route=null;lastClick=null;pressIcon=null;},
     update(now=gameTime,seconds=0){
-      gameTime=now;session.update(seconds);central.tick(front==="central");cmd.tick();
-      const combined=central.revision+(cmd?.revision??0)+surfaceRevision+session.revision;
+      gameTime=now;session.update(seconds);central.tick(front==="central"&&viewed);cmd.tick();
+      if(session.snapshot.installed)layout.addApp({id:"climar",label:"Climar_ar.exe"});
+      const combined=entries().reduce((sum,entry)=>sum+entry.app.revision,0)+surfaceRevision+session.revision;
       if(revision===layout.revision&&windowRevision===combined)return;revision=layout.revision;windowRevision=combined;
       ctx.clearRect(0,0,1024,640);
       const icons=layout.icons.sort((a,b)=>Number(a.selected)-Number(b.selected));
@@ -101,8 +117,7 @@ export function createDesktopApps(display,canvas,storage=null) {
         ctx.fillStyle="#fff";ctx.fillText(icon.label,icon.x+44,icon.y+64);
       }
       ctx.save();ctx.beginPath();ctx.rect(0,0,1024,592);ctx.clip();
-      if(front==="cmd"){drawCentralWindow(ctx,central.state);if(cmd)drawEditorWindow(ctx,cmd.state);}
-      else {if(cmd)drawEditorWindow(ctx,cmd.state);drawCentralWindow(ctx,central.state);}
+      for(const entry of entries().sort((a,b)=>Number(a.id===front)-Number(b.id===front)))entry.draw(ctx,entry.app.state);
       ctx.restore();
       const toast=session.snapshot.toast;
       if(toast){

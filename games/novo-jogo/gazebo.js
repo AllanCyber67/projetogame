@@ -221,7 +221,7 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
     });
   }
   let storage=null;try{if(typeof localStorage!=="undefined")storage=localStorage;}catch{}
-  const apps=createDesktopApps(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas,storage);apps.update();
+  const apps=createDesktopApps(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas,storage);apps.setViewed(false);apps.update();
   const cursor=createTerminalCursor();display.add(cursor);
   const taskbar=createTaskbar(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas);
   taskbar.update();

@@ -17,7 +17,7 @@ export function createTerminalInteraction(camera, gazebo, onChange=()=>{}) {
       THREE.MathUtils.clamp(y,-.36+halfPixel,.36-halfPixel),0);
     if(phase==="focused"){const p=desktopPoint();gazebo.apps?.move(p.x,p.y);}
   }
-  function setPhase(value){phase=value;time=0;onChange(value!=="idle");}
+  function setPhase(value){phase=value;time=0;gazebo?.apps?.setViewed?.(value==="focused");onChange(value!=="idle");}
   function focusPose() {
     display.updateWorldMatrix(true,false);
     display.getWorldPosition(center);display.getWorldQuaternion(orientation);

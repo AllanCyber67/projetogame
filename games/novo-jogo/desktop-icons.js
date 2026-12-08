@@ -23,6 +23,11 @@ export function createIconLayout(saved=[],onSave=()=>{}) {
     icon.column=cell.column;icon.row=cell.row;
   });
   return {
+    addApp(app){if(icons.some(icon=>icon.id===app.id))return false;
+      const item=Array.isArray(saved)?saved.find(item=>item?.id===app.id):null;
+      const cell=freeCell(Number.isInteger(item?.column)?clamp(item.column,0,grid.columns-1):0,Number.isInteger(item?.row)?clamp(item.row,0,grid.rows-1):icons.length,app.id);
+      icons.push({...app,...cell});revision++;onSave(icons.map(({id,column,row})=>({id,column,row})));return true;
+    },
     get revision(){return revision;},
     get dragging(){return !!drag?.moving;},
     get icons(){return icons.map(icon=>({...icon,...(drag?.id===icon.id&&drag.moving?drag.position:point(icon)),selected:icon.id===selected}));},

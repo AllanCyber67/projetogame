@@ -5,19 +5,23 @@ export const CENTRAL_TABS=["Trabalhos","Comércio","Suporte"];
 
 export function createCentralWindow({x=132,y=32,width=760,height=520}={}) {
   const state={open:false,minimized:false,x,y,width,height,tab:0,hover:null};
-  let revision=0,press=null,session=null,scroll=0;
+  let revision=0,press=null,session=null,scroll=0,onReceive=()=>{},lastMessageCount=0;
   function hit(x,y) {
     if(!state.open||state.minimized||x<state.x||x>=state.x+state.width||y<state.y||y>=state.y+state.height)return null;
     const px=x-state.x,py=y-state.y;
     if(py<38)return px>=state.width-44?"close":px>=state.width-88?"minimize":"title";
     if(px<168&&py>=84&&py<240) return `tab:${Math.floor((py-84)/52)}`;
-    if(state.tab===0&&px>=196&&px<390&&py>=236&&py<276)return "start-job";
+    if(state.tab===0&&px>=196&&px<390&&py>=236&&py<276)return session?.snapshot.packageStatus!=="locked"&&session?"receive-package":"start-job";
+    if(state.tab===2&&py>=108&&py<state.height-46){const file=centralAttachmentRects(api.state).find(r=>x>=r.x&&x<r.x+r.width&&y>=r.y&&y<r.y+r.height);if(file)return "download:"+file.id;}
     return "body";
   }
   const api={
     get state(){return {...state,scroll,data:session?.snapshot};},get revision(){return revision+(session?.revision??0);},
-    setSession(value){session=value;revision++;},
-    tick(front=true){if(front&&state.open&&!state.minimized&&state.tab===2)session?.markRead();},
+    setSession(value){session=value;revision++;},setPackageHandler(value){onReceive=value;},
+    tick(front=true){if(front&&state.open&&!state.minimized){
+      if(state.tab===2){const count=session?.snapshot.messages.length??0;if(count!==lastMessageCount){scroll=chatLayout(null,api.state).maxScroll;lastMessageCount=count;revision++;}session?.markRead();}
+      if(state.tab===0)session?.readWork();
+    }},
     wheel(delta){if(state.open&&!state.minimized&&state.tab===2){scroll=clamp(scroll+delta,0,chatLayout(null,api.state).maxScroll);revision++;return true;}return false;},
     open(){state.open=true;state.minimized=false;revision++;},
     close(){state.open=false;state.minimized=false;press=null;revision++;},
@@ -41,8 +45,10 @@ export function createCentralWindow({x=132,y=32,width=760,height=520}={}) {
       if(moving||hit(x,y)!==target)return;
       if(target==="close")api.close();
       else if(target==="minimize")api.minimize();
-      else if(target.startsWith("tab:")){state.tab=Number(target.slice(4));scroll=0;revision++;}
+      else if(target.startsWith("tab:")){state.tab=Number(target.slice(4));scroll=state.tab===2?chatLayout(null,api.state).maxScroll:0;revision++;}
       else if(target==="start-job"){session?.startJob();revision++;}
+      else if(target==="receive-package")onReceive();
+      else if(target.startsWith("download:")){session?.downloadClimar();revision++;}
     },
     cancel(){if(press?.moving){state.x=press.originalX;state.y=press.originalY;revision++;}press=null;},
   };
@@ -84,6 +90,7 @@ export function drawCentralWindow(ctx,state) {
   });
   const left=x+196;
   if(state.data?.unread)drawBadge(ctx,x+143,y+194,state.data.unread);
+  if(state.data?.workUnread)drawBadge(ctx,x+143,y+90,1);
   if(tab===2){drawChat(ctx,state);return;}
   ctx.fillStyle="#edf2f8";ctx.font="bold 25px Arial, sans-serif";ctx.fillText(CENTRAL_TABS[tab],left,y+86);
   if(tab===1){
@@ -95,10 +102,10 @@ export function drawCentralWindow(ctx,state) {
     ctx.fillStyle="#92a0b0";ctx.font="13px Arial, sans-serif";ctx.fillText("Acompanhe os trabalhos disponíveis.",left,y+111);
     ctx.fillStyle="#202c36";ctx.fillRect(left,y+140,w-224,158);
     ctx.fillStyle="#94dfce";ctx.font="11px Arial, sans-serif";ctx.fillText(state.data?.job==="active"?"EM ANDAMENTO":"PRIMEIRO TRABALHO",left+18,y+166);
-    ctx.fillStyle="#edf2f8";ctx.font="bold 21px Arial, sans-serif";ctx.fillText("Vistoria #01",left+18,y+196);
-    ctx.fillStyle="#b1bfca";ctx.font="13px Arial, sans-serif";ctx.fillText("Monitoramento ambiental · Setor 04",left+18,y+221);
+    ctx.fillStyle="#edf2f8";ctx.font="bold 21px Arial, sans-serif";ctx.fillText(state.data?.packageStatus&&state.data.packageStatus!=="locked"?"VISTORIA 01 — Receber pacote":"Vistoria #01",left+18,y+196);
+    ctx.fillStyle="#b1bfca";ctx.font="13px Arial, sans-serif";ctx.fillText(state.data?.packageStatus==="submitted"?"Localização enviada à Central.":state.data?.packageStatus==="available"?"Informe onde deseja receber a entrega.":"Monitoramento ambiental · Setor 04",left+18,y+221);
     ctx.fillStyle=state.data?.job==="active"?"#2d4545":"#3b8070";ctx.fillRect(left,y+236,194,40);
-    ctx.fillStyle="#e9fff7";ctx.font="bold 13px Arial, sans-serif";ctx.fillText(state.data?.job==="active"?"Vistoria iniciada":"Iniciar Vistoria #01",left+16,y+261);
+    ctx.fillStyle="#e9fff7";ctx.font="bold 13px Arial, sans-serif";ctx.fillText(state.data?.packageStatus==="submitted"?"Ver solicitação":state.data?.packageStatus==="available"?"Receber pacote":state.data?.job==="active"?"Vistoria iniciada":"Iniciar Vistoria #01",left+16,y+261);
   }
   ctx.textAlign="left";
 }
@@ -117,7 +124,7 @@ function wrap(ctx,text,width){
 function chatLayout(ctx,state){
   const width=state.width-250;
   const messages=state.data?.messages??[];
-  const items=messages.map(message=>{const lines=wrap(ctx,message.text,width-32);return {message,lines,height:lines.length*17+42};});
+  const items=messages.map(message=>{const lines=wrap(ctx,message.text,width-32);return {message,lines,height:lines.length*17+42+(message.attachment?62:0)};});
   const total=items.reduce((sum,item)=>sum+item.height+18,12),view=state.height-156;
   return {items,total,view,maxScroll:Math.max(0,total-view)};
 }
@@ -139,9 +146,20 @@ function drawChat(ctx,state){
     ctx.fillStyle="#edf2eb";ctx.font="12px monospace";
     lines.forEach((line,index)=>ctx.fillText(line,left+26,cy+23+index*17));
     ctx.fillStyle="#91aba8";ctx.font="10px Arial, sans-serif";ctx.textAlign="right";ctx.fillText(formatGameTime(message.time).time,left+w-254,cy+height-10);ctx.textAlign="left";
+    if(message.attachment){
+      const fy=cy+height-76;ctx.fillStyle="#315350";ctx.fillRect(left+26,fy,w-286,48);
+      ctx.fillStyle="#d9f3e9";ctx.font="bold 13px Arial, sans-serif";ctx.fillText(message.attachment.name,left+40,fy+20);
+      ctx.fillStyle="#9acbbc";ctx.font="11px Arial, sans-serif";ctx.fillText(state.data?.installed?"Instalado na área de trabalho":"↓ Baixar aplicativo",left+40,fy+37);
+    }
     cy+=height+18;
   }
   ctx.restore();
   if(layout.maxScroll>0){const track=h-158,thumb=Math.max(28,track*layout.view/layout.total);ctx.fillStyle="#436060";ctx.fillRect(x+w-21,top+offset/layout.maxScroll*(track-thumb),3,thumb);}
   ctx.fillStyle="#718d90";ctx.font="11px Arial, sans-serif";ctx.fillText("Comunicados da Central · Role para ler",left+12,y+h-22);
+}
+
+export function centralAttachmentRects(state){
+  const layout=chatLayout(null,state);let y=state.y+120-Math.min(state.scroll??0,layout.maxScroll);const rects=[];
+  for(const item of layout.items){if(item.message.attachment)rects.push({id:item.message.id,x:state.x+206,y:y+item.height-76,width:state.width-286,height:48});y+=item.height+18;}
+  return rects;
 }

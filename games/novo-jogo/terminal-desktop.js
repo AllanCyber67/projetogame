@@ -1,6 +1,8 @@
 import * as THREE from "./vendor/three.module.js";
 import {GAME_START,formatGameTime} from "./game-clock.js";
 
+export function taskbarButton(index,count){const step=Math.min(196,742/Math.max(1,count));return {x:12+index*step,width:step-6};}
+
 export function createTaskbar(display, canvas) {
   canvas.width=1024;canvas.height=48;
   const ctx=canvas.getContext("2d");
@@ -15,9 +17,9 @@ export function createTaskbar(display, canvas) {
     ctx.fillStyle="#454440";ctx.fillRect(0,0,1024,48);
     ctx.fillStyle="#555450";ctx.fillRect(0,0,1024,1);
     apps.forEach((item,index)=>{
-      const x=12+196*index;
-      ctx.fillStyle=item.minimized?"#535656":"#283c46";ctx.fillRect(x,4,190,40);
-      if(!item.minimized){ctx.fillStyle="#78d0c4";ctx.fillRect(x,44,190,3);}
+      const {x,width}=taskbarButton(index,apps.length);
+      ctx.fillStyle=item.minimized?"#535656":"#283c46";ctx.fillRect(x,4,width,40);
+      if(!item.minimized){ctx.fillStyle="#78d0c4";ctx.fillRect(x,44,width,3);}
       ctx.textAlign="left";ctx.font="bold 16px Arial, sans-serif";ctx.fillStyle="#8bdfd1";ctx.fillText(item.id==="cmd"?">":"C",x+12,30);
       ctx.font="14px Arial, sans-serif";ctx.fillStyle="#edf5f8";ctx.fillText(item.label,x+35,30);
     });
