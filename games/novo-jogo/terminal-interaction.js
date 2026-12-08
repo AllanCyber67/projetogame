@@ -8,15 +8,12 @@ export function createTerminalInteraction(camera, gazebo, onChange=()=>{}) {
   const orientation=new THREE.Quaternion(),raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
   const plane=new THREE.Plane(),hit=new THREE.Vector3();
   const display=gazebo?.display;
-  const cursorBounds=new THREE.Box3();
-  gazebo?.cursor.children.forEach(child=>{
-    child.geometry.computeBoundingBox();child.updateMatrix();
-    cursorBounds.union(child.geometry.boundingBox.clone().applyMatrix4(child.matrix));
-  });
   function clampCursor(x,y) {
-    gazebo.cursor.position.set(
-      THREE.MathUtils.clamp(x,-.58-cursorBounds.min.x+.001,.58-cursorBounds.max.x-.001),
-      THREE.MathUtils.clamp(y,-.36-cursorBounds.min.y+.001,.36-cursorBounds.max.y-.001),0);
+    // Last screen pixel remains addressable; everything beyond the hotspot is
+    // clipped by the cursor material, exactly like a desktop screen boundary.
+    const halfPixel=.72/640/2;
+    gazebo.cursor.position.set(THREE.MathUtils.clamp(x,-.58+halfPixel,.58-halfPixel),
+      THREE.MathUtils.clamp(y,-.36+halfPixel,.36-halfPixel),0);
   }
   function setPhase(value){phase=value;time=0;onChange(value!=="idle");}
   function focusPose() {

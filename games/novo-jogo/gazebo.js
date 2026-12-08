@@ -1,4 +1,5 @@
 import * as THREE from "./vendor/three.module.js";
+import { createTerminalCursor } from "./terminal-cursor.js";
 import { createTaskbar } from "./terminal-desktop.js";
 import { FIELD, footprintContact } from "./world-motion.js";
 
@@ -217,16 +218,7 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
       display.material.map=wallpaper;display.material.needsUpdate=true;texture.dispose();
     });
   }
-  const arrow=new THREE.Shape();
-  arrow.moveTo(0,0);arrow.lineTo(0,-.047);arrow.lineTo(.012,-.035);
-  arrow.lineTo(.023,-.054);arrow.lineTo(.032,-.049);arrow.lineTo(.022,-.031);
-  arrow.lineTo(.042,-.031);arrow.closePath();
-  const cursor=new THREE.Group();cursor.name="Cursor da área de trabalho";cursor.visible=false;
-  const arrowGeometry=new THREE.ShapeGeometry(arrow);arrowGeometry.scale(.5,.5,1);
-  const outline=new THREE.Mesh(arrowGeometry,new THREE.MeshBasicMaterial({color:0x14212a,depthTest:false,toneMapped:false}));
-  outline.scale.set(1.18,1.18,1);outline.position.set(-.001,.001,0);outline.renderOrder=10;
-  const white=new THREE.Mesh(arrowGeometry,new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false,toneMapped:false}));
-  white.renderOrder=11;cursor.add(outline,white);display.add(cursor);
+  const cursor=createTerminalCursor();display.add(cursor);
   const taskbar=createTaskbar(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas);
   taskbar.update();
   const tracking=createTerminalTracking();

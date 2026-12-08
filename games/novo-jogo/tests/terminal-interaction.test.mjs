@@ -38,9 +38,9 @@ for(const aspect of [1.6,16/9,390/844]) {
     const corner=new THREE.Vector3(.58,.36,0);gazebo.display.localToWorld(corner);corner.project(camera);
     assert.ok(corner.x>.7 && corner.x<=.93);assert.ok(corner.y>0 && corner.y<=.91);
     interaction.moveCursor(-10000,10000,1000,600);interaction.apply(1/60);
-    assert.ok(gazebo.cursor.position.x>=-.578 && gazebo.cursor.position.y>=-.33);
+    assert.ok(gazebo.cursor.position.x>=-.58 && gazebo.cursor.position.y>=-.36);
     interaction.moveCursor(10000,-10000,1000,600);interaction.apply(1/60);
-    assert.ok(gazebo.cursor.position.x<=.556 && gazebo.cursor.position.y<=.358);
+    assert.ok(gazebo.cursor.position.x<=.58 && gazebo.cursor.position.y<=.36);
     interaction.exit();for(let i=0;i<30;i++)interaction.apply(1/60);
     assert.equal(interaction.locked,false);assert.equal(gazebo.cursor.visible,false);
     assert.ok(camera.position.distanceTo(start)<1e-8);
@@ -68,16 +68,18 @@ test("the pillar and monitor mount do not obscure the desktop's lower edge",()=>
   }
 });
 
-test("relative cursor movement confines the complete arrow and immediately reverses at every edge",()=>{
+test("cursor hotspot reaches the last screen pixel and immediately reverses at every edge",()=>{
   const {gazebo,interaction}=fixture();interaction.tryEnter();interaction.apply(1);
   for(const [dx,dy] of [[1,1],[-1,1],[-1,-1],[1,-1]]) {
     interaction.moveRelative(dx*100000,dy*100000,640);interaction.apply(0);
     const previous=gazebo.cursor.position.clone();
+    assert.ok(Math.abs(previous.x-dx*(.58-.72/640/2))<1e-9);
+    assert.ok(Math.abs(previous.y+dy*(.36-.72/640/2))<1e-9);
     for(const child of gazebo.cursor.children) {
-      child.updateMatrix();
-      const bounds=child.geometry.boundingBox.clone().applyMatrix4(child.matrix).translate(previous);
-      assert.ok(bounds.min.x>=-.58 && bounds.max.x<=.58);
-      assert.ok(bounds.min.y>=-.36 && bounds.max.y<=.36);
+      child.geometry.computeBoundingBox();
+      const bounds=child.geometry.boundingBox.clone().translate(previous);
+      if(dx===1)assert.ok(bounds.max.x>.58,"arrow body can extend past the right edge for shader clipping");
+      if(dy===1)assert.ok(bounds.min.y<-.36,"arrow body can extend past the bottom edge for shader clipping");
     }
     interaction.moveRelative(-dx,-dy,640);
     assert.ok((gazebo.cursor.position.x-previous.x)*dx<0);
