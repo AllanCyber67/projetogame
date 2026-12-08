@@ -2,6 +2,8 @@ export const grassVertex = /* glsl */ `
   attribute vec4 plant;
   attribute float variation;
   uniform float time;
+  uniform float bendScale;
+  uniform float widthScale;
   uniform vec3 sunDirection;
   uniform sampler2D interactionMap;
   uniform vec2 interactionOrigin;
@@ -22,16 +24,16 @@ export const grassVertex = /* glsl */ `
     float gust = sin(fieldBase.x * 0.18 + fieldBase.y * 0.13 - time * 0.95);
     float flutter = sin(fieldBase.x * 0.7 - fieldBase.y * 0.35 + time * 1.8);
     float bend = height * height;
-    float width = 0.055 + variation * 0.065;
-    float curve = (0.12 + variation * 0.2) * bend;
+    float width = (0.055 + variation * 0.065) * widthScale;
+    float curve = (0.12 + variation * 0.2) * bend * bendScale;
     vec3 local = vec3(
       plant.x + cos(angle) * position.x * width + sin(angle) * curve,
       height * plant.z,
       plant.y + sin(angle) * position.x * width - cos(angle) * curve
     );
     vec3 world = (modelMatrix * vec4(local, 1.0)).xyz;
-    world.x += (gust * 0.16 + flutter * 0.035 + 0.12) * bend;
-    world.z += (gust * 0.08 + 0.06) * bend;
+    world.x += (gust * 0.16 + flutter * 0.035 + 0.12) * bend * bendScale;
+    world.z += (gust * 0.08 + 0.06) * bend * bendScale;
     vec2 interactionUV = (fieldBase - interactionOrigin) / interactionSize;
     if (interactionUV.x >= 0.0 && interactionUV.y >= 0.0 &&
         interactionUV.x <= 1.0 && interactionUV.y <= 1.0) {
@@ -42,7 +44,7 @@ export const grassVertex = /* glsl */ `
       // roots. A limited angle preserves height instead of laying grass flat.
       float tilt = opened * 0.4;
       world.xz += direction * sin(tilt) * bend * plant.z * 0.95;
-      world.xz += direction * contact.z * bend * 0.28 * (1.0 - opened * 0.75);
+      world.xz += direction * contact.z * bend * 0.28 * bendScale * (1.0 - opened * 0.75);
       world.y *= 1.0 - (1.0 - cos(tilt)) * height;
     }
     // Clear paving and the hall, with short shoots around the perimeter.
@@ -62,6 +64,7 @@ export const grassVertex = /* glsl */ `
 `;
 
 export const grassFragment = /* glsl */ `
+  uniform float shortGrass;
   uniform vec3 hazeColor;
   uniform float night;
   varying float bladeHeight;
@@ -72,6 +75,8 @@ export const grassFragment = /* glsl */ `
   void main() {
     vec3 root = mix(vec3(0.075, 0.15, 0.035), vec3(0.14, 0.205, 0.045), tint);
     vec3 tip = mix(vec3(0.32, 0.46, 0.09), vec3(0.59, 0.57, 0.22), pow(tint, 3.0));
+    root = mix(root, vec3(0.09, 0.19, 0.035), shortGrass);
+    tip = mix(tip, mix(vec3(0.25, 0.39, 0.07), vec3(0.40, 0.49, 0.12), tint), shortGrass);
     vec3 color = mix(root, tip, pow(bladeHeight, 0.8));
     color *= lighting;
     color += vec3(0.09, 0.115, 0.025) * pow(bladeHeight, 3.0);
@@ -122,16 +127,19 @@ export const skyFragment = /* glsl */ `
 `;
 
 export const meadowVertex = /* glsl */ `
+  uniform float canopyScale;
   varying vec3 worldPoint;
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
-    world.y += sin(world.x * 0.11) * sin(world.z * 0.09) * 0.14;
+    world.y += sin(world.x * 0.11) * sin(world.z * 0.09) * 0.14 * canopyScale;
     worldPoint = world.xyz;
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
 
 export const meadowFragment = /* glsl */ `
+  uniform float coverageStart;
+  uniform float coverageEnd;
   uniform float time;
   uniform float night;
   uniform vec3 hazeColor;
@@ -139,7 +147,7 @@ export const meadowFragment = /* glsl */ `
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   void main() {
     float distanceXZ = length(worldPoint.xz - cameraPosition.xz);
-    float coverage = smoothstep(25.0, 40.0, distanceXZ);
+    float coverage = smoothstep(coverageStart, coverageEnd, distanceXZ);
     if (coverage < 0.001) discard;
     vec2 p = worldPoint.xz;
     float gust = sin(p.x * 0.18 + p.y * 0.13 - time * 0.95);

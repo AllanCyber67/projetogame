@@ -1,3 +1,4 @@
+import { getScenario, populateScenarioLinks } from "./scenarios.js";
 import * as THREE from "./vendor/three.module.js";
 import { createGrassInteraction } from "./grass-interaction.js";
 import { createCastle } from "./castle.js";
@@ -13,16 +14,25 @@ import {
 const canvas = document.querySelector("#game");
 const error = document.querySelector("#error");
 
-try {
-  startField();
-} catch (cause) {
-  error.textContent = "Não foi possível iniciar a cena 3D neste navegador. Ative a aceleração gráfica e recarregue a página.";
-  error.hidden = false;
-  document.querySelector("#aim").hidden = true;
-  console.error(cause);
+const scenario = getScenario(new URLSearchParams(location.search).get("cenario"));
+if (!scenario) {
+  document.body.classList.add("choosing-scenario");
+  document.querySelector("#scenario-menu").hidden = false;
+  populateScenarioLinks(document.querySelector("#scenario-links"));
+} else {
+  document.title = `Campo · ${scenario.name}`;
+  try {
+    startField(scenario);
+  } catch (cause) {
+    error.textContent = "Não foi possível iniciar a cena 3D neste navegador. Ative a aceleração gráfica e recarregue a página.";
+    error.hidden = false;
+    document.querySelector("#aim").hidden = true;
+    console.error(cause);
+  }
 }
 
-function startField() {
+function startField(scenario) {
+  const grassProfile = scenario.grass;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -68,7 +78,7 @@ function startField() {
   sky.renderOrder = -1;
   scene.add(sky);
 
-  const groundMaterial = new THREE.MeshBasicMaterial({ color: 0x303d1c });
+  const groundMaterial = new THREE.MeshBasicMaterial({ color: scenario.id === "2" ? 0x405322 : 0x303d1c });
   const dayGround = groundMaterial.color.clone();
   const nightGround = new THREE.Color(0.0005, 0.001, 0.002);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(28000, 28000), groundMaterial);
@@ -78,7 +88,7 @@ function startField() {
   // A continuous, textured canopy covers the space beyond individual blades.
   // Both its distant color and the sky converge to the same atmospheric haze.
   const meadowMaterial = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, hazeColor: { value: hazeColor }, night: { value: 0 } },
+    uniforms: { time: { value: 0 }, hazeColor: { value: hazeColor }, night: { value: 0 }, canopyScale: { value: grassProfile.bendScale }, coverageStart: { value: scenario.id === "2" ? 0 : 25 }, coverageEnd: { value: scenario.id === "2" ? 4 : 40 } },
     vertexShader: meadowVertex, fragmentShader: meadowFragment,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
@@ -88,12 +98,15 @@ function startField() {
   scene.add(meadow);
 
   const patchSize = 14;
-  const grassGeometry = createGrassGeometry(patchSize, 3800);
-  const distantGrassGeometry = createGrassGeometry(patchSize, 900);
+  const grassGeometry = createGrassGeometry(patchSize, grassProfile.nearCount, grassProfile);
+  const distantGrassGeometry = createGrassGeometry(patchSize, grassProfile.farCount, grassProfile);
   const grassInteraction = createGrassInteraction();
   const grassMaterial = new THREE.ShaderMaterial({
     uniforms: {
       time: { value: 0 },
+      bendScale: { value: grassProfile.bendScale },
+      widthScale: { value: grassProfile.widthScale },
+      shortGrass: { value: scenario.id === "2" ? 1 : 0 },
       sunDirection: { value: sunDirection },
       hazeColor: { value: hazeColor },
       interactionMap: { value: grassInteraction.texture },
@@ -302,7 +315,7 @@ function startField() {
     }
     sky.position.copy(camera.position);
     ground.position.set(camera.position.x, 0, camera.position.z);
-    meadow.position.set(camera.position.x, 1.2, camera.position.z);
+    meadow.position.set(camera.position.x, grassProfile.canopyHeight, camera.position.z);
     grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds, jump.grounded);
     grassMaterial.uniforms.time.value = elapsed;
     meadowMaterial.uniforms.time.value = elapsed;
@@ -323,11 +336,12 @@ function startField() {
   requestAnimationFrame(frame);
 }
 
-function createGrassGeometry(size, count) {
+function createGrassGeometry(size, count, profile) {
   const geometry = new THREE.InstancedBufferGeometry();
   const vertices = [];
   const indices = [];
-  const widths = [0.18, 1, 0.85, 0.45, 0];
+  const widths = profile.minHeight < 0.4
+    ? [0.4, 1, 0] : [0.18, 1, 0.85, 0.45, 0];
   for (let level = 0; level < widths.length; level++) {
     const y = level / (widths.length - 1);
     vertices.push(-widths[level] * 0.5, y, 0, widths[level] * 0.5, y, 0);
@@ -349,7 +363,7 @@ function createGrassGeometry(size, count) {
   for (let i = 0; i < count; i++) {
     plants[i * 4] = (random() - 0.5) * size;
     plants[i * 4 + 1] = (random() - 0.5) * size;
-    plants[i * 4 + 2] = 1.05 + random() * 1.13;
+    plants[i * 4 + 2] = profile.minHeight + random() * profile.heightRange;
     plants[i * 4 + 3] = random() * Math.PI * 2;
     variations[i] = random();
   }

@@ -10,6 +10,11 @@
   <script type="module" src="game.js"></script>
 </head>
 <body>
+  <main id="scenario-menu" hidden>
+    <p class="eyebrow">CAMPO</p>
+    <h1>Escolha o cenário</h1>
+    <nav id="scenario-links" aria-label="Cenários"></nav>
+  </main>
   <canvas id="game" aria-label="Campo em primeira pessoa. WASD para andar, Shift para correr, Espaço para pular. E abre o rastreador GPS na mão direita; Q abre o mecanismo de dia e noite com duas mãos e permite andar devagar, sem correr ou pular. Clique esquerdo alterna dia e noite."></canvas>
   <span id="aim" aria-hidden="true"></span>
   <button id="gps-device" class="phone-control" type="button" aria-label="Rastreador GPS (E)" aria-pressed="false">E</button>

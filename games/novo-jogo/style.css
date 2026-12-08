@@ -64,3 +64,23 @@ html, body {
 #sun-device { left: max(20px, env(safe-area-inset-left)); }
 #gps-device { right: max(20px, env(safe-area-inset-right)); }
 @media (pointer: coarse) { .phone-control { display: grid; } }
+
+.choosing-scenario { background: #111b16; }
+.choosing-scenario #game, .choosing-scenario #aim,
+.choosing-scenario .phone-control { display: none; }
+#scenario-menu:not([hidden]) {
+  min-height: 100dvh;
+  width: min(420px, calc(100% - 48px));
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+#scenario-menu .eyebrow { color: #a8bda6; letter-spacing: .22em; font-size: .75rem; }
+#scenario-menu h1 { font-size: 1.7rem; font-weight: 500; margin: 0 0 28px; }
+#scenario-links { display: grid; gap: 14px; }
+#scenario-links a { padding: 22px; border: 1px solid #62745b; color: #f2f4e9; text-decoration: none; background: #1c2b20; border-radius: 6px; }
+#scenario-links a:hover { background: #2c402c; }
+#scenario-links a:focus-visible { outline: 2px solid #c8df9f; outline-offset: 4px; }
+#scenario-links strong, #scenario-links span { display: block; }
+#scenario-links span { margin-top: 6px; color: #b8c4ae; font-size: .9rem; }
