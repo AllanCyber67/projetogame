@@ -59,22 +59,20 @@ function startField(scenario) {
   const sunlight = new THREE.DirectionalLight(0xffeed0, 2.7);
   sunlight.position.copy(sunDirection).multiplyScalar(120);
   scene.add(sunlight);
-  if (scenario.id === "2") {
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    sunlight.castShadow = true;
-    sunlight.shadow.mapSize.set(1024,1024);
-    Object.assign(sunlight.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:220});
-    sunlight.shadow.bias=-0.0003;
-    sunlight.shadow.normalBias=0.025;
-    sunlight.target.position.set(GAZEBO.x,0,GAZEBO.z);
-    scene.add(sunlight.target);
-  }
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  sunlight.castShadow = true;
+  sunlight.shadow.mapSize.set(1024,1024);
+  Object.assign(sunlight.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:220});
+  sunlight.shadow.bias=-0.0003;
+  sunlight.shadow.normalBias=0.025;
+  sunlight.target.position.set(GAZEBO.x,0,GAZEBO.z);
+  scene.add(sunlight.target);
   // Preserve the castle builder and collisions for a later stage of the game.
   const castleEnabled = false;
   const castle = castleEnabled ? createCastle(scene) : null;
   const altar = createAltar(scene);
-  const gazebo = scenario.id === "2" ? createGazebo(scene) : null;
+  const gazebo = createGazebo(scene);
   const worldColliders = [...(gazebo?.colliders ?? []), ...altar.colliders, ...(castle?.colliders ?? [])];
   scene.add(camera);
   const handheld = createHandheld(camera);

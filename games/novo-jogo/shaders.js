@@ -56,7 +56,10 @@ export const grassVertex = /* glsl */ `
     if (base.z > 14.0 && base.z < 22.0) clearing *= gatePath;
     world.y = mix(world.y, mix(-0.15, world.y, clearing), castleClearing);
     world.y = mix(-0.12, world.y, smoothstep(2.1, 3.0, length(base.xz - altarPosition)));
-    world.y = mix(world.y, -0.15, gazeboEnabled * (1.0 - smoothstep(0.65, 0.85, length(base.xz - gazeboPosition))));
+    vec2 gazeboDelta = abs(base.xz - gazeboPosition);
+    float stairDistance = min(max(gazeboDelta.x - 1.3, gazeboDelta.y - 6.16), max(gazeboDelta.x - 6.16, gazeboDelta.y - 1.3));
+    float gazeboDistance = min(length(gazeboDelta) - 4.15, stairDistance);
+    world.y = mix(world.y, -0.15, gazeboEnabled * (1.0 - smoothstep(0.0, 0.25, gazeboDistance)));
     vec3 normal = normalize(mat3(modelMatrix) * vec3(-sin(angle), 0.16, cos(angle)));
     lighting = 0.65 + 0.35 * abs(dot(normal, sunDirection));
     bladeHeight = height;
@@ -151,7 +154,9 @@ export const meadowFragment = /* glsl */ `
   varying vec3 worldPoint;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   void main() {
-    if (gazeboEnabled > 0.5 && length(worldPoint.xz - gazeboPosition) < 0.85) discard;
+    vec2 gazeboDelta = abs(worldPoint.xz - gazeboPosition);
+    float stairDistance = min(max(gazeboDelta.x - 1.3, gazeboDelta.y - 6.16), max(gazeboDelta.x - 6.16, gazeboDelta.y - 1.3));
+    if (gazeboEnabled > 0.5 && min(length(gazeboDelta) - 4.15, stairDistance) < 0.25) discard;
     float distanceXZ = length(worldPoint.xz - cameraPosition.xz);
     float coverage = smoothstep(coverageStart, coverageEnd, distanceXZ);
     if (coverage < 0.001) discard;
