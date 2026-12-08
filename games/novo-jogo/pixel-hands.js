@@ -3,7 +3,7 @@ import * as THREE from "./vendor/three.module.js";
 // Authored grip and radar-support sprites. The PNGs stay intact; each region is sampled
 // into a small logical canvas at load time, exactly like a 2D game's sprite atlas.
 const POSES = {
-  grip: { region: [74, 51, 551, 2121], pixels: [48, 184], width: 0.15, anchor: [0.43, 0.18], source: "./assets/hand-grip-pixel.png" },
+  grip: { region: [74, 51, 551, 2121], pixels: [48, 184], width: 0.125, anchor: [0.43, 0.18], source: "./assets/hand-grip-pixel.png" },
   radar: { region: [0, 0, 1070, 1470], pixels: [128, 176], width: 0.6985, anchor: [487.5 / 1070, 542.5 / 1470], source: "./assets/radar-support-hand.png" },
 };
 
@@ -54,10 +54,26 @@ export function createPixelHands() {
     attach(root, side, x, y, poseName = "grip") {
       const pose = POSES[poseName];
       const height = pose.width * pose.pixels[1] / pose.pixels[0];
-      const geometry = new THREE.PlaneGeometry(pose.width, height);
+      const geometry = new THREE.PlaneGeometry(pose.width, height, poseName === "radar" ? 32 : 1, poseName === "radar" ? 48 : 1);
       const offsetX = side * (0.5 - pose.anchor[0]) * pose.width;
       const offsetY = (pose.anchor[1] - 0.5) * height;
       geometry.translate(offsetX, offsetY, 0);
+      if (poseName === "radar") {
+        const positions = geometry.attributes.position;
+        const edge = 0.204;
+        for (let i = 0; i < positions.count; i++) {
+          const px = positions.getX(i), py = positions.getY(i);
+          // Keep the inner contact contour pinned to the unchanged radar case.
+          // Narrow only the flesh outside it, instead of shrinking the entire
+          // cutout and pulling the fingers away from their grip.
+          const narrowedX = Math.abs(px) > edge
+            ? Math.sign(px) * (edge + (Math.abs(px) - edge) * 0.76) : px;
+          const wristBlend = THREE.MathUtils.smoothstep(py, -0.5, -0.3);
+          const narrowedY = py < -edge ? -edge + (py + edge) * 0.78 : py;
+          positions.setXYZ(i, narrowedX, THREE.MathUtils.lerp(py, narrowedY, wristBlend), 0);
+        }
+        geometry.computeBoundingSphere();
+      }
       if (side < 0) {
         const uv = geometry.attributes.uv;
         for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));

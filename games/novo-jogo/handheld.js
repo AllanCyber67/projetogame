@@ -1,11 +1,18 @@
 import * as THREE from "./vendor/three.module.js";
 import { GPS, paintGPS, paintSkyIcon } from "./gps.js";
 import { createPixelHands } from "./pixel-hands.js";
+import { createViewmodelFollow } from "./viewmodel-follow.js";
 
 export function createHandheld(camera) {
   const scene = new THREE.Scene();
   const viewCamera = new THREE.PerspectiveCamera(camera.fov, camera.aspect, 0.01, 4);
   scene.add(viewCamera);
+  const aimRig = new THREE.Group();
+  viewCamera.add(aimRig);
+  const follow = createViewmodelFollow();
+  const targetRotation = new THREE.Euler(0, 0, 0, "YXZ");
+  const targetQuaternion = new THREE.Quaternion();
+  const inverseCamera = new THREE.Quaternion();
   const ambient = new THREE.HemisphereLight(0xe7eddf, 0x293027, 1.3);
   const light = new THREE.DirectionalLight(0xfff3de, 1.5);
   light.position.set(-2, 3, 3);
@@ -78,7 +85,7 @@ export function createHandheld(camera) {
   function tracker() {
     const root = new THREE.Group();
     root.name = "Radar circular · mão direita";
-    viewCamera.add(root);
+    aimRig.add(root);
     const grain = document.createElement("canvas");
     grain.width = grain.height = 128;
     const ctx = grain.getContext("2d");
@@ -118,7 +125,7 @@ export function createHandheld(camera) {
   function mechanism() {
     const root = new THREE.Group();
     root.name = "Mecanismo alienígena · duas mãos";
-    viewCamera.add(root);
+    aimRig.add(root);
     const hub=mesh(root,new THREE.CylinderGeometry(0.178,0.178,0.045,6),obsidian,0,0,-0.01);
     hub.rotation.x=Math.PI/2;
     mesh(root,new THREE.TorusGeometry(0.193,0.017,10,64),bronze);
@@ -191,6 +198,11 @@ export function createHandheld(camera) {
     toggleArtifact(){equipped=equipped==="artifact"?null:"artifact";artifact.clock=1;},
     close(){equipped=null;},
     update(seconds,elapsed,aspect,player=camera.position,heading=camera.rotation.y,state={}) {
+      const pose = follow.update(seconds, heading, camera.rotation.x);
+      targetRotation.set(pose.pitch, pose.yaw, 0);
+      targetQuaternion.setFromEuler(targetRotation);
+      inverseCamera.copy(camera.quaternion).invert();
+      aimRig.quaternion.copy(inverseCamera).multiply(targetQuaternion);
       if(viewCamera.aspect!==aspect){viewCamera.aspect=aspect;viewCamera.updateProjectionMatrix();}
       const darkness=state.darkness??0;
       pixelHands.update(darkness);

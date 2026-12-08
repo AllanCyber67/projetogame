@@ -24,3 +24,5 @@ Na raiz do repositório, execute `python3 -m http.server 8000` e abra `http://lo
 ## Publicar na Vercel
 
 Importe `AllanCyber67/projetogame` e mantenha a raiz do repositório como diretório do projeto. A configuração em `vercel.json` publica os jogos e a página inicial.
+
+As mãos têm uma silhueta menor, preservando o contato com os aparelhos. O conjunto de mão e item acompanha a câmera com um pequeno atraso amortecido: segue a visão para baixo e mantém a orientação no horizonte quando o jogador olha para cima. Esse movimento compartilhado fica em `viewmodel-follow.js`.
