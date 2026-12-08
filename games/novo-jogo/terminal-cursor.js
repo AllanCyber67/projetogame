@@ -7,7 +7,7 @@ export function createTerminalCursor() {
   function layer(points,color,order) {
     const shape=new THREE.Shape();
     points.forEach(([x,y],index)=>index?shape.lineTo(x*pixel,-y*pixel):shape.moveTo(x*pixel,-y*pixel));shape.closePath();
-    const material=new THREE.MeshBasicMaterial({color,depthTest:false,depthWrite:false,toneMapped:false});
+    const material=new THREE.MeshBasicMaterial({color,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
     material.onBeforeCompile=shader=>{
       shader.uniforms.cursorHotspot={value:cursor.position};
       shader.vertexShader='varying vec2 desktopPoint;\nuniform vec3 cursorHotspot;\n'+shader.vertexShader;

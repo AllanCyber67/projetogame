@@ -1,4 +1,5 @@
 import * as THREE from "./vendor/three.module.js";
+import { createDesktopApps } from "./terminal-apps.js";
 import { createTerminalCursor } from "./terminal-cursor.js";
 import { createTaskbar } from "./terminal-desktop.js";
 import { FIELD, footprintContact } from "./world-motion.js";
@@ -218,6 +219,8 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
       display.material.map=wallpaper;display.material.needsUpdate=true;texture.dispose();
     });
   }
+  let storage=null;try{if(typeof localStorage!=="undefined")storage=localStorage;}catch{}
+  const apps=createDesktopApps(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas,storage);apps.update();
   const cursor=createTerminalCursor();display.add(cursor);
   const taskbar=createTaskbar(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas);
   taskbar.update();
@@ -225,7 +228,7 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
   solid(0,0,1.4,1.4,0,2.02);
   solid(0,0,8,8,3.4,5.7);
   scene.add(group);
-  return {group,colliders,terminal,display,cursor,update(seconds,player){taskbar.update();if(!terminal.userData.focused)terminal.rotation.y=tracking.update(seconds,player);}};
+  return {group,colliders,terminal,display,cursor,apps,update(seconds,player){apps.update();taskbar.update();if(!terminal.userData.focused)terminal.rotation.y=tracking.update(seconds,player);}};
 }
 
 export function getSupportHeight(x,z,feet,colliders) {

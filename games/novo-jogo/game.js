@@ -216,6 +216,7 @@ function startField(scenario) {
   canvas.addEventListener("pointerdown", (event) => {
     if (terminalInteraction.locked) {
       if (document.pointerLockElement !== canvas) terminalInteraction.moveCursor(event.clientX,event.clientY,innerWidth,innerHeight);
+      if (event.button === 0) terminalInteraction.pointerDown();
       return;
     }
     if (event.button !== 0) return;
@@ -241,6 +242,8 @@ function startField(scenario) {
   function releaseLook(event) {
     if (lookDrag?.id === event.pointerId) lookDrag = null;
   }
+  document.addEventListener("pointerup", event=>{if(event.button===0)terminalInteraction.pointerUp();});
+  document.addEventListener("pointercancel", ()=>terminalInteraction.cancelDrag());
   canvas.addEventListener("pointerup", releaseLook);
   canvas.addEventListener("pointercancel", releaseLook);
   canvas.addEventListener("lostpointercapture", releaseLook);
@@ -280,6 +283,7 @@ function startField(scenario) {
     velocity.set(0, 0);
     lookDrag = null;
     character.cancel();
+    terminalInteraction.cancelDrag();
   }
   window.addEventListener("blur", resetInput);
   document.addEventListener("pointerlockchange", () => {
