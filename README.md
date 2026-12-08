@@ -33,7 +33,7 @@ O castelo está desativado por `castleEnabled = false` em `game.js`, com a const
 
 Os testes de trilha na grama, GPS, altar, transição noturna, movimento, limite arquivado, colisão e pulo rodam com `node --test games/novo-jogo/tests/*.test.mjs`.
 
-O visual mistura 3D com 2D: cenário e aparelhos continuam tridimensionais, enquanto mãos e antebraços usam sprites pixel art com transparência, sombras simplificadas e poses ajustadas ao apoio de cada aparelho. O radar usa a mão de apoio em `games/novo-jogo/assets/radar-support-hand.png`; o encaixe e a amostragem sem suavização ficam em `pixel-hands.js`. Durante a noite, o visor continua luminoso e recebe um halo verde discreto. A luz da tela ilumina levemente a caixa e a mão; o aparelho não funciona como lanterna para o campo.
+O visual mistura 3D com 2D: cenário e aparelhos continuam tridimensionais, enquanto mãos e antebraços usam sprites pixel art com transparência, sombras simplificadas e poses ajustadas ao apoio de cada aparelho. O radar usa a mão de apoio em `games/novo-jogo/assets/radar-support-hand.png`; o encaixe e a amostragem sem suavização ficam em `pixel-hands.js`. O radar não tem halo nem luz emitida. Durante a noite, o visor escurece gradualmente até 8% da intensidade diurna, dificultando a leitura; a caixa e a mão também ficam escuras.
 
 Campo inclui Three.js 0.180.0 localmente em `games/novo-jogo/vendor/`, com a licença MIT. O jogo funciona sem depender de uma CDN.
 

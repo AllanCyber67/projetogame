@@ -109,9 +109,9 @@ export function createPixelHands() {
       root.add(sprite);
       return sprite;
     },
-    update(darkness,screenGlow=0) {
+    update(darkness) {
       for (const material of materials) {
-        material.color.setRGB(1 - darkness * 0.96 + screenGlow*.12, 1 - darkness * 0.95 + screenGlow*.21, 1 - darkness * 0.93 + screenGlow*.08);
+        material.color.setRGB(1 - darkness * 0.96, 1 - darkness * 0.95, 1 - darkness * 0.93);
       }
     },
   };
