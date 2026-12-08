@@ -1,18 +1,24 @@
+import {formatTrix} from "./central-session.js";
+import {formatGameTime} from "./game-clock.js";
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 export const CENTRAL_TABS=["Trabalhos","Comércio","Suporte"];
 
-export function createCentralWindow({x=180,y=74,width=664,height=428}={}) {
+export function createCentralWindow({x=132,y=32,width=760,height=520}={}) {
   const state={open:false,minimized:false,x,y,width,height,tab:0,hover:null};
-  let revision=0,press=null;
+  let revision=0,press=null,session=null,scroll=0;
   function hit(x,y) {
     if(!state.open||state.minimized||x<state.x||x>=state.x+state.width||y<state.y||y>=state.y+state.height)return null;
     const px=x-state.x,py=y-state.y;
     if(py<38)return px>=state.width-44?"close":px>=state.width-88?"minimize":"title";
     if(px<168&&py>=84&&py<240) return `tab:${Math.floor((py-84)/52)}`;
+    if(state.tab===0&&px>=196&&px<390&&py>=236&&py<276)return "start-job";
     return "body";
   }
   const api={
-    get state(){return {...state};},get revision(){return revision;},
+    get state(){return {...state,scroll,data:session?.snapshot};},get revision(){return revision+(session?.revision??0);},
+    setSession(value){session=value;revision++;},
+    tick(front=true){if(front&&state.open&&!state.minimized&&state.tab===2)session?.markRead();},
+    wheel(delta){if(state.open&&!state.minimized&&state.tab===2){scroll=clamp(scroll+delta,0,chatLayout(null,api.state).maxScroll);revision++;return true;}return false;},
     open(){state.open=true;state.minimized=false;revision++;},
     close(){state.open=false;state.minimized=false;press=null;revision++;},
     minimize(){state.minimized=true;press=null;revision++;},
@@ -35,7 +41,8 @@ export function createCentralWindow({x=180,y=74,width=664,height=428}={}) {
       if(moving||hit(x,y)!==target)return;
       if(target==="close")api.close();
       else if(target==="minimize")api.minimize();
-      else if(target.startsWith("tab:")){state.tab=Number(target.slice(4));revision++;}
+      else if(target.startsWith("tab:")){state.tab=Number(target.slice(4));scroll=0;revision++;}
+      else if(target==="start-job"){session?.startJob();revision++;}
     },
     cancel(){if(press?.moving){state.x=press.originalX;state.y=press.originalY;revision++;}press=null;},
   };
@@ -76,12 +83,65 @@ export function drawCentralWindow(ctx,state) {
     ctx.fillStyle=index===tab?"#edf9f8":"#afbbc8";ctx.font="14px Arial, sans-serif";ctx.fillText(label,x+54,top+29);
   });
   const left=x+196;
+  if(state.data?.unread)drawBadge(ctx,x+143,y+194,state.data.unread);
+  if(tab===2){drawChat(ctx,state);return;}
   ctx.fillStyle="#edf2f8";ctx.font="bold 25px Arial, sans-serif";ctx.fillText(CENTRAL_TABS[tab],left,y+86);
-  ctx.fillStyle="#92a0b0";ctx.font="13px Arial, sans-serif";
-  ctx.fillText(["Acompanhe os trabalhos disponíveis.","Consulte os itens do comércio.","Acompanhe suas solicitações de suporte."][tab],left,y+111);
-  ctx.fillStyle="#1e2733";ctx.fillRect(left,y+140,w-224,156);
-  ctx.strokeStyle="#303e4e";ctx.strokeRect(left+.5,y+140.5,w-225,155);
-  ctx.fillStyle="#78899b";ctx.font="14px Arial, sans-serif";ctx.textAlign="center";
-  ctx.fillText(["Nenhum trabalho no momento.","Nenhum item disponível.","Nenhuma solicitação de suporte."][tab],left+(w-224)/2,y+224);
+  if(tab===1){
+    ctx.fillStyle="#1d3435";ctx.fillRect(left,y+106,w-224,64);
+    ctx.fillStyle="#8ba5a8";ctx.font="11px Arial, sans-serif";ctx.fillText("SALDO DISPONÍVEL",left+16,y+127);
+    ctx.fillStyle="#9ae4c5";ctx.font="bold 24px Arial, sans-serif";ctx.fillText(formatTrix(state.data?.balance??0),left+16,y+154);
+    ctx.fillStyle="#8695a4";ctx.font="14px Arial, sans-serif";ctx.fillText("Nenhum item disponível no momento.",left,y+212);
+  } else {
+    ctx.fillStyle="#92a0b0";ctx.font="13px Arial, sans-serif";ctx.fillText("Acompanhe os trabalhos disponíveis.",left,y+111);
+    ctx.fillStyle="#202c36";ctx.fillRect(left,y+140,w-224,158);
+    ctx.fillStyle="#94dfce";ctx.font="11px Arial, sans-serif";ctx.fillText(state.data?.job==="active"?"EM ANDAMENTO":"PRIMEIRO TRABALHO",left+18,y+166);
+    ctx.fillStyle="#edf2f8";ctx.font="bold 21px Arial, sans-serif";ctx.fillText("Vistoria #01",left+18,y+196);
+    ctx.fillStyle="#b1bfca";ctx.font="13px Arial, sans-serif";ctx.fillText("Monitoramento ambiental · Setor 04",left+18,y+221);
+    ctx.fillStyle=state.data?.job==="active"?"#2d4545":"#3b8070";ctx.fillRect(left,y+236,194,40);
+    ctx.fillStyle="#e9fff7";ctx.font="bold 13px Arial, sans-serif";ctx.fillText(state.data?.job==="active"?"Vistoria iniciada":"Iniciar Vistoria #01",left+16,y+261);
+  }
   ctx.textAlign="left";
+}
+
+export function drawBadge(ctx,x,y,count){
+  ctx.fillStyle="#da6165";ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#fff";ctx.font="bold 11px Arial, sans-serif";ctx.textAlign="center";ctx.fillText(count>99?"99+":String(count),x,y+4);ctx.textAlign="left";
+}
+function wrap(ctx,text,width){
+  return text.split("\n").flatMap(line=>{
+    if(!line)return [""];const result=[];let row="";
+    for(const word of line.split(" ")){const next=row?row+" "+word:word;const measured=next.length*7.2;if(row&&measured>width){result.push(row);row=word;}else row=next;}
+    result.push(row);return result;
+  });
+}
+function chatLayout(ctx,state){
+  const width=state.width-250;
+  const messages=state.data?.messages??[];
+  const items=messages.map(message=>{const lines=wrap(ctx,message.text,width-32);return {message,lines,height:lines.length*17+42};});
+  const total=items.reduce((sum,item)=>sum+item.height+18,12),view=state.height-156;
+  return {items,total,view,maxScroll:Math.max(0,total-view)};
+}
+function drawChat(ctx,state){
+  const {x,y,width:w,height:h,scroll=0}=state,left=x+180,top=y+108,width=w-194;
+  ctx.fillStyle="#172b30";ctx.fillRect(left,y+44,width,58);
+  ctx.fillStyle="#36675f";ctx.beginPath();ctx.arc(left+26,y+72,17,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#defbf0";ctx.font="bold 13px Arial, sans-serif";ctx.fillText("C",left+21,y+77);
+  ctx.fillStyle="#edf7f4";ctx.font="bold 15px Arial, sans-serif";ctx.fillText("Central",left+55,y+68);
+  ctx.fillStyle="#8ea9a5";ctx.font="11px Arial, sans-serif";ctx.fillText("Canal oficial · Setor 04",left+55,y+86);
+  ctx.fillStyle="#101d23";ctx.fillRect(left,top,width,h-154);
+  ctx.font="12px monospace";
+  const layout=chatLayout(ctx,state),offset=Math.min(scroll,layout.maxScroll);
+  ctx.save();ctx.beginPath();ctx.rect(left,top,width,h-154);ctx.clip();
+  let cy=top+12-offset;
+  for(const {message,lines,height} of layout.items){
+    ctx.fillStyle="#203a3b";ctx.fillRect(left+12,cy,w-250,height);
+    ctx.beginPath();ctx.moveTo(left+6,cy);ctx.lineTo(left+15,cy+12);ctx.lineTo(left+15,cy);ctx.fill();
+    ctx.fillStyle="#edf2eb";ctx.font="12px monospace";
+    lines.forEach((line,index)=>ctx.fillText(line,left+26,cy+23+index*17));
+    ctx.fillStyle="#91aba8";ctx.font="10px Arial, sans-serif";ctx.textAlign="right";ctx.fillText(formatGameTime(message.time).time,left+w-254,cy+height-10);ctx.textAlign="left";
+    cy+=height+18;
+  }
+  ctx.restore();
+  if(layout.maxScroll>0){const track=h-158,thumb=Math.max(28,track*layout.view/layout.total);ctx.fillStyle="#436060";ctx.fillRect(x+w-21,top+offset/layout.maxScroll*(track-thumb),3,thumb);}
+  ctx.fillStyle="#718d90";ctx.font="11px Arial, sans-serif";ctx.fillText("Comunicados da Central · Role para ler",left+12,y+h-22);
 }

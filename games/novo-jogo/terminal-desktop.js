@@ -8,9 +8,9 @@ export function createTaskbar(display, canvas) {
   const bar=new THREE.Mesh(new THREE.PlaneGeometry(1.16,.054),new THREE.MeshBasicMaterial({map:texture,toneMapped:false,depthTest:true,depthWrite:false}));
   bar.name="Barra de tarefas";bar.position.set(0,-.333,.002);bar.renderOrder=5;display.add(bar);
   let lastMinute=-1,lastAppState="";
-  return {update(now=GAME_START,app=null) {
+  return {update(now=GAME_START,app=null,unread=0) {
     const apps=Array.isArray(app)?app:(app?.open?[{...app,id:"central",label:"CENTRAL.exe"}]:[]);
-    const minute=Math.floor(now/60000),appState=apps.map(item=>`${item.id}:${item.minimized}`).join("|");
+    const minute=Math.floor(now/60000),appState=apps.map(item=>`${item.id}:${item.minimized}:${item.unread??0}`).join("|")+`:${unread}`;
     if(minute===lastMinute&&appState===lastAppState)return;lastMinute=minute;lastAppState=appState;
     ctx.fillStyle="#454440";ctx.fillRect(0,0,1024,48);
     ctx.fillStyle="#555450";ctx.fillRect(0,0,1024,1);
@@ -38,7 +38,7 @@ export function createTaskbar(display, canvas) {
     // Notification panel and its count, as shown in the reference.
     ctx.strokeRect(992,18,15,14);ctx.fillRect(995,21,9,1);ctx.fillRect(995,25,9,1);
     ctx.beginPath();ctx.arc(1008,34,9,0,Math.PI*2);ctx.fillStyle="#777671";ctx.fill();
-    ctx.fillStyle="#fff";ctx.font="12px Arial, sans-serif";ctx.fillText("6",1008,38);
+    ctx.fillStyle="#fff";ctx.font="12px Arial, sans-serif";ctx.fillText(unread>99?"99+":String(unread),1008,38);
     ctx.strokeStyle="#777671";ctx.beginPath();ctx.moveTo(1022,0);ctx.lineTo(1022,48);ctx.stroke();
     texture.needsUpdate=true;
   }};

@@ -268,6 +268,7 @@ function startField(scenario) {
   canvas.addEventListener("pointerup", releaseLook);
   canvas.addEventListener("pointercancel", releaseLook);
   canvas.addEventListener("lostpointercapture", releaseLook);
+  canvas.addEventListener("wheel",event=>{if(terminalInteraction.locked){event.preventDefault();gazebo.apps.wheel(event.deltaY*.45);}},{passive:false});
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 
   const walkSpeed = 3.4;
