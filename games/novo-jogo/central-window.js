@@ -11,12 +11,14 @@ export function createCentralWindow({x=132,y=32,width=760,height=520}={}) {
     const px=x-state.x,py=y-state.y;
     if(py<38)return px>=state.width-44?"close":px>=state.width-88?"minimize":"title";
     if(px<168&&py>=84&&py<240) return `tab:${Math.floor((py-84)/52)}`;
+    if(state.tab===0&&session?.snapshot.delivery)return "body";
     if(state.tab===0&&px>=196&&px<390&&py>=236&&py<276)return session?.snapshot.packageStatus!=="locked"&&session?"receive-package":"start-job";
     if(state.tab===2&&py>=108&&py<state.height-46){const file=centralAttachmentRects(api.state).find(r=>x>=r.x&&x<r.x+r.width&&y>=r.y&&y<r.y+r.height);if(file)return "download:"+file.id;}
     return "body";
   }
   const api={
     get state(){return {...state,scroll,data:session?.snapshot};},get revision(){return revision+(session?.revision??0);},
+    selectTab(index){state.tab=clamp(index,0,2);scroll=state.tab===2?chatLayout(null,api.state).maxScroll:0;revision++;},
     setSession(value){session=value;revision++;},setPackageHandler(value){onReceive=value;},
     tick(front=true){if(front&&state.open&&!state.minimized){
       if(state.tab===2){const count=session?.snapshot.messages.length??0;if(count!==lastMessageCount){scroll=chatLayout(null,api.state).maxScroll;lastMessageCount=count;revision++;}session?.markRead();}
@@ -101,11 +103,11 @@ export function drawCentralWindow(ctx,state) {
   } else {
     ctx.fillStyle="#92a0b0";ctx.font="13px Arial, sans-serif";ctx.fillText("Acompanhe os trabalhos disponíveis.",left,y+111);
     ctx.fillStyle="#202c36";ctx.fillRect(left,y+140,w-224,158);
-    ctx.fillStyle="#94dfce";ctx.font="11px Arial, sans-serif";ctx.fillText(state.data?.job==="active"?"EM ANDAMENTO":"PRIMEIRO TRABALHO",left+18,y+166);
-    ctx.fillStyle="#edf2f8";ctx.font="bold 21px Arial, sans-serif";ctx.fillText(state.data?.packageStatus&&state.data.packageStatus!=="locked"?"VISTORIA 01 — Receber pacote":"Vistoria #01",left+18,y+196);
-    ctx.fillStyle="#b1bfca";ctx.font="13px Arial, sans-serif";ctx.fillText(state.data?.packageStatus==="submitted"?"Localização enviada à Central.":state.data?.packageStatus==="available"?"Informe onde deseja receber a entrega.":"Monitoramento ambiental · Setor 04",left+18,y+221);
+    ctx.fillStyle="#94dfce";ctx.font="11px Arial, sans-serif";ctx.fillText(state.data?.delivery?"CONCLUÍDO":state.data?.job==="active"?"EM ANDAMENTO":"PRIMEIRO TRABALHO",left+18,y+166);
+    ctx.fillStyle="#edf2f8";ctx.font="bold 21px Arial, sans-serif";ctx.fillText(state.data?.delivery?"VISTORIA 01 — Concluída":state.data?.packageStatus&&state.data.packageStatus!=="locked"?"VISTORIA 01 — Receber pacote":"Vistoria #01",left+18,y+196);
+    ctx.fillStyle="#b1bfca";ctx.font="13px Arial, sans-serif";ctx.fillText(state.data?.delivery?(state.data.packageStatus==="delivered"?"Pacote entregue no heliporto.":"Entrega confirmada para o heliporto."):state.data?.packageStatus==="available"?"Confirme o código de localização da Central.":"Monitoramento ambiental · Setor 04",left+18,y+221);
     ctx.fillStyle=state.data?.job==="active"?"#2d4545":"#3b8070";ctx.fillRect(left,y+236,194,40);
-    ctx.fillStyle="#e9fff7";ctx.font="bold 13px Arial, sans-serif";ctx.fillText(state.data?.packageStatus==="submitted"?"Ver solicitação":state.data?.packageStatus==="available"?"Receber pacote":state.data?.job==="active"?"Vistoria iniciada":"Iniciar Vistoria #01",left+16,y+261);
+    ctx.fillStyle="#e9fff7";ctx.font="bold 13px Arial, sans-serif";ctx.fillText(state.data?.delivery?"Concluído":state.data?.packageStatus==="available"?"Receber pacote":state.data?.job==="active"?"Vistoria iniciada":"Iniciar Vistoria #01",left+16,y+261);
   }
   ctx.textAlign="left";
 }
@@ -149,7 +151,7 @@ function drawChat(ctx,state){
     if(message.attachment){
       const fy=cy+height-76;ctx.fillStyle="#315350";ctx.fillRect(left+26,fy,w-286,48);
       ctx.fillStyle="#d9f3e9";ctx.font="bold 13px Arial, sans-serif";ctx.fillText(message.attachment.name,left+40,fy+20);
-      ctx.fillStyle="#9acbbc";ctx.font="11px Arial, sans-serif";ctx.fillText(state.data?.installed?"Instalado na área de trabalho":"↓ Baixar aplicativo",left+40,fy+37);
+      ctx.fillStyle="#9acbbc";ctx.font="11px Arial, sans-serif";ctx.fillText(state.data?.locationCode?"Instalado na área de trabalho":state.data?.installed?"Instalado · Receber código":"↓ Baixar aplicativo",left+40,fy+37);
     }
     cy+=height+18;
   }

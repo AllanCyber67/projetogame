@@ -30,9 +30,10 @@ export function createDesktopApps(display,canvas,storage=null) {
     cmd.setBalanceEditor({focus(value){input.value=value;input.focus({preventScroll:true});input.select();},blur(){input.blur();}});
   }
   let front="central",surfaceRevision=0,viewed=true;
+  macronet.setCompleteHandler(()=>{central.selectTab(0);central.open();front="central";surfaceRevision++;});
   central.setPackageHandler(()=>{macronet.open();front="macronet";cmd.blurBalance();surfaceRevision++;});
   if(typeof document!=="undefined"){
-    const input=document.createElement("input");input.type="text";input.maxLength=512;input.autocomplete="off";input.setAttribute("aria-label","Localização de recebimento do pacote");
+    const input=document.createElement("input");input.type="text";input.inputMode="numeric";input.maxLength=32;input.autocomplete="off";input.setAttribute("aria-label","Código de localização do pacote");
     Object.assign(input.style,{position:"fixed",left:"0",bottom:"0",width:"1px",height:"1px",opacity:"0",pointerEvents:"none"});document.body.append(input);
     input.addEventListener("input",()=>macronet.edit(input.value));input.addEventListener("blur",()=>macronet.blur());
     input.addEventListener("keydown",event=>{event.stopPropagation();if(event.key==="Enter"){event.preventDefault();macronet.submit();}else if(event.key==="Escape"){event.preventDefault();macronet.blur();}});

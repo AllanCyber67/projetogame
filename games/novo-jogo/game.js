@@ -1,3 +1,4 @@
+import {createAirdrop} from "./airdrop.js";
 import { getScenario, populateScenarioLinks } from "./scenarios.js";
 import * as THREE from "./vendor/three.module.js";
 import { createGrassInteraction } from "./grass-interaction.js";
@@ -78,6 +79,7 @@ function startField(scenario) {
   createHelipad(scene);
   const gazebo = createGazebo(scene);
   const worldColliders = [...(gazebo?.colliders ?? []), ...(castle?.colliders ?? [])];
+  const airdrop=createAirdrop(scene,worldColliders);
   scene.add(camera);
   const handheld = createHandheld(camera);
   const vegetationOffset = new THREE.Vector2();
@@ -354,6 +356,7 @@ function startField(scenario) {
     elapsed += seconds;
     clock.update(realSeconds);
     gazebo.update(seconds,camera.position,clock.now);
+    airdrop.update(clock.now,gazebo.apps.session.snapshot.delivery);
     const skyState=clock.sky,darkness=skyState.darkness;
     hazeColor.copy(dayHaze).lerp(nightHaze,darkness);
     sunDirection.set(skyState.sun.x,skyState.sun.y,skyState.sun.z);

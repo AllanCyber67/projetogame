@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "../vendor/three.module.js";
+import {DELIVERY_CODE} from "../landmarks.js";
 import {GAME_START} from "../game-clock.js";
 import {createCentralSession} from "../central-session.js";
 import {createDesktopApps} from "../terminal-apps.js";
@@ -37,14 +38,19 @@ test("attachment installs aligned desktop icon and opens an empty draggable appl
   assert.equal(app.session.downloadClimar(),false);app.update();assert.equal(app.layout.icons.filter(i=>i.id==="climar").length,1);
 });
 
-test("Receive package opens macronet form, accepts arbitrary Unicode location and validates empty input",()=>{
-  const app=fixture();assert.equal(app.session.submitLocation("antes da mensagem"),false);
+test("form requires the code sent after download; correct confirmation completes and closes it",()=>{
+  const app=fixture();assert.equal(app.session.submitLocation(DELIVERY_CODE),false);
   app.central.open();tab(app,2);tab(app,0);app.update(GAME_START+3600000);let s=app.central.state;
   click(app,s.x+240,s.y+253);assert.equal(app.macronet.state.open,true);
-  assert.equal(app.macronet.submit(),false);assert.ok(app.macronet.state.error);
-  app.macronet.edit("Perto do gazebo — lado norte, área α 42!");assert.equal(app.macronet.submit(),true);
-  assert.equal(app.session.snapshot.packageLocation,"Perto do gazebo — lado norte, área α 42!");assert.equal(app.session.snapshot.packageStatus,"submitted");
-  assert.equal(app.session.snapshot.balance,0);
+  app.macronet.edit(DELIVERY_CODE);assert.equal(app.macronet.submit(),false);
+  app.session.downloadClimar();assert.equal(app.session.snapshot.locationCode,DELIVERY_CODE);
+  assert.ok(app.session.snapshot.messages.at(-1).text.includes(DELIVERY_CODE));
+  app.macronet.edit("99999999");assert.equal(app.macronet.submit(),false);assert.equal(app.session.snapshot.delivery,null);
+  app.macronet.edit(DELIVERY_CODE);assert.equal(app.macronet.submit(),true);
+  assert.equal(app.macronet.state.open,false);assert.equal(app.session.snapshot.packageLocation,DELIVERY_CODE);
+  assert.equal(app.session.snapshot.packageStatus,"scheduled");assert.equal(app.session.snapshot.job,"completed");assert.equal(app.session.snapshot.balance,0);
+  const due=app.session.snapshot.delivery.dueAt;app.update(GAME_START+3700000);
+  assert.equal(app.session.submitLocation(DELIVERY_CODE),false);assert.equal(app.session.snapshot.delivery.dueAt,due);
 });
 
 test("four running applications fit before the system tray",()=>{
