@@ -6,7 +6,7 @@ import {DELIVERY_CODE,HELIPAD} from "../landmarks.js";
 import {createCentralSession} from "../central-session.js";
 import {createAirdrop} from "../airdrop.js";
 import {moveWithCollisions} from "../world-motion.js";
-function ready(){let now=GAME_START;const session=createCentralSession({now:()=>now});session.markRead();now+=3600000;session.update(.01);session.downloadClimar();session.markRead();return {session,setTime(value){now=value;session.update(.01);},get now(){return now;}};}
+function ready(){let now=GAME_START;const session=createCentralSession({now:()=>now});session.markRead();now+=15*60000;session.update(.01);session.downloadClimar();session.markRead();return {session,setTime(value){now=value;session.update(.01);},get now(){return now;}};}
 
 test("code represents helipad coordinates and is issued only once after download",()=>{
   const f=ready();assert.match(DELIVERY_CODE,/^\d{8}$/);assert.equal(Number(DELIVERY_CODE.slice(0,4)),HELIPAD.x);assert.equal(Number(DELIVERY_CODE.slice(4)),HELIPAD.z);

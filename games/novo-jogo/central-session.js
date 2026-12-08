@@ -1,5 +1,6 @@
 import {DELIVERY_CODE} from "./landmarks.js";
 import {GAME_START} from "./game-clock.js";
+export const CLIMAR_DELAY=15*60000;
 export const CENTRAL_STORAGE_KEY="campo-central-session-v1";
 export const WELCOME_MESSAGE=`[CONEXÃO ESTABELECIDA — SETOR 04 // POSTO DE OBSERVAÇÃO]
 STATUS DO OPERADOR: ATIVO (UNIDADE #01)
@@ -54,7 +55,7 @@ export function createCentralSession({storage=null,now=()=>GAME_START}={}) {
       return api.publish({id:`delivery:${orderId}:${status}`,kind:"delivery",text:status==="approaching"?`${item} está a caminho. Prepare-se para receber a entrega.`:`${item} chegou ao posto de observação.`});
     },
     update(seconds){
-      if(welcomeReadAt!==null&&now()-welcomeReadAt>=3600000&&packageStatus==="locked"){
+      if(welcomeReadAt!==null&&now()-welcomeReadAt>=CLIMAR_DELAY&&packageStatus==="locked"){
         packageStatus="available";workUnread=true;
         api.publish({id:"central:climar",text:"Operador #01, o utilitário climático está disponível. Baixe o arquivo anexado para adicioná-lo à área de trabalho.\n\nA Vistoria #01 agora requer o recebimento de um pacote. Abra TRABALHOS, clique em Receber pacote e informe a localização de entrega no formulário.",attachment:{name:"Climar_ar.exe",app:"climar"}});
       }

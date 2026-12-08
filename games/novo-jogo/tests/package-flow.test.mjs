@@ -12,9 +12,9 @@ function fixture(storage=null){const ctx=new Proxy({}, {get:(o,k)=>o[k]??(()=>{}
 function click(app,x,y){app.down(x,y);app.up();app.update();}
 function tab(app,index){const s=app.central.state;click(app,s.x+65,s.y+104+index*52);}
 
-test("one game hour begins at first read, never before; attachment and package job arrive once",()=>{
+test("fifteen game minutes begin at first read, never before; attachment and package job arrive once",()=>{
   let now=GAME_START;const session=createCentralSession({now:()=>now});now+=12*3600000;session.update(1);assert.equal(session.snapshot.messages.length,1);
-  session.markRead();const readAt=now;now=readAt+3599999;session.update(1);assert.equal(session.snapshot.packageStatus,"locked");
+  session.markRead();const readAt=now;now=readAt+899999;session.update(1);assert.equal(session.snapshot.packageStatus,"locked");
   now++;session.update(.01);assert.equal(session.snapshot.messages.length,2);assert.equal(session.snapshot.unread,1);assert.equal(session.snapshot.packageStatus,"available");
   assert.equal(session.snapshot.messages[1].attachment.name,"Climar_ar.exe");
   now+=3600000;session.update(1);assert.equal(session.snapshot.messages.length,2);assert.equal(session.snapshot.welcomeReadAt,readAt);
@@ -24,7 +24,7 @@ test("terminal left on Support cannot read messages while player is outside the 
   const app=fixture();app.setViewed(false);app.central.open();tab(app,2);app.update(GAME_START+5*3600000);
   assert.equal(app.session.snapshot.welcomeReadAt,null);assert.equal(app.session.snapshot.unread,1);
   app.setViewed(true);app.update();assert.equal(app.session.snapshot.welcomeReadAt,GAME_START+5*3600000);
-  app.setViewed(false);app.update(GAME_START+6*3600000);assert.equal(app.session.snapshot.unread,1);assert.equal(app.session.snapshot.messages.length,2);
+  app.setViewed(false);app.update(GAME_START+5*3600000+15*60000);assert.equal(app.session.snapshot.unread,1);assert.equal(app.session.snapshot.messages.length,2);
 });
 
 test("attachment installs aligned desktop icon and opens an empty draggable application",()=>{

@@ -30,6 +30,20 @@ export function createDesktopApps(display,canvas,storage=null) {
     cmd.setBalanceEditor({focus(value){input.value=value;input.focus({preventScroll:true});input.select();},blur(){input.blur();}});
   }
   let front="central",surfaceRevision=0,viewed=true;
+  if(typeof document!=="undefined"){
+    const selection=document.createElement("textarea");selection.readOnly=true;selection.setAttribute("aria-label","Texto selecionado do Suporte");
+    Object.assign(selection.style,{position:"fixed",left:"0",bottom:"0",width:"1px",height:"1px",opacity:"0",pointerEvents:"none"});document.body.append(selection);
+    central.setSelectionHandler(text=>{selection.value=text;if(text){selection.focus({preventScroll:true});selection.select();}else if(document.activeElement===selection)selection.blur();});
+    document.addEventListener("keydown",event=>{
+      if(!(event.ctrlKey||event.metaKey)||!viewed||front!=="central"||!central.state.open||central.state.minimized||central.state.tab!==2||event.target?.matches?.("input,textarea"))return;
+      if(event.key.toLowerCase()==="a"){event.preventDefault();event.stopPropagation();central.selectAllText();}
+      else if(event.key.toLowerCase()==="c"&&central.selectedText){selection.focus({preventScroll:true});selection.select();event.stopPropagation();}
+    });
+    selection.addEventListener("keydown",event=>{
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="a"){event.preventDefault();event.stopPropagation();central.selectAllText();}
+      else if((event.ctrlKey||event.metaKey)&&["c","x","v"].includes(event.key.toLowerCase()))event.stopPropagation();
+    });
+  }
   macronet.setCompleteHandler(()=>{central.selectTab(0);central.open();front="central";surfaceRevision++;});
   central.setPackageHandler(()=>{macronet.open();front="macronet";cmd.blurBalance();surfaceRevision++;});
   if(typeof document!=="undefined"){
@@ -71,7 +85,7 @@ export function createDesktopApps(display,canvas,storage=null) {
     }
   }
   return {layout,central,cmd,session,macronet,climar,
-    setViewed(value){viewed=value;if(!value){cmd.blurBalance();macronet.blur();}},
+    setViewed(value){viewed=value;if(!value){cmd.blurBalance();macronet.blur();central.clearSelection();}},
     wheel(delta){return front==="central"?central.wheel(delta):false;},
     get runningApps(){return running().map(entry=>({id:entry.id,label:entry.label,unread:entry.id==="central"?session.snapshot.unread:0,...entry.app.state}));},
     setEditorWorld(source){cmd?.setSource(source);},
@@ -80,8 +94,8 @@ export function createDesktopApps(display,canvas,storage=null) {
       const tasks=running(),index=tasks.findIndex((entry,i)=>{const r=taskbarButton(i,tasks.length);return x>=r.x&&x<r.x+r.width;}),task=tasks[index];
       if(task&&y>=592){route=`task:${task.id}`;lastClick=null;return;}
       const order=entries().sort((a,b)=>Number(b.id===front)-Number(a.id===front));
-      for(const entry of order)if(entry.app.down(x,y)){if(entry.id!=="cmd")cmd.blurBalance();if(entry.id!=="macronet")macronet.blur();route=entry.id;front=entry.id;surfaceRevision++;lastClick=null;return;}
-      cmd.blurBalance();macronet.blur();route="icons";layout.down(x,y);pressIcon=layout.icons.find(icon=>icon.selected)?.id??null;
+      for(const entry of order)if(entry.app.down(x,y)){if(entry.id!=="central")central.clearSelection();if(entry.id!=="cmd")cmd.blurBalance();if(entry.id!=="macronet")macronet.blur();route=entry.id;front=entry.id;surfaceRevision++;lastClick=null;return;}
+      central.clearSelection();cmd.blurBalance();macronet.blur();route="icons";layout.down(x,y);pressIcon=layout.icons.find(icon=>icon.selected)?.id??null;
     },
     move(x,y){pointer={x,y};for(const entry of entries())entry.app.move(x,y);if(route==="icons")layout.move(x,y);},
     up(now=typeof performance!=="undefined"?performance.now():Date.now()){
@@ -89,7 +103,7 @@ export function createDesktopApps(display,canvas,storage=null) {
       if(route?.startsWith("task:")){
         const id=route.slice(5),index=running().findIndex(entry=>entry.id===id),entry=running()[index];
         const r=taskbarButton(index,running().length);
-        if(entry&&y>=592&&x>=r.x&&x<r.x+r.width){if(entry.app.state.minimized||front!==id)entry.app.open();else entry.app.toggleTask();front=id;if(id!=="cmd")cmd.blurBalance();if(id!=="macronet")macronet.blur();surfaceRevision++;}
+        if(entry&&y>=592&&x>=r.x&&x<r.x+r.width){if(entry.app.state.minimized||front!==id)entry.app.open();else entry.app.toggleTask();front=id;if(id!=="central")central.clearSelection();if(id!=="cmd")cmd.blurBalance();if(id!=="macronet")macronet.blur();surfaceRevision++;}
       } else if(entries().some(entry=>entry.id===route))entries().find(entry=>entry.id===route).app.up(x,y);
       else if(route==="icons") {
         const dragged=layout.dragging;layout.up();
