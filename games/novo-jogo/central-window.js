@@ -11,6 +11,7 @@ export function createCentralWindow({x=132,y=32,width=760,height=520}={}) {
     const px=x-state.x,py=y-state.y;
     if(py<38)return px>=state.width-44?"close":px>=state.width-88?"minimize":"title";
     if(px<168&&py>=84&&py<240) return `tab:${Math.floor((py-84)/52)}`;
+    if(state.tab===0&&!session?.snapshot.jobVisible)return "body";
     if(state.tab===0&&session?.snapshot.delivery)return "body";
     if(state.tab===0&&px>=196&&px<390&&py>=236&&py<276)return session?.snapshot.packageStatus!=="locked"&&session?"receive-package":"start-job";
     if(state.tab===2&&py>=108&&py<state.height-46){const file=centralAttachmentRects(api.state).find(r=>x>=r.x&&x<r.x+r.width&&y>=r.y&&y<r.y+r.height);if(file)return "download:"+file.id;}
@@ -102,6 +103,10 @@ export function drawCentralWindow(ctx,state) {
     ctx.fillStyle="#8695a4";ctx.font="14px Arial, sans-serif";ctx.fillText("Nenhum item disponível no momento.",left,y+212);
   } else {
     ctx.fillStyle="#92a0b0";ctx.font="13px Arial, sans-serif";ctx.fillText("Acompanhe os trabalhos disponíveis.",left,y+111);
+    if(!state.data?.jobVisible){
+      ctx.fillStyle="#8695a4";ctx.font="14px Arial, sans-serif";ctx.fillText("Nenhum trabalho disponível no momento.",left,y+166);
+      ctx.textAlign="left";return;
+    }
     ctx.fillStyle="#202c36";ctx.fillRect(left,y+140,w-224,158);
     ctx.fillStyle="#94dfce";ctx.font="11px Arial, sans-serif";ctx.fillText(state.data?.delivery?"CONCLUÍDO":state.data?.job==="active"?"EM ANDAMENTO":"PRIMEIRO TRABALHO",left+18,y+166);
     ctx.fillStyle="#edf2f8";ctx.font="bold 21px Arial, sans-serif";ctx.fillText(state.data?.delivery?"VISTORIA 01 — Concluída":state.data?.packageStatus&&state.data.packageStatus!=="locked"?"VISTORIA 01 — Receber pacote":"Vistoria #01",left+18,y+196);

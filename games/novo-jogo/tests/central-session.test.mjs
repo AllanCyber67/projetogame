@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "../vendor/three.module.js";
 import {createCentralSession,WELCOME_MESSAGE,formatTrix,parseTrix} from "../central-session.js";
+import {drawCentralWindow} from "../central-window.js";
 import {createDesktopApps} from "../terminal-apps.js";
 const storage=()=>{const map=new Map();return {getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value)};};
 function apps(saved=null){const canvas={getContext:()=>new Proxy({}, {get:(o,k)=>o[k]??(()=>{})})};return createDesktopApps(new THREE.Group(),canvas,saved);}
@@ -42,7 +43,20 @@ test("Support read receipts require the visible foreground tab, CMD edits update
 });
 
 test("Vistoria #01 starts once without granting unearned currency",()=>{
-  const desktop=apps();desktop.central.open();let s=desktop.central.state;
+  const desktop=apps();desktop.central.open();tab(desktop,2);tab(desktop,0);let s=desktop.central.state;
   desktop.down(s.x+250,s.y+253);desktop.up();assert.equal(desktop.session.snapshot.job,"active");
   assert.equal(desktop.session.startJob(),false);assert.equal(desktop.session.snapshot.balance,0);
+});
+
+test("work is hidden and cannot start until Support welcome is viewed, including after reload",()=>{
+  const saved=storage(),desktop=apps(saved);desktop.central.open();desktop.update();
+  const labels=[],ctx=new Proxy({fillText:text=>labels.push(text)}, {get:(o,k)=>o[k]??(()=>{})});
+  drawCentralWindow(ctx,desktop.central.state);
+  assert.equal(desktop.session.snapshot.jobVisible,false);assert.equal(labels.some(text=>String(text).includes("Vistoria")),false);
+  const s=desktop.central.state;desktop.down(s.x+250,s.y+253);desktop.up();
+  assert.equal(desktop.session.snapshot.job,"available");assert.equal(desktop.session.startJob(),false);
+  tab(desktop,2);assert.equal(desktop.session.snapshot.jobVisible,true);tab(desktop,0);
+  labels.length=0;drawCentralWindow(ctx,desktop.central.state);assert.ok(labels.includes("Vistoria #01"));
+  assert.equal(desktop.session.startJob(),true);
+  const fresh=apps(saved);assert.equal(fresh.session.snapshot.jobVisible,false);assert.equal(fresh.session.snapshot.job,"active");
 });

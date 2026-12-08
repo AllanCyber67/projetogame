@@ -32,11 +32,11 @@ export function createCentralSession({storage=null,now=()=>GAME_START}={}) {
   function save(){try{storage?.setItem(CENTRAL_STORAGE_KEY,JSON.stringify({balance,job,installed}));}catch{}revision++;}
   const api={
     get revision(){return revision;},
-    get snapshot(){return {balance,job,messages:messages.map(m=>({...m})),unread:messages.filter(m=>!m.read).length,toast,installed,packageStatus,packageLocation,workUnread,welcomeReadAt,locationCode:codeIssued?DELIVERY_CODE:null,delivery:delivery?{...delivery,progress:Math.max(0,Math.min(1,(now()-delivery.descentAt)/480000))}:null};},
+    get snapshot(){return {balance,job,jobVisible:welcomeReadAt!==null,messages:messages.map(m=>({...m})),unread:messages.filter(m=>!m.read).length,toast,installed,packageStatus,packageLocation,workUnread,welcomeReadAt,locationCode:codeIssued?DELIVERY_CODE:null,delivery:delivery?{...delivery,progress:Math.max(0,Math.min(1,(now()-delivery.descentAt)/480000))}:null};},
     setBalance(value){const cents=parseTrix(value);if(cents===null)return false;balance=cents;save();return true;},
-    startJob(){if(job!=="available")return false;job="active";save();return true;},
+    startJob(){if(welcomeReadAt===null||job!=="available")return false;job="active";save();return true;},
     publish({id,text,kind="notice",attachment=null}){if(messages.some(m=>m.id===id))return false;messages.push({id,text,kind,attachment,time:now(),read:false});toast={text,kind};toastLife=6;save();return true;},
-    markRead(){if(welcomeReadAt===null&&messages.some(m=>m.id==="central:welcome"&&!m.read))welcomeReadAt=now();if(messages.some(m=>!m.read)){messages.forEach(m=>m.read=true);toast=null;toastLife=0;save();}},
+    markRead(){if(welcomeReadAt===null&&messages.some(m=>m.id==="central:welcome"&&!m.read)){welcomeReadAt=now();workUnread=true;}if(messages.some(m=>!m.read)){messages.forEach(m=>m.read=true);toast=null;toastLife=0;save();}},
     readWork(){if(workUnread){workUnread=false;revision++;}},
     downloadClimar(){
       if(codeIssued||packageStatus==="locked")return false;installed=true;codeIssued=true;
