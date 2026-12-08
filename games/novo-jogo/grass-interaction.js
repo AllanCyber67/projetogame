@@ -10,8 +10,8 @@ export function createGrassInteraction() {
   let buffer = new Float32Array(data.length);
   let hold = new Float32Array(resolution * resolution);
   let holdBuffer = new Float32Array(hold.length);
-  const holdSeconds = 2.5;
-  const recoverySeconds = 8;
+  const holdSeconds = 0.06;
+  const recoverySeconds = 0.3;
   const origin = new THREE.Vector2(-size / 2, -size / 2);
   const texture = new THREE.DataTexture(data, resolution, resolution, THREE.RGBAFormat, THREE.FloatType);
   texture.minFilter = THREE.NearestFilter;
@@ -55,13 +55,14 @@ export function createGrassInteraction() {
     size,
     update(x, z, seconds, grounded = true) {
       recenter(x, z);
-      const decay = Math.exp(-seconds * 1.9);
+      const decay = Math.exp(-seconds * 5.5);
       for (let index = 0; index < data.length; index += 4) {
         data[index + 2] *= decay;
         const cellIndex = index / 4;
         const recovering = Math.max(0, seconds - hold[cellIndex]);
         hold[cellIndex] = Math.max(0, hold[cellIndex] - seconds);
-        data[index + 3] = Math.max(0, data[index + 3] - recovering / recoverySeconds);
+        data[index + 3] *= Math.exp(-recovering / recoverySeconds);
+        if (data[index + 3] < 0.001) data[index + 3] = 0;
         if (data[index + 3] === 0 && data[index + 2] < 0.001) {
           data[index] = data[index + 1] = 0;
         }
@@ -95,13 +96,13 @@ export function createGrassInteraction() {
           if (distance >= radius) continue;
           const core = 1 - THREE.MathUtils.smoothstep(distance, 0.15, 1.05);
           const shoulder = 1 - THREE.MathUtils.smoothstep(distance, 0.5, radius);
-          const falloff = Math.max(core, shoulder * 0.3);
+          const falloff = Math.max(core, shoulder * 0.18);
           const index = (row * resolution + col) * 4;
           // Remember a grounded passage, without leaving a trail in midair.
           if (grounded) {
             // A soft outer band lets more distant leaves bow slightly, while
             // the narrow center keeps the full strength of the opened path.
-            const pressure = Math.max(1 - THREE.MathUtils.smoothstep(distance, 0.2, 0.72), shoulder * 0.42);
+            const pressure = Math.max(1 - THREE.MathUtils.smoothstep(distance, 0.2, 0.72), shoulder * 0.24);
             data[index + 3] = Math.max(data[index + 3], pressure);
             hold[row * resolution + col] = holdSeconds;
           }

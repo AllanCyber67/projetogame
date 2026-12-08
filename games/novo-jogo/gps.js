@@ -1,5 +1,5 @@
-export const GPS = Object.freeze({ width: 144, height: 240, metersPerPixel: 1.8,
-  target: Object.freeze({ x: 670, z: 360 }), padding: 9 });
+export const GPS = Object.freeze({ width: 256, height: 256, metersPerPixel: 1.8,
+  target: Object.freeze({ x: 670, z: 360 }), padding: 16 });
 // Heading-up projection: forward is always the top of the display. Destination
 // positions belong to the world, not to the player or the viewmodel camera.
 export function projectGPS(point, player, heading, clampToEdge = true) {
@@ -8,51 +8,34 @@ export function projectGPS(point, player, heading, clampToEdge = true) {
   const cos = Math.cos(heading), sin = Math.sin(heading);
   let x = (dx * cos - dz * sin) / GPS.metersPerPixel;
   let y = (dx * sin + dz * cos) / GPS.metersPerPixel;
-  const halfWidth = GPS.width / 2 - GPS.padding;
-  const halfHeight = GPS.height / 2 - GPS.padding;
-  const divisor = Math.max(1, Math.abs(x) / halfWidth, Math.abs(y) / halfHeight);
+  const radius = GPS.width / 2 - GPS.padding;
+  const divisor = Math.max(1, Math.hypot(x, y) / radius);
   const offscreen = divisor > 1;
   if (clampToEdge) { x /= divisor; y /= divisor; }
   return { x: GPS.width / 2 + x, y: GPS.height / 2 + y, offscreen, distance: Math.hypot(dx, dz) };
 }
 
-function randomCell(x, z) {
-  let hash = Math.imul(x, 374761393) ^ Math.imul(z, 668265263);
-  hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
-  return (hash >>> 0) / 4294967296;
-}
-
 export function paintGPS(ctx, player, heading, elapsed, night = false) {
-  ctx.fillStyle = "#4b7035";
-  ctx.fillRect(0, 0, GPS.width, GPS.height);
-  const span = Math.hypot(GPS.width, GPS.height) * GPS.metersPerPixel / 2 + 16;
-  const step = 20;
-  const lowX = Math.floor((player.x - span) / step);
-  const highX = Math.ceil((player.x + span) / step);
-  const lowZ = Math.floor((player.z - span) / step);
-  const highZ = Math.ceil((player.z + span) / step);
-  for (let z = lowZ; z <= highZ; z++) {
-    for (let x = lowX; x <= highX; x++) {
-      const noise = randomCell(x, z);
-      const point = projectGPS({ x: (x + noise) * step, z: (z + randomCell(z, x + 23)) * step }, player, heading, false);
-      if (point.x < -5 || point.y < -5 || point.x > GPS.width + 5 || point.y > GPS.height + 5) continue;
-      const px = Math.round(point.x), py = Math.round(point.y);
-      ctx.fillStyle = noise > 0.5 ? "#52763b" : "#466a32";
-      ctx.fillRect(px, py, 1, 2);
-      if (noise > 0.6) ctx.fillRect(px + 1, py + 1, 1, 1);
-    }
-  }
-  if (night) {
-    ctx.fillStyle = "#000c18a0";
-    ctx.fillRect(0, 0, GPS.width, GPS.height);
-  }
-  // The map scrolls and rotates around the player's fixed center point.
   const cx = GPS.width / 2, cy = GPS.height / 2;
+  ctx.fillStyle = night ? "#8eb91a" : "#b1e91c";
+  ctx.fillRect(0, 0, GPS.width, GPS.height);
+  ctx.strokeStyle = night ? "#4d7013" : "#688c16";
+  ctx.lineWidth = 1;
+  for (const radius of [32, 64, 96, 124]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, cy + 0.5);ctx.lineTo(GPS.width, cy + 0.5);
+  ctx.moveTo(cx + 0.5, 0);ctx.lineTo(cx + 0.5, GPS.height);
+  ctx.stroke();
+  // The map scrolls and rotates around the player's fixed center point.
   // A small round pixel pulse, with no square background or border.
   const marker = projectGPS(GPS.target, player, heading);
   if (Math.floor(elapsed * 2.5) % 2 === 0) {
     const mx = Math.round(marker.x), my = Math.round(marker.y);
-    ctx.fillStyle = "#ff5347";
+    ctx.fillStyle = "#e52b1b";
     ctx.fillRect(mx - 1, my - 2, 3, 5);
     ctx.fillRect(mx - 2, my - 1, 5, 3);
   }

@@ -44,18 +44,18 @@ test("more distant grass bends gently and influence fades across the path edges"
   assert.equal(sample(field, 2.4375, -2)[3], 0);
 });
 
-test("an opened passage holds, then closes progressively after the player leaves", () => {
+test("grass yields briefly and springs back rapidly after the player leaves", () => {
   const field = createGrassInteraction();
   field.update(0, 0, 0.1);
   field.update(3, 0, 0.05);
   const initial = sample(field, 0.1875, 0.1875)[3];
   assert.ok(initial > 0.9);
-  field.update(3, 0, 2);
+  field.update(3, 0, 0.03);
   assert.equal(sample(field, 0.1875, 0.1875)[3], initial);
-  field.update(3, 0, 2);
+  field.update(3, 0, 0.25);
   const rising = sample(field, 0.1875, 0.1875)[3];
-  assert.ok(rising > 0.6 && rising < initial);
-  field.update(3, 0, 3);
+  assert.ok(rising > 0.25 && rising < initial);
+  field.update(3, 0, 0.8);
   assert.ok(sample(field, 0.1875, 0.1875)[3] < rising);
   field.update(3, 0, 5);
   assert.equal(sample(field, 0.1875, 0.1875)[3], 0);
@@ -69,7 +69,7 @@ test("running stamps the whole step and moving the cache preserves the old trail
   const before = sample(field, 0.1875, 0.1875);
   field.update(32, 0, 0, false);
   assert.deepEqual(sample(field, 0.1875, 0.1875), before);
-  field.update(32, 0, 3, false);
+  field.update(32, 0, 0.3, false);
   assert.ok(sample(field, 0.1875, 0.1875)[3] < before[3]);
 });
 
@@ -89,8 +89,8 @@ test("recovery timing is stable across frame rates and retracing renews the trai
     field.update(0, 0, 0.1);
     field.update(3, 0, 0.05);
   }
-  fields[0].update(3, 0, 5);
-  for (let i = 0; i < 300; i++) fields[1].update(3, 0, 1 / 60);
+  fields[0].update(3, 0, 0.6);
+  for (let i = 0; i < 36; i++) fields[1].update(3, 0, 1 / 60);
   const a = sample(fields[0], 0.1875, 0.1875)[3];
   const b = sample(fields[1], 0.1875, 0.1875)[3];
   assert.ok(Math.abs(a - b) < 0.0001);

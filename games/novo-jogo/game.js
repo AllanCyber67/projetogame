@@ -134,6 +134,7 @@ function startField() {
   function syncEquipmentButtons() {
     gpsButton.setAttribute("aria-pressed", String(handheld.gpsOpen));
     sunButton.setAttribute("aria-pressed", String(handheld.artifactOpen));
+    document.querySelector("#aim").hidden = handheld.gpsOpen;
   }
   function toggleGPS() {
     handheld.toggleGPS();

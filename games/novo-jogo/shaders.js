@@ -40,9 +40,9 @@ export const grassVertex = /* glsl */ `
       vec2 direction = contact.xy / max(length(contact.xy), 0.001);
       // Bow the tops out of the passage while keeping stems upright near their
       // roots. A limited angle preserves height instead of laying grass flat.
-      float tilt = opened * 0.95;
+      float tilt = opened * 0.4;
       world.xz += direction * sin(tilt) * bend * plant.z * 0.95;
-      world.xz += direction * contact.z * bend * 1.12 * (1.0 - opened * 0.75);
+      world.xz += direction * contact.z * bend * 0.28 * (1.0 - opened * 0.75);
       world.y *= 1.0 - (1.0 - cos(tilt)) * height;
     }
     // Clear paving and the hall, with short shoots around the perimeter.

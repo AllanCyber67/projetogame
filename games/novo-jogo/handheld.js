@@ -64,10 +64,10 @@ export function createHandheld(camera) {
     return mesh(group, new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true,
       bevelSize: 0.004, bevelThickness: 0.003, bevelSegments: 2 }), material, 0, 0, z);
   }
-  function makeDisplay(root, w, h, x, y, z, square = false) {
+  function makeDisplay(root, w, h, x, y, z, square = false, resolution = GPS.width) {
     const display = document.createElement("canvas");
-    display.width = GPS.width;
-    display.height = square ? GPS.width : GPS.height;
+    display.width = resolution;
+    display.height = square ? resolution : GPS.height;
     const texture = new THREE.CanvasTexture(display);
     texture.magFilter = texture.minFilter = THREE.NearestFilter;
     texture.colorSpace = THREE.SRGBColorSpace;
@@ -77,32 +77,42 @@ export function createHandheld(camera) {
   }
   function tracker() {
     const root = new THREE.Group();
-    root.name = "Rastreador GPS eletrônico · mão direita";
+    root.name = "Radar circular · mão direita";
     viewCamera.add(root);
-    chassis(root, 0.32, 0.40, 0.045, 0.045, black, -0.025);
-    chassis(root, 0.305, 0.385, 0.045, 0.012, alloy, 0.02);
-    const face = chassis(root, 0.206, 0.325, 0.012, 0.009, bezel, 0.036);
-    face.position.x = -0.035;
-    const panel = makeDisplay(root, 0.181, 0.302, -0.035, 0, 0.05);
-    // Off-center display, side batteries, antenna, rotary controls and exposed screws.
-    const battery = mesh(root, new THREE.CylinderGeometry(0.025,0.025,0.28,12), black, 0.165,-0.015,-0.005);
-    battery.rotation.z = 0.04;
-    limb(root, [-0.09,0.19,-0.005],[-0.09,0.32,-0.005],0.006,0.009,black);
-    mesh(root, new THREE.SphereGeometry(0.009,8,6), alloy,-0.09,0.32,-0.005);
-    for (const y of [0.09,-0.025]) {
-      const dial = mesh(root,new THREE.CylinderGeometry(0.023,0.023,0.018,12),black,0.112,y,0.055);
-      dial.rotation.x=Math.PI/2;
-      box(root,0.112,y+0.006,0.068,0.004,0.019,0.003,silver);
+    const grain = document.createElement("canvas");
+    grain.width = grain.height = 128;
+    const ctx = grain.getContext("2d");
+    const pixels = ctx.createImageData(128, 128);
+    let seed = 9473;
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+      seed = Math.imul(seed, 1664525) + 1013904223 | 0;
+      const noise = ((seed >>> 0) / 4294967296 - 0.5) * 18;
+      const shade = 190 + noise + Math.sin(x * 0.11 + y * 0.08) * 8;
+      const i = (y * 128 + x) * 4;
+      pixels.data[i] = shade;pixels.data[i+1] = shade + 1;pixels.data[i+2] = shade - 6;pixels.data[i+3] = 255;
     }
-    for (let i=0;i<3;i++) box(root,0.105+i*0.009,0.155,0.046,0.004,0.009,0.004,i===0?cyan:black);
-    for (let i=0;i<5;i++) box(root,0.11,-0.12+i*0.009,0.046,0.035,0.003,0.004,black);
-    for (const x of [-0.132,0.135]) for (const y of [-0.16,0.16]) {
-      const screw=mesh(root,new THREE.CylinderGeometry(0.004,0.004,0.004,8),bronze,x,y,0.04);
-      screw.rotation.x=Math.PI/2;
-    }
-    box(root,0.03,-0.265,0,0.065,0.17,0.07,black);
-    pixelHands.attach(root, 1, 0.03, -0.265);
-    root.visible=false;
+    ctx.putImageData(pixels, 0, 0);
+    const texture = new THREE.CanvasTexture(grain);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const metal = new THREE.MeshStandardMaterial({ map: texture, color: 0xf3f4e7, roughness: 0.82, metalness: 0.12 });
+    const darkRim = new THREE.MeshStandardMaterial({ color: 0x24300d, roughness: 0.8, metalness: 0.15 });
+    const casing = chassis(root, 0.42, 0.42, 0.014, 0.07, metal, -0.035);
+    const uv = casing.geometry.attributes.uv;
+    const position = casing.geometry.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (position.getX(i)+0.21)/0.42, (position.getY(i)+0.21)/0.42);
+    const face = chassis(root, 0.408, 0.408, 0.01, 0.016, metal, 0.036);
+    const faceUV = face.geometry.attributes.uv, facePosition = face.geometry.attributes.position;
+    for (let i = 0; i < faceUV.count; i++) faceUV.setXY(i, (facePosition.getX(i)+0.204)/0.408, (facePosition.getY(i)+0.204)/0.408);
+    const well = mesh(root, new THREE.CylinderGeometry(0.198,0.198,0.012,64),darkRim,0,0,0.056);
+    well.rotation.x = Math.PI / 2;
+    mesh(root,new THREE.TorusGeometry(0.191,0.008,8,80),darkRim,0,0,0.065);
+    const panel = makeDisplay(root,0.37,0.37,0,0,0.07,true);
+    panel.texture.magFilter = panel.texture.minFilter = THREE.LinearFilter;
+    const lug = chassis(root,0.07,0.20,0.009,0.065,metal,-0.015);
+    lug.position.x = 0.246;
+    box(root,0.215,0,-0.012,0.022,0.17,0.07,black);
+    pixelHands.attach(root,1,0,0,"radar");
+    root.visible = false;
     return { root,...panel,raise:0,clock:1 };
   }
   function mechanism() {
@@ -133,7 +143,7 @@ export function createHandheld(camera) {
       horn.rotation.z=a-Math.PI/2;
     }
     const crystal=mesh(root,new THREE.IcosahedronGeometry(0.105,1),obsidian,0,0,0.04);
-    const panel=makeDisplay(root,0.185,0.185,0,0,0.145,true);
+    const panel=makeDisplay(root,0.185,0.185,0,0,0.145,true,144);
     mesh(root,new THREE.TorusGeometry(0.097,0.003,6,48),cyan,0,0,0.146);
     for (const side of [-1,1]) {
       limb(root,[side*0.18,-0.02,-0.01],[side*0.31,-0.06,-0.01],0.018,0.02,alloy);
@@ -154,17 +164,17 @@ export function createHandheld(camera) {
     else {
       const ctx=device.ctx;
       ctx.fillStyle=night?"#07131c":"#102329";
-      ctx.fillRect(0,0,144,144);
+      ctx.fillRect(0,0,device.display.width,device.display.height);
       ctx.strokeStyle=night?"#536686":"#517e77";
       for (const radius of [51,60,66]) {
-        ctx.beginPath();ctx.arc(72,72,radius,0,Math.PI*2);ctx.stroke();
+        ctx.beginPath();ctx.arc(device.display.width/2,device.display.height/2,radius,0,Math.PI*2);ctx.stroke();
       }
       for (let i=0;i<16;i++) {
         const a=i/16*Math.PI*2;
         ctx.fillStyle=i%3===0?"#b9c1ac":"#517e77";
-        ctx.fillRect(Math.round(72+Math.cos(a)*58),Math.round(72+Math.sin(a)*58),2,3);
+        ctx.fillRect(Math.round(device.display.width/2+Math.cos(a)*58),Math.round(device.display.height/2+Math.sin(a)*58),2,3);
       }
-      paintSkyIcon(ctx,72,72,night,2.8);
+      paintSkyIcon(ctx,device.display.width/2,device.display.height/2,night,2.8);
     }
     device.texture.needsUpdate=true;
   }
@@ -194,12 +204,12 @@ export function createHandheld(camera) {
         if(Math.abs(device.raise-target)<0.0005)device.raise=target;
         device.root.visible=device.raise>0;
         const lift=device.raise*device.raise*(3-2*device.raise);
-        const scale=Math.min(1,aspect/(device===gps?1.08:1.02));
+        const scale=device===gps?Math.min(1,Math.max(0.68,aspect/0.92)):Math.min(1,aspect/1.02);
         device.root.scale.setScalar(scale);
         const sway=device===gps?Math.sin((state.walkPhase??0)*2)*0.004*Math.min(1,(state.speed??0)/6.8):0;
-        const gpsX=THREE.MathUtils.lerp(0.19,0.285,THREE.MathUtils.clamp((aspect-0.5)/0.8,0,1));
-        device.root.position.set(device===gps?gpsX*scale:0,-0.9+lift*(device===gps?0.82:0.75)+sway,-0.62);
-        device.root.rotation.set(-0.55*(1-lift)+0.06,device===gps?-0.1:0,device===gps?-0.04:0);
+        const gpsX=-0.015;
+        device.root.position.set(device===gps?gpsX*scale:0,-0.9+lift*(device===gps?0.875:0.75)+sway,-0.62);
+        device.root.rotation.set(-0.55*(1-lift)+(device===gps?0.015:0.06),device===gps?-0.025:0,device===gps?-0.005:0);
         if(selected){device.clock+=seconds;if(device.clock>=0.05){paint(device,player,heading,elapsed,lastNight);device.clock%=0.05;}}
       }
       artifact.orbit.rotation.z=elapsed*0.12;

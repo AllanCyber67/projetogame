@@ -25,9 +25,8 @@ test("offscreen destinations stay on the correct edge without changing bearing",
     assert.equal(point.offscreen, true);
     assert.ok(point.x >= GPS.padding - 1e-8 && point.x <= GPS.width - GPS.padding + 1e-8);
     assert.ok(point.y >= GPS.padding - 1e-8 && point.y <= GPS.height - GPS.padding + 1e-8);
-    const edgeDistance = Math.min(point.x - GPS.padding, GPS.width - GPS.padding - point.x,
-      point.y - GPS.padding, GPS.height - GPS.padding - point.y);
-    assert.ok(Math.abs(edgeDistance) < 1e-8);
+    const radius = GPS.width / 2 - GPS.padding;
+    assert.ok(Math.abs(Math.hypot(point.x - GPS.width / 2, point.y - GPS.height / 2) - radius) < 1e-8);
     const px = point.x - GPS.width / 2, py = point.y - GPS.height / 2;
     const rx = raw.x - GPS.width / 2, ry = raw.y - GPS.height / 2;
     assert.ok(Math.abs(px * ry - py * rx) < 1e-6);

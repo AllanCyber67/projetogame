@@ -1,9 +1,10 @@
 import * as THREE from "./vendor/three.module.js";
 
-// A closed-grip sprite. The PNG stays intact; its atlas region is sampled
+// Authored grip and radar-support sprites. The PNGs stay intact; each region is sampled
 // into a small logical canvas at load time, exactly like a 2D game's sprite atlas.
 const POSES = {
-  grip: { region: [74, 51, 551, 2121], pixels: [48, 184], width: 0.15, anchor: [0.43, 0.18] },
+  grip: { region: [74, 51, 551, 2121], pixels: [48, 184], width: 0.15, anchor: [0.43, 0.18], source: "./assets/hand-grip-pixel.png" },
+  radar: { region: [0, 0, 1070, 1470], pixels: [128, 176], width: 0.6985, anchor: [487.5 / 1070, 542.5 / 1470], source: "./assets/radar-support-hand.png" },
 };
 
 export function createPixelHands() {
@@ -27,28 +28,26 @@ export function createPixelHands() {
     armTexture.repeat.y = 0.8 / (pose.width / canvas.width * armCanvas.height);
     textures[name] = { texture, canvas, armTexture, armCanvas };
   }
-  const image = new Image();
-  const ready = new Promise((resolve, reject) => {
+  const ready = Promise.all(Object.entries(POSES).map(([name, pose]) => new Promise((resolve, reject) => {
+    const image = new Image();
     image.onload = () => {
-      for (const [name, pose] of Object.entries(POSES)) {
-        const { canvas, texture, armTexture, armCanvas } = textures[name];
-        const ctx = canvas.getContext("2d");
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(image, ...pose.region, 0, 0, canvas.width, canvas.height);
-        texture.needsUpdate = true;
+      const { canvas, texture, armTexture, armCanvas } = textures[name];
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(image, ...pose.region, 0, 0, canvas.width, canvas.height);
+      texture.needsUpdate = true;
+      if (name !== "radar") {
         const arm = armCanvas.getContext("2d");
         arm.imageSmoothingEnabled = false;
-        // Continue the final wrist cross-section, rather than tiling veins or
-        // silhouette changes: those would create visible bands on tall screens.
         arm.drawImage(canvas, 0, canvas.height - 3, canvas.width, 1, 0, 0, armCanvas.width, 24);
         armTexture.needsUpdate = true;
       }
       resolve();
     };
     image.onerror = () => reject(new Error("Não foi possível carregar os sprites das mãos."));
-  });
+    image.src = new URL(pose.source, import.meta.url).href;
+  })));
   ready.catch(console.error);
-  image.src = new URL("./assets/hand-grip-pixel.png", import.meta.url).href;
 
   return {
     ready,
@@ -87,10 +86,10 @@ export function createPixelHands() {
       const arm = new THREE.Mesh(armGeometry, armMaterial);
       arm.name = `Antebraço pixel art · ${side < 0 ? "esquerdo" : "direito"}`;
       arm.position.set(x, y, 0.04);
-      root.add(arm);
+      if (poseName !== "radar") root.add(arm);
       const sprite = new THREE.Mesh(geometry, material);
       sprite.name = `Mão pixel art · ${side < 0 ? "esquerda" : "direita"} · ${poseName}`;
-      sprite.position.set(x, y, 0.041);
+      sprite.position.set(x, y, poseName === "radar" ? 0.059 : 0.041);
       root.add(sprite);
       return sprite;
     },
