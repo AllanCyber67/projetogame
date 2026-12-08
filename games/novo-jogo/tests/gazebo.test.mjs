@@ -10,29 +10,39 @@ function build() {
 }
 
 for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-  test(`ground-level entrance ${dx},${dz} stays open without an artificial step`, () => {
-    const {colliders}=build();
+  test(`stairs ${dx},${dz} climb and descend the round platform at running speed`, () => {
+    const {colliders,group}=build();
+    assert.equal(group.children.filter(child=>child.name==="Escada de pedra").length,4);
     const player={x:GAZEBO.x+dx*7,z:GAZEBO.z+dz*7};
+    const jump=createJump();
     for(let i=0;i<48;i++) {
-      const feet=moveWithCollisions(player,-dx*6.8/60,-dz*6.8/60,colliders,0,.201);
-      assert.equal(getSupportHeight(player.x,player.z,feet,colliders),0);
+      const feet=moveWithCollisions(player,-dx*6.8/60,-dz*6.8/60,colliders,jump.height,.201);
+      jump.update(1/60,getSupportHeight(player.x,player.z,feet,colliders));
     }
     assert.ok(Math.hypot(player.x-GAZEBO.x,player.z-GAZEBO.z)<2);
+    assert.ok(Math.abs(jump.height-GAZEBO.height)<1e-6);
+    for(let i=0;i<60;i++) {
+      const feet=moveWithCollisions(player,dx*6.8/60,dz*6.8/60,colliders,jump.height,.201);
+      jump.update(1/60,getSupportHeight(player.x,player.z,feet,colliders));
+    }
+    assert.equal(jump.height,0);
+    assert.ok(Math.hypot(player.x-GAZEBO.x,player.z-GAZEBO.z)>7);
   });
 }
 
-test("stone columns and central pillar block passage, while the garden has no raised deck",()=>{
+test("circular deck edge blocks entry between stairs and elevated terminal remains solid",()=>{
   const {colliders,group}=build();
-  assert.equal(colliders.some(c=>c.walkable),false);
   assert.ok(group.getObjectByName("Cúpula envelhecida"));
   assert.ok(group.getObjectByName("Folhas de hera").count>2000);
-  const player={x:GAZEBO.x,z:GAZEBO.z+2};
-  for(let i=0;i<100;i++)moveWithCollisions(player,0,-.1,colliders,0,.201);
+  const player={x:GAZEBO.x+5,z:GAZEBO.z+5};
+  for(let i=0;i<180;i++)moveWithCollisions(player,-.07,-.07,colliders,0,.201);
+  assert.ok(Math.abs(Math.hypot(player.x-GAZEBO.x,player.z-GAZEBO.z)-(GAZEBO.radius+.32))<1e-6);
+  assert.equal(getSupportHeight(player.x,player.z,0,colliders),0);
+  player.x=GAZEBO.x;player.z=GAZEBO.z+2;
+  for(let i=0;i<100;i++)moveWithCollisions(player,0,-.1,colliders,GAZEBO.height,.201);
   assert.ok(player.z>=GAZEBO.z+1.02-1e-6);
-  const column=colliders[0],x=(column.minX+column.maxX)/2;
-  player.x=x;player.z=column.maxZ+2;
-  for(let i=0;i<100;i++)moveWithCollisions(player,0,-.1,colliders,0,.201);
-  assert.ok(player.z>=column.maxZ+.32-1e-6);
+  assert.equal(getSupportHeight(GAZEBO.x+2,GAZEBO.z+2,GAZEBO.height,colliders),GAZEBO.height);
+  assert.equal(getSupportHeight(GAZEBO.x+3.4,GAZEBO.z+3.4,GAZEBO.height,colliders),0);
 });
 
 test("jump still lands on supported surfaces and falls when leaving their edge",()=>{

@@ -1,7 +1,7 @@
 import * as THREE from "./vendor/three.module.js";
-import { FIELD } from "./world-motion.js";
+import { FIELD, containsFootprint } from "./world-motion.js";
 
-export const GAZEBO = Object.freeze({ x: FIELD.spawnX + 13, z: FIELD.spawnZ - 21, radius: 4.15, height: 0, trackingRadius: 12 });
+export const GAZEBO = Object.freeze({ x: FIELD.spawnX + 13, z: FIELD.spawnZ - 21, radius: 4.15, height: 0.9, trackingRadius: 12 });
 
 // Rotation follows the shortest arc, eases into alignment and has a deliberately
 // slow top speed. Walking past the center or leaving the garden never snaps it.
@@ -25,7 +25,7 @@ export function createTerminalTracking(initialYaw = 0) {
 export function createGazebo(scene, screenCanvas = document.createElement("canvas")) {
   const group = new THREE.Group();
   group.name = "Gazebo antigo · jardim circular";
-  group.position.set(GAZEBO.x, 0, GAZEBO.z);
+  group.position.set(GAZEBO.x, GAZEBO.height, GAZEBO.z);
   const colliders = [];
   const stone = new THREE.MeshStandardMaterial({ color: 0xc9bea1, roughness: .94 });
   const worn = new THREE.MeshStandardMaterial({ color: 0xa99f7f, roughness: 1 });
@@ -53,14 +53,31 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
   function curve(parent,name,points,radius,material=stone,segments=32) {
     return mesh(parent,name,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),segments,radius,5,false),material);
   }
-  function solid(x,z,w,d,bottom,top) {
+  function solid(x,z,w,d,bottom,top,walkable=false) {
     colliders.push({minX:GAZEBO.x+x-w/2,maxX:GAZEBO.x+x+w/2,
-      minZ:GAZEBO.z+z-d/2,maxZ:GAZEBO.z+z+d/2,bottom,top});
+      minZ:GAZEBO.z+z-d/2,maxZ:GAZEBO.z+z+d/2,bottom:bottom+GAZEBO.height,top:top+GAZEBO.height,walkable});
   }
   let seed=48713;
   function random(){seed=Math.imul(seed,1664525)+1013904223|0;return (seed>>>0)/4294967296;}
 
-  // Ground-level, broken paving: grass grows through the perimeter and joints.
+  // Only the building has a stone foundation. Its surroundings remain grass.
+  cylinder(group,"Fundação circular elevada",4.15,4.18,.78,0,-.51,0,worn,80);
+  cylinder(group,"Piso circular de pedra",4.15,4.15,.12,0,-.06,0,stone,80);
+  ring(group,"Junta de alvenaria",4.16,.012,-.32,moss);
+  ring(group,"Junta de alvenaria",4.17,.012,-.61,moss);
+  colliders.push({x:GAZEBO.x,z:GAZEBO.z,radius:GAZEBO.radius,bottom:0,top:GAZEBO.height,walkable:true});
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    const flight=new THREE.Group();flight.name="Escada de pedra";group.add(flight);
+    for(let step=0;step<6;step++) {
+      const height=GAZEBO.height*(step+1)/6;
+      const distance=3.88+(6-step-.5)*.38;
+      const w=dx?.38:2.6,d=dz?.38:2.6;
+      mesh(flight,"Degrau",new THREE.BoxGeometry(w,height,d),stone,dx*distance,height/2-GAZEBO.height,dz*distance);
+      mesh(flight,"Borda desgastada",new THREE.BoxGeometry(dx?.045:2.6,.012,dz?.045:2.6),worn,dx*distance,height-GAZEBO.height+.003,dz*distance);
+      solid(dx*distance,dz*distance,w,d,-GAZEBO.height,height-GAZEBO.height,true);
+    }
+  }
+  // Weathered paving and moss are confined to the raised circular floor.
   const rim=mesh(group,"Vestígio circular de pedra",new THREE.RingGeometry(3.7,4.15,64),worn,0,.018,0);
   rim.rotation.x=-Math.PI/2;rim.material.side=THREE.DoubleSide;
   for(let i=0;i<34;i++) {
@@ -209,7 +226,7 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
 export function getSupportHeight(x,z,feet,colliders) {
   let height=0;
   for(const surface of colliders) {
-    if(surface.walkable && surface.top<=feet+.201 && x>=surface.minX && x<=surface.maxX && z>=surface.minZ && z<=surface.maxZ)height=Math.max(height,surface.top);
+    if(surface.walkable && surface.top<=feet+.201 && containsFootprint(surface,x,z))height=Math.max(height,surface.top);
   }
   return height;
 }

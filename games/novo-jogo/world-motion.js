@@ -79,6 +79,11 @@ export function createJump() {
   };
 }
 
+export function containsFootprint(surface, x, z) {
+  if (surface.radius !== undefined) return Math.hypot(x-surface.x,z-surface.z) <= surface.radius;
+  return x >= surface.minX && x <= surface.maxX && z >= surface.minZ && z <= surface.maxZ;
+}
+
 export function moveWithCollisions(position, dx, dz, colliders, feet = 0, stepHeight = 0) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.15));
   const radius = 0.32;
@@ -89,10 +94,21 @@ export function moveWithCollisions(position, dx, dz, colliders, feet = 0, stepHe
     for (let pass = 0; pass < 3; pass++) {
       for (const wall of colliders) {
         if (wall.walkable && wall.top <= feet + stepHeight + 1e-6) {
-          if (position.x >= wall.minX && position.x <= wall.maxX && position.z >= wall.minZ && position.z <= wall.maxZ) feet = Math.max(feet, wall.top);
+          if (containsFootprint(wall, position.x, position.z)) feet = Math.max(feet, wall.top);
           continue;
         }
         if (feet >= wall.top - 1e-6 || feet + 1.65 <= wall.bottom) continue;
+        if (wall.radius !== undefined) {
+          const dx = position.x-wall.x, dz = position.z-wall.z;
+          const distance = Math.hypot(dx,dz), boundary = wall.radius+radius;
+          if (distance < boundary) {
+            const nx = distance > 1e-8 ? dx/distance : 1;
+            const nz = distance > 1e-8 ? dz/distance : 0;
+            position.x = wall.x+nx*boundary;
+            position.z = wall.z+nz*boundary;
+          }
+          continue;
+        }
         const minX = wall.minX - radius;
         const maxX = wall.maxX + radius;
         const minZ = wall.minZ - radius;
