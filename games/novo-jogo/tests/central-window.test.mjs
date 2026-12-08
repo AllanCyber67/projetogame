@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as THREE from "../vendor/three.module.js";
+import {createCentralWindow} from "../central-window.js";
+import {createDesktopApps} from "../terminal-apps.js";
+
+function click(window,x,y){assert.equal(window.down(x,y),true);window.up(x,y);}
+function appsFixture(){const ctx=new Proxy({}, {get:(target,key)=>target[key]??(()=>{})});return createDesktopApps(new THREE.Group(),{getContext:()=>ctx});}
+
+test("central sidebar changes all three tabs and window controls minimize, restore and close",()=>{
+  const app=createCentralWindow();app.open();
+  for(let tab=0;tab<3;tab++){const s=app.state;click(app,s.x+60,s.y+84+tab*52+20);assert.equal(app.state.tab,tab);}
+  let s=app.state;click(app,s.x+s.width-65,s.y+20);
+  assert.equal(app.state.open,true);assert.equal(app.state.minimized,true);
+  app.toggleTask();assert.equal(app.state.minimized,false);assert.equal(app.state.tab,2);
+  s=app.state;click(app,s.x+s.width-22,s.y+20);
+  assert.equal(app.state.open,false);
+});
+
+test("title dragging stays inside the desktop and cancellation restores its position",()=>{
+  const app=createCentralWindow();app.open();let s=app.state;
+  app.down(s.x+100,s.y+20);app.move(9999,9999);app.up(9999,9999);
+  assert.equal(app.state.x+app.state.width,1024);assert.equal(app.state.y+app.state.height,592);
+  s=app.state;app.down(s.x+100,s.y+20);app.move(-1000,-1000);
+  assert.equal(app.state.x,0);assert.equal(app.state.y,0);
+  app.cancel();assert.equal(app.state.x,s.x);assert.equal(app.state.y,s.y);
+});
+
+test("close and minimize require releasing over the same button",()=>{
+  const app=createCentralWindow();app.open();const s=app.state;
+  app.down(s.x+s.width-22,s.y+20);app.move(s.x+100,s.y+80);app.up(s.x+100,s.y+80);
+  assert.equal(app.state.open,true);assert.equal(app.state.minimized,false);
+});
+
+test("desktop double-click opens a single CENTRAL window while dragging its icon does not",()=>{
+  const apps=appsFixture();apps.down(45,230);apps.up(100);
+  assert.equal(apps.central.state.open,false);
+  apps.down(45,230);apps.up(300);assert.equal(apps.central.state.open,true);
+  apps.central.close();
+  apps.down(45,230);apps.move(145,330);apps.up(400);
+  assert.equal(apps.central.state.open,false);
+});
+
+test("taskbar restores minimized CENTRAL, visible window captures clicks and closing removes the running app",()=>{
+  const apps=appsFixture();apps.central.open();const before=apps.layout.snapshot();
+  let s=apps.central.state;
+  apps.down(s.x+100,s.y+20);apps.move(100,100);apps.up(1000);
+  assert.notDeepEqual(apps.central.state,s);assert.deepEqual(apps.layout.snapshot(),before);
+  apps.down(80,615);apps.up(1200);assert.equal(apps.central.state.minimized,true);
+  apps.down(80,615);apps.up(1400);assert.equal(apps.central.state.minimized,false);
+  s=apps.central.state;apps.down(s.x+s.width-22,s.y+20);apps.up(1600);
+  assert.equal(apps.central.state.open,false);apps.update();
+});

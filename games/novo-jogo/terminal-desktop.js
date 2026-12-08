@@ -6,11 +6,18 @@ export function createTaskbar(display, canvas) {
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
   const bar=new THREE.Mesh(new THREE.PlaneGeometry(1.16,.054),new THREE.MeshBasicMaterial({map:texture,toneMapped:false,depthTest:true,depthWrite:false}));
   bar.name="Barra de tarefas";bar.position.set(0,-.333,.002);bar.renderOrder=5;display.add(bar);
-  let lastMinute=-1;
-  return {update(now=Date.now()) {
-    const minute=Math.floor(now/60000);if(minute===lastMinute)return;lastMinute=minute;
+  let lastMinute=-1,lastAppState="";
+  return {update(now=Date.now(),app=null) {
+    const minute=Math.floor(now/60000),appState=`${!!app?.open}:${!!app?.minimized}`;
+    if(minute===lastMinute&&appState===lastAppState)return;lastMinute=minute;lastAppState=appState;
     ctx.fillStyle="#454440";ctx.fillRect(0,0,1024,48);
     ctx.fillStyle="#555450";ctx.fillRect(0,0,1024,1);
+    if(app?.open) {
+      ctx.fillStyle=app.minimized?"#535656":"#283c46";ctx.fillRect(12,4,190,40);
+      if(!app.minimized){ctx.fillStyle="#78d0c4";ctx.fillRect(12,44,190,3);}
+      ctx.textAlign="left";ctx.font="bold 16px Arial, sans-serif";ctx.fillStyle="#8bdfd1";ctx.fillText("C",24,30);
+      ctx.font="14px Arial, sans-serif";ctx.fillStyle="#edf5f8";ctx.fillText("CENTRAL.exe",47,30);
+    }
     ctx.strokeStyle="#f4f4f4";ctx.fillStyle="#f4f4f4";ctx.lineWidth=1.4;
     // Capture indicator.
     ctx.strokeRect(769,18,11,13);ctx.strokeRect(766,15,17,19);

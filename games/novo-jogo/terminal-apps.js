@@ -1,4 +1,5 @@
 import * as THREE from "./vendor/three.module.js";
+import { createCentralWindow, drawCentralWindow } from "./central-window.js";
 import { createIconLayout } from "./desktop-icons.js";
 
 export function createDesktopApps(display,canvas,storage=null) {
@@ -10,7 +11,8 @@ export function createDesktopApps(display,canvas,storage=null) {
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
   const layer=new THREE.Mesh(new THREE.PlaneGeometry(1.16,.72),new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,toneMapped:false}));
   layer.name="Ícones da área de trabalho";layer.position.z=.0004;layer.renderOrder=3;display.add(layer);
-  let revision=-1;
+  const central=createCentralWindow();
+  let revision=-1,windowRevision=-1,route=null,pressIcon=null,lastClick=null,pointer={x:0,y:0};
   function drawIcon(id,x,y) {
     ctx.lineWidth=1.5;
     if(id==="trash") {
@@ -33,10 +35,31 @@ export function createDesktopApps(display,canvas,storage=null) {
       ctx.fillStyle="#e4faff";ctx.font="bold 12px monospace";ctx.textAlign="center";ctx.fillText("C",x+17.5,y+27);
     }
   }
-  return {layout,
-    down(x,y){layout.down(x,y);},move(x,y){layout.move(x,y);},up(){layout.up();},cancel(){layout.cancel();},
+  return {layout,central,
+    down(x,y){
+      pointer={x,y};pressIcon=null;
+      if(central.state.open && y>=592 && x>=12 && x<202){route="taskbar";lastClick=null;return;}
+      if(central.down(x,y)){route="window";lastClick=null;return;}
+      route="icons";layout.down(x,y);pressIcon=layout.icons.find(icon=>icon.selected)?.id??null;
+    },
+    move(x,y){pointer={x,y};central.move(x,y);if(route==="icons")layout.move(x,y);},
+    up(now=typeof performance!=="undefined"?performance.now():Date.now()){
+      const {x,y}=pointer;
+      if(route==="taskbar"){if(y>=592&&x>=12&&x<202)central.toggleTask();}
+      else if(route==="window")central.up(x,y);
+      else if(route==="icons") {
+        const dragged=layout.dragging;layout.up();
+        if(!dragged&&pressIcon) {
+          if(lastClick?.id===pressIcon && now-lastClick.time<=450 && Math.hypot(x-lastClick.x,y-lastClick.y)<5) {
+            if(pressIcon==="central")central.open();lastClick=null;
+          } else lastClick={id:pressIcon,time:now,x,y};
+        } else lastClick=null;
+      }
+      route=null;pressIcon=null;
+    },
+    cancel(){layout.cancel();central.cancel();route=null;lastClick=null;pressIcon=null;},
     update(){
-      if(revision===layout.revision)return;revision=layout.revision;
+      if(revision===layout.revision&&windowRevision===central.revision)return;revision=layout.revision;windowRevision=central.revision;
       ctx.clearRect(0,0,1024,640);
       const icons=layout.icons.sort((a,b)=>Number(a.selected)-Number(b.selected));
       for(const icon of icons) {
@@ -46,6 +69,8 @@ export function createDesktopApps(display,canvas,storage=null) {
         ctx.fillStyle="#162e49";ctx.fillText(icon.label,icon.x+45,icon.y+65);
         ctx.fillStyle="#fff";ctx.fillText(icon.label,icon.x+44,icon.y+64);
       }
+      ctx.save();ctx.beginPath();ctx.rect(0,0,1024,592);ctx.clip();
+      drawCentralWindow(ctx,central.state);ctx.restore();
       texture.needsUpdate=true;
     },
   };
