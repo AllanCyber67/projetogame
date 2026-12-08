@@ -1,107 +1,190 @@
 import * as THREE from "./vendor/three.module.js";
 import { FIELD } from "./world-motion.js";
 
-export const GAZEBO = Object.freeze({ x: FIELD.spawnX + 13, z: FIELD.spawnZ - 21, halfSize: 4, height: 0.9, steps: 6, stepDepth: 0.38, stairWidth: 2.6 });
+export const GAZEBO = Object.freeze({ x: FIELD.spawnX + 13, z: FIELD.spawnZ - 21, radius: 4.15, height: 0, trackingRadius: 12 });
+
+// Rotation follows the shortest arc, eases into alignment and has a deliberately
+// slow top speed. Walking past the center or leaving the garden never snaps it.
+export function createTerminalTracking(initialYaw = 0) {
+  let yaw = initialYaw;
+  return {
+    update(seconds, player) {
+      const dx = player.x - GAZEBO.x, dz = player.z - GAZEBO.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > GAZEBO.trackingRadius || distance < .6) return yaw;
+      const target = Math.atan2(dx, dz);
+      const delta = Math.atan2(Math.sin(target-yaw), Math.cos(target-yaw));
+      const dt = Math.max(0, seconds);
+      const turn = delta * (1 - Math.exp(-dt * 1.6));
+      yaw += THREE.MathUtils.clamp(turn, -.42*dt, .42*dt);
+      return yaw;
+    },
+  };
+}
 
 export function createGazebo(scene, screenCanvas = document.createElement("canvas")) {
   const group = new THREE.Group();
-  group.name = "Pavilhão elevado · terminal central";
+  group.name = "Gazebo antigo · jardim circular";
   group.position.set(GAZEBO.x, 0, GAZEBO.z);
   const colliders = [];
-  const concrete = new THREE.MeshStandardMaterial({ color: 0xb8b7a7, roughness: 0.85 });
-  const edge = new THREE.MeshStandardMaterial({ color: 0x777f79, roughness: 0.7 });
-  const metal = new THREE.MeshStandardMaterial({ color: 0x243b3e, metalness: 0.65, roughness: 0.35 });
-  const roof = new THREE.MeshStandardMaterial({ color: 0x354b4c, metalness: 0.5, roughness: 0.48 });
-  const trim = new THREE.MeshStandardMaterial({ color: 0x8aada4, metalness: 0.65, roughness: 0.3 });
-  const glow = new THREE.MeshStandardMaterial({ color: 0x90e8dd, emissive: 0x4ecbbc, emissiveIntensity: 1.2, roughness: 0.35 });
-  function box(name, x, y, z, w, h, d, material) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-    mesh.name = name;
-    mesh.position.set(x, y, z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
-    return mesh;
+  const stone = new THREE.MeshStandardMaterial({ color: 0xc9bea1, roughness: .94 });
+  const worn = new THREE.MeshStandardMaterial({ color: 0xa99f7f, roughness: 1 });
+  const lightStone = new THREE.MeshStandardMaterial({ color: 0xd9cdb0, roughness: .88 });
+  const moss = new THREE.MeshStandardMaterial({ color: 0x596b35, roughness: 1 });
+  const bronze = new THREE.MeshStandardMaterial({ color: 0x555c45, metalness: .45, roughness: .7 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x243c36, metalness: .35, roughness: .55 });
+  const vineMaterial = new THREE.MeshStandardMaterial({ color: 0x46502b, roughness: 1 });
+  function mesh(parent, name, geometry, material, x=0, y=0, z=0) {
+    const object = new THREE.Mesh(geometry,material);
+    object.name=name;
+    object.position.set(x,y,z);
+    object.castShadow=object.receiveShadow=true;
+    parent.add(object);
+    return object;
   }
-  function solid(x, z, w, d, bottom, top, walkable = false) {
-    colliders.push({ minX: GAZEBO.x+x-w/2, maxX: GAZEBO.x+x+w/2,
-      minZ: GAZEBO.z+z-d/2, maxZ: GAZEBO.z+z+d/2, bottom, top, walkable });
+  function cylinder(parent,name,top,bottom,height,x,y,z,material=stone,segments=24) {
+    return mesh(parent,name,new THREE.CylinderGeometry(top,bottom,height,segments),material,x,y,z);
   }
-  const apron = new THREE.Mesh(new THREE.CircleGeometry(7.5, 64),
-    new THREE.MeshStandardMaterial({ color: 0x727661, roughness: 1 }));
-  apron.rotation.x = -Math.PI/2;
-  apron.position.y = 0.012;
-  apron.receiveShadow = true;
-  group.add(apron);
-  box("Fundação",0,.39,0,8,.78,8,edge);
-  box("Piso elevado",0,.84,0,8,.12,8,concrete);
-  solid(0,0,8,8,0,GAZEBO.height,true);
-  // Four identical stair flights, with physical treads matching every mesh.
-  for (let direction=0; direction<4; direction++) {
-    const horizontal = direction%2===1;
-    const sign = direction<2 ? 1 : -1;
-    for(let step=0;step<GAZEBO.steps;step++) {
-      const height=GAZEBO.height*(step+1)/GAZEBO.steps;
-      const distance=4+(GAZEBO.steps-step-.5)*GAZEBO.stepDepth;
-      const x=horizontal?sign*distance:0, z=horizontal?0:sign*distance;
-      const w=horizontal?GAZEBO.stepDepth:GAZEBO.stairWidth;
-      const d=horizontal?GAZEBO.stairWidth:GAZEBO.stepDepth;
-      box("Degrau",x,height/2,z,w,height,d,concrete);
-      solid(x,z,w,d,0,height,true);
-      box("Borda do degrau",x,height+.002,z,horizontal?.035:w,.008,horizontal?d:.035,edge);
+  function ring(parent,name,radius,tube,y,material=stone) {
+    const object=mesh(parent,name,new THREE.TorusGeometry(radius,tube,6,80),material,0,y,0);
+    object.rotation.x=Math.PI/2;
+    return object;
+  }
+  function curve(parent,name,points,radius,material=stone,segments=32) {
+    return mesh(parent,name,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),segments,radius,5,false),material);
+  }
+  function solid(x,z,w,d,bottom,top) {
+    colliders.push({minX:GAZEBO.x+x-w/2,maxX:GAZEBO.x+x+w/2,
+      minZ:GAZEBO.z+z-d/2,maxZ:GAZEBO.z+z+d/2,bottom,top});
+  }
+  let seed=48713;
+  function random(){seed=Math.imul(seed,1664525)+1013904223|0;return (seed>>>0)/4294967296;}
+
+  // Ground-level, broken paving: grass grows through the perimeter and joints.
+  const rim=mesh(group,"Vestígio circular de pedra",new THREE.RingGeometry(3.7,4.15,64),worn,0,.018,0);
+  rim.rotation.x=-Math.PI/2;rim.material.side=THREE.DoubleSide;
+  for(let i=0;i<34;i++) {
+    const angle=random()*Math.PI*2, radius=1.35+random()*2.4;
+    const paver=mesh(group,"Laje entre a grama",new THREE.CylinderGeometry(.26+random()*.2,.32,.035,5),i%4===0?moss:worn,
+      Math.cos(angle)*radius,.012,Math.sin(angle)*radius);
+    paver.rotation.y=random()*Math.PI;
+  }
+
+  const columns=[];
+  for(let i=0;i<8;i++) {
+    const angle=Math.PI/8+i*Math.PI/4;
+    const x=Math.sin(angle)*3.65,z=Math.cos(angle)*3.65;
+    columns.push(new THREE.Vector3(x,2.16,z));
+    cylinder(group,"Base circular da coluna",.43,.49,.14,x,.07,z,worn);
+    cylinder(group,"Plinto moldurado",.35,.40,.12,x,.19,z,lightStone);
+    cylinder(group,"Coluna antiga",.205,.25,2.78,x,1.64,z);
+    for(let flute=0;flute<12;flute++) {
+      const a=flute*Math.PI/6;
+      cylinder(group,"Canelura",.025,.03,2.48,x+Math.sin(a)*.222,1.64,z+Math.cos(a)*.222,lightStone,5);
+    }
+    for(const [y,r] of [[.3,.3],[3.02,.29],[3.12,.35],[3.24,.44]])
+      cylinder(group,"Moldura do capitel",r,r,.1,x,y,z,y>3.1?lightStone:worn);
+    solid(x,z,.7,.7,0,3.35);
+  }
+  for(let i=0;i<8;i++) {
+    const start=columns[i],end=columns[(i+1)%8];
+    const points=[];
+    for(let j=0;j<=18;j++) {
+      const t=j/18;
+      points.push(new THREE.Vector3().lerpVectors(start,end,t).add(new THREE.Vector3(0,Math.sin(t*Math.PI)*1.02,0)));
+    }
+    curve(group,"Arco de pedra",points,.115,lightStone);
+    // Small carved ribs between the arch and the circular cornice.
+    for(let j=2;j<17;j+=2) {
+      const base=points[j];
+      curve(group,"Relevo sobre o arco",[base,new THREE.Vector3(base.x,3.4,base.z)],.025,worn,1);
     }
   }
-  // Corner posts leave all four entrances open.
-  for(const x of [-3.55,3.55]) for(const z of [-3.55,3.55]) {
-    box("Sapata",x,1.0,z,.62,.2,.62,edge);
-    box("Coluna",x,2.42,z,.25,3.04,.25,metal);
-    box("Capitel",x,3.86,z,.55,.16,.55,trim);
-    solid(x,z,.45,.45,.9,3.94);
-    for (const axis of [0,1]) {
-      const railX=axis?x:x*.70, railZ=axis?z*.70:z;
-      box("Guarda-corpo",railX,1.78,railZ,axis?.09:1.85,.09,axis?1.85:.09,metal);
-      solid(railX,railZ,axis?.09:1.85,axis?1.85:.09,.9,1.84);
+  // Open center under the dome; the cornice is an annulus, not a solid ceiling.
+  const bandMaterial=stone.clone();bandMaterial.side=THREE.DoubleSide;
+  mesh(group,"Entablamento circular",new THREE.CylinderGeometry(3.96,3.96,.25,80,1,true),bandMaterial,0,3.43,0);
+  ring(group,"Cornija inferior",3.94,.09,3.3,worn);
+  ring(group,"Cornija superior",4.03,.10,3.58,lightStone);
+
+  // A patinated domed canopy with exposed pale ribs and climbing foliage.
+  const roofMaterial=new THREE.MeshStandardMaterial({color:0x707c59,roughness:.95,side:THREE.DoubleSide});
+  const dome=mesh(group,"Cúpula envelhecida",new THREE.SphereGeometry(3.94,48,16,0,Math.PI*2,0,Math.PI/2),roofMaterial,0,3.55,0);
+  dome.scale.y=.49;
+  for(let i=0;i<16;i++) {
+    const a=i*Math.PI/8,points=[];
+    for(let j=0;j<=20;j++) {
+      const t=j/20*Math.PI/2;
+      points.push(new THREE.Vector3(Math.sin(a)*4.02*Math.sin(t),3.56+1.99*Math.cos(t),Math.cos(a)*4.02*Math.sin(t)));
     }
+    curve(group,"Nervura da cúpula",points,.044,lightStone);
   }
-  for (const sign of [-1,1]) {
-    box("Viga",0,3.93,sign*3.55,7.6,.22,.24,metal);
-    box("Viga",sign*3.55,3.93,0,.24,.22,7.6,metal);
+  for(const t of [.38,.70,1.04,1.34])ring(group,"Treliça da cúpula",4.02*Math.sin(t),.032,3.56+1.99*Math.cos(t),lightStone);
+  cylinder(group,"Pinha ornamental",.04,.18,.4,0,5.64,0,lightStone,8);
+
+  // All leaves share one instanced draw call. Clusters follow real stems rather
+  // than an evenly scattered green coating, leaving some old stone exposed.
+  const leaves=[];
+  function foliage(point,count,spread=.22) {
+    for(let i=0;i<count;i++)leaves.push({position:point.clone().add(new THREE.Vector3((random()-.5)*spread,(random()-.5)*spread,(random()-.5)*spread)),scale:.09+random()*.14,angle:random()*Math.PI*2});
   }
-  box("Forro da cobertura",0,4.02,0,9.7,.12,9.7,edge);
-  const canopy=new THREE.Mesh(new THREE.ConeGeometry(7.07,1.2,4),roof);
-  canopy.rotation.y=Math.PI/4;
-  canopy.position.y=4.65;
-  canopy.castShadow=true;
-  canopy.name="Cobertura de quatro águas";
-  group.add(canopy);
-  for(const sign of [-1,1]) {
-    box("Friso da cobertura",0,4.09,sign*4.9,9.85,.12,.1,metal);
-    box("Friso da cobertura",sign*4.9,4.09,0,.1,.12,9.85,metal);
-    box("Iluminação sob a cobertura",sign*2.8,3.945,0,.045,.025,5.8,glow);
+  for(let i=0;i<8;i++) {
+    if(i===2)continue;
+    const col=columns[i],points=[];
+    const turns=2.2+random();
+    for(let j=0;j<=30;j++) {
+      const t=j/30,a=t*Math.PI*2*turns+i;
+      const point=new THREE.Vector3(col.x+Math.sin(a)*.29,.08+t*3.6,col.z+Math.cos(a)*.29);
+      points.push(point);foliage(point,j<8?3:5,.28);
+    }
+    curve(group,"Trepadeira na coluna",points,.025,vineMaterial);
+    // Branches spread from the columns over the roof in irregular meridians.
+    for(let branch=0;branch<3;branch++) {
+      const points=[],a=Math.atan2(col.x,col.z)+(branch-1)*.28;
+      for(let j=0;j<=25;j++) {
+        const t=j/25*1.42;
+        const radius=4.08*Math.cos(t),angle=a+Math.sin(t*3+i)*.12;
+        const point=new THREE.Vector3(Math.sin(angle)*radius,3.61+2.02*Math.sin(t),Math.cos(angle)*radius);
+        points.push(point);foliage(point,5,.38);
+      }
+      curve(group,"Ramo sobre a cúpula",points,.022,vineMaterial);
+    }
+    const next=columns[(i+1)%8];
+    const hanging=[];
+    for(let j=0;j<=16;j++) {
+      const t=j/16,point=new THREE.Vector3().lerpVectors(col,next,t);
+      point.y=3.48-Math.sin(t*Math.PI)*(.4+((i%3)*.25));
+      hanging.push(point);foliage(point,4,.25);
+    }
+    curve(group,"Hera pendente",hanging,.018,vineMaterial);
   }
-  // A freestanding terminal: compact pedestal, angled spine and integrated controls.
-  const terminal=new THREE.Group();
-  terminal.name="Computador no suporte futurista";
-  terminal.position.y=GAZEBO.height;
-  group.add(terminal);
-  function part(geometry,material,x,y,z) {
-    const mesh=new THREE.Mesh(geometry,material);
-    mesh.position.set(x,y,z);
-    mesh.castShadow=mesh.receiveShadow=true;
-    terminal.add(mesh);
-    return mesh;
+  const leafGeometry=new THREE.BufferGeometry();
+  leafGeometry.setAttribute("position",new THREE.Float32BufferAttribute([0,-.5,0,-.43,-.05,.08,-.3,.32,0,0,.65,0,.3,.32,0,.43,-.05,.08,0,0,.11],3));
+  leafGeometry.setIndex([6,0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0]);leafGeometry.computeVertexNormals();
+  const leafMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92,side:THREE.DoubleSide});
+  const ivy=new THREE.InstancedMesh(leafGeometry,leafMaterial,leaves.length);
+  ivy.name="Folhas de hera";ivy.castShadow=ivy.receiveShadow=true;
+  const dummy=new THREE.Object3D(),color=new THREE.Color();
+  leaves.forEach((leaf,index)=>{
+    dummy.position.copy(leaf.position);dummy.rotation.set(random()*2,leaf.angle,(random()-.5)*2);
+    dummy.scale.set(leaf.scale,leaf.scale*1.3,leaf.scale);dummy.updateMatrix();ivy.setMatrixAt(index,dummy.matrix);
+    color.setHSL(.21+random()*.07,.35+random()*.25,.12+random()*.15);ivy.setColorAt(index,color);
+  });
+  group.add(ivy);
+
+  // The round plinth stays on the ground; pillar and computer rotate above it.
+  cylinder(group,"Base redonda do computador",.64,.72,.12,0,.06,0,worn,48);
+  ring(group,"Aro da base",.54,.035,.14,bronze);
+  const terminal=new THREE.Group();terminal.name="Pilar giratório do computador";terminal.position.y=.14;group.add(terminal);
+  cylinder(terminal,"Pé do pilar",.34,.46,.15,0,.075,0,lightStone);
+  cylinder(terminal,"Pilar de pedra",.25,.3,.88,0,.59,0,stone);
+  for(let i=0;i<12;i++) {
+    const a=i*Math.PI/6;
+    cylinder(terminal,"Canelura do pilar",.02,.024,.72,Math.sin(a)*.27,.59,Math.cos(a)*.27,lightStone,5);
   }
-  part(new THREE.CylinderGeometry(.44,.58,.12,6),metal,0,.06,0);
-  part(new THREE.CylinderGeometry(.19,.34,.82,6),metal,0,.52,0);
-  part(new THREE.CylinderGeometry(.25,.22,.055,6),glow,0,.32,0);
-  const spine=part(new THREE.BoxGeometry(.3,.56,.25),trim,0,.95,-.08);
-  spine.rotation.x=-.24;
-  const screenRig=new THREE.Group();
-  screenRig.position.set(0,1.35,0);
-  screenRig.rotation.x=-.15;
-  terminal.add(screenRig);
-  const casing=new THREE.Mesh(new THREE.BoxGeometry(1.32,.88,.16),metal);
-  casing.castShadow=true;
-  screenRig.add(casing);
+  cylinder(terminal,"Capitel do suporte",.38,.31,.14,0,1.09,0,lightStone);
+  cylinder(terminal,"Junta giratória",.22,.22,.08,0,1.2,0,bronze);
+  const screenRig=new THREE.Group();screenRig.position.set(0,1.48,0);screenRig.rotation.x=-.10;terminal.add(screenRig);
+  mesh(screenRig,"Computador",new THREE.BoxGeometry(1.2,.76,.16),dark);
   screenCanvas.width=512;screenCanvas.height=320;
   const ctx=screenCanvas.getContext("2d");
   ctx.fillStyle="#081d25";ctx.fillRect(0,0,512,320);
@@ -116,24 +199,17 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
   const texture=new THREE.CanvasTexture(screenCanvas);texture.colorSpace=THREE.SRGBColorSpace;
   const display=new THREE.Mesh(new THREE.PlaneGeometry(1.16,.72),new THREE.MeshBasicMaterial({map:texture}));
   display.position.z=.081;screenRig.add(display);
-  const controls=part(new THREE.BoxGeometry(.68,.08,.26),metal,0,.87,.24);
-  controls.rotation.x=.18;
-  for(let i=0;i<4;i++)part(new THREE.BoxGeometry(.09,.012,.055),i===0?glow:trim,-.2+i*.13,.92,.28);
-  solid(0,0,1.35,.9,.9,2.72);
-  // The ceiling prevents jumping through the roof.
-  solid(0,0,9.7,9.7,3.96,5.25);
-  const lamp=new THREE.PointLight(0x8ce4d9,4,7,2);
-  lamp.position.set(0,3.7,0);group.add(lamp);
+  const tracking=createTerminalTracking();
+  solid(0,0,1.4,1.4,0,2.02);
+  solid(0,0,8,8,3.4,5.7);
   scene.add(group);
-  return {group,colliders};
+  return {group,colliders,terminal,update(seconds,player){terminal.rotation.y=tracking.update(seconds,player);}};
 }
 
-// Highest reachable tread below the feet, never snapping a player onto the deck
-// from the grass beside its vertical edge.
 export function getSupportHeight(x,z,feet,colliders) {
   let height=0;
   for(const surface of colliders) {
-    if(surface.walkable && surface.top<=feet+.201 && x>=surface.minX && x<=surface.maxX && z>=surface.minZ && z<=surface.maxZ) height=Math.max(height,surface.top);
+    if(surface.walkable && surface.top<=feet+.201 && x>=surface.minX && x<=surface.maxX && z>=surface.minZ && z<=surface.maxZ)height=Math.max(height,surface.top);
   }
   return height;
 }

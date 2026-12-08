@@ -284,6 +284,7 @@ function startField(scenario) {
     previousTime = now;
     elapsed += seconds;
     nightfall.update(seconds);
+    gazebo?.update(seconds, camera.position);
     const darkness = nightfall.progress;
     hazeColor.copy(dayHaze).lerp(nightHaze, darkness);
     sunDirection.set(0.42, THREE.MathUtils.lerp(0.46, -0.33, darkness), -0.78).normalize();
