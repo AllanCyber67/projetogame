@@ -1,13 +1,23 @@
 import * as THREE from "./vendor/three.module.js";
 
 export function createTerminalInteraction(camera, gazebo, onChange=()=>{}) {
-  let phase="idle",time=0;
+  let phase="idle",time=0,relative=false;
   const startPosition=new THREE.Vector3(),startRotation=new THREE.Quaternion();
   const exitPosition=new THREE.Vector3(),exitRotation=new THREE.Quaternion();
   const center=new THREE.Vector3(),normal=new THREE.Vector3(),target=new THREE.Vector3();
   const orientation=new THREE.Quaternion(),raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
   const plane=new THREE.Plane(),hit=new THREE.Vector3();
   const display=gazebo?.display;
+  const cursorBounds=new THREE.Box3();
+  gazebo?.cursor.children.forEach(child=>{
+    child.geometry.computeBoundingBox();child.updateMatrix();
+    cursorBounds.union(child.geometry.boundingBox.clone().applyMatrix4(child.matrix));
+  });
+  function clampCursor(x,y) {
+    gazebo.cursor.position.set(
+      THREE.MathUtils.clamp(x,-.58-cursorBounds.min.x+.001,.58-cursorBounds.max.x-.001),
+      THREE.MathUtils.clamp(y,-.36-cursorBounds.min.y+.001,.36-cursorBounds.max.y-.001),0);
+  }
   function setPhase(value){phase=value;time=0;onChange(value!=="idle");}
   function focusPose() {
     display.updateWorldMatrix(true,false);
@@ -28,7 +38,7 @@ export function createTerminalInteraction(camera, gazebo, onChange=()=>{}) {
       if(!hits.length||hits[0].distance>2.6)return false;
       startPosition.copy(camera.position);startRotation.copy(camera.quaternion);
       gazebo.terminal.userData.focused=true;
-      pointer.set(0,0);setPhase("entering");return true;
+      relative=false;clampCursor(0,0);pointer.set(0,0);setPhase("entering");return true;
     },
     exit() {
       if(phase==="idle"||phase==="leaving")return;
@@ -43,7 +53,12 @@ export function createTerminalInteraction(camera, gazebo, onChange=()=>{}) {
       gazebo.cursor.visible=false;setPhase("leaving");
     },
     moveCursor(clientX,clientY,width,height) {
-      pointer.set(clientX/width*2-1,1-clientY/height*2);
+      relative=false;pointer.set(clientX/width*2-1,1-clientY/height*2);
+    },
+    moveRelative(dx,dy,viewportHeight) {
+      relative=true;
+      const units=2*target.distanceTo(center)*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/viewportHeight;
+      clampCursor(gazebo.cursor.position.x+dx*units,gazebo.cursor.position.y-dy*units);
     },
     apply(seconds) {
       if(phase==="idle")return;
@@ -62,9 +77,9 @@ export function createTerminalInteraction(camera, gazebo, onChange=()=>{}) {
         camera.updateMatrixWorld(true);
         raycaster.setFromCamera(pointer,camera);
         plane.setFromNormalAndCoplanarPoint(normal,center);
-        if(raycaster.ray.intersectPlane(plane,hit)) {
+        if(!relative && raycaster.ray.intersectPlane(plane,hit)) {
           display.worldToLocal(hit);
-          gazebo.cursor.position.set(THREE.MathUtils.clamp(hit.x,-.578,.556),THREE.MathUtils.clamp(hit.y,-.33,.358),.004);
+          clampCursor(hit.x,hit.y);
         }
         gazebo.cursor.visible=phase==="focused";
       }

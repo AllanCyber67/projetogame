@@ -1,4 +1,5 @@
 import * as THREE from "./vendor/three.module.js";
+import { createTaskbar } from "./terminal-desktop.js";
 import { FIELD, footprintContact } from "./world-motion.js";
 
 export const GAZEBO = Object.freeze({ x: FIELD.spawnX + 13, z: FIELD.spawnZ - 21, radius: 4.15, height: 0.9, trackingRadius: 12 });
@@ -225,12 +226,14 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
   const outline=new THREE.Mesh(arrowGeometry,new THREE.MeshBasicMaterial({color:0x14212a,depthTest:false,toneMapped:false}));
   outline.scale.set(1.18,1.18,1);outline.position.set(-.001,.001,0);outline.renderOrder=10;
   const white=new THREE.Mesh(arrowGeometry,new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false,toneMapped:false}));
-  white.position.z=.001;white.renderOrder=11;cursor.add(outline,white);display.add(cursor);
+  white.renderOrder=11;cursor.add(outline,white);display.add(cursor);
+  const taskbar=createTaskbar(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas);
+  taskbar.update();
   const tracking=createTerminalTracking();
   solid(0,0,1.4,1.4,0,2.02);
   solid(0,0,8,8,3.4,5.7);
   scene.add(group);
-  return {group,colliders,terminal,display,cursor,update(seconds,player){if(!terminal.userData.focused)terminal.rotation.y=tracking.update(seconds,player);}};
+  return {group,colliders,terminal,display,cursor,update(seconds,player){taskbar.update();if(!terminal.userData.focused)terminal.rotation.y=tracking.update(seconds,player);}};
 }
 
 export function getSupportHeight(x,z,feet,colliders) {

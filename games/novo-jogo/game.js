@@ -82,6 +82,7 @@ function startField(scenario) {
   const character = createCharacterController(camera.position);
   const terminalInteraction = createTerminalInteraction(camera,gazebo,locked=>{
     document.body.classList.toggle("using-terminal",locked);
+    if (!locked && document.pointerLockElement === canvas) document.exitPointerLock();
   });
 
   const skyMaterial = new THREE.ShaderMaterial({
@@ -173,7 +174,9 @@ function startField(scenario) {
     if (terminalInteraction.locked) { terminalInteraction.exit(); return; }
     if (character.grounded && terminalInteraction.tryEnter()) {
       resetInput();handheld.close();syncEquipmentButtons();
-      if (document.pointerLockElement) document.exitPointerLock();
+      if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+        try { canvas.requestPointerLock()?.catch?.(()=>{}); } catch {}
+      }
       return;
     }
     handheld.toggleGPS();
@@ -212,7 +215,8 @@ function startField(scenario) {
 
   canvas.addEventListener("pointerdown", (event) => {
     if (terminalInteraction.locked) {
-      terminalInteraction.moveCursor(event.clientX,event.clientY,innerWidth,innerHeight);return;
+      if (document.pointerLockElement !== canvas) terminalInteraction.moveCursor(event.clientX,event.clientY,innerWidth,innerHeight);
+      return;
     }
     if (event.button !== 0) return;
     if (handheld.artifactOpen) nightfall.toggle();
@@ -222,7 +226,9 @@ function startField(scenario) {
   });
   document.addEventListener("pointermove", (event) => {
     if (terminalInteraction.locked) {
-      terminalInteraction.moveCursor(event.clientX,event.clientY,innerWidth,innerHeight);return;
+      if (document.pointerLockElement === canvas) terminalInteraction.moveRelative(event.movementX,event.movementY,innerHeight);
+      else terminalInteraction.moveCursor(event.clientX,event.clientY,innerWidth,innerHeight);
+      return;
     }
     if (document.pointerLockElement === canvas) {
       look(event.movementX, event.movementY);
@@ -277,7 +283,7 @@ function startField(scenario) {
   }
   window.addEventListener("blur", resetInput);
   document.addEventListener("pointerlockchange", () => {
-    if (!document.pointerLockElement) resetInput();
+    if (!document.pointerLockElement) { resetInput(); if (terminalInteraction.locked) terminalInteraction.exit(); }
   });
   document.addEventListener("visibilitychange", () => {
     resetInput();

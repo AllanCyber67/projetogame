@@ -64,6 +64,23 @@ test("the pillar and monitor mount do not obscure the desktop's lower edge",()=>
     const point=gazebo.display.localToWorld(new THREE.Vector3(x,-.345,0));
     raycaster.set(camera.position,point.sub(camera.position).normalize());
     const hits=raycaster.intersectObjects(gazebo.terminal.children,true);
-    assert.equal(hits[0]?.object,gazebo.display);
+    assert.ok(hits[0]?.object===gazebo.display || hits[0]?.object.name==="Barra de tarefas");
+  }
+});
+
+test("relative cursor movement confines the complete arrow and immediately reverses at every edge",()=>{
+  const {gazebo,interaction}=fixture();interaction.tryEnter();interaction.apply(1);
+  for(const [dx,dy] of [[1,1],[-1,1],[-1,-1],[1,-1]]) {
+    interaction.moveRelative(dx*100000,dy*100000,640);interaction.apply(0);
+    const previous=gazebo.cursor.position.clone();
+    for(const child of gazebo.cursor.children) {
+      child.updateMatrix();
+      const bounds=child.geometry.boundingBox.clone().applyMatrix4(child.matrix).translate(previous);
+      assert.ok(bounds.min.x>=-.58 && bounds.max.x<=.58);
+      assert.ok(bounds.min.y>=-.36 && bounds.max.y<=.36);
+    }
+    interaction.moveRelative(-dx,-dy,640);
+    assert.ok((gazebo.cursor.position.x-previous.x)*dx<0);
+    assert.ok((gazebo.cursor.position.y-previous.y)*dy>0);
   }
 });
