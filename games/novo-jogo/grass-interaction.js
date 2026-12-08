@@ -49,33 +49,10 @@ export function createGrassInteraction() {
     origin.set(nextX, nextZ);
   }
 
-  return {
-    texture,
-    origin,
-    size,
-    update(x, z, seconds, grounded = true) {
-      recenter(x, z);
-      const decay = Math.exp(-seconds * 5.5);
-      for (let index = 0; index < data.length; index += 4) {
-        data[index + 2] *= decay;
-        const cellIndex = index / 4;
-        const recovering = Math.max(0, seconds - hold[cellIndex]);
-        hold[cellIndex] = Math.max(0, hold[cellIndex] - seconds);
-        data[index + 3] *= Math.exp(-recovering / recoverySeconds);
-        if (data[index + 3] < 0.001) data[index + 3] = 0;
-        if (data[index + 3] === 0 && data[index + 2] < 0.001) {
-          data[index] = data[index + 1] = 0;
-        }
-      }
-
-      if (Math.hypot(x - previousX, z - previousZ) > size / 2) {
-        previousX = x;
-        previousZ = z;
-      }
+  function stamp(x,z,previousX,previousZ,seconds,grounded,radius=1.9,strength=1) {
       const dx = x - previousX;
       const dz = z - previousZ;
       const segmentLength = dx * dx + dz * dz;
-      const radius = 1.9;
       const startX = Math.max(0, Math.floor((Math.min(x, previousX) - radius - origin.x) / cell));
       const endX = Math.min(resolution - 1, Math.floor((Math.max(x, previousX) + radius - origin.x) / cell));
       const startZ = Math.max(0, Math.floor((Math.min(z, previousZ) - radius - origin.y) / cell));
@@ -96,14 +73,14 @@ export function createGrassInteraction() {
           if (distance >= radius) continue;
           const core = 1 - THREE.MathUtils.smoothstep(distance, 0.15, 1.05);
           const shoulder = 1 - THREE.MathUtils.smoothstep(distance, 0.5, radius);
-          const falloff = Math.max(core, shoulder * 0.18);
+          const falloff = Math.max(core, shoulder * 0.18) * strength;
           const index = (row * resolution + col) * 4;
           // Remember a grounded passage, without leaving a trail in midair.
           if (grounded) {
             // A soft outer band lets more distant leaves bow slightly, while
             // the narrow center keeps the full strength of the opened path.
             const pressure = Math.max(1 - THREE.MathUtils.smoothstep(distance, 0.2, 0.72), shoulder * 0.24);
-            data[index + 3] = Math.max(data[index + 3], pressure);
+            data[index + 3] = Math.max(data[index + 3], pressure * strength);
             hold[row * resolution + col] = holdSeconds;
           }
           if (falloff <= data[index + 2]) continue;
@@ -129,6 +106,33 @@ export function createGrassInteraction() {
           data[index + 2] += (falloff - data[index + 2]) * response;
         }
       }
+  }
+
+  return {
+    texture,
+    origin,
+    size,
+    update(x, z, seconds, grounded = true, movers = []) {
+      recenter(x, z);
+      const decay = Math.exp(-seconds * 5.5);
+      for (let index = 0; index < data.length; index += 4) {
+        data[index + 2] *= decay;
+        const cellIndex = index / 4;
+        const recovering = Math.max(0, seconds - hold[cellIndex]);
+        hold[cellIndex] = Math.max(0, hold[cellIndex] - seconds);
+        data[index + 3] *= Math.exp(-recovering / recoverySeconds);
+        if (data[index + 3] < 0.001) data[index + 3] = 0;
+        if (data[index + 3] === 0 && data[index + 2] < 0.001) {
+          data[index] = data[index + 1] = 0;
+        }
+      }
+
+      if (Math.hypot(x - previousX, z - previousZ) > size / 2) {
+        previousX = x;
+        previousZ = z;
+      }
+      stamp(x,z,previousX,previousZ,seconds,grounded);
+      for(const mover of movers)stamp(mover.x,mover.z,mover.previousX,mover.previousZ,seconds,true,mover.radius??1.3,mover.strength??1.3);
       previousX = x;
       previousZ = z;
       texture.needsUpdate = true;

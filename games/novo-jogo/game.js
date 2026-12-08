@@ -10,6 +10,7 @@ import { GPS } from "./gps.js";
 import { createMouseControl } from "./mouse-control.js";
 import { createTerminalInteraction } from "./terminal-interaction.js";
 import { createCharacterController } from "./character-controller.js";
+import { createWatcher } from "./watcher.js";
 import { createNightfall } from "./nightfall.js";
 import {
   grassVertex, grassFragment, skyVertex, skyFragment, meadowVertex, meadowFragment,
@@ -90,6 +91,13 @@ function startField(scenario) {
     if (!locked) { syncEquipmentButtons(); mouse.returnFromTerminal(); }
   });
 
+  let playerDead=false,zooming=false;
+  const watcher=scenario.id==="1"?createWatcher({scene,camera,gazebo:GAZEBO,colliders:worldColliders,onDeath(){
+    playerDead=true;resetInput();handheld.close();mouse.release();
+    document.querySelector("#watcher-death").hidden=false;
+  }}):null;
+  document.querySelector("#retry").addEventListener("click",()=>location.reload());
+
   const skyMaterial = new THREE.ShaderMaterial({
     uniforms: { sunDirection: { value: sunDirection }, night: { value: 0 }, hazeColor: { value: hazeColor } },
     vertexShader: skyVertex,
@@ -131,6 +139,7 @@ function startField(scenario) {
       bendScale: { value: grassProfile.bendScale },
       widthScale: { value: grassProfile.widthScale },
       shortGrass: { value: scenario.id === "2" ? 1 : 0 },
+      watcherEnabled: { value: watcher?1:0 },
       sunDirection: { value: sunDirection },
       hazeColor: { value: hazeColor },
       interactionMap: { value: grassInteraction.texture },
@@ -226,11 +235,14 @@ function startField(scenario) {
   canvas.addEventListener("click", requestLookLock);
 
   canvas.addEventListener("pointerdown", (event) => {
+    if(playerDead)return;
+    watcher?.unlock();
     if (terminalInteraction.locked) {
       if (document.pointerLockElement !== canvas) terminalInteraction.moveCursor(event.clientX,event.clientY,innerWidth,innerHeight);
       if (event.button === 0) terminalInteraction.pointerDown();
       return;
     }
+    if(event.button===2&&watcher&&mouse.active){zooming=true;return;}
     if (event.button !== 0) return;
     mouse.resume();
     if (handheld.artifactOpen) nightfall.toggle();
@@ -255,7 +267,7 @@ function startField(scenario) {
   function releaseLook(event) {
     if (lookDrag?.id === event.pointerId) lookDrag = null;
   }
-  document.addEventListener("pointerup", event=>{if(event.button===0)terminalInteraction.pointerUp();});
+  document.addEventListener("pointerup", event=>{if(event.button===2)zooming=false;if(event.button===0)terminalInteraction.pointerUp();});
   document.addEventListener("pointercancel", ()=>terminalInteraction.cancelDrag());
   canvas.addEventListener("pointerup", releaseLook);
   canvas.addEventListener("pointercancel", releaseLook);
@@ -267,11 +279,16 @@ function startField(scenario) {
   const artifactWalkSpeed = 1.55;
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
   window.addEventListener("keydown", (event) => {
+    if(playerDead){if(event.code==="Enter")location.reload();event.preventDefault();return;}
+    watcher?.unlock();
     if(event.code==="Escape")escapeHandled=true;
     if (terminalInteraction.locked) {
       if (movementKeys.has(event.code) || ["Escape","KeyE","KeyQ"].includes(event.code)) event.preventDefault();
       if (!event.repeat && (event.code === "Escape" || event.code === "KeyE")) leaveTerminal();
       return;
+    }
+    if(event.code==="KeyF"&&watcher&&!event.repeat&&mouse.active){
+      event.preventDefault();watcher.flash({x:camera.position.x,z:camera.position.z,feet:character.height});return;
     }
     if(event.code!=="Escape")mouse.retry();
     if (event.code === "KeyQ" || event.code === "KeyE") {
@@ -287,10 +304,12 @@ function startField(scenario) {
       releaseWorldMouse();
       return;
     }
-    if (!movementKeys.has(event.code)) return;
+    if (!movementKeys.has(event.code) || (watcher&&!mouse.active)) return;
     event.preventDefault();
     keys.add(event.code);
-    if (event.code === "Space" && !event.repeat && !handheld.movementRestricted) character.request();
+    if (event.code === "Space" && !event.repeat && !handheld.movementRestricted) {
+      character.request();if(character.grounded)watcher?.stamina.jump();
+    }
   });
   window.addEventListener("keyup", event=>{
     keys.delete(event.code);
@@ -302,6 +321,7 @@ function startField(scenario) {
   });
   function resetInput() {
     keys.clear();
+    zooming=false;
     velocity.set(0, 0);
     lookDrag = null;
     mouse.resetMotion();
@@ -345,6 +365,9 @@ function startField(scenario) {
     nightfall.update(seconds);
     gazebo?.update(seconds, camera.position);
     const darkness = nightfall.progress;
+    gazebo.setNight(darkness);
+    const targetFov=zooming&&!terminalInteraction.locked?40:72;
+    if(Math.abs(camera.fov-targetFov)>.01){camera.fov+=(targetFov-camera.fov)*(1-Math.exp(-seconds*9));camera.updateProjectionMatrix();}
     hazeColor.copy(dayHaze).lerp(nightHaze, darkness);
     sunDirection.set(0.42, THREE.MathUtils.lerp(0.46, -0.33, darkness), -0.78).normalize();
     sunlight.position.copy(sunDirection).multiplyScalar(120).add(sunlight.target.position);
@@ -359,7 +382,8 @@ function startField(scenario) {
     intended.set(sideways, forward);
     if (intended.lengthSq() > 1) intended.normalize();
     const sprinting = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    intended.multiplyScalar(handheld.movementRestricted ? artifactWalkSpeed : sprinting ? runSpeed : walkSpeed);
+    const survivalSpeed=watcher?watcher.stamina.update(mouse.active&&!playerDead?seconds:0,sprinting&&!handheld.movementRestricted&&!terminalInteraction.locked,!!(forward||sideways)):sprinting?runSpeed:walkSpeed;
+    intended.multiplyScalar(handheld.movementRestricted ? artifactWalkSpeed : survivalSpeed);
     const response = 1 - Math.exp(-seconds * (forward || sideways ? 12 : 16));
     velocity.lerp(intended, response);
     if (handheld.movementRestricted) velocity.clampLength(0, artifactWalkSpeed);
@@ -369,7 +393,7 @@ function startField(scenario) {
     const dx = (velocity.x * cos - velocity.y * sin) * seconds;
     const dz = (-velocity.x * sin - velocity.y * cos) * seconds;
     const previousX = camera.position.x, previousZ = camera.position.z;
-    if (!terminalInteraction.locked) character.update(seconds, dx, dz, worldColliders);
+    if (!terminalInteraction.locked&&!playerDead&&(!watcher||mouse.active)) character.update(seconds, dx, dz, worldColliders);
     const floorHeight = character.groundHeight;
     const speed = seconds > 0 ? Math.hypot(camera.position.x-previousX, camera.position.z-previousZ)/seconds : 0;
     const strideRate = THREE.MathUtils.mapLinear(
@@ -382,6 +406,7 @@ function startField(scenario) {
     camera.rotation.set(pitch + character.cameraOffset * 0.16, yaw,
       Math.sin(walkPhase) * 0.0015 * Math.min(1, speed) * groundedBlend);
 
+    watcher?.update(seconds,{x:camera.position.x,z:camera.position.z,feet:character.height},{active:mouse.active&&!playerDead,zoom:zooming,darkness});
     fieldPosition.set(camera.position.x + vegetationOffset.x, camera.position.z + vegetationOffset.y);
     const cellX = Math.floor(fieldPosition.x / patchSize);
     const cellZ = Math.floor(fieldPosition.y / patchSize);
@@ -394,7 +419,7 @@ function startField(scenario) {
     sky.position.copy(camera.position);
     ground.position.set(camera.position.x, 0, camera.position.z);
     meadow.position.set(camera.position.x, grassProfile.canopyHeight, camera.position.z);
-    grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds, character.grounded && floorHeight < 0.1);
+    grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds, character.grounded && floorHeight < 0.1,watcher?.trail()??[]);
     grassMaterial.uniforms.time.value = elapsed;
     meadowMaterial.uniforms.time.value = elapsed;
     handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw,

@@ -70,6 +70,7 @@ export const grassVertex = /* glsl */ `
 `;
 
 export const grassFragment = /* glsl */ `
+  uniform float watcherEnabled;
   uniform float shortGrass;
   uniform vec3 hazeColor;
   uniform float night;
@@ -89,7 +90,7 @@ export const grassFragment = /* glsl */ `
     float vein = 0.975 + 0.025 * sin(bladeHeight * 100.0 + tint * 50.0);
     color *= vein;
     float haze = 1.0 - exp(-pow(distanceToCamera / 260.0, 2.0));
-    color *= mix(vec3(1.0), vec3(0.015, 0.025, 0.045), night);
+    color *= mix(vec3(1.0), mix(vec3(0.015, 0.025, 0.045), vec3(0.045, 0.065, 0.10), watcherEnabled), night);
     gl_FragColor = vec4(mix(color, hazeColor, haze), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
