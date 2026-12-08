@@ -8,7 +8,6 @@ import {footprintContact,moveWithCollisions} from "./world-motion.js";
 
 export function createWatcher({scene,camera,gazebo,colliders,onDeath}) {
   const actors=[],audio=createWatcherAudio(),stamina=createStamina();let nextId=1,elapsed=0,deadNotified=false;
-  const fill=new THREE.PointLight(0x9caeaf,3,13,2);scene.add(fill);
   const projected=new THREE.Vector3();
   function surface(x,z,max=Infinity){let height=0;for(const wall of colliders)if(wall.walkable&&wall.top<=max&&footprintContact({x,z},wall,.05).depth>=0)height=Math.max(height,wall.top);return height;}
   function spawn(x,z) {
@@ -65,7 +64,6 @@ export function createWatcher({scene,camera,gazebo,colliders,onDeath}) {
         rig.update(active?dt:0,elapsed,ai,player,(x,z)=>surface(x,z,body.height+.7));
         if(ai.dead&&!deadNotified){deadNotified=true;onDeath();}
       }
-      fill.position.set(player.x,camera.position.y+.4,player.z);fill.intensity=3+darkness;
       audio.update(elapsed,1-stamina.value,hunting,nearest,active);
       const vignette=document.querySelector("#survival-vignette");
       if(vignette)vignette.style.opacity=String(active?Math.min(.6,(1-stamina.value)*.3+(hunting?Math.max(0,1-nearest/20)*.3:0)):0);

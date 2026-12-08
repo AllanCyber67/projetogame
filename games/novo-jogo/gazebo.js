@@ -228,7 +228,7 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
   solid(0,0,1.4,1.4,0,2.02);
   solid(0,0,8,8,3.4,5.7);
   scene.add(group);
-  return {group,colliders,terminal,display,cursor,apps,update(seconds,player){apps.update();taskbar.update(Date.now(),apps.runningApps);if(!terminal.userData.focused)terminal.rotation.y=tracking.update(seconds,player);}};
+  return {group,colliders,terminal,display,cursor,apps,update(seconds,player,gameTime){apps.update();taskbar.update(gameTime,apps.runningApps);if(!terminal.userData.focused)terminal.rotation.y=tracking.update(seconds,player);}};
 }
 
 export function getSupportHeight(x,z,feet,colliders) {

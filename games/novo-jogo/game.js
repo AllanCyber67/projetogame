@@ -11,7 +11,7 @@ import { createMouseControl } from "./mouse-control.js";
 import { createTerminalInteraction } from "./terminal-interaction.js";
 import { createCharacterController } from "./character-controller.js";
 import { createWatcher } from "./watcher.js";
-import { createNightfall } from "./nightfall.js";
+import { createGameClock } from "./game-clock.js";
 import {
   grassVertex, grassFragment, skyVertex, skyFragment, meadowVertex, meadowFragment,
 } from "./shaders.js";
@@ -53,10 +53,16 @@ function startField(scenario) {
   const sunDirection = new THREE.Vector3(0.42, 0.46, -0.78).normalize();
   const hazeColor = new THREE.Color(0.40, 0.49, 0.29);
   const dayHaze = hazeColor.clone();
-  const nightHaze = new THREE.Color(0.001, 0.002, 0.006);
+  const nightHaze = new THREE.Color(0.012, 0.022, 0.040);
   const daylight = new THREE.HemisphereLight(0xd6eaff, 0x4e542f, 2);
   scene.add(daylight);
-  const nightfall = createNightfall();
+  let clockStorage=null;try{clockStorage=localStorage;}catch{}
+  const clock=createGameClock({storage:clockStorage});
+  const moonDirection=new THREE.Vector3();
+  const moonlight=new THREE.DirectionalLight(0xa6c3ee,0);
+  moonlight.target.position.set(GAZEBO.x,0,GAZEBO.z);
+  scene.add(moonlight,moonlight.target);
+  window.addEventListener("pagehide",clock.save);
   const sunlight = new THREE.DirectionalLight(0xffeed0, 2.7);
   sunlight.position.copy(sunDirection).multiplyScalar(120);
   scene.add(sunlight);
@@ -100,10 +106,11 @@ function startField(scenario) {
     snapshot:()=>({player:{x:camera.position.x,z:camera.position.z},gazebo:{x:GAZEBO.x,z:GAZEBO.z},creatures:watcher.snapshot()}),
     spawn:(x,z)=>watcher.spawn(x,z),clear:()=>watcher.clear(),
   });
-  document.querySelector("#retry").addEventListener("click",()=>location.reload());
+  function restart(){clock.reset();location.reload();}
+  document.querySelector("#retry").addEventListener("click",restart);
 
   const skyMaterial = new THREE.ShaderMaterial({
-    uniforms: { sunDirection: { value: sunDirection }, night: { value: 0 }, hazeColor: { value: hazeColor } },
+    uniforms: { sunDirection: { value: sunDirection }, moonDirection: { value: moonDirection }, night: { value: 0 }, hazeColor: { value: hazeColor } },
     vertexShader: skyVertex,
     fragmentShader: skyFragment,
     side: THREE.BackSide,
@@ -116,7 +123,7 @@ function startField(scenario) {
 
   const groundMaterial = new THREE.MeshBasicMaterial({ color: scenario.id === "2" ? 0x405322 : 0x303d1c });
   const dayGround = groundMaterial.color.clone();
-  const nightGround = new THREE.Color(0.0005, 0.001, 0.002);
+  const nightGround = dayGround.clone().multiply(new THREE.Color(.09,.14,.23));
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(28000, 28000), groundMaterial);
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
@@ -143,7 +150,6 @@ function startField(scenario) {
       bendScale: { value: grassProfile.bendScale },
       widthScale: { value: grassProfile.widthScale },
       shortGrass: { value: scenario.id === "2" ? 1 : 0 },
-      watcherEnabled: { value: watcher?1:0 },
       sunDirection: { value: sunDirection },
       hazeColor: { value: hazeColor },
       interactionMap: { value: grassInteraction.texture },
@@ -182,10 +188,8 @@ function startField(scenario) {
   const velocity = new THREE.Vector2();
   const intended = new THREE.Vector2();
   const gpsButton = document.querySelector("#gps-device");
-  const sunButton = document.querySelector("#sun-device");
   function syncEquipmentButtons() {
     gpsButton.setAttribute("aria-pressed", String(handheld.gpsOpen));
-    sunButton.setAttribute("aria-pressed", String(handheld.artifactOpen));
     document.querySelector("#aim").hidden = handheld.gpsOpen;
   }
   function toggleGPS() {
@@ -198,17 +202,7 @@ function startField(scenario) {
     handheld.toggleGPS();
     syncEquipmentButtons();
   }
-  function toggleArtifact() {
-    if (terminalInteraction.locked) return;
-    handheld.toggleArtifact();
-    if (handheld.movementRestricted) {
-      velocity.clampLength(0, artifactWalkSpeed);
-      character.cancel();
-    }
-    syncEquipmentButtons();
-  }
   gpsButton.addEventListener("click", toggleGPS);
-  sunButton.addEventListener("click", toggleArtifact);
 
   function look(dx, dy) {
     if (terminalInteraction.locked) return;
@@ -248,7 +242,6 @@ function startField(scenario) {
     }
     if (event.button !== 0) return;
     mouse.resume();
-    if (handheld.artifactOpen) nightfall.toggle();
     if(event.pointerType === "touch") {
       lookDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
       try { canvas.setPointerCapture(event.pointerId); } catch {}
@@ -279,23 +272,21 @@ function startField(scenario) {
 
   const walkSpeed = 3.4;
   const runSpeed = 6.8;
-  const artifactWalkSpeed = 1.55;
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
   window.addEventListener("keydown", (event) => {
-    if(playerDead){if(event.code==="Enter")location.reload();event.preventDefault();return;}
+    if(playerDead){if(event.code==="Enter")restart();event.preventDefault();return;}
     watcher?.unlock();
     if(event.code==="Escape")escapeHandled=true;
     if (terminalInteraction.locked) {
-      if (movementKeys.has(event.code) || ["Escape","KeyE","KeyQ"].includes(event.code)) event.preventDefault();
+      if (movementKeys.has(event.code) || ["Escape","KeyE"].includes(event.code)) event.preventDefault();
       if (!event.repeat && (event.code === "Escape" || event.code === "KeyE")) leaveTerminal();
       return;
     }
     if(event.code!=="Escape")mouse.retry();
-    if (event.code === "KeyQ" || event.code === "KeyE") {
+    if (event.code === "KeyE") {
       event.preventDefault();
       if (!event.repeat) {
-        if (event.code === "KeyQ") toggleArtifact();
-        else toggleGPS();
+        toggleGPS();
       }
       return;
     }
@@ -307,7 +298,7 @@ function startField(scenario) {
     if (!movementKeys.has(event.code) || (watcher&&!mouse.active)) return;
     event.preventDefault();
     keys.add(event.code);
-    if (event.code === "Space" && !event.repeat && !handheld.movementRestricted) {
+    if (event.code === "Space" && !event.repeat) {
       character.request();if(character.grounded)watcher?.stamina.jump();
     }
   });
@@ -335,6 +326,7 @@ function startField(scenario) {
     else mouse.lost();
   });
   document.addEventListener("visibilitychange", () => {
+    if(document.hidden)clock.save();
     resetInput();
     previousTime = null;
   });
@@ -357,18 +349,23 @@ function startField(scenario) {
   function frame(now) {
     if (!active) return;
     requestAnimationFrame(frame);
-    if (document.hidden) return;
-    const seconds = previousTime === null ? 0 : Math.min((now - previousTime) / 1000, 0.05);
+    if (document.hidden) {previousTime=now;return;}
+    const realSeconds=previousTime===null?0:Math.max(0,(now-previousTime)/1000);
+    const seconds=Math.min(realSeconds,.05);
     previousTime = now;
     elapsed += seconds;
-    nightfall.update(seconds);
-    gazebo?.update(seconds, camera.position);
-    const darkness = nightfall.progress;
-    hazeColor.copy(dayHaze).lerp(nightHaze, darkness);
-    sunDirection.set(0.42, THREE.MathUtils.lerp(0.46, -0.33, darkness), -0.78).normalize();
+    clock.update(realSeconds);
+    gazebo.update(seconds,camera.position,clock.now);
+    const skyState=clock.sky,darkness=skyState.darkness;
+    hazeColor.copy(dayHaze).lerp(nightHaze,darkness);
+    sunDirection.set(skyState.sun.x,skyState.sun.y,skyState.sun.z);
+    moonDirection.set(skyState.moon.x,skyState.moon.y,skyState.moon.z);
     sunlight.position.copy(sunDirection).multiplyScalar(120).add(sunlight.target.position);
-    sunlight.intensity = 2.7 * (1 - darkness);
-    daylight.intensity = THREE.MathUtils.lerp(2, 0.018, darkness);
+    sunlight.intensity=skyState.sunIntensity;
+    sunlight.color.setRGB(1,1-.25*(1-skyState.daylight),.82-.25*(1-skyState.daylight));
+    moonlight.position.copy(moonDirection).multiplyScalar(120).add(moonlight.target.position);
+    moonlight.intensity=skyState.moonIntensity;
+    daylight.intensity=THREE.MathUtils.lerp(2,.075,darkness);
     groundMaterial.color.copy(dayGround).lerp(nightGround, darkness);
     skyMaterial.uniforms.night.value = darkness;
     grassMaterial.uniforms.night.value = darkness;
@@ -378,11 +375,10 @@ function startField(scenario) {
     intended.set(sideways, forward);
     if (intended.lengthSq() > 1) intended.normalize();
     const sprinting = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    const survivalSpeed=watcher?watcher.stamina.update(mouse.active&&!playerDead?seconds:0,sprinting&&!handheld.movementRestricted&&!terminalInteraction.locked,!!(forward||sideways)):sprinting?runSpeed:walkSpeed;
-    intended.multiplyScalar(handheld.movementRestricted ? artifactWalkSpeed : survivalSpeed);
+    const survivalSpeed=watcher?watcher.stamina.update(mouse.active&&!playerDead?seconds:0,sprinting&&!terminalInteraction.locked,!!(forward||sideways)):sprinting?runSpeed:walkSpeed;
+    intended.multiplyScalar(survivalSpeed);
     const response = 1 - Math.exp(-seconds * (forward || sideways ? 12 : 16));
     velocity.lerp(intended, response);
-    if (handheld.movementRestricted) velocity.clampLength(0, artifactWalkSpeed);
 
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
@@ -419,15 +415,10 @@ function startField(scenario) {
     grassMaterial.uniforms.time.value = elapsed;
     meadowMaterial.uniforms.time.value = elapsed;
     handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw,
-      { night: nightfall.triggered, darkness, speed, walkPhase });
-    // Render-only tremor: movement, collisions and GPS keep their exact positions.
+      { night: skyState.isNight, darkness, speed, walkPhase });
     const logicalPosition = camera.position.clone();
     const logicalRotation = camera.rotation.clone();
-    const shake = nightfall.shake;
     terminalInteraction.apply(seconds);
-    camera.position.x += Math.sin(elapsed * 49) * (terminalInteraction.locked ? 0 : shake);
-    camera.position.y += Math.sin(elapsed * 61) * (terminalInteraction.locked ? 0 : shake) * 0.65;
-    camera.rotation.z += Math.sin(elapsed * 39) * (terminalInteraction.locked ? 0 : shake) * 0.12;
     renderer.render(scene, camera);
     camera.position.copy(logicalPosition);
     camera.rotation.copy(logicalRotation);

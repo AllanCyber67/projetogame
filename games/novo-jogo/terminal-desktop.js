@@ -1,4 +1,5 @@
 import * as THREE from "./vendor/three.module.js";
+import {GAME_START,formatGameTime} from "./game-clock.js";
 
 export function createTaskbar(display, canvas) {
   canvas.width=1024;canvas.height=48;
@@ -7,7 +8,7 @@ export function createTaskbar(display, canvas) {
   const bar=new THREE.Mesh(new THREE.PlaneGeometry(1.16,.054),new THREE.MeshBasicMaterial({map:texture,toneMapped:false,depthTest:true,depthWrite:false}));
   bar.name="Barra de tarefas";bar.position.set(0,-.333,.002);bar.renderOrder=5;display.add(bar);
   let lastMinute=-1,lastAppState="";
-  return {update(now=Date.now(),app=null) {
+  return {update(now=GAME_START,app=null) {
     const apps=Array.isArray(app)?app:(app?.open?[{...app,id:"central",label:"CENTRAL.exe"}]:[]);
     const minute=Math.floor(now/60000),appState=apps.map(item=>`${item.id}:${item.minimized}`).join("|");
     if(minute===lastMinute&&appState===lastAppState)return;lastMinute=minute;lastAppState=appState;
@@ -32,9 +33,8 @@ export function createTaskbar(display, canvas) {
     // Two aligned text rows match the reference's language and date layout.
     ctx.font="14px Arial, sans-serif";ctx.textAlign="center";
     ctx.fillText("POR",876,19);ctx.fillText("PTB2",876,37);
-    const date=new Date(now),zone="America/Sao_Paulo";
-    ctx.fillText(new Intl.DateTimeFormat("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:zone}).format(date),938,19);
-    ctx.fillText(new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:zone}).format(date),938,37);
+    const clock=formatGameTime(now);
+    ctx.fillText(clock.time,938,19);ctx.fillText(clock.date,938,37);
     // Notification panel and its count, as shown in the reference.
     ctx.strokeRect(992,18,15,14);ctx.fillRect(995,21,9,1);ctx.fillRect(995,25,9,1);
     ctx.beginPath();ctx.arc(1008,34,9,0,Math.PI*2);ctx.fillStyle="#777671";ctx.fill();
