@@ -19,14 +19,13 @@ import {
 const canvas = document.querySelector("#game");
 const error = document.querySelector("#error");
 
-const editorMode=new URLSearchParams(location.search).get("editor")==="1";
 const scenario = getScenario(new URLSearchParams(location.search).get("cenario"));
 if (!scenario) {
   document.body.classList.add("choosing-scenario");
   document.querySelector("#scenario-menu").hidden = false;
   populateScenarioLinks(document.querySelector("#scenario-links"));
 } else {
-  document.title = `Campo · ${scenario.name}${editorMode?" · Editor":""}`;
+  document.title = `Campo · ${scenario.name}`;
   try {
     startField(scenario);
   } catch (cause) {
@@ -74,7 +73,7 @@ function startField(scenario) {
   const castleEnabled = false;
   const castle = castleEnabled ? createCastle(scene) : null;
   const altar = createAltar(scene);
-  const gazebo = createGazebo(scene,undefined,{editor:editorMode});
+  const gazebo = createGazebo(scene);
   const worldColliders = [...(gazebo?.colliders ?? []), ...altar.colliders, ...(castle?.colliders ?? [])];
   scene.add(camera);
   const handheld = createHandheld(camera);
@@ -93,11 +92,11 @@ function startField(scenario) {
   });
 
   let playerDead=false;
-  const watcher=(scenario.id==="1"||editorMode)?createWatcher({scene,camera,gazebo:GAZEBO,colliders:worldColliders,editor:editorMode,onDeath(){
+  const watcher=createWatcher({scene,camera,gazebo:GAZEBO,colliders:worldColliders,onDeath(){
     playerDead=true;resetInput();handheld.close();mouse.release();
     document.querySelector("#watcher-death").hidden=false;
-  }}):null;
-  if(editorMode)gazebo.apps.setEditorWorld({
+  }});
+  gazebo.apps.setEditorWorld({
     snapshot:()=>({player:{x:camera.position.x,z:camera.position.z},gazebo:{x:GAZEBO.x,z:GAZEBO.z},creatures:watcher.snapshot()}),
     spawn:(x,z)=>watcher.spawn(x,z),clear:()=>watcher.clear(),
   });

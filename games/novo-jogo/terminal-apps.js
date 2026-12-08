@@ -3,16 +3,16 @@ import {createEditorWindow,drawEditorWindow} from "./editor-window.js";
 import { createCentralWindow, drawCentralWindow } from "./central-window.js";
 import { createIconLayout } from "./desktop-icons.js";
 
-export function createDesktopApps(display,canvas,storage=null,{editor=false}={}) {
-  const key=editor?"campo-terminal-editor-icons-v1":"campo-terminal-icons-v1";
+export function createDesktopApps(display,canvas,storage=null) {
+  const key="campo-terminal-icons-v1";
   let saved=[];try{saved=JSON.parse(storage?.getItem(key)??"[]");}catch{}
-  const layout=createIconLayout(saved,value=>{try{storage?.setItem(key,JSON.stringify(value));}catch{}},{editor});
+  const layout=createIconLayout(saved,value=>{try{storage?.setItem(key,JSON.stringify(value));}catch{}});
   canvas.width=1024;canvas.height=640;
   const ctx=canvas.getContext("2d");
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
   const layer=new THREE.Mesh(new THREE.PlaneGeometry(1.16,.72),new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,toneMapped:false}));
   layer.name="Ícones da área de trabalho";layer.position.z=.0004;layer.renderOrder=3;display.add(layer);
-  const central=createCentralWindow(),cmd=editor?createEditorWindow():null;
+  const central=createCentralWindow(),cmd=createEditorWindow();
   let front="central",surfaceRevision=0;
   const entries=()=>[{id:"central",label:"CENTRAL.exe",app:central},...(cmd?[{id:"cmd",label:"CMD",app:cmd}]:[])];
   const running=()=>entries().filter(entry=>entry.app.state.open);

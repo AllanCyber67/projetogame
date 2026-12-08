@@ -25,7 +25,7 @@ export function createTerminalTracking(initialYaw = 0) {
   };
 }
 
-export function createGazebo(scene, screenCanvas = document.createElement("canvas"), {editor=false}={}) {
+export function createGazebo(scene, screenCanvas = document.createElement("canvas")) {
   const group = new THREE.Group();
   group.name = "Gazebo antigo · jardim circular";
   group.position.set(GAZEBO.x, GAZEBO.height, GAZEBO.z);
@@ -220,7 +220,7 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
     });
   }
   let storage=null;try{if(typeof localStorage!=="undefined")storage=localStorage;}catch{}
-  const apps=createDesktopApps(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas,storage,{editor});apps.update();
+  const apps=createDesktopApps(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas,storage);apps.update();
   const cursor=createTerminalCursor();display.add(cursor);
   const taskbar=createTaskbar(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas);
   taskbar.update();

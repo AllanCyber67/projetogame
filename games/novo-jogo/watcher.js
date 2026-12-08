@@ -6,7 +6,7 @@ import {createWatcherNavigator} from "./watcher-navigation.js";
 import {createCharacterController} from "./character-controller.js";
 import {footprintContact,moveWithCollisions} from "./world-motion.js";
 
-export function createWatcher({scene,camera,gazebo,colliders,onDeath,editor=false}) {
+export function createWatcher({scene,camera,gazebo,colliders,onDeath}) {
   const actors=[],audio=createWatcherAudio(),stamina=createStamina();let nextId=1,elapsed=0,deadNotified=false;
   const fill=new THREE.PointLight(0x9caeaf,3,13,2);scene.add(fill);
   const projected=new THREE.Vector3();
@@ -26,7 +26,6 @@ export function createWatcher({scene,camera,gazebo,colliders,onDeath,editor=fals
     return true;
   }
   function clear(){for(const actor of actors){const geometries=new Set(),materials=new Set();actor.rig.root.traverse(object=>{if(object.geometry)geometries.add(object.geometry);if(object.material)materials.add(object.material);});for(const geometry of geometries)geometry.dispose();for(const material of materials){material.bumpMap?.dispose();material.dispose();}actor.rig.root.removeFromParent();}actors.length=0;}
-  if(!editor)spawn(gazebo.x+18,gazebo.z+18);
   function perception(actor,player,observingWorld) {
     const ai=actor.ai,feet=actor.body.height;
     const head={x:ai.position.x,y:feet+3.5*(1-ai.pose)+.75*ai.pose,z:ai.position.z};

@@ -19,9 +19,4 @@ export function populateScenarioLinks(container, base = "") {
     link.append(name, description);
     container.append(link);
   }
-  const editor=document.createElement("a");editor.href=`${base}?cenario=1&editor=1`;
-  const label=document.createElement("strong");label.textContent="Cenário 1 · Editor";
-  const description=document.createElement("span");description.textContent="CMD com mapa e criação de criaturas";
-  editor.append(label,description);container.append(editor);
-
 }
