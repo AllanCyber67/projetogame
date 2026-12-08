@@ -2,9 +2,10 @@ import * as THREE from "./vendor/three.module.js";
 import { createDesktopApps } from "./terminal-apps.js";
 import { createTerminalCursor } from "./terminal-cursor.js";
 import { createTaskbar } from "./terminal-desktop.js";
-import { FIELD, footprintContact } from "./world-motion.js";
+import { footprintContact } from "./world-motion.js";
 
-export const GAZEBO = Object.freeze({ x: FIELD.spawnX + 13, z: FIELD.spawnZ - 21, radius: 4.15, height: 0.9, trackingRadius: 12 });
+import {GAZEBO} from "./landmarks.js";
+export {GAZEBO};
 
 // Rotation follows the shortest arc, eases into alignment and has a deliberately
 // slow top speed. Walking past the center or leaving the garden never snaps it.

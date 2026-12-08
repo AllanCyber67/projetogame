@@ -1,70 +1,52 @@
-export const GPS = Object.freeze({ width: 256, height: 256, metersPerPixel: 1.8,
-  target: Object.freeze({ x: 670, z: 360 }), padding: 16 });
-// Heading-up projection: forward is always the top of the display. Destination
-// positions belong to the world, not to the player or the viewmodel camera.
-export function projectGPS(point, player, heading, clampToEdge = true) {
-  const dx = point.x - player.x;
-  const dz = point.z - player.z;
-  const cos = Math.cos(heading), sin = Math.sin(heading);
-  let x = (dx * cos - dz * sin) / GPS.metersPerPixel;
-  let y = (dx * sin + dz * cos) / GPS.metersPerPixel;
-  const radius = GPS.width / 2 - GPS.padding;
-  const divisor = Math.max(1, Math.hypot(x, y) / radius);
-  const offscreen = divisor > 1;
-  if (clampToEdge) { x /= divisor; y /= divisor; }
-  return { x: GPS.width / 2 + x, y: GPS.height / 2 + y, offscreen, distance: Math.hypot(dx, dz) };
+import {GAZEBO,HELIPAD} from "./landmarks.js";
+export const GPS=Object.freeze({width:256,height:256,metersPerPixel:.5,padding:22});
+// World axes: -Z north, +X east. The map rotates around the fixed player dot.
+export function projectGPS(point,player,heading,clampToEdge=true) {
+  const dx=point.x-player.x,dz=point.z-player.z,cos=Math.cos(heading),sin=Math.sin(heading);
+  let x=(dx*cos-dz*sin)/GPS.metersPerPixel,y=(dx*sin+dz*cos)/GPS.metersPerPixel;
+  const radius=GPS.width/2-GPS.padding,divisor=Math.max(1,Math.hypot(x,y)/radius),offscreen=divisor>1;
+  if(clampToEdge){x/=divisor;y/=divisor;}
+  return {x:GPS.width/2+x,y:GPS.height/2+y,offscreen,distance:Math.hypot(dx,dz)};
 }
-
-export function paintGPS(ctx, player, heading, elapsed, night = false) {
-  const cx = GPS.width / 2, cy = GPS.height / 2;
-  ctx.fillStyle = night ? "#8eb91a" : "#b1e91c";
-  ctx.fillRect(0, 0, GPS.width, GPS.height);
-  ctx.strokeStyle = night ? "#4d7013" : "#688c16";
-  ctx.lineWidth = 1;
-  for (const radius of [32, 64, 96, 124]) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.beginPath();
-  ctx.moveTo(0, cy + 0.5);ctx.lineTo(GPS.width, cy + 0.5);
-  ctx.moveTo(cx + 0.5, 0);ctx.lineTo(cx + 0.5, GPS.height);
-  ctx.stroke();
-  // The map scrolls and rotates around the player's fixed center point.
-  // A small round pixel pulse, with no square background or border.
-  const marker = projectGPS(GPS.target, player, heading);
-  if (Math.floor(elapsed * 2.5) % 2 === 0) {
-    const mx = Math.round(marker.x), my = Math.round(marker.y);
-    ctx.fillStyle = "#e52b1b";
-    ctx.fillRect(mx - 1, my - 2, 3, 5);
-    ctx.fillRect(mx - 2, my - 1, 5, 3);
-  }
-  // A small white pixel dot, without an outline or background.
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(cx - 1, cy - 2, 3, 5);
-  ctx.fillRect(cx - 2, cy - 1, 5, 3);
-  return marker;
+export function compassGPS(heading){
+  const center={x:0,z:0},distance=118*GPS.metersPerPixel;
+  return [["N",0,-1],["S",0,1],["L",1,0],["O",-1,0]].map(([label,x,z])=>({label,...projectGPS({x:x*distance,z:z*distance},center,heading,false)}));
 }
-
-export function paintSkyIcon(ctx, x, y, night = false, scale = 1) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-  const sx = 0, sy = 0;
-  if (night) {
-    ctx.fillStyle = "#d7e4b6";
-    for (let y = -6; y <= 6; y++) {
-      for (let x = -6; x <= 6; x++) {
-        if (x * x + y * y <= 36 && (x - 3) ** 2 + (y + 2) ** 2 > 30) ctx.fillRect(sx + x, sy + y, 1, 1);
-      }
-    }
-  } else {
-    ctx.fillStyle = "#f5df85";
-    ctx.fillRect(sx - 3, sy - 4, 7, 9);
-    ctx.fillRect(sx - 4, sy - 3, 9, 7);
-    for (const [x, y] of [[0, -8], [0, 7], [-8, 0], [7, 0], [-6, -6], [5, -6], [-6, 5], [5, 5]]) {
-      ctx.fillRect(sx + x, sy + y, 2, 2);
-    }
+export function paintGPS(ctx,player,heading,elapsed,night=false) {
+  const cx=GPS.width/2,cy=GPS.height/2;
+  ctx.save();ctx.clearRect(0,0,GPS.width,GPS.height);ctx.beginPath();ctx.arc(cx,cy,127,0,Math.PI*2);ctx.clip();
+  ctx.fillStyle=night?"#54782e":"#789c3c";ctx.fillRect(0,0,GPS.width,GPS.height);
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(heading);ctx.scale(1/GPS.metersPerPixel,1/GPS.metersPerPixel);ctx.translate(-player.x,-player.z);
+  // Small terrain patches are anchored to the world, so they scroll and rotate
+  // along with the actual structures rather than behaving as a static backdrop.
+  const extent=94,tile=4;
+  for(let z=Math.floor((player.z-extent)/tile)*tile;z<player.z+extent;z+=tile)for(let x=Math.floor((player.x-extent)/tile)*tile;x<player.x+extent;x+=tile){
+    const n=Math.abs(Math.imul(x|0,73856093)^Math.imul(z|0,19349663))%7;
+    ctx.fillStyle=night?["#52762e","#587d32","#5d8135"][n%3]:["#73983a","#7ba03f","#80a442"][n%3];ctx.fillRect(x,z,tile,tile);
+    ctx.strokeStyle=night?"#658a3b":"#8eae4d";ctx.lineWidth=.22;ctx.beginPath();ctx.moveTo(x+n*.35,z+1);ctx.lineTo(x+.5+n*.35,z+2);ctx.stroke();
   }
-  ctx.restore();
+  ctx.save();ctx.translate(HELIPAD.x,HELIPAD.z);
+  ctx.fillStyle=night?"#677e38":"#8b9c4b";ctx.beginPath();ctx.arc(0,0,HELIPAD.clearingRadius,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#ebcf49";ctx.lineWidth=.5;ctx.beginPath();ctx.arc(0,0,HELIPAD.radius-.25,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle="#ebcf49";ctx.fillRect(-2.475,-3.5,.65,7);ctx.fillRect(1.825,-3.5,.65,7);ctx.fillRect(-2.15,-.325,4.3,.65);ctx.restore();
+  ctx.save();ctx.translate(GAZEBO.x,GAZEBO.z);
+  ctx.fillStyle="#b7c19a";
+  for(let turn=0;turn<4;turn++){ctx.save();ctx.rotate(turn*Math.PI/2);ctx.fillRect(-1.3,3.8,2.6,2.36);ctx.restore();}
+  ctx.fillStyle="#cad0b0";ctx.beginPath();ctx.arc(0,0,GAZEBO.radius,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#445b3b";ctx.lineWidth=.22;
+  for(let i=0;i<8;i++){const a=i/8*Math.PI*2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*4.15,Math.sin(a)*4.15);ctx.stroke();}
+  ctx.strokeStyle="#354f36";ctx.lineWidth=.5;ctx.beginPath();ctx.arc(0,0,4.15,0,Math.PI*2);ctx.stroke();ctx.restore();ctx.restore();
+  // A restrained range grid overlays the actual map, not a blank radar screen.
+  ctx.strokeStyle=night?"#304e383f":"#35542b3f";ctx.lineWidth=.6;
+  for(const radius of [32,64,96]){ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);ctx.stroke();}
+  const gazebo=projectGPS(GAZEBO,player,heading);
+  ctx.fillStyle="#153f9c";ctx.beginPath();ctx.arc(gazebo.x,gazebo.y,3.6,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#63acff";ctx.beginPath();ctx.arc(gazebo.x,gazebo.y,2.4,0,Math.PI*2);ctx.fill();
+  ctx.font="bold 12px monospace";ctx.textAlign="center";ctx.textBaseline="middle";
+  for(const point of compassGPS(heading)){
+    ctx.fillStyle="#29442c";ctx.beginPath();ctx.arc(point.x,point.y,8,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=point.label==="N"?"#ffffff":"#e0ebc0";ctx.fillText(point.label,point.x,point.y+.5);
+  }
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(cx,cy,2,0,Math.PI*2);ctx.fill();ctx.restore();
+  return {gazebo,helipad:projectGPS(HELIPAD,player,heading)};
 }

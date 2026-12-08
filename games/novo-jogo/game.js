@@ -4,9 +4,8 @@ import { createGrassInteraction } from "./grass-interaction.js";
 import { createCastle } from "./castle.js";
 import { FIELD } from "./world-motion.js";
 import { createHandheld } from "./handheld.js";
-import { createAltar } from "./altar.js";
+import {createHelipad,HELIPAD} from "./helipad.js";
 import { createGazebo, GAZEBO } from "./gazebo.js";
-import { GPS } from "./gps.js";
 import { createMouseControl } from "./mouse-control.js";
 import { createTerminalInteraction } from "./terminal-interaction.js";
 import { createCharacterController } from "./character-controller.js";
@@ -78,9 +77,9 @@ function startField(scenario) {
   // Preserve the castle builder and collisions for a later stage of the game.
   const castleEnabled = false;
   const castle = castleEnabled ? createCastle(scene) : null;
-  const altar = createAltar(scene);
+  createHelipad(scene);
   const gazebo = createGazebo(scene);
-  const worldColliders = [...(gazebo?.colliders ?? []), ...altar.colliders, ...(castle?.colliders ?? [])];
+  const worldColliders = [...(gazebo?.colliders ?? []), ...(castle?.colliders ?? [])];
   scene.add(camera);
   const handheld = createHandheld(camera);
   const vegetationOffset = new THREE.Vector2();
@@ -103,7 +102,7 @@ function startField(scenario) {
     document.querySelector("#watcher-death").hidden=false;
   }});
   gazebo.apps.setEditorWorld({
-    snapshot:()=>({player:{x:camera.position.x,z:camera.position.z},gazebo:{x:GAZEBO.x,z:GAZEBO.z},creatures:watcher.snapshot()}),
+    snapshot:()=>({player:{x:camera.position.x,z:camera.position.z},gazebo:{x:GAZEBO.x,z:GAZEBO.z},helipad:HELIPAD,creatures:watcher.snapshot()}),
     spawn:(x,z)=>watcher.spawn(x,z),clear:()=>watcher.clear(),
   });
   function restart(){clock.reset();location.reload();}
@@ -131,7 +130,7 @@ function startField(scenario) {
   // A continuous, textured canopy covers the space beyond individual blades.
   // Both its distant color and the sky converge to the same atmospheric haze.
   const meadowMaterial = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, hazeColor: { value: hazeColor }, night: { value: 0 }, gazeboPosition: { value: new THREE.Vector2(GAZEBO.x, GAZEBO.z) }, gazeboEnabled: { value: gazebo ? 1 : 0 }, canopyScale: { value: grassProfile.bendScale }, coverageStart: { value: scenario.id === "2" ? 0 : 25 }, coverageEnd: { value: scenario.id === "2" ? 4 : 40 } },
+    uniforms: { helipadPosition: {value:new THREE.Vector2(HELIPAD.x,HELIPAD.z)},helipadRadius:{value:HELIPAD.clearingRadius},time: { value: 0 }, hazeColor: { value: hazeColor }, night: { value: 0 }, gazeboPosition: { value: new THREE.Vector2(GAZEBO.x, GAZEBO.z) }, gazeboEnabled: { value: gazebo ? 1 : 0 }, canopyScale: { value: grassProfile.bendScale }, coverageStart: { value: scenario.id === "2" ? 0 : 25 }, coverageEnd: { value: scenario.id === "2" ? 4 : 40 } },
     vertexShader: meadowVertex, fragmentShader: meadowFragment,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
@@ -159,7 +158,8 @@ function startField(scenario) {
       gazeboPosition: { value: new THREE.Vector2(GAZEBO.x, GAZEBO.z) },
       gazeboEnabled: { value: gazebo ? 1 : 0 },
       castleClearing: { value: castleEnabled ? 1 : 0 },
-      altarPosition: { value: new THREE.Vector2(GPS.target.x, GPS.target.z) },
+      helipadPosition: { value: new THREE.Vector2(HELIPAD.x, HELIPAD.z) },
+      helipadRadius: { value: HELIPAD.clearingRadius },
       night: { value: 0 },
     },
     vertexShader: grassVertex,
@@ -177,7 +177,7 @@ function startField(scenario) {
     }
   }
 
-  let yaw = Math.atan2(FIELD.spawnX - GPS.target.x, FIELD.spawnZ - GPS.target.z);
+  let yaw = Math.atan2(FIELD.spawnX - GAZEBO.x, FIELD.spawnZ - GAZEBO.z);
   let pitch = -0.025;
   let walkPhase = 0;
   let lookDrag = null;

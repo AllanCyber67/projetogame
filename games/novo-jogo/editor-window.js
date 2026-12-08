@@ -62,6 +62,7 @@ export function drawEditorWindow(ctx,s) {
   const project=(wx,wz)=>({x:r.x+r.width/2+(wx-data.gazebo.x)*r.width/160,y:r.y+r.height/2+(wz-data.gazebo.z)*r.width/160});
   ctx.strokeStyle="#3c5139";ctx.lineWidth=1;
   for(let n=-80;n<=80;n+=20){const px=project(data.gazebo.x+n,data.gazebo.z),pz=project(data.gazebo.x,data.gazebo.z+n);ctx.beginPath();ctx.moveTo(px.x,r.y);ctx.lineTo(px.x,r.y+r.height);ctx.moveTo(r.x,pz.y);ctx.lineTo(r.x+r.width,pz.y);ctx.stroke();}
+  if(data.helipad){const pad=project(data.helipad.x,data.helipad.z);ctx.strokeStyle="#d6bb52";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(pad.x,pad.y,data.helipad.radius*r.width/160,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#e5cf74";ctx.font="bold 11px monospace";ctx.fillText("H",pad.x-3,pad.y+4);}
   const g=project(data.gazebo.x,data.gazebo.z),scale=r.width/160;
   ctx.fillStyle="#8b9286";ctx.beginPath();ctx.arc(g.x,g.y,4.15*scale,0,Math.PI*2);ctx.fill();
   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])ctx.fillRect(g.x+dx*5.15*scale-(dx?1.15:1.3)*scale,g.y+dz*5.15*scale-(dz?1.15:1.3)*scale,(dx?2.3:2.6)*scale,(dz?2.3:2.6)*scale);

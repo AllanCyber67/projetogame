@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GPS, projectGPS } from "../gps.js";
+import {GAZEBO} from "../landmarks.js";
+import { GPS, projectGPS, compassGPS, paintGPS } from "../gps.js";
 
 test("heading-up map rotates the world while the player stays centered", () => {
   const player = { x: 100, z: 200 };
-  const north = { x: 100, z: 164 };
+  const north = { x: 100, z: 200-20*GPS.metersPerPixel };
   const cx = GPS.width / 2, cy = GPS.height / 2;
   for (const [heading, dx, dy] of [[0, 0, -20], [Math.PI / 2, 20, 0], [Math.PI, 0, 20], [-Math.PI / 2, -20, 0]]) {
     const point = projectGPS(north, player, heading);
@@ -34,8 +35,8 @@ test("offscreen destinations stay on the correct edge without changing bearing",
 });
 
 test("a fixed world target enters the map, reaches the player, then passes behind", () => {
-  const target = { ...GPS.target };
-  const start = projectGPS(target, { x: 490, z: 640 }, 0);
+  const target = { ...GAZEBO };
+  const start = projectGPS(target, { x: target.x, z: target.z+1000 }, 0);
   assert.equal(start.offscreen, true);
   const near = projectGPS(target, { x: target.x, z: target.z + 50 }, 0);
   assert.equal(near.offscreen, false);
@@ -46,5 +47,24 @@ test("a fixed world target enters the map, reaches the player, then passes behin
   assert.equal(arrived.y, GPS.height / 2);
   const past = projectGPS(target, { x: target.x, z: target.z - 10 }, 0);
   assert.ok(past.y > GPS.height / 2);
-  assert.deepEqual(target, GPS.target);
+  assert.deepEqual(target, GAZEBO);
+});
+
+test("cardinal labels rotate with world bearings, never with a fixed screen north",()=>{
+  for(const heading of [0,Math.PI/2,Math.PI,-Math.PI/2,.73]){
+    const labels=compassGPS(heading),north=labels.find(point=>point.label==="N");
+    assert.ok(Math.abs(north.x-GPS.width/2-Math.sin(heading)*118)<1e-8);
+    assert.ok(Math.abs(north.y-GPS.height/2+Math.cos(heading)*118)<1e-8);
+    const south=labels.find(point=>point.label==="S");assert.ok(Math.abs(north.x+south.x-GPS.width)<1e-8);
+    const east=labels.find(point=>point.label==="L"),west=labels.find(point=>point.label==="O");
+    assert.ok(Math.abs(east.x+west.x-GPS.width)<1e-8);assert.ok(Math.abs(east.y+west.y-GPS.height)<1e-8);
+  }
+});
+
+test("radar draws terrain and structures, blue gazebo center and white player without the old red target",()=>{
+  const colors=[],labels=[];const ctx=new Proxy({fillText:text=>labels.push(text)}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>{o[k]=v;if(k==="fillStyle")colors.push(v);return true;}});
+  const player={x:GAZEBO.x,z:GAZEBO.z+15},result=paintGPS(ctx,player,.3,1);
+  assert.equal(result.gazebo.offscreen,false);assert.ok(result.gazebo.distance>0);assert.ok(colors.includes("#63acff"));assert.ok(colors.includes("#fff"));
+  assert.ok(colors.includes("#ebcf49"));assert.equal(colors.includes("#e52b1b"),false);assert.deepEqual(labels.sort(),["L","N","O","S"]);
+  assert.equal("target" in GPS,false);
 });
