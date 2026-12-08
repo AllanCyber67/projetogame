@@ -5,6 +5,7 @@ import { createCastle } from "./castle.js";
 import { FIELD, createJump, moveWithCollisions } from "./world-motion.js";
 import { createHandheld } from "./handheld.js";
 import { createAltar } from "./altar.js";
+import { createGazebo, GAZEBO, getSupportHeight } from "./gazebo.js";
 import { GPS } from "./gps.js";
 import { createNightfall } from "./nightfall.js";
 import {
@@ -55,11 +56,23 @@ function startField(scenario) {
   const sunlight = new THREE.DirectionalLight(0xffeed0, 2.7);
   sunlight.position.copy(sunDirection).multiplyScalar(120);
   scene.add(sunlight);
+  if (scenario.id === "2") {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    sunlight.castShadow = true;
+    sunlight.shadow.mapSize.set(1024,1024);
+    Object.assign(sunlight.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:220});
+    sunlight.shadow.bias=-0.0003;
+    sunlight.shadow.normalBias=0.025;
+    sunlight.target.position.set(GAZEBO.x,0,GAZEBO.z);
+    scene.add(sunlight.target);
+  }
   // Preserve the castle builder and collisions for a later stage of the game.
   const castleEnabled = false;
   const castle = castleEnabled ? createCastle(scene) : null;
   const altar = createAltar(scene);
-  const worldColliders = [...altar.colliders, ...(castle?.colliders ?? [])];
+  const gazebo = scenario.id === "2" ? createGazebo(scene) : null;
+  const worldColliders = [...(gazebo?.colliders ?? []), ...altar.colliders, ...(castle?.colliders ?? [])];
   scene.add(camera);
   const handheld = createHandheld(camera);
   const vegetationOffset = new THREE.Vector2();
@@ -88,7 +101,7 @@ function startField(scenario) {
   // A continuous, textured canopy covers the space beyond individual blades.
   // Both its distant color and the sky converge to the same atmospheric haze.
   const meadowMaterial = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, hazeColor: { value: hazeColor }, night: { value: 0 }, canopyScale: { value: grassProfile.bendScale }, coverageStart: { value: scenario.id === "2" ? 0 : 25 }, coverageEnd: { value: scenario.id === "2" ? 4 : 40 } },
+    uniforms: { time: { value: 0 }, hazeColor: { value: hazeColor }, night: { value: 0 }, gazeboPosition: { value: new THREE.Vector2(GAZEBO.x, GAZEBO.z) }, gazeboEnabled: { value: gazebo ? 1 : 0 }, canopyScale: { value: grassProfile.bendScale }, coverageStart: { value: scenario.id === "2" ? 0 : 25 }, coverageEnd: { value: scenario.id === "2" ? 4 : 40 } },
     vertexShader: meadowVertex, fragmentShader: meadowFragment,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
@@ -113,6 +126,8 @@ function startField(scenario) {
       interactionOrigin: { value: grassInteraction.origin },
       interactionSize: { value: grassInteraction.size },
       fieldOffset: { value: vegetationOffset },
+      gazeboPosition: { value: new THREE.Vector2(GAZEBO.x, GAZEBO.z) },
+      gazeboEnabled: { value: gazebo ? 1 : 0 },
       castleClearing: { value: castleEnabled ? 1 : 0 },
       altarPosition: { value: new THREE.Vector2(GPS.target.x, GPS.target.z) },
       night: { value: 0 },
@@ -135,6 +150,8 @@ function startField(scenario) {
   let yaw = Math.atan2(FIELD.spawnX - GPS.target.x, FIELD.spawnZ - GPS.target.z);
   let pitch = -0.025;
   let walkPhase = 0;
+  let previousFloorHeight = 0;
+  let stairCameraOffset = 0;
   let lookDrag = null;
   let previousTime = null;
   let elapsed = 0;
@@ -270,7 +287,7 @@ function startField(scenario) {
     const darkness = nightfall.progress;
     hazeColor.copy(dayHaze).lerp(nightHaze, darkness);
     sunDirection.set(0.42, THREE.MathUtils.lerp(0.46, -0.33, darkness), -0.78).normalize();
-    sunlight.position.copy(sunDirection).multiplyScalar(120);
+    sunlight.position.copy(sunDirection).multiplyScalar(120).add(sunlight.target.position);
     sunlight.intensity = 2.7 * (1 - darkness);
     daylight.intensity = THREE.MathUtils.lerp(2, 0.018, darkness);
     groundMaterial.color.copy(dayGround).lerp(nightGround, darkness);
@@ -291,16 +308,20 @@ function startField(scenario) {
     const cos = Math.cos(yaw);
     const dx = (velocity.x * cos - velocity.y * sin) * seconds;
     const dz = (-velocity.x * sin - velocity.y * cos) * seconds;
-    moveWithCollisions(camera.position, dx, dz, worldColliders, jump.height);
-    jump.update(seconds);
+    const feet = moveWithCollisions(camera.position, dx, dz, worldColliders, jump.height, jump.grounded ? 0.201 : 0);
+    const floorHeight = getSupportHeight(camera.position.x, camera.position.z, feet, gazebo?.colliders ?? []);
+    jump.update(seconds, floorHeight);
+    if (jump.grounded) stairCameraOffset += previousFloorHeight - floorHeight;
+    previousFloorHeight = floorHeight;
+    stairCameraOffset *= Math.exp(-seconds * 18);
     const speed = velocity.length();
     const strideRate = THREE.MathUtils.mapLinear(
       THREE.MathUtils.clamp(speed, walkSpeed, runSpeed), walkSpeed, runSpeed, 3.4, 2.2
     );
     walkPhase += speed * seconds * strideRate;
-    const groundedBlend = Math.exp(-jump.height * 8);
+    const groundedBlend = Math.exp(-Math.max(0, jump.height - floorHeight) * 8);
     const bob = Math.sin(walkPhase * 2) * 0.019 * Math.min(1, speed) * groundedBlend;
-    camera.position.y = eyeHeight + jump.height + jump.cameraOffset + bob;
+    camera.position.y = eyeHeight + jump.height + stairCameraOffset + jump.cameraOffset + bob;
     camera.rotation.set(pitch + jump.cameraOffset * 0.16, yaw,
       Math.sin(walkPhase) * 0.0015 * Math.min(1, speed) * groundedBlend);
 
@@ -316,7 +337,7 @@ function startField(scenario) {
     sky.position.copy(camera.position);
     ground.position.set(camera.position.x, 0, camera.position.z);
     meadow.position.set(camera.position.x, grassProfile.canopyHeight, camera.position.z);
-    grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds, jump.grounded);
+    grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds, jump.grounded && floorHeight < 0.1);
     grassMaterial.uniforms.time.value = elapsed;
     meadowMaterial.uniforms.time.value = elapsed;
     handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw,

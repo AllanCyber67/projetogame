@@ -47,7 +47,11 @@ export function createJump() {
     get height() { return height; },
     get grounded() { return grounded; },
     get cameraOffset() { return cameraOffset; },
-    update(seconds) {
+    update(seconds, floorHeight = 0) {
+      if (grounded) {
+        if (height > floorHeight + 0.201) { grounded = false; velocity = 0; }
+        else height = floorHeight;
+      }
       // Substeps keep the landing spring and jump arc stable at low frame rates.
       const steps = Math.max(1, Math.ceil(seconds / (1 / 120)));
       const dt = seconds / steps;
@@ -61,8 +65,8 @@ export function createJump() {
         if (!grounded) {
           velocity -= 15.5 * dt;
           height += velocity * dt;
-          if (height <= 0) {
-            height = 0;
+          if (height <= floorHeight && velocity <= 0) {
+            height = floorHeight;
             grounded = true;
             cameraVelocity -= Math.min(1.8, Math.abs(velocity) * 0.25);
             velocity = 0;
@@ -75,7 +79,7 @@ export function createJump() {
   };
 }
 
-export function moveWithCollisions(position, dx, dz, colliders, feet = 0) {
+export function moveWithCollisions(position, dx, dz, colliders, feet = 0, stepHeight = 0) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.15));
   const radius = 0.32;
   for (let step = 0; step < steps; step++) {
@@ -84,7 +88,11 @@ export function moveWithCollisions(position, dx, dz, colliders, feet = 0) {
     // Repeat to resolve corners shared by more than one piece of masonry.
     for (let pass = 0; pass < 3; pass++) {
       for (const wall of colliders) {
-        if (feet >= wall.top || feet + 1.65 <= wall.bottom) continue;
+        if (wall.walkable && wall.top <= feet + stepHeight + 1e-6) {
+          if (position.x >= wall.minX && position.x <= wall.maxX && position.z >= wall.minZ && position.z <= wall.maxZ) feet = Math.max(feet, wall.top);
+          continue;
+        }
+        if (feet >= wall.top - 1e-6 || feet + 1.65 <= wall.bottom) continue;
         const minX = wall.minX - radius;
         const maxX = wall.maxX + radius;
         const minZ = wall.minZ - radius;
@@ -99,4 +107,5 @@ export function moveWithCollisions(position, dx, dz, colliders, feet = 0) {
       }
     }
   }
+  return feet;
 }

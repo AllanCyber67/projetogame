@@ -9,6 +9,8 @@ export const grassVertex = /* glsl */ `
   uniform vec2 interactionOrigin;
   uniform float interactionSize;
   uniform vec2 fieldOffset;
+  uniform float gazeboEnabled;
+  uniform vec2 gazeboPosition;
   uniform float castleClearing;
   uniform vec2 altarPosition;
   varying float bladeHeight;
@@ -54,6 +56,7 @@ export const grassVertex = /* glsl */ `
     if (base.z > 14.0 && base.z < 22.0) clearing *= gatePath;
     world.y = mix(world.y, mix(-0.15, world.y, clearing), castleClearing);
     world.y = mix(-0.12, world.y, smoothstep(2.1, 3.0, length(base.xz - altarPosition)));
+    world.y = mix(world.y, -0.15, gazeboEnabled * (1.0 - smoothstep(7.3, 7.6, length(base.xz - gazeboPosition))));
     vec3 normal = normalize(mat3(modelMatrix) * vec3(-sin(angle), 0.16, cos(angle)));
     lighting = 0.65 + 0.35 * abs(dot(normal, sunDirection));
     bladeHeight = height;
@@ -138,6 +141,8 @@ export const meadowVertex = /* glsl */ `
 `;
 
 export const meadowFragment = /* glsl */ `
+  uniform float gazeboEnabled;
+  uniform vec2 gazeboPosition;
   uniform float coverageStart;
   uniform float coverageEnd;
   uniform float time;
@@ -146,6 +151,7 @@ export const meadowFragment = /* glsl */ `
   varying vec3 worldPoint;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   void main() {
+    if (gazeboEnabled > 0.5 && length(worldPoint.xz - gazeboPosition) < 7.5) discard;
     float distanceXZ = length(worldPoint.xz - cameraPosition.xz);
     float coverage = smoothstep(coverageStart, coverageEnd, distanceXZ);
     if (coverage < 0.001) discard;
