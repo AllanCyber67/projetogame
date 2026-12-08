@@ -25,7 +25,7 @@ export function createTerminalTracking(initialYaw = 0) {
   };
 }
 
-export function createGazebo(scene, screenCanvas = document.createElement("canvas")) {
+export function createGazebo(scene, screenCanvas = document.createElement("canvas"), {editor=false}={}) {
   const group = new THREE.Group();
   group.name = "Gazebo antigo · jardim circular";
   group.position.set(GAZEBO.x, GAZEBO.height, GAZEBO.z);
@@ -220,18 +220,15 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
     });
   }
   let storage=null;try{if(typeof localStorage!=="undefined")storage=localStorage;}catch{}
-  const apps=createDesktopApps(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas,storage);apps.update();
+  const apps=createDesktopApps(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas,storage,{editor});apps.update();
   const cursor=createTerminalCursor();display.add(cursor);
   const taskbar=createTaskbar(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas);
   taskbar.update();
   const tracking=createTerminalTracking();
   solid(0,0,1.4,1.4,0,2.02);
   solid(0,0,8,8,3.4,5.7);
-  const lantern=new THREE.Mesh(new THREE.SphereGeometry(.12,12,8),new THREE.MeshBasicMaterial({color:0xffd494}));
-  lantern.position.set(0,3.35,0);group.add(lantern);
-  const refugeLight=new THREE.PointLight(0xffcc88,2,18,2);refugeLight.position.copy(lantern.position);group.add(refugeLight);
   scene.add(group);
-  return {setNight(darkness){refugeLight.intensity=2+darkness*24;},group,colliders,terminal,display,cursor,apps,update(seconds,player){apps.update();taskbar.update(Date.now(),apps.central.state);if(!terminal.userData.focused)terminal.rotation.y=tracking.update(seconds,player);}};
+  return {group,colliders,terminal,display,cursor,apps,update(seconds,player){apps.update();taskbar.update(Date.now(),apps.runningApps);if(!terminal.userData.focused)terminal.rotation.y=tracking.update(seconds,player);}};
 }
 
 export function getSupportHeight(x,z,feet,colliders) {

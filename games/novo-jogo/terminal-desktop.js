@@ -8,16 +8,18 @@ export function createTaskbar(display, canvas) {
   bar.name="Barra de tarefas";bar.position.set(0,-.333,.002);bar.renderOrder=5;display.add(bar);
   let lastMinute=-1,lastAppState="";
   return {update(now=Date.now(),app=null) {
-    const minute=Math.floor(now/60000),appState=`${!!app?.open}:${!!app?.minimized}`;
+    const apps=Array.isArray(app)?app:(app?.open?[{...app,id:"central",label:"CENTRAL.exe"}]:[]);
+    const minute=Math.floor(now/60000),appState=apps.map(item=>`${item.id}:${item.minimized}`).join("|");
     if(minute===lastMinute&&appState===lastAppState)return;lastMinute=minute;lastAppState=appState;
     ctx.fillStyle="#454440";ctx.fillRect(0,0,1024,48);
     ctx.fillStyle="#555450";ctx.fillRect(0,0,1024,1);
-    if(app?.open) {
-      ctx.fillStyle=app.minimized?"#535656":"#283c46";ctx.fillRect(12,4,190,40);
-      if(!app.minimized){ctx.fillStyle="#78d0c4";ctx.fillRect(12,44,190,3);}
-      ctx.textAlign="left";ctx.font="bold 16px Arial, sans-serif";ctx.fillStyle="#8bdfd1";ctx.fillText("C",24,30);
-      ctx.font="14px Arial, sans-serif";ctx.fillStyle="#edf5f8";ctx.fillText("CENTRAL.exe",47,30);
-    }
+    apps.forEach((item,index)=>{
+      const x=12+196*index;
+      ctx.fillStyle=item.minimized?"#535656":"#283c46";ctx.fillRect(x,4,190,40);
+      if(!item.minimized){ctx.fillStyle="#78d0c4";ctx.fillRect(x,44,190,3);}
+      ctx.textAlign="left";ctx.font="bold 16px Arial, sans-serif";ctx.fillStyle="#8bdfd1";ctx.fillText(item.id==="cmd"?">":"C",x+12,30);
+      ctx.font="14px Arial, sans-serif";ctx.fillStyle="#edf5f8";ctx.fillText(item.label,x+35,30);
+    });
     ctx.strokeStyle="#f4f4f4";ctx.fillStyle="#f4f4f4";ctx.lineWidth=1.4;
     // Capture indicator.
     ctx.strokeRect(769,18,11,13);ctx.strokeRect(766,15,17,19);

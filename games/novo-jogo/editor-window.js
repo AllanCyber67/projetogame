@@ -1,0 +1,60 @@
+import {createCentralWindow,drawWindowFrame} from "./central-window.js";
+export function createEditorWindow() {
+  const base=createCentralWindow({x:112,y:42,width:800,height:500});
+  let source=null,data={player:{x:0,z:0},gazebo:{x:0,z:0},creatures:[]},revision=0,pending=null,hover=null,message="Selecione O Vigia e clique no mapa.",selected="vigia",lastRefresh=0,fingerprint="";
+  const mapRect=()=>{const s=base.state;return {x:s.x+222,y:s.y+82,width:s.width-246,height:s.height-124};};
+  function inRect(x,y,r){return x>=r.x&&x<r.x+r.width&&y>=r.y&&y<r.y+r.height;}
+  function world(x,y){const r=mapRect();return {x:data.gazebo.x+(x-r.x-r.width/2)*160/r.width,z:data.gazebo.z+(y-r.y-r.height/2)*160/r.width};}
+  function refresh(force=false){if(!source||!base.state.open||base.state.minimized)return;const now=Date.now();if(!force&&now-lastRefresh<100)return;lastRefresh=now;data=source.snapshot();const key=JSON.stringify(data);if(key!==fingerprint){fingerprint=key;revision++;}}
+  return {
+    get state(){return {...base.state,data,message,selected,hover,map:mapRect()};},get revision(){return base.revision+revision;},
+    setSource(value){source=value;refresh(true);},
+    open(){base.open();refresh(true);},close(){base.close();},toggleTask(){base.toggleTask();refresh(true);},tick(){refresh();},
+    down(x,y){
+      const s=base.state;if(!s.open||s.minimized||!inRect(x,y,s))return false;
+      if(y<s.y+38)return base.down(x,y);
+      pending={x,y,action:inRect(x,y,mapRect())?"spawn":x<s.x+204&&y>=s.y+86&&y<s.y+150?"select":x<s.x+204&&y>s.y+s.height-66?"clear":"body"};return true;
+    },
+    move(x,y){base.move(x,y);const point=inRect(x,y,mapRect())?{x,y}:null;if(point?.x!==hover?.x||point?.y!==hover?.y){hover=point;revision++;}},
+    up(x,y){
+      if(!pending){base.up(x,y);return;}const p=pending;pending=null;
+      if(Math.hypot(x-p.x,y-p.y)>5)return;
+      if(p.action==="select"){selected="vigia";message="Clique no mapa para criar O Vigia.";revision++;}
+      if(p.action==="clear"){source?.clear();message="Criaturas removidas.";refresh(true);revision++;}
+      if(p.action==="spawn"&&selected&&inRect(x,y,mapRect())){
+        const point=world(x,y),created=source?.spawn(point.x,point.z);
+        message=created?"O Vigia criado no mapa.":"Limite de 8 criaturas atingido.";refresh(true);revision++;
+      }
+    },
+    cancel(){pending=null;base.cancel();},
+  };
+}
+
+export function drawEditorWindow(ctx,s) {
+  if(!s.open||s.minimized)return;
+  drawWindowFrame(ctx,s,"CMD · Editor",">");
+  const {x,y,width:w,height:h,data,map:r}=s;
+  ctx.fillStyle="#090f11";ctx.fillRect(x+1,y+38,w-2,h-39);
+  ctx.textAlign="left";ctx.fillStyle="#78c9ad";ctx.font="bold 13px monospace";ctx.fillText("MODO EDITOR",x+18,y+66);
+  ctx.fillStyle="#b4c6bf";ctx.font="12px monospace";ctx.fillText("CRIATURAS",x+18,y+88);
+  ctx.fillStyle="#19332b";ctx.fillRect(x+16,y+98,183,46);ctx.strokeStyle="#589e83";ctx.strokeRect(x+16.5,y+98.5,182,45);
+  ctx.fillStyle="#b9e9d5";ctx.font="bold 14px monospace";ctx.fillText("O Vigia",x+30,y+126);
+  ctx.fillStyle="#778f85";ctx.font="12px monospace";ctx.fillText(`No mapa: ${data.creatures.length}/8`,x+18,y+171);
+  ctx.fillText("Selecione e posicione",x+18,y+198);ctx.fillText("com um clique.",x+18,y+216);
+  ctx.fillStyle="#28352f";ctx.fillRect(x+16,y+h-56,183,34);ctx.fillStyle="#d1ddd6";ctx.fillText("Limpar criaturas",x+30,y+h-34);
+  ctx.fillStyle="#b7cec3";ctx.font="13px monospace";ctx.fillText("MAPA · VISTA SUPERIOR",r.x,y+66);
+  ctx.fillStyle="#263b27";ctx.fillRect(r.x,r.y,r.width,r.height);
+  ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.width,r.height);ctx.clip();
+  const project=(wx,wz)=>({x:r.x+r.width/2+(wx-data.gazebo.x)*r.width/160,y:r.y+r.height/2+(wz-data.gazebo.z)*r.width/160});
+  ctx.strokeStyle="#3c5139";ctx.lineWidth=1;
+  for(let n=-80;n<=80;n+=20){const px=project(data.gazebo.x+n,data.gazebo.z),pz=project(data.gazebo.x,data.gazebo.z+n);ctx.beginPath();ctx.moveTo(px.x,r.y);ctx.lineTo(px.x,r.y+r.height);ctx.moveTo(r.x,pz.y);ctx.lineTo(r.x+r.width,pz.y);ctx.stroke();}
+  const g=project(data.gazebo.x,data.gazebo.z),scale=r.width/160;
+  ctx.fillStyle="#8b9286";ctx.beginPath();ctx.arc(g.x,g.y,4.15*scale,0,Math.PI*2);ctx.fill();
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])ctx.fillRect(g.x+dx*5.15*scale-(dx?1.15:1.3)*scale,g.y+dz*5.15*scale-(dz?1.15:1.3)*scale,(dx?2.3:2.6)*scale,(dz?2.3:2.6)*scale);
+  ctx.fillStyle="#d0d7c9";ctx.font="11px monospace";ctx.fillText("Gazebo",g.x+22,g.y-15);
+  for(const creature of data.creatures){const p=project(creature.x,creature.z);ctx.fillStyle=creature.state==="watching"?"#db9b77":"#fa6464";ctx.beginPath();ctx.arc(p.x,p.y,4.5,0,Math.PI*2);ctx.fill();ctx.fillText(`Vigia #${creature.id}`,p.x+8,p.y+4);}
+  const player=project(data.player.x,data.player.z);ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(player.x,player.y,4,0,Math.PI*2);ctx.fill();ctx.fillText("Você",player.x+8,player.y+4);
+  if(s.hover){ctx.strokeStyle="#afd6a3";ctx.beginPath();ctx.moveTo(s.hover.x-7,s.hover.y);ctx.lineTo(s.hover.x+7,s.hover.y);ctx.moveTo(s.hover.x,s.hover.y-7);ctx.lineTo(s.hover.x,s.hover.y+7);ctx.stroke();}
+  ctx.restore();ctx.strokeStyle="#5a7566";ctx.strokeRect(r.x+.5,r.y+.5,r.width-1,r.height-1);
+  ctx.fillStyle="#91a99c";ctx.font="11px monospace";ctx.fillText(s.message,r.x,y+h-17);
+}

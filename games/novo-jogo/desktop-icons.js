@@ -2,9 +2,9 @@ export const DESKTOP_GRID=Object.freeze({width:1024,height:592,margin:8,cellWidt
 const APPS=[{id:"trash",label:"Lixeira"},{id:"macronet",label:"macronet"},{id:"central",label:"CENTRAL.exe"}];
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 
-export function createIconLayout(saved=[],onSave=()=>{}) {
+export function createIconLayout(saved=[],onSave=()=>{},{editor=false}={}) {
   const grid=DESKTOP_GRID;
-  const icons=APPS.map(app=>({...app,column:-1,row:-1}));
+  const icons=(editor?[...APPS,{id:"cmd",label:"CMD"}]:APPS).map(app=>({...app,column:-1,row:-1}));
   let selected=null,drag=null,revision=0;
   const point=icon=>({x:grid.margin+icon.column*grid.cellWidth,y:grid.margin+icon.row*grid.cellHeight});
   function freeCell(column,row,id) {

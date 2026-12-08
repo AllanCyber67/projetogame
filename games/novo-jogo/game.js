@@ -19,13 +19,14 @@ import {
 const canvas = document.querySelector("#game");
 const error = document.querySelector("#error");
 
+const editorMode=new URLSearchParams(location.search).get("editor")==="1";
 const scenario = getScenario(new URLSearchParams(location.search).get("cenario"));
 if (!scenario) {
   document.body.classList.add("choosing-scenario");
   document.querySelector("#scenario-menu").hidden = false;
   populateScenarioLinks(document.querySelector("#scenario-links"));
 } else {
-  document.title = `Campo · ${scenario.name}`;
+  document.title = `Campo · ${scenario.name}${editorMode?" · Editor":""}`;
   try {
     startField(scenario);
   } catch (cause) {
@@ -73,7 +74,7 @@ function startField(scenario) {
   const castleEnabled = false;
   const castle = castleEnabled ? createCastle(scene) : null;
   const altar = createAltar(scene);
-  const gazebo = createGazebo(scene);
+  const gazebo = createGazebo(scene,undefined,{editor:editorMode});
   const worldColliders = [...(gazebo?.colliders ?? []), ...altar.colliders, ...(castle?.colliders ?? [])];
   scene.add(camera);
   const handheld = createHandheld(camera);
@@ -91,11 +92,15 @@ function startField(scenario) {
     if (!locked) { syncEquipmentButtons(); mouse.returnFromTerminal(); }
   });
 
-  let playerDead=false,zooming=false;
-  const watcher=scenario.id==="1"?createWatcher({scene,camera,gazebo:GAZEBO,colliders:worldColliders,onDeath(){
+  let playerDead=false;
+  const watcher=(scenario.id==="1"||editorMode)?createWatcher({scene,camera,gazebo:GAZEBO,colliders:worldColliders,editor:editorMode,onDeath(){
     playerDead=true;resetInput();handheld.close();mouse.release();
     document.querySelector("#watcher-death").hidden=false;
   }}):null;
+  if(editorMode)gazebo.apps.setEditorWorld({
+    snapshot:()=>({player:{x:camera.position.x,z:camera.position.z},gazebo:{x:GAZEBO.x,z:GAZEBO.z},creatures:watcher.snapshot()}),
+    spawn:(x,z)=>watcher.spawn(x,z),clear:()=>watcher.clear(),
+  });
   document.querySelector("#retry").addEventListener("click",()=>location.reload());
 
   const skyMaterial = new THREE.ShaderMaterial({
@@ -242,7 +247,6 @@ function startField(scenario) {
       if (event.button === 0) terminalInteraction.pointerDown();
       return;
     }
-    if(event.button===2&&watcher&&mouse.active){zooming=true;return;}
     if (event.button !== 0) return;
     mouse.resume();
     if (handheld.artifactOpen) nightfall.toggle();
@@ -267,7 +271,7 @@ function startField(scenario) {
   function releaseLook(event) {
     if (lookDrag?.id === event.pointerId) lookDrag = null;
   }
-  document.addEventListener("pointerup", event=>{if(event.button===2)zooming=false;if(event.button===0)terminalInteraction.pointerUp();});
+  document.addEventListener("pointerup", event=>{if(event.button===0)terminalInteraction.pointerUp();});
   document.addEventListener("pointercancel", ()=>terminalInteraction.cancelDrag());
   canvas.addEventListener("pointerup", releaseLook);
   canvas.addEventListener("pointercancel", releaseLook);
@@ -286,9 +290,6 @@ function startField(scenario) {
       if (movementKeys.has(event.code) || ["Escape","KeyE","KeyQ"].includes(event.code)) event.preventDefault();
       if (!event.repeat && (event.code === "Escape" || event.code === "KeyE")) leaveTerminal();
       return;
-    }
-    if(event.code==="KeyF"&&watcher&&!event.repeat&&mouse.active){
-      event.preventDefault();watcher.flash({x:camera.position.x,z:camera.position.z,feet:character.height});return;
     }
     if(event.code!=="Escape")mouse.retry();
     if (event.code === "KeyQ" || event.code === "KeyE") {
@@ -321,7 +322,6 @@ function startField(scenario) {
   });
   function resetInput() {
     keys.clear();
-    zooming=false;
     velocity.set(0, 0);
     lookDrag = null;
     mouse.resetMotion();
@@ -365,9 +365,6 @@ function startField(scenario) {
     nightfall.update(seconds);
     gazebo?.update(seconds, camera.position);
     const darkness = nightfall.progress;
-    gazebo.setNight(darkness);
-    const targetFov=zooming&&!terminalInteraction.locked?40:72;
-    if(Math.abs(camera.fov-targetFov)>.01){camera.fov+=(targetFov-camera.fov)*(1-Math.exp(-seconds*9));camera.updateProjectionMatrix();}
     hazeColor.copy(dayHaze).lerp(nightHaze, darkness);
     sunDirection.set(0.42, THREE.MathUtils.lerp(0.46, -0.33, darkness), -0.78).normalize();
     sunlight.position.copy(sunDirection).multiplyScalar(120).add(sunlight.target.position);
@@ -406,7 +403,7 @@ function startField(scenario) {
     camera.rotation.set(pitch + character.cameraOffset * 0.16, yaw,
       Math.sin(walkPhase) * 0.0015 * Math.min(1, speed) * groundedBlend);
 
-    watcher?.update(seconds,{x:camera.position.x,z:camera.position.z,feet:character.height},{active:mouse.active&&!playerDead,zoom:zooming,darkness});
+    watcher?.update(seconds,{x:camera.position.x,z:camera.position.z,feet:character.height},{active:mouse.active&&!playerDead,darkness,observingWorld:!terminalInteraction.locked});
     fieldPosition.set(camera.position.x + vegetationOffset.x, camera.position.z + vegetationOffset.y);
     const cellX = Math.floor(fieldPosition.x / patchSize);
     const cellZ = Math.floor(fieldPosition.y / patchSize);

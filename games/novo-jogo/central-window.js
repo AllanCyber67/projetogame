@@ -1,8 +1,8 @@
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 export const CENTRAL_TABS=["Trabalhos","Comércio","Suporte"];
 
-export function createCentralWindow() {
-  const state={open:false,minimized:false,x:180,y:74,width:664,height:428,tab:0,hover:null};
+export function createCentralWindow({x=180,y=74,width=664,height=428}={}) {
+  const state={open:false,minimized:false,x,y,width,height,tab:0,hover:null};
   let revision=0,press=null;
   function hit(x,y) {
     if(!state.open||state.minimized||x<state.x||x>=state.x+state.width||y<state.y||y>=state.y+state.height)return null;
@@ -42,21 +42,27 @@ export function createCentralWindow() {
   return api;
 }
 
-export function drawCentralWindow(ctx,state) {
+export function drawWindowFrame(ctx,state,title="CENTRAL.exe",badge="C") {
   if(!state.open||state.minimized)return;
   const {x,y,width:w,height:h,tab,hover}=state;
   ctx.fillStyle="#0007";ctx.fillRect(x+5,y+7,w,h);
   ctx.fillStyle="#171d26";ctx.fillRect(x,y,w,h);
   ctx.strokeStyle="#596270";ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);
   ctx.fillStyle="#252d39";ctx.fillRect(x+1,y+1,w-2,37);
-  ctx.fillStyle="#80d5ce";ctx.font="bold 15px Arial, sans-serif";ctx.textAlign="left";ctx.fillText("C",x+15,y+25);
-  ctx.fillStyle="#edf1f5";ctx.font="14px Arial, sans-serif";ctx.fillText("CENTRAL.exe",x+37,y+25);
+  ctx.fillStyle="#80d5ce";ctx.font="bold 15px Arial, sans-serif";ctx.textAlign="left";ctx.fillText(badge,x+15,y+25);
+  ctx.fillStyle="#edf1f5";ctx.font="14px Arial, sans-serif";ctx.fillText(title,x+37,y+25);
   for(const [offset,name] of [[88,"minimize"],[44,"close"]]) {
     if(hover===name){ctx.fillStyle=name==="close"?"#ad3c4d":"#3b4657";ctx.fillRect(x+w-offset,y+1,43,36);}
   }
   ctx.strokeStyle="#e5eaf0";ctx.lineWidth=1.5;
   ctx.beginPath();ctx.moveTo(x+w-71,y+23);ctx.lineTo(x+w-59,y+23);ctx.stroke();
   ctx.beginPath();ctx.moveTo(x+w-27,y+13);ctx.lineTo(x+w-16,y+24);ctx.moveTo(x+w-16,y+13);ctx.lineTo(x+w-27,y+24);ctx.stroke();
+}
+
+export function drawCentralWindow(ctx,state) {
+  if(!state.open||state.minimized)return;
+  drawWindowFrame(ctx,state);
+  const {x,y,width:w,height:h,tab,hover}=state;
   ctx.fillStyle="#10161e";ctx.fillRect(x+1,y+38,166,h-39);
   ctx.fillStyle="#8b9aa9";ctx.font="bold 12px Arial, sans-serif";ctx.fillText("CENTRAL",x+22,y+68);
   CENTRAL_TABS.forEach((label,index)=>{
