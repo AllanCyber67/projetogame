@@ -88,3 +88,6 @@ html, body {
 
 .using-terminal #game { cursor: none; }
 .using-terminal #aim, .using-terminal .phone-control { display: none; }
+
+.mouse-released #game { cursor: auto; }
+.mouse-released:not(.using-terminal) #aim { display: none; }

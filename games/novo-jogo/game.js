@@ -7,6 +7,7 @@ import { createHandheld } from "./handheld.js";
 import { createAltar } from "./altar.js";
 import { createGazebo, GAZEBO } from "./gazebo.js";
 import { GPS } from "./gps.js";
+import { createMouseControl } from "./mouse-control.js";
 import { createTerminalInteraction } from "./terminal-interaction.js";
 import { createCharacterController } from "./character-controller.js";
 import { createNightfall } from "./nightfall.js";
@@ -80,9 +81,15 @@ function startField(scenario) {
   const vegetationOffset = new THREE.Vector2();
   const fieldPosition = new THREE.Vector2();
   const character = createCharacterController(camera.position);
+  const mouse = createMouseControl({
+    isCaptured:()=>document.pointerLockElement===canvas,
+    requestCapture:()=>capturePointer(),releaseCapture:()=>document.exitPointerLock(),
+    onMode:active=>document.body.classList.toggle("mouse-released",!active),
+  });
+  let escapeHandled=false;
   const terminalInteraction = createTerminalInteraction(camera,gazebo,locked=>{
     document.body.classList.toggle("using-terminal",locked);
-    if (!locked) { syncEquipmentButtons(); requestLookLock(); }
+    if (!locked) { syncEquipmentButtons(); mouse.returnFromTerminal(); }
   });
 
   const skyMaterial = new THREE.ShaderMaterial({
@@ -174,9 +181,7 @@ function startField(scenario) {
     if (terminalInteraction.locked) { leaveTerminal(); return; }
     if (character.grounded && terminalInteraction.tryEnter()) {
       resetInput();handheld.close();syncEquipmentButtons();
-      if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
-        try { canvas.requestPointerLock()?.catch?.(()=>{}); } catch {}
-      }
+      mouse.resume();
       return;
     }
     handheld.toggleGPS();
@@ -200,12 +205,15 @@ function startField(scenario) {
     pitch = THREE.MathUtils.clamp(pitch - dy * 0.0022, -1.35, 1.35);
   }
 
+  function releaseWorldMouse() {
+    mouse.release();resetInput();handheld.close();syncEquipmentButtons();
+  }
   function leaveTerminal() {
     terminalInteraction.exit();
-    capturePointer();
+    mouse.returnFromTerminal();
   }
   function requestLookLock() {
-    if (!terminalInteraction.locked) capturePointer();
+    if (!terminalInteraction.locked) mouse.resume();
   }
   function capturePointer() {
     if (document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
@@ -226,10 +234,12 @@ function startField(scenario) {
       return;
     }
     if (event.button !== 0) return;
+    mouse.resume();
     if (handheld.artifactOpen) nightfall.toggle();
-    if (document.pointerLockElement === canvas) return;
-    lookDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    canvas.setPointerCapture(event.pointerId);
+    if(event.pointerType === "touch") {
+      lookDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      try { canvas.setPointerCapture(event.pointerId); } catch {}
+    }
   });
   document.addEventListener("pointermove", (event) => {
     if (terminalInteraction.locked) {
@@ -237,12 +247,11 @@ function startField(scenario) {
       else terminalInteraction.moveCursor(event.clientX,event.clientY,innerWidth,innerHeight);
       return;
     }
-    if (document.pointerLockElement === canvas) {
-      look(event.movementX, event.movementY);
-    } else if (lookDrag?.id === event.pointerId) {
-      look(event.clientX - lookDrag.x, event.clientY - lookDrag.y);
-      lookDrag.x = event.clientX;
-      lookDrag.y = event.clientY;
+    if (lookDrag?.id === event.pointerId && event.pointerType === "touch") {
+      look(event.clientX-lookDrag.x,event.clientY-lookDrag.y);
+      lookDrag.x=event.clientX;lookDrag.y=event.clientY;
+    } else if(document.hasFocus()&&!document.hidden) {
+      const delta=mouse.movement(event);if(delta)look(delta.x,delta.y);
     }
   });
   function releaseLook(event) {
@@ -260,11 +269,13 @@ function startField(scenario) {
   const artifactWalkSpeed = 1.55;
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
   window.addEventListener("keydown", (event) => {
+    if(event.code==="Escape")escapeHandled=true;
     if (terminalInteraction.locked) {
       if (movementKeys.has(event.code) || ["Escape","KeyE","KeyQ"].includes(event.code)) event.preventDefault();
       if (!event.repeat && (event.code === "Escape" || event.code === "KeyE")) leaveTerminal();
       return;
     }
+    if(event.code!=="Escape")mouse.retry();
     if (event.code === "KeyQ" || event.code === "KeyE") {
       event.preventDefault();
       if (!event.repeat) {
@@ -274,8 +285,8 @@ function startField(scenario) {
       return;
     }
     if (event.code === "Escape") {
-      handheld.close();
-      syncEquipmentButtons();
+      if(event.repeat)return;
+      releaseWorldMouse();
       return;
     }
     if (!movementKeys.has(event.code)) return;
@@ -283,17 +294,28 @@ function startField(scenario) {
     keys.add(event.code);
     if (event.code === "Space" && !event.repeat && !handheld.movementRestricted) character.request();
   });
-  window.addEventListener("keyup", (event) => keys.delete(event.code));
+  window.addEventListener("keyup", event=>{
+    keys.delete(event.code);
+    // Browsers can reserve Escape's keydown while pointer lock is active.
+    if(event.code==="Escape") {
+      if(!escapeHandled){if(terminalInteraction.locked)leaveTerminal();else releaseWorldMouse();}
+      escapeHandled=false;
+    }
+  });
   function resetInput() {
     keys.clear();
     velocity.set(0, 0);
     lookDrag = null;
+    mouse.resetMotion();
     character.cancel();
     terminalInteraction.cancelDrag();
   }
   window.addEventListener("blur", resetInput);
   document.addEventListener("pointerlockchange", () => {
-    if (!document.pointerLockElement) { resetInput(); if (terminalInteraction.locked) leaveTerminal(); }
+    if(document.pointerLockElement===canvas){mouse.captured();return;}
+    resetInput();
+    if(terminalInteraction.locked){if(document.hasFocus()&&terminalInteraction.phase!=="leaving")escapeHandled=true;leaveTerminal();}
+    else mouse.lost();
   });
   document.addEventListener("visibilitychange", () => {
     resetInput();
