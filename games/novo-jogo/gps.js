@@ -15,14 +15,14 @@ export function compassGPS(heading){
 export function paintGPS(ctx,player,heading,elapsed,night=false) {
   const cx=GPS.width/2,cy=GPS.height/2;
   ctx.save();ctx.clearRect(0,0,GPS.width,GPS.height);ctx.beginPath();ctx.arc(cx,cy,127,0,Math.PI*2);ctx.clip();
-  ctx.fillStyle=night?"#54782e":"#789c3c";ctx.fillRect(0,0,GPS.width,GPS.height);
+  ctx.fillStyle=night?"#719b3b":"#789c3c";ctx.fillRect(0,0,GPS.width,GPS.height);
   ctx.save();ctx.translate(cx,cy);ctx.rotate(heading);ctx.scale(1/GPS.metersPerPixel,1/GPS.metersPerPixel);ctx.translate(-player.x,-player.z);
   // Small terrain patches are anchored to the world, so they scroll and rotate
   // along with the actual structures rather than behaving as a static backdrop.
   const extent=94,tile=4;
   for(let z=Math.floor((player.z-extent)/tile)*tile;z<player.z+extent;z+=tile)for(let x=Math.floor((player.x-extent)/tile)*tile;x<player.x+extent;x+=tile){
     const n=Math.abs(Math.imul(x|0,73856093)^Math.imul(z|0,19349663))%7;
-    ctx.fillStyle=night?["#52762e","#587d32","#5d8135"][n%3]:["#73983a","#7ba03f","#80a442"][n%3];ctx.fillRect(x,z,tile,tile);
+    ctx.fillStyle=night?["#6f9836","#759e3d","#7ba442"][n%3]:["#73983a","#7ba03f","#80a442"][n%3];ctx.fillRect(x,z,tile,tile);
     ctx.strokeStyle=night?"#658a3b":"#8eae4d";ctx.lineWidth=.22;ctx.beginPath();ctx.moveTo(x+n*.35,z+1);ctx.lineTo(x+.5+n*.35,z+2);ctx.stroke();
   }
   ctx.save();ctx.translate(HELIPAD.x,HELIPAD.z);

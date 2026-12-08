@@ -52,16 +52,14 @@ function startField(scenario) {
   const sunDirection = new THREE.Vector3(0.42, 0.46, -0.78).normalize();
   const hazeColor = new THREE.Color(0.40, 0.49, 0.29);
   const dayHaze = hazeColor.clone();
-  const nightHaze = new THREE.Color(0.012, 0.022, 0.040);
+  const nightHaze = new THREE.Color(0.002, 0.004, 0.009);
   const daylight = new THREE.HemisphereLight(0xd6eaff, 0x4e542f, 2);
   scene.add(daylight);
-  let clockStorage=null;try{clockStorage=localStorage;}catch{}
-  const clock=createGameClock({storage:clockStorage});
+  const clock=createGameClock();
   const moonDirection=new THREE.Vector3();
   const moonlight=new THREE.DirectionalLight(0xa6c3ee,0);
   moonlight.target.position.set(GAZEBO.x,0,GAZEBO.z);
   scene.add(moonlight,moonlight.target);
-  window.addEventListener("pagehide",clock.save);
   const sunlight = new THREE.DirectionalLight(0xffeed0, 2.7);
   sunlight.position.copy(sunDirection).multiplyScalar(120);
   scene.add(sunlight);
@@ -122,7 +120,7 @@ function startField(scenario) {
 
   const groundMaterial = new THREE.MeshBasicMaterial({ color: scenario.id === "2" ? 0x405322 : 0x303d1c });
   const dayGround = groundMaterial.color.clone();
-  const nightGround = dayGround.clone().multiply(new THREE.Color(.09,.14,.23));
+  const nightGround = dayGround.clone().multiply(new THREE.Color(.02,.035,.06));
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(28000, 28000), groundMaterial);
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
@@ -327,7 +325,6 @@ function startField(scenario) {
     else mouse.lost();
   });
   document.addEventListener("visibilitychange", () => {
-    if(document.hidden)clock.save();
     resetInput();
     previousTime = null;
   });
@@ -366,7 +363,7 @@ function startField(scenario) {
     sunlight.color.setRGB(1,1-.25*(1-skyState.daylight),.82-.25*(1-skyState.daylight));
     moonlight.position.copy(moonDirection).multiplyScalar(120).add(moonlight.target.position);
     moonlight.intensity=skyState.moonIntensity;
-    daylight.intensity=THREE.MathUtils.lerp(2,.075,darkness);
+    daylight.intensity=THREE.MathUtils.lerp(2,.018,darkness);
     groundMaterial.color.copy(dayGround).lerp(nightGround, darkness);
     skyMaterial.uniforms.night.value = darkness;
     grassMaterial.uniforms.night.value = darkness;

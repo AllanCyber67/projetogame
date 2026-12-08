@@ -21,13 +21,13 @@ export function parseTrix(text) {
   return Number.isSafeInteger(cents)&&cents<=99999999999?cents:null;
 }
 export function createCentralSession({storage=null,now=()=>GAME_START}={}) {
+  // Notices belong to this run; only the wallet and work status survive reloads.
   let balance=0,job="available",messages=[],revision=0,toast=null,toastLife=0;
   try{const saved=JSON.parse(storage?.getItem(CENTRAL_STORAGE_KEY)??"null");if(saved){
     if(Number.isSafeInteger(saved.balance)&&saved.balance>=0&&saved.balance<=99999999999)balance=saved.balance;
     if(saved.job==="active")job="active";
-    if(Array.isArray(saved.messages))messages=saved.messages.filter(m=>typeof m.id==="string"&&typeof m.text==="string"&&Number.isFinite(m.time)).map(m=>({...m,read:m.read===true}));
   }}catch{}
-  function save(){try{storage?.setItem(CENTRAL_STORAGE_KEY,JSON.stringify({balance,job,messages}));}catch{}revision++;}
+  function save(){try{storage?.setItem(CENTRAL_STORAGE_KEY,JSON.stringify({balance,job}));}catch{}revision++;}
   const api={
     get revision(){return revision;},
     get snapshot(){return {balance,job,messages:messages.map(m=>({...m})),unread:messages.filter(m=>!m.read).length,toast};},

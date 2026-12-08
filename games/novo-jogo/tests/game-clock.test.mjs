@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "../vendor/three.module.js";
-import {createGameClock,celestialState,formatGameTime,GAME_START,CLOCK_STORAGE_KEY} from "../game-clock.js";
+import {createGameClock,celestialState,formatGameTime,GAME_START} from "../game-clock.js";
 import {createTaskbar} from "../terminal-desktop.js";
 
 test("starts December 1 at 05:00 and advances one game hour per real minute",()=>{
@@ -16,7 +16,7 @@ test("sun travels east to zenith at noon to west; moon rises at night with only 
   assert.ok(at(6).sun.x>.9);assert.ok(Math.abs(at(6).sun.y)<1e-8);
   assert.ok(at(12).sun.y>.999999);assert.ok(at(18).sun.x<-.9);
   assert.ok(at(0).moon.y>.999999);assert.equal(at(0).sunIntensity,0);
-  assert.ok(at(0).moonIntensity>0&&at(0).moonIntensity<.3);assert.equal(at(12).moonIntensity,0);
+  assert.ok(at(0).moonIntensity>0&&at(0).moonIntensity<.06);assert.equal(at(12).moonIntensity,0);
   let day=0,night=0;
   for(let second=0;second<24*60;second++){if(celestialState(GAME_START+second*60000).isNight)night++;else day++;}
   assert.equal(day,720);assert.equal(night,720);
@@ -24,14 +24,12 @@ test("sun travels east to zenith at noon to west; moon rises at night with only 
   assert.ok(Math.abs(before.darkness-after.darkness)<.001);
 });
 
-test("independent calendar survives reload/scenario changes, rolls the year and resets to day one",()=>{
-  const saved=new Map(),storage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)};
-  const clock=createGameClock({storage});clock.update(32*24*60);
-  assert.equal(formatGameTime(clock.now).date,"02/01/2027");assert.equal(clock.day,33);
-  const restored=createGameClock({storage});assert.equal(restored.now,clock.now);
-  restored.reset();assert.equal(restored.now,GAME_START);assert.equal(restored.day,1);
-  assert.equal(createGameClock({storage}).now,GAME_START);
-  saved.set(CLOCK_STORAGE_KEY,"corrupted");assert.equal(createGameClock({storage}).now,GAME_START);
+test("calendar rolls forward during play, but every new page starts at first dawn regardless of old saves",()=>{
+  const staleStorage={getItem:()=>String(Date.UTC(2030,2,4,18)),setItem:()=>assert.fail("clock must not persist")};
+  const clock=createGameClock({storage:staleStorage});assert.equal(clock.now,GAME_START);
+  clock.update(32*24*60);assert.equal(formatGameTime(clock.now).date,"02/01/2027");assert.equal(clock.day,33);
+  const fresh=createGameClock({storage:staleStorage});assert.equal(fresh.now,GAME_START);assert.equal(fresh.day,1);
+  clock.reset();assert.equal(clock.now,GAME_START);assert.equal(clock.day,1);
 });
 
 test("day changes are emitted at midnight for future day-specific events",()=>{

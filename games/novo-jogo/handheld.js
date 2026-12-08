@@ -82,12 +82,19 @@ export function createHandheld(camera) {
     mesh(root,new THREE.TorusGeometry(0.191,0.008,8,80),darkRim,0,0,0.065);
     const panel = makeDisplay(root,0.37,0.37,0,0,0.07,true);
     panel.texture.magFilter = panel.texture.minFilter = THREE.LinearFilter;
+    const glowMaterial=new THREE.ShaderMaterial({
+      uniforms:{strength:{value:0}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,
+      vertexShader:`varying vec2 haloUV;void main(){haloUV=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+      fragmentShader:`varying vec2 haloUV;uniform float strength;void main(){float r=length(haloUV-0.5);float halo=smoothstep(0.29,0.37,r)*(1.0-smoothstep(0.37,0.5,r));gl_FragColor=vec4(vec3(0.40,0.80,0.16)*strength,halo*0.30);}`,
+    });
+    const glow=mesh(root,new THREE.PlaneGeometry(.50,.50),glowMaterial,0,0,.074);glow.name="Halo da tela do radar";glow.renderOrder=2;
+    const screenLight=new THREE.PointLight(0xa2d869,0,.65,2);screenLight.name="Luz verde da tela";screenLight.position.set(0,-.10,.17);root.add(screenLight);
     const lug = chassis(root,0.07,0.20,0.009,0.065,metal,-0.015);
     lug.position.x = 0.246;
     box(root,0.215,0,-0.012,0.022,0.17,0.07,black);
     pixelHands.attach(root,1,0,0,"radar");
     root.visible = false;
-    return { root,...panel,raise:0,clock:1 };
+    return { root,...panel,raise:0,clock:1,glowMaterial,screenLight };
   }
   const gps=tracker();
   let equipped=false,lastNight=false;
@@ -108,8 +115,11 @@ export function createHandheld(camera) {
       inverseCamera.copy(camera.quaternion).invert();aimRig.quaternion.copy(inverseCamera).multiply(targetQuaternion);
       if(viewCamera.aspect!==aspect){viewCamera.aspect=aspect;viewCamera.updateProjectionMatrix();}
       const darkness=state.darkness??0;
-      pixelHands.update(darkness);
-      ambient.intensity=1.3*(1-darkness*.85);light.intensity=1.5*(1-darkness*.9);
+      pixelHands.update(darkness,gps.raise*darkness);
+      gps.glowMaterial.uniforms.strength.value=darkness*.65;
+      gps.screenLight.intensity=.018*darkness;
+      gps.screen.material.color.setScalar(1+darkness*.20);
+      ambient.intensity=1.3*(1-darkness*.93);light.intensity=1.5*(1-darkness*.97);
       if(lastNight!==!!state.night){gps.clock=1;lastNight=!!state.night;}
       const target=equipped?1:0;
       gps.raise+=(target-gps.raise)*(1-Math.exp(-seconds*11));

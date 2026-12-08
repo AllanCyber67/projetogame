@@ -90,7 +90,7 @@ export const grassFragment = /* glsl */ `
     float vein = 0.975 + 0.025 * sin(bladeHeight * 100.0 + tint * 50.0);
     color *= vein;
     float haze = 1.0 - exp(-pow(distanceToCamera / 260.0, 2.0));
-    color *= mix(vec3(1.0), vec3(0.11, 0.16, 0.25), night);
+    color *= mix(vec3(1.0), vec3(0.025, 0.04, 0.07), night);
     gl_FragColor = vec4(mix(color, hazeColor, haze), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -121,7 +121,7 @@ export const skyFragment = /* glsl */ `
     color = mix(hazeColor, color, smoothstep(0.0, 0.055, ray.y));
     float alignment = max(0.0, dot(ray, sunDirection));
     float twilight = (1.0 - smoothstep(0.0, 0.22, abs(sunDirection.y))) * pow(1.0 - altitude, 4.0);
-    vec3 nightSky = mix(hazeColor, vec3(0.003, 0.007, 0.018), pow(altitude, 0.5));
+    vec3 nightSky = mix(hazeColor, vec3(0.0007, 0.0015, 0.0045), pow(altitude, 0.5));
     color = mix(color, nightSky, night);
     float towardSun = pow(max(0.0, dot(normalize(vec3(ray.x, 0.001, ray.z)), normalize(vec3(sunDirection.x, 0.001, sunDirection.z)))), 8.0);
     color = mix(color, vec3(0.55, 0.20, 0.09), twilight * towardSun * 0.65);
@@ -180,7 +180,7 @@ export const meadowFragment = /* glsl */ `
     float stems = pow(abs(sin(p.x * 27.0 + p.y * 3.7 + gust * 0.4)), 4.0);
     vec3 color = mix(vec3(0.22, 0.31, 0.065), vec3(0.46, 0.49, 0.16), grain * detail * 0.5 + stems * detail * 0.3 + 0.2);
     float haze = 1.0 - exp(-pow(distanceXZ / 260.0, 2.0));
-    color *= mix(vec3(1.0), vec3(0.11, 0.16, 0.25), night);
+    color *= mix(vec3(1.0), vec3(0.025, 0.04, 0.07), night);
     color = mix(color, hazeColor, haze);
     gl_FragColor = vec4(color, coverage);
     #include <tonemapping_fragment>
