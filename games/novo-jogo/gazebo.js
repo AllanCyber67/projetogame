@@ -1,5 +1,5 @@
 import * as THREE from "./vendor/three.module.js";
-import { FIELD, containsFootprint } from "./world-motion.js";
+import { FIELD, footprintContact } from "./world-motion.js";
 
 export const GAZEBO = Object.freeze({ x: FIELD.spawnX + 13, z: FIELD.spawnZ - 21, radius: 4.15, height: 0.9, trackingRadius: 12 });
 
@@ -226,7 +226,7 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
 export function getSupportHeight(x,z,feet,colliders) {
   let height=0;
   for(const surface of colliders) {
-    if(surface.walkable && surface.top<=feet+.201 && containsFootprint(surface,x,z))height=Math.max(height,surface.top);
+    if(surface.walkable && surface.top<=feet+.201 && footprintContact({x,z},surface).depth>=-1e-6)height=Math.max(height,surface.top);
   }
   return height;
 }

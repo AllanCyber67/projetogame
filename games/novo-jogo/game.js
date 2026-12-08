@@ -2,11 +2,12 @@ import { getScenario, populateScenarioLinks } from "./scenarios.js";
 import * as THREE from "./vendor/three.module.js";
 import { createGrassInteraction } from "./grass-interaction.js";
 import { createCastle } from "./castle.js";
-import { FIELD, createJump, moveWithCollisions } from "./world-motion.js";
+import { FIELD } from "./world-motion.js";
 import { createHandheld } from "./handheld.js";
 import { createAltar } from "./altar.js";
-import { createGazebo, GAZEBO, getSupportHeight } from "./gazebo.js";
+import { createGazebo, GAZEBO } from "./gazebo.js";
 import { GPS } from "./gps.js";
+import { createCharacterController } from "./character-controller.js";
 import { createNightfall } from "./nightfall.js";
 import {
   grassVertex, grassFragment, skyVertex, skyFragment, meadowVertex, meadowFragment,
@@ -77,7 +78,7 @@ function startField(scenario) {
   const handheld = createHandheld(camera);
   const vegetationOffset = new THREE.Vector2();
   const fieldPosition = new THREE.Vector2();
-  const jump = createJump();
+  const character = createCharacterController(camera.position);
 
   const skyMaterial = new THREE.ShaderMaterial({
     uniforms: { sunDirection: { value: sunDirection }, night: { value: 0 }, hazeColor: { value: hazeColor } },
@@ -150,8 +151,6 @@ function startField(scenario) {
   let yaw = Math.atan2(FIELD.spawnX - GPS.target.x, FIELD.spawnZ - GPS.target.z);
   let pitch = -0.025;
   let walkPhase = 0;
-  let previousFloorHeight = 0;
-  let stairCameraOffset = 0;
   let lookDrag = null;
   let previousTime = null;
   let elapsed = 0;
@@ -174,7 +173,7 @@ function startField(scenario) {
     handheld.toggleArtifact();
     if (handheld.movementRestricted) {
       velocity.clampLength(0, artifactWalkSpeed);
-      jump.cancel();
+      character.cancel();
     }
     syncEquipmentButtons();
   }
@@ -243,14 +242,14 @@ function startField(scenario) {
     if (!movementKeys.has(event.code)) return;
     event.preventDefault();
     keys.add(event.code);
-    if (event.code === "Space" && !event.repeat && !handheld.movementRestricted) jump.request();
+    if (event.code === "Space" && !event.repeat && !handheld.movementRestricted) character.request();
   });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   function resetInput() {
     keys.clear();
     velocity.set(0, 0);
     lookDrag = null;
-    jump.cancel();
+    character.cancel();
   }
   window.addEventListener("blur", resetInput);
   document.addEventListener("pointerlockchange", () => {
@@ -309,21 +308,18 @@ function startField(scenario) {
     const cos = Math.cos(yaw);
     const dx = (velocity.x * cos - velocity.y * sin) * seconds;
     const dz = (-velocity.x * sin - velocity.y * cos) * seconds;
-    const feet = moveWithCollisions(camera.position, dx, dz, worldColliders, jump.height, jump.grounded ? 0.201 : 0);
-    const floorHeight = getSupportHeight(camera.position.x, camera.position.z, feet, gazebo?.colliders ?? []);
-    jump.update(seconds, floorHeight);
-    if (jump.grounded) stairCameraOffset += previousFloorHeight - floorHeight;
-    previousFloorHeight = floorHeight;
-    stairCameraOffset *= Math.exp(-seconds * 18);
-    const speed = velocity.length();
+    const previousX = camera.position.x, previousZ = camera.position.z;
+    character.update(seconds, dx, dz, worldColliders);
+    const floorHeight = character.groundHeight;
+    const speed = seconds > 0 ? Math.hypot(camera.position.x-previousX, camera.position.z-previousZ)/seconds : 0;
     const strideRate = THREE.MathUtils.mapLinear(
       THREE.MathUtils.clamp(speed, walkSpeed, runSpeed), walkSpeed, runSpeed, 3.4, 2.2
     );
     walkPhase += speed * seconds * strideRate;
-    const groundedBlend = Math.exp(-Math.max(0, jump.height - floorHeight) * 8);
+    const groundedBlend = Math.exp(-Math.max(0, character.height - floorHeight) * 8);
     const bob = Math.sin(walkPhase * 2) * 0.019 * Math.min(1, speed) * groundedBlend;
-    camera.position.y = eyeHeight + jump.height + stairCameraOffset + jump.cameraOffset + bob;
-    camera.rotation.set(pitch + jump.cameraOffset * 0.16, yaw,
+    camera.position.y = eyeHeight + character.height + character.cameraOffset + bob;
+    camera.rotation.set(pitch + character.cameraOffset * 0.16, yaw,
       Math.sin(walkPhase) * 0.0015 * Math.min(1, speed) * groundedBlend);
 
     fieldPosition.set(camera.position.x + vegetationOffset.x, camera.position.z + vegetationOffset.y);
@@ -338,7 +334,7 @@ function startField(scenario) {
     sky.position.copy(camera.position);
     ground.position.set(camera.position.x, 0, camera.position.z);
     meadow.position.set(camera.position.x, grassProfile.canopyHeight, camera.position.z);
-    grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds, jump.grounded && floorHeight < 0.1);
+    grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds, character.grounded && floorHeight < 0.1);
     grassMaterial.uniforms.time.value = elapsed;
     meadowMaterial.uniforms.time.value = elapsed;
     handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw,

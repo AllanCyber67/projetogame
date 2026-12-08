@@ -84,43 +84,45 @@ export function containsFootprint(surface, x, z) {
   return x >= surface.minX && x <= surface.maxX && z >= surface.minZ && z <= surface.maxZ;
 }
 
+// Signed contact for a round player against either a disk or an axis-aligned
+// solid. Box corners are rounded by the player radius instead of square buffers.
+export function footprintContact(position, wall, radius = .32) {
+  if (wall.radius !== undefined) {
+    const dx=position.x-wall.x,dz=position.z-wall.z,distance=Math.hypot(dx,dz);
+    return {nx:distance>1e-9?dx/distance:1,nz:distance>1e-9?dz/distance:0,depth:wall.radius+radius-distance};
+  }
+  const x=Math.max(wall.minX,Math.min(wall.maxX,position.x));
+  const z=Math.max(wall.minZ,Math.min(wall.maxZ,position.z));
+  const dx=position.x-x,dz=position.z-z,distance=Math.hypot(dx,dz);
+  if(distance>1e-9)return {nx:dx/distance,nz:dz/distance,depth:radius-distance};
+  const distances=[position.x-wall.minX,wall.maxX-position.x,position.z-wall.minZ,wall.maxZ-position.z];
+  const side=distances.indexOf(Math.min(...distances));
+  return {nx:side===0?-1:side===1?1:0,nz:side===2?-1:side===3?1:0,depth:radius+distances[side]};
+}
+
+export function hasHeadroom(position, feet, colliders, height=1.65) {
+  return !colliders.some(wall=>wall.top>feet+1e-6 && wall.bottom>=feet-1e-6 && wall.bottom<feet+height-1e-6 && footprintContact(position,wall).depth>1e-6);
+}
+
 export function moveWithCollisions(position, dx, dz, colliders, feet = 0, stepHeight = 0) {
-  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.15));
-  const radius = 0.32;
-  for (let step = 0; step < steps; step++) {
-    position.x += dx / steps;
-    position.z += dz / steps;
-    // Repeat to resolve corners shared by more than one piece of masonry.
-    for (let pass = 0; pass < 3; pass++) {
-      for (const wall of colliders) {
-        if (wall.walkable && wall.top <= feet + stepHeight + 1e-6) {
-          if (containsFootprint(wall, position.x, position.z)) feet = Math.max(feet, wall.top);
-          continue;
+  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.08));
+  for(let step=0;step<steps;step++) {
+    position.x+=dx/steps;position.z+=dz/steps;
+    const maxStep=feet+stepHeight;
+    for(let pass=0;pass<5;pass++) {
+      let resolved=false;
+      for(const wall of colliders) {
+        const contact=footprintContact(position,wall);
+        if(contact.depth<=1e-8)continue;
+        if(wall.walkable && wall.top<=maxStep+1e-6 && wall.top>feet+1e-6 && hasHeadroom(position,wall.top,colliders)) {
+          feet=wall.top;continue;
         }
-        if (feet >= wall.top - 1e-6 || feet + 1.65 <= wall.bottom) continue;
-        if (wall.radius !== undefined) {
-          const dx = position.x-wall.x, dz = position.z-wall.z;
-          const distance = Math.hypot(dx,dz), boundary = wall.radius+radius;
-          if (distance < boundary) {
-            const nx = distance > 1e-8 ? dx/distance : 1;
-            const nz = distance > 1e-8 ? dz/distance : 0;
-            position.x = wall.x+nx*boundary;
-            position.z = wall.z+nz*boundary;
-          }
-          continue;
-        }
-        const minX = wall.minX - radius;
-        const maxX = wall.maxX + radius;
-        const minZ = wall.minZ - radius;
-        const maxZ = wall.maxZ + radius;
-        if (position.x <= minX || position.x >= maxX || position.z <= minZ || position.z >= maxZ) continue;
-        const distances = [position.x - minX, maxX - position.x, position.z - minZ, maxZ - position.z];
-        const side = distances.indexOf(Math.min(...distances));
-        if (side === 0) position.x = minX;
-        if (side === 1) position.x = maxX;
-        if (side === 2) position.z = minZ;
-        if (side === 3) position.z = maxZ;
+        if(feet>=wall.top-1e-6 || feet+1.65<=wall.bottom+1e-6)continue;
+        position.x+=contact.nx*contact.depth;
+        position.z+=contact.nz*contact.depth;
+        resolved=true;
       }
+      if(!resolved)break;
     }
   }
   return feet;
