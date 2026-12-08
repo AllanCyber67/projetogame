@@ -82,7 +82,7 @@ function startField(scenario) {
   const character = createCharacterController(camera.position);
   const terminalInteraction = createTerminalInteraction(camera,gazebo,locked=>{
     document.body.classList.toggle("using-terminal",locked);
-    if (!locked && document.pointerLockElement === canvas) document.exitPointerLock();
+    if (!locked) { syncEquipmentButtons(); requestLookLock(); }
   });
 
   const skyMaterial = new THREE.ShaderMaterial({
@@ -171,7 +171,7 @@ function startField(scenario) {
     document.querySelector("#aim").hidden = handheld.gpsOpen;
   }
   function toggleGPS() {
-    if (terminalInteraction.locked) { terminalInteraction.exit(); return; }
+    if (terminalInteraction.locked) { leaveTerminal(); return; }
     if (character.grounded && terminalInteraction.tryEnter()) {
       resetInput();handheld.close();syncEquipmentButtons();
       if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
@@ -200,8 +200,14 @@ function startField(scenario) {
     pitch = THREE.MathUtils.clamp(pitch - dy * 0.0022, -1.35, 1.35);
   }
 
+  function leaveTerminal() {
+    terminalInteraction.exit();
+    capturePointer();
+  }
   function requestLookLock() {
-    if (terminalInteraction.locked) return;
+    if (!terminalInteraction.locked) capturePointer();
+  }
+  function capturePointer() {
     if (document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
     // Dragging also works when the embedding client does not permit pointer lock.
     try {
@@ -256,7 +262,7 @@ function startField(scenario) {
   window.addEventListener("keydown", (event) => {
     if (terminalInteraction.locked) {
       if (movementKeys.has(event.code) || ["Escape","KeyE","KeyQ"].includes(event.code)) event.preventDefault();
-      if (!event.repeat && (event.code === "Escape" || event.code === "KeyE")) terminalInteraction.exit();
+      if (!event.repeat && (event.code === "Escape" || event.code === "KeyE")) leaveTerminal();
       return;
     }
     if (event.code === "KeyQ" || event.code === "KeyE") {
@@ -287,7 +293,7 @@ function startField(scenario) {
   }
   window.addEventListener("blur", resetInput);
   document.addEventListener("pointerlockchange", () => {
-    if (!document.pointerLockElement) { resetInput(); if (terminalInteraction.locked) terminalInteraction.exit(); }
+    if (!document.pointerLockElement) { resetInput(); if (terminalInteraction.locked) leaveTerminal(); }
   });
   document.addEventListener("visibilitychange", () => {
     resetInput();
