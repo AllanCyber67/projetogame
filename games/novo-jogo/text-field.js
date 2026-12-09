@@ -36,15 +36,17 @@ export function createTextField({font="15px Arial, sans-serif",width=638,measure
   };return api;
 }
 
-export function bindTextField(field,{label,inputMode="text",onEdit,onEnter,onEscape}){
-  const input=document.createElement("input");input.type="text";input.inputMode=inputMode;input.autocomplete="off";input.setAttribute("aria-label",label);
+export function bindTextField(field,{label,inputMode="text",onEdit,onEnter,onEscape,multiline=false}){
+  const input=document.createElement(multiline?"textarea":"input");if(!multiline)input.type="text";input.inputMode=inputMode;input.autocomplete="off";input.setAttribute("aria-label",label);
   Object.assign(input.style,{position:"fixed",left:"0",bottom:"0",width:"1px",height:"1px",opacity:"0",pointerEvents:"none"});document.body.append(input);
   const sync=()=>field.syncSelection(input.selectionStart,input.selectionEnd,input.selectionDirection);
   input.addEventListener("input",()=>onEdit(input.value,input.selectionStart,input.selectionEnd,input.selectionDirection));
   input.addEventListener("blur",()=>field.blur());
   input.addEventListener("select",sync);input.addEventListener("keyup",sync);
-  document.addEventListener("selectionchange",()=>{if(document.activeElement===input)sync();});
-  input.addEventListener("keydown",event=>{event.stopPropagation();if(event.key==="Enter"){event.preventDefault();onEnter();}else if(event.key==="Escape"){event.preventDefault();onEscape();}else setTimeout(sync,0);});
+  const selectionChanged=()=>{if(document.activeElement===input)sync();};document.addEventListener("selectionchange",selectionChanged);
+  if(multiline)input.wrap="off";
+  input.dispose=()=>{document.removeEventListener("selectionchange",selectionChanged);input.remove();field.setEditor(null);};
+  input.addEventListener("keydown",event=>{event.stopPropagation();if(multiline&&["ArrowUp","ArrowDown"].includes(event.key)&&!event.ctrlKey&&!event.metaKey&&field.moveVertical){event.preventDefault();field.moveVertical(event.key==="ArrowUp"?-1:1,event.shiftKey);return;}if(multiline&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();return;}if(event.key==="Enter"&&!multiline){event.preventDefault();onEnter();}else if(event.key==="Escape"){event.preventDefault();onEscape();}else setTimeout(sync,0);});
   field.setEditor({focus(value,start,end,direction){if(input.value!==value)input.value=value;input.focus({preventScroll:true});input.setSelectionRange(start,end,direction);},blur(){input.blur();}});
   return input;
 }

@@ -247,6 +247,7 @@ function startField(scenario) {
     if (terminalInteraction.locked) {
       if (document.pointerLockElement !== canvas) terminalInteraction.moveCursor(event.clientX,event.clientY,innerWidth,innerHeight);
       if (event.button === 0) terminalInteraction.pointerDown();
+      else if(event.button===2)terminalInteraction.contextMenu();
       return;
     }
     if (event.button !== 0) return;

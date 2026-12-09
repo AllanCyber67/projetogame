@@ -58,6 +58,7 @@ export function createTerminalInteraction(camera, gazebo, onChange=()=>{}) {
         clampCursor(pointer.x*extent*camera.aspect,pointer.y*extent);
       }
     },
+    contextMenu(){if(phase==="focused"){const p=desktopPoint();return gazebo.apps?.context?.(p.x,p.y);}return false;},
     pointerDown(){if(phase==="focused"){const p=desktopPoint();gazebo.apps?.down(p.x,p.y);}},
     pointerUp(){if(phase==="focused")gazebo.apps?.up();},
     cancelDrag(){gazebo?.apps?.cancel();},

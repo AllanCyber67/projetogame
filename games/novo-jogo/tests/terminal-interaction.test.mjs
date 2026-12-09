@@ -86,3 +86,7 @@ test("cursor hotspot reaches the last screen pixel and immediately reverses at e
     assert.ok((gazebo.cursor.position.y-previous.y)*dy>0);
   }
 });
+
+test('right-click reaches the virtual desktop only in the focused monitor and exit dismisses its menu',()=>{
+  const {gazebo,interaction}=fixture();assert.equal(interaction.contextMenu(),false);assert.equal(interaction.tryEnter(),true);assert.equal(interaction.contextMenu(),false);interaction.apply(1);assert.equal(interaction.contextMenu(),true);assert.ok(gazebo.apps.files.state.menu);interaction.exit();assert.equal(gazebo.apps.files.state.menu,null);assert.equal(interaction.contextMenu(),false);
+});

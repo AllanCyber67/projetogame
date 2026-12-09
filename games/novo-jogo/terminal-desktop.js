@@ -12,7 +12,7 @@ export function createTaskbar(display, canvas) {
   let lastMinute=-1,lastAppState="";
   return {update(now=GAME_START,app=null,unread=0) {
     const apps=Array.isArray(app)?app:(app?.open?[{...app,id:"central",label:"CENTRAL.exe"}]:[]);
-    const minute=Math.floor(now/60000),appState=apps.map(item=>`${item.id}:${item.minimized}:${item.unread??0}`).join("|")+`:${unread}`;
+    const minute=Math.floor(now/60000),appState=apps.map(item=>`${item.id}:${item.label}:${item.minimized}:${item.unread??0}`).join("|")+`:${unread}`;
     if(minute===lastMinute&&appState===lastAppState)return;lastMinute=minute;lastAppState=appState;
     ctx.fillStyle="#454440";ctx.fillRect(0,0,1024,48);
     ctx.fillStyle="#555450";ctx.fillRect(0,0,1024,1);
@@ -20,8 +20,8 @@ export function createTaskbar(display, canvas) {
       const {x,width}=taskbarButton(index,apps.length);
       ctx.fillStyle=item.minimized?"#535656":"#283c46";ctx.fillRect(x,4,width,40);
       if(!item.minimized){ctx.fillStyle="#78d0c4";ctx.fillRect(x,44,width,3);}
-      ctx.textAlign="left";ctx.font="bold 16px Arial, sans-serif";ctx.fillStyle="#8bdfd1";ctx.fillText(item.id==="cmd"?">":"C",x+12,30);
-      ctx.font="14px Arial, sans-serif";ctx.fillStyle="#edf5f8";ctx.fillText(item.label,x+35,30);
+      ctx.textAlign="left";ctx.font="bold 16px Arial, sans-serif";ctx.fillStyle="#8bdfd1";ctx.fillText(item.id==="cmd"?">":item.kind==="folder"?"▰":item.kind==="txt"?"T":"C",x+12,30);
+      ctx.font="14px Arial, sans-serif";ctx.fillStyle="#edf5f8";ctx.save();ctx.beginPath();ctx.rect(x+34,4,Math.max(0,width-40),36);ctx.clip();ctx.fillText(item.label,x+35,30);ctx.restore();
     });
     ctx.strokeStyle="#f4f4f4";ctx.fillStyle="#f4f4f4";ctx.lineWidth=1.4;
     // Capture indicator.

@@ -26,8 +26,11 @@ export function createIconLayout(saved=[],onSave=()=>{}) {
     addApp(app){if(icons.some(icon=>icon.id===app.id))return false;
       const item=Array.isArray(saved)?saved.find(item=>item?.id===app.id):null;
       const cell=freeCell(Number.isInteger(item?.column)?clamp(item.column,0,grid.columns-1):0,Number.isInteger(item?.row)?clamp(item.row,0,grid.rows-1):icons.length,app.id);
-      icons.push({...app,...cell});revision++;onSave(icons.map(({id,column,row})=>({id,column,row})));return true;
+      if(!cell)return false;icons.push({...app,...cell});revision++;onSave(icons.map(({id,column,row})=>({id,column,row})));return true;
     },
+    updateApp(id,changes){const icon=icons.find(i=>i.id===id);if(!icon)return false;Object.assign(icon,changes);revision++;return true;},
+    removeApp(id){const index=icons.findIndex(i=>i.id===id);if(index<0)return false;icons.splice(index,1);if(selected===id)selected=null;if(drag?.id===id)drag=null;revision++;onSave(icons.map(({id,column,row})=>({id,column,row})));return true;},
+    place(id,x,y){const icon=icons.find(i=>i.id===id);if(!icon)return;const cell=freeCell(clamp(Math.round((x-grid.margin)/grid.cellWidth),0,grid.columns-1),clamp(Math.round((y-grid.margin)/grid.cellHeight),0,grid.rows-1),id);if(cell)Object.assign(icon,cell);revision++;onSave(icons.map(({id,column,row})=>({id,column,row})));},
     get revision(){return revision;},
     get dragging(){return !!drag?.moving;},
     get icons(){return icons.map(icon=>({...icon,...(drag?.id===icon.id&&drag.moving?drag.position:point(icon)),selected:icon.id===selected}));},

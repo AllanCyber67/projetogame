@@ -1,3 +1,4 @@
+import {createFileDesktop,drawFileIcon} from "./file-desktop.js";
 import {bindTextField} from "./text-field.js";
 import {taskbarButton} from "./terminal-desktop.js";
 import {createPackageBrowser,drawPackageBrowser,drawClimarWindow} from "./terminal-web.js";
@@ -51,10 +52,13 @@ export function createDesktopApps(display,canvas,storage=null) {
   if(typeof document!=="undefined"){
     bindTextField(macronet.textField,{label:"Código de localização do pacote",inputMode:"numeric",onEdit:macronet.edit,onEnter:()=>macronet.submit(),onEscape:()=>macronet.blur()});
   }
-  const entries=()=>[{id:"central",label:"CENTRAL.exe",app:central,draw:drawCentralWindow},{id:"cmd",label:"CMD",app:cmd,draw:drawEditorWindow},{id:"macronet",label:"macronet",app:macronet,draw:drawPackageBrowser},{id:"climar",label:"Climar_ar.exe",app:climar,draw:drawClimarWindow}];
+  const files=createFileDesktop({layout,storage,onOpen:id=>{front=id;surfaceRevision++;},onChange:()=>{surfaceRevision++;}});
+  const entries=()=>[{id:"central",label:"CENTRAL.exe",app:central,draw:drawCentralWindow},{id:"cmd",label:"CMD",app:cmd,draw:drawEditorWindow},{id:"macronet",label:"macronet",app:macronet,draw:drawPackageBrowser},{id:"climar",label:"Climar_ar.exe",app:climar,draw:drawClimarWindow},...files.entries()];
+  files.setSurfaces(()=>entries().sort((a,b)=>Number(b.id===front)-Number(a.id===front)));
   const running=()=>entries().filter(entry=>entry.app.state.open);
   let revision=-1,windowRevision=-1,route=null,pressIcon=null,lastClick=null,pointer={x:0,y:0};
   function drawIcon(id,x,y) {
+    if(files.isFile(id)){drawFileIcon(ctx,files.fs.get(id.slice(5)).type,x,y);return;}
     ctx.lineWidth=1.5;
     if(id==="trash") {
       ctx.fillStyle="#bbc9cf";ctx.fillRect(x+5,y+7,24,29);
@@ -82,42 +86,47 @@ export function createDesktopApps(display,canvas,storage=null) {
       ctx.fillStyle="#e4faff";ctx.font="bold 12px monospace";ctx.textAlign="center";ctx.fillText("C",x+17.5,y+27);
     }
   }
-  return {layout,central,cmd,session,macronet,climar,
-    setViewed(value){viewed=value;if(!value){cmd.blurBalance();macronet.blur();central.clearSelection();}},
-    wheel(delta){return front==="central"?central.wheel(delta):false;},
+  return {layout,central,cmd,session,macronet,climar,files,
+    context(x,y){layout.cancel();for(const entry of entries())entry.app.cancel();route=null;pressIcon=null;lastClick=null;central.clearSelection();cmd.blurBalance();macronet.blur();files.blur();return files.context(x,y);},
+    setViewed(value){viewed=value;if(!value){cmd.blurBalance();macronet.blur();central.clearSelection();files.cancel();}},
+    wheel(delta){return entries().find(entry=>entry.id===front)?.app.wheel?.(delta)??false;},
     get runningApps(){return running().map(entry=>({id:entry.id,label:entry.label,unread:entry.id==="central"?session.snapshot.unread:0,...entry.app.state}));},
     setEditorWorld(source){cmd?.setSource(source);},
     down(x,y){
       pointer={x,y};pressIcon=null;
+      if(files.downOverlay(x,y)){route="files-overlay";return;}
+      files.blur();
       const tasks=running(),index=tasks.findIndex((entry,i)=>{const r=taskbarButton(i,tasks.length);return x>=r.x&&x<r.x+r.width;}),task=tasks[index];
       if(task&&y>=592){route=`task:${task.id}`;lastClick=null;return;}
       const order=entries().sort((a,b)=>Number(b.id===front)-Number(a.id===front));
       for(const entry of order)if(entry.app.down(x,y)){if(entry.id!=="central")central.clearSelection();if(entry.id!=="cmd")cmd.blurBalance();if(entry.id!=="macronet")macronet.blur();route=entry.id;front=entry.id;surfaceRevision++;lastClick=null;return;}
       central.clearSelection();cmd.blurBalance();macronet.blur();route="icons";layout.down(x,y);pressIcon=layout.icons.find(icon=>icon.selected)?.id??null;
     },
-    move(x,y){pointer={x,y};for(const entry of entries())entry.app.move(x,y);if(route==="icons")layout.move(x,y);},
+    move(x,y){pointer={x,y};files.move(x,y);for(const entry of entries())entry.app.move(x,y);if(route==="icons")layout.move(x,y);},
     up(now=typeof performance!=="undefined"?performance.now():Date.now()){
       const {x,y}=pointer;
+      if(route==="files-overlay"){files.upOverlay();route=null;return;}
       if(route?.startsWith("task:")){
         const id=route.slice(5),index=running().findIndex(entry=>entry.id===id),entry=running()[index];
         const r=taskbarButton(index,running().length);
         if(entry&&y>=592&&x>=r.x&&x<r.x+r.width){if(entry.app.state.minimized||front!==id)entry.app.open();else entry.app.toggleTask();front=id;if(id!=="central")central.clearSelection();if(id!=="cmd")cmd.blurBalance();if(id!=="macronet")macronet.blur();surfaceRevision++;}
       } else if(entries().some(entry=>entry.id===route))entries().find(entry=>entry.id===route).app.up(x,y);
       else if(route==="icons") {
-        const dragged=layout.dragging;layout.up();
+        const dragged=layout.dragging;if(dragged&&files.dropDesktop(pressIcon,x,y))layout.cancel();else layout.up();
         if(!dragged&&pressIcon) {
           if(lastClick?.id===pressIcon && now-lastClick.time<=450 && Math.hypot(x-lastClick.x,y-lastClick.y)<5) {
-            const entry=entries().find(entry=>entry.id===pressIcon);if(entry){entry.app.open();front=entry.id;surfaceRevision++;}lastClick=null;
+            if(files.isFile(pressIcon)){files.open(pressIcon.slice(5));}
+            const entry=entries().find(entry=>entry.id===pressIcon);if(entry&&!files.isFile(pressIcon)){entry.app.open();front=entry.id;surfaceRevision++;}lastClick=null;
           } else lastClick={id:pressIcon,time:now,x,y};
         } else lastClick=null;
       }
       route=null;pressIcon=null;
     },
-    cancel(){layout.cancel();for(const entry of entries())entry.app.cancel();route=null;lastClick=null;pressIcon=null;},
+    cancel(){files.cancel();layout.cancel();for(const entry of entries())entry.app.cancel();route=null;lastClick=null;pressIcon=null;},
     update(now=gameTime,seconds=0){
       gameTime=now;session.update(seconds);central.tick(front==="central"&&viewed);cmd.tick();
       if(session.snapshot.installed)layout.addApp({id:"climar",label:"Climar_ar.exe"});
-      const combined=entries().reduce((sum,entry)=>sum+entry.app.revision,0)+surfaceRevision+session.revision;
+      const combined=entries().reduce((sum,entry)=>sum+entry.app.revision,0)+surfaceRevision+session.revision+files.revision;
       if(revision===layout.revision&&windowRevision===combined)return;revision=layout.revision;windowRevision=combined;
       ctx.clearRect(0,0,1024,640);
       const icons=layout.icons.sort((a,b)=>Number(a.selected)-Number(b.selected));
@@ -126,8 +135,8 @@ export function createDesktopApps(display,canvas,storage=null) {
         drawIcon(icon.id,icon.x+27,icon.y+5);
         if(icon.id==="central"&&session.snapshot.unread)drawBadge(ctx,icon.x+65,icon.y+16,session.snapshot.unread);
         ctx.textAlign="center";ctx.font="14px Arial, sans-serif";
-        ctx.fillStyle="#162e49";ctx.fillText(icon.label,icon.x+45,icon.y+65);
-        ctx.fillStyle="#fff";ctx.fillText(icon.label,icon.x+44,icon.y+64);
+        ctx.fillStyle="#162e49";ctx.fillText(icon.label.length>14?icon.label.slice(0,13)+"…":icon.label,icon.x+45,icon.y+65);
+        ctx.fillStyle="#fff";ctx.fillText(icon.label.length>14?icon.label.slice(0,13)+"…":icon.label,icon.x+44,icon.y+64);
       }
       ctx.save();ctx.beginPath();ctx.rect(0,0,1024,592);ctx.clip();
       for(const entry of entries().sort((a,b)=>Number(a.id===front)-Number(b.id===front)))entry.draw(ctx,entry.app.state);
@@ -138,6 +147,7 @@ export function createDesktopApps(display,canvas,storage=null) {
         ctx.fillStyle="#1d343b";ctx.fillRect(690,492,322,88);ctx.fillStyle="#95e0c9";ctx.font="bold 13px Arial, sans-serif";ctx.fillText("CENTRAL · Novo comunicado",706,516);
         ctx.fillStyle="#e1ece9";ctx.font="12px Arial, sans-serif";const preview=toast.text.split("\n")[0];ctx.fillText(preview.length>42?preview.slice(0,39)+"…":preview,706,542);ctx.fillStyle="#8ba9a4";ctx.fillText("Abra Suporte para ler.",706,563);
       }
+      files.drawOverlay(ctx);
       texture.needsUpdate=true;
     },
   };
