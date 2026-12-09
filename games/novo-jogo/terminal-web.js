@@ -5,7 +5,7 @@ export function createPackageBrowser(session){
   const inside=(x,y,r)=>x>=r.x&&x<r.x+r.width&&y>=r.y&&y<r.y+r.height;
   const api={
     get state(){return {...base.state,...bounds(),draft,focused,error,submitted};},get revision(){return base.revision+revision;},
-    setEditor(value){editor=value;},setCompleteHandler(value){onComplete=value;},edit(value){draft=value.slice(0,32);error="";submitted=false;revision++;},
+    setEditor(value){editor=value;},setCompleteHandler(value){onComplete=value;},edit(value){draft=String(value);error="";submitted=false;revision++;},
     blur(){if(focused){focused=false;editor?.blur();revision++;}},
     submit(){if(!session.submitLocation(draft)){
       error=!session.snapshot.locationCode?"Baixe o arquivo e consulte o código enviado no Suporte.":draft.trim()?"Código incorreto. Confira a mensagem da Central.":"Digite o código de localização.";revision++;return false;
@@ -27,7 +27,7 @@ export function drawPackageBrowser(ctx,s){
   if(s.submitted){ctx.fillStyle="#2d7662";ctx.font="bold 21px Arial, sans-serif";ctx.fillText("Solicitação concluída",x+40,y+254);ctx.fillStyle="#647770";ctx.font="14px Arial, sans-serif";ctx.fillText("A entrega foi confirmada para o heliporto.",x+40,y+286);return;}
   ctx.fillStyle="#334d43";ctx.font="bold 13px Arial, sans-serif";ctx.fillText("Código de localização",f.x,f.y-12);
   ctx.fillStyle="#fff";ctx.fillRect(f.x,f.y,f.width,f.height);ctx.strokeStyle=s.focused?"#29866c":"#b6c8bd";ctx.strokeRect(f.x+.5,f.y+.5,f.width-1,f.height-1);
-  ctx.save();ctx.beginPath();ctx.rect(f.x+12,f.y+4,f.width-24,f.height-8);ctx.clip();ctx.fillStyle=s.draft?"#233c32":"#8b9c92";ctx.font="15px Arial, sans-serif";ctx.fillText(s.draft+(s.focused?"|":"")||"Digite o código recebido no Suporte…",f.x+13,f.y+30);ctx.restore();
+  ctx.save();ctx.beginPath();ctx.rect(f.x+12,f.y+4,f.width-24,f.height-8);ctx.clip();ctx.fillStyle=s.draft?"#233c32":"#8b9c92";ctx.font="15px Arial, sans-serif";const content=s.draft+(s.focused?"|":"")||"Digite o código recebido no Suporte…",textWidth=ctx.measureText(content)?.width??content.length*8,offset=s.focused?Math.max(0,textWidth-f.width+26):0;ctx.fillText(content,f.x+13-offset,f.y+30);ctx.restore();
   ctx.fillStyle="#2d7662";ctx.fillRect(b.x,b.y,b.width,b.height);ctx.fillStyle="#fff";ctx.font="bold 14px Arial, sans-serif";ctx.fillText("Confirmar recebimento",b.x+20,b.y+26);
   ctx.fillStyle=s.error?"#a44338":"#30735e";ctx.font="13px Arial, sans-serif";ctx.fillText(s.error||(s.submitted?"Solicitação concluída.":"A Central envia o código após o download do arquivo."),x+40,y+396);
 }

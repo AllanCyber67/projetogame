@@ -39,6 +39,12 @@ export function createDesktopApps(display,canvas,storage=null) {
       if(event.key.toLowerCase()==="a"){event.preventDefault();event.stopPropagation();central.selectAllText();}
       else if(event.key.toLowerCase()==="c"&&central.selectedText){selection.focus({preventScroll:true});selection.select();event.stopPropagation();}
     });
+    selection.addEventListener("copy",event=>{
+      // The canvas range is authoritative; browser focus/DOM selection may have
+      // changed since the drag ended. Never copy only a leftover DOM fragment.
+      const text=central.selectedText;
+      if(text&&event.clipboardData){event.clipboardData.setData("text/plain",text);event.preventDefault();event.stopPropagation();}
+    });
     selection.addEventListener("keydown",event=>{
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="a"){event.preventDefault();event.stopPropagation();central.selectAllText();}
       else if((event.ctrlKey||event.metaKey)&&["c","x","v"].includes(event.key.toLowerCase()))event.stopPropagation();
@@ -47,7 +53,7 @@ export function createDesktopApps(display,canvas,storage=null) {
   macronet.setCompleteHandler(()=>{central.selectTab(0);central.open();front="central";surfaceRevision++;});
   central.setPackageHandler(()=>{macronet.open();front="macronet";cmd.blurBalance();surfaceRevision++;});
   if(typeof document!=="undefined"){
-    const input=document.createElement("input");input.type="text";input.inputMode="numeric";input.maxLength=32;input.autocomplete="off";input.setAttribute("aria-label","Código de localização do pacote");
+    const input=document.createElement("input");input.type="text";input.inputMode="numeric";input.autocomplete="off";input.setAttribute("aria-label","Código de localização do pacote");
     Object.assign(input.style,{position:"fixed",left:"0",bottom:"0",width:"1px",height:"1px",opacity:"0",pointerEvents:"none"});document.body.append(input);
     input.addEventListener("input",()=>macronet.edit(input.value));input.addEventListener("blur",()=>macronet.blur());
     input.addEventListener("keydown",event=>{event.stopPropagation();if(event.key==="Enter"){event.preventDefault();macronet.submit();}else if(event.key==="Escape"){event.preventDefault();macronet.blur();}});
