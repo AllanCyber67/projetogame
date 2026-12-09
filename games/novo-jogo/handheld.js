@@ -1,4 +1,3 @@
-import {createAntennaModel} from "./antenna-model.js";
 import * as THREE from "./vendor/three.module.js";
 import { GPS, paintGPS } from "./gps.js";
 import { createPixelHands } from "./pixel-hands.js";
@@ -91,11 +90,16 @@ export function createHandheld(camera) {
     return { root,...panel,raise:0,clock:1 };
   }
   const gps=tracker();
-  const carryRig=new THREE.Group(),carryModel=createAntennaModel();carryRig.name="Maleta da ANTENA · duas mãos";aimRig.add(carryRig);carryRig.add(carryModel.root);carryModel.update(0);
-  for(const side of [-1,1]){
-    const hand=pixelHands.attach(carryRig,side,side*.585,.28,"case");hand.position.z=.15;
-    const arm=carryRig.children.find(object=>object.name===`Antebraço pixel art · ${side<0?"esquerdo":"direito"}`);if(arm){arm.position.z=.145;}
-  }
+  // One authored cutout preserves the reference grip, hardware and perspective.
+  // Do not reconstruct its hands from mirrored pieces or rotate the artwork.
+  const carryRig=new THREE.Group();carryRig.name="Maleta da ANTENA · composição de referência";aimRig.add(carryRig);
+  let carryTexture;
+  const carryReady=new Promise((resolve,reject)=>{
+    carryTexture=new THREE.TextureLoader().load(new URL("./assets/antenna-case-held.png",import.meta.url).href,resolve,undefined,()=>reject(new Error("Não foi possível carregar a maleta.")));
+  });
+  carryTexture.colorSpace=THREE.SRGBColorSpace;carryTexture.minFilter=carryTexture.magFilter=THREE.NearestFilter;carryTexture.generateMipmaps=false;
+  const carryMaterial=new THREE.MeshBasicMaterial({map:carryTexture,transparent:true,alphaTest:.05,depthWrite:false,toneMapped:false});
+  const carrySprite=new THREE.Mesh(new THREE.PlaneGeometry(1,1),carryMaterial);carrySprite.name="Maleta e duas mãos · sprite completo";carryRig.add(carrySprite);
   carryRig.visible=false;let carrying=false,carryRaise=0;
   let equipped=false,lastNight=false;
   function paint(player,heading,elapsed,night) {
@@ -104,7 +108,7 @@ export function createHandheld(camera) {
   }
   paint(camera.position,camera.rotation.y,0,false);
   return {
-    handsReady:pixelHands.ready,
+    handsReady:Promise.all([pixelHands.ready,carryReady]),
     get gpsOpen(){return equipped;},
     setCarryCase(value){carrying=value;if(value)equipped=false;},
     gpsDisplay:gps.display,
@@ -121,9 +125,16 @@ export function createHandheld(camera) {
       ambient.intensity=1.3*(1-darkness*.93);light.intensity=1.5*(1-darkness*.97);
       if(lastNight!==!!state.night){gps.clock=1;lastNight=!!state.night;}
       const carryTarget=carrying?1:0;carryRaise+=(carryTarget-carryRaise)*(1-Math.exp(-seconds*6.5));if(Math.abs(carryRaise-carryTarget)<.0005)carryRaise=carryTarget;
-      carryRig.visible=carryRaise>0;carryModel.root.visible=carrying;carryModel.update(0,elapsed);
-      const carryLift=carryRaise*carryRaise*(3-2*carryRaise),carryScale=.85*Math.min(1,Math.max(.68,aspect/.95));
-      carryRig.scale.setScalar(carryScale);carryRig.position.set(0,-1.12+carryLift*.62+Math.sin((state.walkPhase??0)*.55)*.010,-1.05);carryRig.rotation.set(.42+.09*(1-carryLift),-.01,Math.sin((state.walkPhase??0)*.35)*.007);
+      carryRig.visible=carryRaise>0;
+      const carryLift=carryRaise*carryRaise*(3-2*carryRaise);
+      const visibleHeight=2*Math.tan(THREE.MathUtils.degToRad(viewCamera.fov/2));
+      const spriteWidth=visibleHeight*Math.min(1.15,aspect*(aspect<1?.94:.60));
+      const spriteHeight=spriteWidth*(carryTexture.image?.height??865)/(carryTexture.image?.width??1818);
+      carrySprite.scale.set(spriteWidth,spriteHeight,1);
+      carryMaterial.color.setRGB(1-darkness*.96,1-darkness*.95,1-darkness*.93);
+      const carrySway=Math.sin((state.walkPhase??0)*.55)*.006*Math.min(1,(state.speed??0)/2.05);
+      carryRig.position.set(0,-visibleHeight*.50+spriteHeight/2-(1-carryLift)*visibleHeight*.65+carrySway,-1);
+      carryRig.rotation.set(0,0,Math.sin((state.walkPhase??0)*.35)*.003);
       const target=equipped?1:0;
       gps.raise+=(target-gps.raise)*(1-Math.exp(-seconds*11));
       if(Math.abs(gps.raise-target)<.0005)gps.raise=target;

@@ -1,10 +1,8 @@
-import {paintCaseHand} from "./case-hands.js";
 import * as THREE from "./vendor/three.module.js";
 
 // Authored grip and radar-support sprites. The PNGs stay intact; each region is sampled
 // into a small logical canvas at load time, exactly like a 2D game's sprite atlas.
 const POSES = {
-  case: {pixels:[72,128],width:.29,anchor:[.34,.36],procedural:true},
   grip: { region: [74, 51, 551, 2121], pixels: [48, 184], width: 0.125, anchor: [0.43, 0.18], source: "./assets/hand-grip-pixel.png" },
   radar: { region: [0, 0, 1070, 1470], pixels: [128, 176], width: 0.6985, anchor: [487.5 / 1070, 542.5 / 1470], source: "./assets/radar-support-hand.png" },
 };
@@ -31,10 +29,6 @@ export function createPixelHands() {
     textures[name] = { texture, canvas, armTexture, armCanvas };
   }
   const ready = Promise.all(Object.entries(POSES).map(([name, pose]) => new Promise((resolve, reject) => {
-    if(pose.procedural){
-      const {canvas,texture,armTexture,armCanvas}=textures[name];paintCaseHand(canvas.getContext("2d"));texture.needsUpdate=true;
-      const arm=armCanvas.getContext("2d");arm.imageSmoothingEnabled=false;arm.drawImage(canvas,0,canvas.height-2,canvas.width,1,0,0,armCanvas.width,24);armTexture.needsUpdate=true;resolve();return;
-    }
     const image = new Image();
     image.onload = () => {
       const { canvas, texture, armTexture, armCanvas } = textures[name];
