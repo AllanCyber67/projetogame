@@ -1,3 +1,4 @@
+import {bindTextField} from "./text-field.js";
 import {taskbarButton} from "./terminal-desktop.js";
 import {createPackageBrowser,drawPackageBrowser,drawClimarWindow} from "./terminal-web.js";
 import {createCentralSession} from "./central-session.js";
@@ -22,12 +23,7 @@ export function createDesktopApps(display,canvas,storage=null) {
   if(session.snapshot.installed)layout.addApp({id:"climar",label:"Climar_ar.exe"});
   central.setSession(session);cmd.setSession(session);
   if(typeof document!=="undefined"){
-    const input=document.createElement("input");input.type="text";input.inputMode="decimal";input.autocomplete="off";input.setAttribute("aria-label","Saldo em Trix no CMD");
-    Object.assign(input.style,{position:"fixed",left:"0",bottom:"0",width:"1px",height:"1px",opacity:"0",pointerEvents:"none"});document.body.append(input);
-    input.addEventListener("input",()=>cmd.editBalance(input.value));
-    input.addEventListener("blur",()=>cmd.blurBalance());
-    input.addEventListener("keydown",event=>{event.stopPropagation();if(event.key==="Enter"){event.preventDefault();cmd.applyBalance();}else if(event.key==="Escape"){event.preventDefault();cmd.blurBalance();}});
-    cmd.setBalanceEditor({focus(value){input.value=value;input.focus({preventScroll:true});input.select();},blur(){input.blur();}});
+    bindTextField(cmd.balanceField,{label:"Saldo em Trix no CMD",inputMode:"decimal",onEdit:cmd.editBalance,onEnter:()=>cmd.applyBalance(),onEscape:()=>cmd.blurBalance()});
   }
   let front="central",surfaceRevision=0,viewed=true;
   if(typeof document!=="undefined"){
@@ -53,11 +49,7 @@ export function createDesktopApps(display,canvas,storage=null) {
   macronet.setCompleteHandler(()=>{central.selectTab(0);central.open();front="central";surfaceRevision++;});
   central.setPackageHandler(()=>{macronet.open();front="macronet";cmd.blurBalance();surfaceRevision++;});
   if(typeof document!=="undefined"){
-    const input=document.createElement("input");input.type="text";input.inputMode="numeric";input.autocomplete="off";input.setAttribute("aria-label","Código de localização do pacote");
-    Object.assign(input.style,{position:"fixed",left:"0",bottom:"0",width:"1px",height:"1px",opacity:"0",pointerEvents:"none"});document.body.append(input);
-    input.addEventListener("input",()=>macronet.edit(input.value));input.addEventListener("blur",()=>macronet.blur());
-    input.addEventListener("keydown",event=>{event.stopPropagation();if(event.key==="Enter"){event.preventDefault();macronet.submit();}else if(event.key==="Escape"){event.preventDefault();macronet.blur();}});
-    macronet.setEditor({focus(value){input.value=value;input.focus({preventScroll:true});input.select();},blur(){input.blur();}});
+    bindTextField(macronet.textField,{label:"Código de localização do pacote",inputMode:"numeric",onEdit:macronet.edit,onEnter:()=>macronet.submit(),onEscape:()=>macronet.blur()});
   }
   const entries=()=>[{id:"central",label:"CENTRAL.exe",app:central,draw:drawCentralWindow},{id:"cmd",label:"CMD",app:cmd,draw:drawEditorWindow},{id:"macronet",label:"macronet",app:macronet,draw:drawPackageBrowser},{id:"climar",label:"Climar_ar.exe",app:climar,draw:drawClimarWindow}];
   const running=()=>entries().filter(entry=>entry.app.state.open);
