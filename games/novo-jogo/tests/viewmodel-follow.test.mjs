@@ -40,3 +40,9 @@ test("the easing settles without oscillation and is consistent across frame rate
     prior = pose.yaw;
   }
 });
+
+test("the heavy case has more damped inertia than the radar without losing its horizon clamp",()=>{
+  const light=createViewmodelFollow(),heavy=createViewmodelFollow();light.update(0,0,0);heavy.update(0,0,0,true);
+  const a=light.update(1/60,.1,-.08),b=heavy.update(1/60,.1,-.08,true);assert.ok(b.yaw<a.yaw);assert.ok(b.pitch>a.pitch);
+  for(let i=0;i<240;i++)heavy.update(1/60,.1,.9,true);assert.ok(Math.abs(heavy.update(1/60,.1,.9,true).pitch)<1e-8);
+});

@@ -12,8 +12,6 @@ export const grassVertex = /* glsl */ `
   uniform float gazeboEnabled;
   uniform vec2 gazeboPosition;
   uniform float castleClearing;
-  uniform vec2 antennaPosition;
-  uniform float antennaRadius;
   uniform vec2 helipadPosition;
   uniform float helipadRadius;
   varying float bladeHeight;
@@ -58,7 +56,6 @@ export const grassVertex = /* glsl */ `
     float gatePath = smoothstep(2.7, 4.0, abs(base.x));
     if (base.z > 14.0 && base.z < 22.0) clearing *= gatePath;
     world.y = mix(world.y, mix(-0.15, world.y, clearing), castleClearing);
-    if(antennaRadius > 0.01) world.y = mix(-0.12, world.y, smoothstep(antennaRadius, antennaRadius + 0.20, length(base.xz - antennaPosition)));
     world.y = mix(-0.12, world.y, smoothstep(helipadRadius, helipadRadius + 0.65, length(base.xz - helipadPosition)));
     vec2 gazeboDelta = abs(base.xz - gazeboPosition);
     float stairDistance = min(max(gazeboDelta.x - 1.3, gazeboDelta.y - 6.16), max(gazeboDelta.x - 6.16, gazeboDelta.y - 1.3));
@@ -157,8 +154,6 @@ export const meadowVertex = /* glsl */ `
 `;
 
 export const meadowFragment = /* glsl */ `
-  uniform vec2 antennaPosition;
-  uniform float antennaRadius;
   uniform vec2 helipadPosition;
   uniform float helipadRadius;
   uniform float gazeboEnabled;
@@ -171,7 +166,6 @@ export const meadowFragment = /* glsl */ `
   varying vec3 worldPoint;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   void main() {
-    if(antennaRadius > 0.01 && length(worldPoint.xz - antennaPosition) < antennaRadius + 0.1) discard;
     if(length(worldPoint.xz - helipadPosition) < helipadRadius + 0.2) discard;
     vec2 gazeboDelta = abs(worldPoint.xz - gazeboPosition);
     float stairDistance = min(max(gazeboDelta.x - 1.3, gazeboDelta.y - 6.16), max(gazeboDelta.x - 6.16, gazeboDelta.y - 1.3));

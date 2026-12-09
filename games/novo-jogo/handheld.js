@@ -93,8 +93,8 @@ export function createHandheld(camera) {
   const gps=tracker();
   const carryRig=new THREE.Group(),carryModel=createAntennaModel();carryRig.name="Maleta da ANTENA · duas mãos";aimRig.add(carryRig);carryRig.add(carryModel.root);carryModel.update(0);
   for(const side of [-1,1]){
-    const hand=pixelHands.attach(carryRig,side,side*.585,.28);hand.position.z=.375;hand.scale.setScalar(1.35);
-    const arm=carryRig.children.find(object=>object.name===`Antebraço pixel art · ${side<0?"esquerdo":"direito"}`);if(arm){arm.position.z=.37;arm.scale.x=1.35;}
+    const hand=pixelHands.attach(carryRig,side,side*.585,.28,"case");hand.position.z=.15;
+    const arm=carryRig.children.find(object=>object.name===`Antebraço pixel art · ${side<0?"esquerdo":"direito"}`);if(arm){arm.position.z=.145;}
   }
   carryRig.visible=false;let carrying=false,carryRaise=0;
   let equipped=false,lastNight=false;
@@ -111,7 +111,7 @@ export function createHandheld(camera) {
     toggleGPS(){if(carrying)return;equipped=!equipped;gps.clock=1;},
     close(){equipped=false;},
     update(seconds,elapsed,aspect,player=camera.position,heading=camera.rotation.y,state={}) {
-      const pose=follow.update(seconds,heading,camera.rotation.x);
+      const pose=follow.update(seconds,heading,camera.rotation.x,carrying||carryRaise>.05);
       targetRotation.set(pose.pitch,pose.yaw,0);targetQuaternion.setFromEuler(targetRotation);
       inverseCamera.copy(camera.quaternion).invert();aimRig.quaternion.copy(inverseCamera).multiply(targetQuaternion);
       if(viewCamera.aspect!==aspect){viewCamera.aspect=aspect;viewCamera.updateProjectionMatrix();}
@@ -120,10 +120,10 @@ export function createHandheld(camera) {
       gps.screen.material.color.setScalar(1-darkness*.92);
       ambient.intensity=1.3*(1-darkness*.93);light.intensity=1.5*(1-darkness*.97);
       if(lastNight!==!!state.night){gps.clock=1;lastNight=!!state.night;}
-      const carryTarget=carrying?1:0;carryRaise+=(carryTarget-carryRaise)*(1-Math.exp(-seconds*10));if(Math.abs(carryRaise-carryTarget)<.0005)carryRaise=carryTarget;
+      const carryTarget=carrying?1:0;carryRaise+=(carryTarget-carryRaise)*(1-Math.exp(-seconds*6.5));if(Math.abs(carryRaise-carryTarget)<.0005)carryRaise=carryTarget;
       carryRig.visible=carryRaise>0;carryModel.root.visible=carrying;carryModel.update(0,elapsed);
-      const carryLift=carryRaise*carryRaise*(3-2*carryRaise),carryScale=.80*Math.min(1,Math.max(.68,aspect/.95));
-      carryRig.scale.setScalar(carryScale);carryRig.position.set(0,-1.05+carryLift*.65+Math.sin(state.walkPhase??0)*.006,-1.0);carryRig.rotation.set(.15+.09*(1-carryLift),-.01,Math.sin((state.walkPhase??0)*.5)*.004);
+      const carryLift=carryRaise*carryRaise*(3-2*carryRaise),carryScale=.85*Math.min(1,Math.max(.68,aspect/.95));
+      carryRig.scale.setScalar(carryScale);carryRig.position.set(0,-1.12+carryLift*.62+Math.sin((state.walkPhase??0)*.55)*.010,-1.05);carryRig.rotation.set(.42+.09*(1-carryLift),-.01,Math.sin((state.walkPhase??0)*.35)*.007);
       const target=equipped?1:0;
       gps.raise+=(target-gps.raise)*(1-Math.exp(-seconds*11));
       if(Math.abs(gps.raise-target)<.0005)gps.raise=target;

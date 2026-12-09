@@ -6,7 +6,7 @@ export function createViewmodelFollow() {
   let yaw = 0;
   let pitch = 0;
   return {
-    update(seconds, cameraYaw, cameraPitch) {
+    update(seconds, cameraYaw, cameraPitch, heavy=false) {
       const targetPitch = Math.min(0, cameraPitch);
       if (!initialized) {
         yaw = cameraYaw;
@@ -15,9 +15,9 @@ export function createViewmodelFollow() {
       }
       // A short, bounded lag gives the equipment weight without leaving it
       // behind on fast turns. Upward aim is anchored to the world horizon.
-      const yawError = clamp(angleDelta(cameraYaw, yaw), -0.12, 0.12);
-      const pitchError = clamp(targetPitch - pitch, -0.10, 0.10);
-      const response = Math.exp(-Math.max(0, seconds) * 14);
+      const yawError = clamp(angleDelta(cameraYaw, yaw), heavy?-.18:-.12, heavy?.18:.12);
+      const pitchError = clamp(targetPitch - pitch, heavy?-.14:-.10, heavy?.14:.10);
+      const response = Math.exp(-Math.max(0, seconds) * (heavy?7:14));
       yaw = cameraYaw - yawError * response;
       pitch = Math.min(0, targetPitch - pitchError * response);
       return { yaw, pitch };

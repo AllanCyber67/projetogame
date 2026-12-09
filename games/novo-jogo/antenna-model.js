@@ -12,15 +12,20 @@ export function createAntennaModel(){
   function cylinder(parent,x,y,z,r,h,material=metal){return mesh(parent,new THREE.CylinderGeometry(r,r,h,10),material,x,y,z);}
   function beam(parent,a=null,b=null,width=.075,material=dark){const m=box(parent,0,0,0,width,1,width,material);return {mesh:m,set(from,to){m.position.copy(from).add(to).multiplyScalar(.5);m.scale.y=from.distanceTo(to);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),to.clone().sub(from).normalize());}};}
   const shell=new THREE.Group();shell.name="Maleta reforçada";root.add(shell);
-  box(shell,0,.045,0,.98,.09,.68);box(shell,0,.101,0,.85,.025,.55,rubber);
+  const plateShape=new THREE.Shape([[-.44,-.34],[.44,-.34],[.49,-.29],[.49,.29],[.44,.34],[-.44,.34],[-.49,.29],[-.49,-.29]].map(([x,y])=>new THREE.Vector2(x,y)));
+  const plate=mesh(shell,new THREE.ExtrudeGeometry(plateShape,{depth:.075,bevelEnabled:true,bevelSize:.012,bevelThickness:.008,bevelSegments:1}),olive);plate.rotation.x=-Math.PI/2;plate.position.y=.012;
+  box(shell,0,.101,0,.85,.025,.55,rubber);
+  box(shell,0,.12,.348,.88,.085,.025,olive);box(shell,0,.23,.348,.88,.065,.025,olive);
+  for(const x of [-.28,.28])box(shell,x,.16,.376,.045,.25,.025,metal);
+  box(shell,0,.15,.381,.10,.055,.025,dark);
   for(const side of [-1,1]){
     box(shell,side*.47,.18,0,.045,.27,.68);box(shell,0,.18,side*.32,.94,.27,.045);
     box(shell,side*.47,.32,0,.055,.035,.70,metal);box(shell,0,.32,side*.32,.95,.035,.055,metal);
     for(const z of [-.28,.28]){box(shell,side*.44,.19,z,.11,.29,.11,dark);cylinder(shell,side*.44,.345,z,.018,.015,metal);}
     for(const x of [-.28,.28]){box(shell,x,.17,side*.352,.085,.15,.025,dark);box(shell,x,.22,side*.37,.04,.035,.025,metal);}
     // Side handles coincide with the two viewmodel grip anchors.
-    box(shell,side*.54,.06,.33,.11,.045,.06,dark);box(shell,side*.585,.17,.33,.045,.25,.06,dark);
-    box(shell,side*.54,.28,.33,.11,.045,.06,dark);
+    box(shell,side*.54,.10,.10,.11,.045,.06,dark);box(shell,side*.585,.22,.10,.045,.25,.06,dark);
+    box(shell,side*.54,.34,.10,.11,.045,.06,dark);
   }
   const cover=box(shell,0,.342,0,.85,.028,.57,olive);cover.name="Painel deslizante da maleta";
   const bolts=[];for(const x of [-.38,.38])for(const z of [-.24,.24])bolts.push(cylinder(shell,x,.367,z,.015,.014,metal));
@@ -36,7 +41,7 @@ export function createAntennaModel(){
   }
   const collar=box(root,0,.85,0,.19,.14,.19,dark);
   const mast=new THREE.Group();mast.name="Mastro telescópico";root.add(mast);
-  cylinder(mast,0,.41,0,.055,.82);box(mast,0,.78,0,.12,.10,.12,dark);
+  cylinder(mast,0,.41,0,.055,.82);for(let rib=0;rib<8;rib++)cylinder(mast,0,.22+rib*.045,0,.070,.020,olive);box(mast,0,.78,0,.12,.10,.12,dark);
   const slide1=new THREE.Group();mast.add(slide1);cylinder(slide1,0,.41,0,.042,.82);box(slide1,0,.78,0,.105,.08,.105,dark);
   const slide2=new THREE.Group();slide1.add(slide2);cylinder(slide2,0,.41,0,.033,.82);box(slide2,0,.78,0,.08,.06,.08,dark);
   const head=new THREE.Group();head.name="Sensores meteorológicos";slide2.add(head);

@@ -38,7 +38,7 @@ test("Q requires ground and clear space, places ahead and unfolds into a collida
   assert.equal(f.antenna.deploy({feet:0,grounded:true}),true);assert.equal(f.antenna.state,"placing");
   for(let i=0;i<110;i++)f.tick();assert.equal(f.antenna.state,"deployed");assert.equal(f.antenna.assembly,1);
   assert.ok(Math.abs(f.antenna.model.root.position.z-(f.camera.position.z-2.2))<1e-8);assert.equal(f.antenna.model.root.position.y,0);
-  assert.equal(f.colliders.length,16);assert.ok(f.antenna.clearing.radius>=1.4);
+  assert.equal(f.colliders.length,16);assert.equal(f.antenna.clearing,null);
 });
 
 test("packed components fit a portable case and the deployed mast is over 2.5 metres tall",()=>{
@@ -56,4 +56,20 @@ test("G can release the case onto an elevated floor without deploying the antenn
 test("Q also assembles an aimed-at case resting on the grass",()=>{
   const f=fixture();f.take();f.camera.position.set(HELIPAD.x+6,1.66,HELIPAD.z+6);f.camera.rotation.set(0,0,0);f.antenna.drop();for(let i=0;i<20;i++)f.tick();
   const p=f.antenna.model.root.position;f.look(p.x,.18,p.z);assert.equal(f.antenna.deploy({feet:0,grounded:true}),true);for(let i=0;i<110;i++)f.tick();assert.equal(f.antenna.state,"deployed");
+});
+
+test("Q folds a nearby aimed antenna back into the case and removes every installed collider",()=>{
+  const f=fixture();f.take();f.camera.position.set(HELIPAD.x+6,1.66,HELIPAD.z+6);f.camera.rotation.set(0,0,0);f.antenna.deploy({feet:0,grounded:true});for(let i=0;i<110;i++)f.tick();
+  const p=f.antenna.model.root.position.clone(),count=f.colliders.length;
+  f.look(p.x,p.y+1.4,p.z);f.camera.rotation.y+=Math.PI;assert.equal(f.antenna.deploy(),false);assert.equal(f.colliders.length,count);
+  f.look(p.x,p.y+1.4,p.z);assert.equal(f.antenna.deploy(),true);assert.equal(f.antenna.state,"folding");assert.equal(f.colliders.length,5);
+  for(let i=0;i<90;i++)f.tick();assert.equal(f.antenna.state,"dropped");assert.equal(f.antenna.assembly,0);assert.equal(f.antenna.model.root.position.y,0);assert.equal(f.antenna.clearing,null);
+  f.look(p.x,.18,p.z);assert.equal(f.antenna.interact(),true);assert.equal(f.antenna.carrying,true);
+});
+
+test("stable elevated soil is preserved through mounting and folding, without a clearing",()=>{
+  const f=fixture();f.take();f.camera.position.set(HELIPAD.x+9,2.56,HELIPAD.z+9);f.camera.rotation.set(0,0,0);
+  f.colliders.push({minX:f.camera.position.x-5,maxX:f.camera.position.x+5,minZ:f.camera.position.z-5,maxZ:f.camera.position.z+5,bottom:0,top:.9,walkable:true});
+  assert.equal(f.antenna.deploy({feet:.9,grounded:true}),true);for(let i=0;i<110;i++)f.tick();assert.equal(f.antenna.model.root.position.y,.9);assert.equal(f.antenna.clearing,null);
+  const p=f.antenna.model.root.position;f.look(p.x,1.9,p.z);assert.equal(f.antenna.deploy(),true);for(let i=0;i<90;i++)f.tick();assert.equal(f.antenna.model.root.position.y,.9);
 });
