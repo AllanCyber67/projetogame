@@ -123,10 +123,11 @@ export function createHandheld(camera) {
       const carryTarget=carrying?1:0;carryRaise+=(carryTarget-carryRaise)*(1-Math.exp(-seconds*6.5));if(Math.abs(carryRaise-carryTarget)<.0005)carryRaise=carryTarget;
       carryRig.visible=carryRaise>0;carryModel.root.visible=carrying;carryModel.update(0,elapsed);
       const carryLift=carryRaise*carryRaise*(3-2*carryRaise);
-      const carryScale=.80*Math.min(1,Math.max(.45,aspect/1.25));
+      const carryScale=.80*Math.min(1,Math.max(.40,aspect/1.32));
+      const carryDistance=aspect<1?1.02:.90;
       const carrySway=Math.sin((state.walkPhase??0)*.55)*.006*Math.min(1,(state.speed??0)/2.05);
       carryRig.scale.setScalar(carryScale);
-      carryRig.position.set(0,-.54-(1-carryLift)*.90+carrySway,-1.12);
+      carryRig.position.set(0,-.50-(1-carryLift)*.90+carrySway,-carryDistance);
       carryRig.rotation.set(0,0,Math.sin((state.walkPhase??0)*.35)*.003);
       caseHands.update(carryModel,casePivot,darkness);
       const target=equipped?1:0;

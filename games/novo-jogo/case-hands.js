@@ -16,7 +16,7 @@ export function createCaseHands(parent){
         const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(image,...pose.region,0,0,canvas.width,canvas.height);
         const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.minFilter=texture.magFilter=THREE.NearestFilter;texture.generateMipmaps=false;
         const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.5,depthWrite:false,depthTest:false,toneMapped:false});materials.push(material);
-        const width=.36,height=width*canvas.height/canvas.width;
+        const width=.46,height=width*canvas.height/canvas.width;
         const ox=(.5-pose.anchor[0])*width,oy=(pose.anchor[1]-.5)*height;
         const geometry=new THREE.PlaneGeometry(width,height);geometry.translate(ox,oy,0);
         const hand=new THREE.Mesh(geometry,material);hand.name=`Mão da maleta · ${pose.side}`;parent.add(hand);
