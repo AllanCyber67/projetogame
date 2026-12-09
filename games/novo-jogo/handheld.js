@@ -1,3 +1,4 @@
+import {createAntennaModel} from "./antenna-model.js";
 import * as THREE from "./vendor/three.module.js";
 import { GPS, paintGPS } from "./gps.js";
 import { createPixelHands } from "./pixel-hands.js";
@@ -90,6 +91,12 @@ export function createHandheld(camera) {
     return { root,...panel,raise:0,clock:1 };
   }
   const gps=tracker();
+  const carryRig=new THREE.Group(),carryModel=createAntennaModel();carryRig.name="Maleta da ANTENA · duas mãos";aimRig.add(carryRig);carryRig.add(carryModel.root);carryModel.update(0);
+  for(const side of [-1,1]){
+    const hand=pixelHands.attach(carryRig,side,side*.585,.28);hand.position.z=.375;hand.scale.setScalar(1.35);
+    const arm=carryRig.children.find(object=>object.name===`Antebraço pixel art · ${side<0?"esquerdo":"direito"}`);if(arm){arm.position.z=.37;arm.scale.x=1.35;}
+  }
+  carryRig.visible=false;let carrying=false,carryRaise=0;
   let equipped=false,lastNight=false;
   function paint(player,heading,elapsed,night) {
     paintGPS(gps.ctx,player,heading,elapsed,night);
@@ -99,8 +106,9 @@ export function createHandheld(camera) {
   return {
     handsReady:pixelHands.ready,
     get gpsOpen(){return equipped;},
+    setCarryCase(value){carrying=value;if(value)equipped=false;},
     gpsDisplay:gps.display,
-    toggleGPS(){equipped=!equipped;gps.clock=1;},
+    toggleGPS(){if(carrying)return;equipped=!equipped;gps.clock=1;},
     close(){equipped=false;},
     update(seconds,elapsed,aspect,player=camera.position,heading=camera.rotation.y,state={}) {
       const pose=follow.update(seconds,heading,camera.rotation.x);
@@ -112,6 +120,10 @@ export function createHandheld(camera) {
       gps.screen.material.color.setScalar(1-darkness*.92);
       ambient.intensity=1.3*(1-darkness*.93);light.intensity=1.5*(1-darkness*.97);
       if(lastNight!==!!state.night){gps.clock=1;lastNight=!!state.night;}
+      const carryTarget=carrying?1:0;carryRaise+=(carryTarget-carryRaise)*(1-Math.exp(-seconds*10));if(Math.abs(carryRaise-carryTarget)<.0005)carryRaise=carryTarget;
+      carryRig.visible=carryRaise>0;carryModel.root.visible=carrying;carryModel.update(0,elapsed);
+      const carryLift=carryRaise*carryRaise*(3-2*carryRaise),carryScale=.80*Math.min(1,Math.max(.68,aspect/.95));
+      carryRig.scale.setScalar(carryScale);carryRig.position.set(0,-1.05+carryLift*.65+Math.sin(state.walkPhase??0)*.006,-1.0);carryRig.rotation.set(.15+.09*(1-carryLift),-.01,Math.sin((state.walkPhase??0)*.5)*.004);
       const target=equipped?1:0;
       gps.raise+=(target-gps.raise)*(1-Math.exp(-seconds*11));
       if(Math.abs(gps.raise-target)<.0005)gps.raise=target;
@@ -124,7 +136,7 @@ export function createHandheld(camera) {
       if(equipped){gps.clock+=seconds;if(gps.clock>=.05){paint(player,heading,elapsed,lastNight);gps.clock%=.05;}}
     },
     render(renderer){
-      if(!gps.root.visible)return;
+      if(!gps.root.visible&&!carryRig.visible)return;
       const autoClear=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();
       renderer.render(scene,viewCamera);renderer.autoClear=autoClear;
     },

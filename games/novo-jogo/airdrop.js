@@ -10,13 +10,18 @@ export function createAirdrop(scene,colliders=[]) {
   const frame=new THREE.MeshStandardMaterial({color:0x303b37,roughness:.65,metalness:.25});
   const yellow=new THREE.MeshStandardMaterial({color:0xd6ae42,roughness:.8});
   function box(parent,x,y,z,w,h,d,material){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);return mesh;}
-  box(crate,0,.575,0,1.4,1.15,1.4,shell);
+  box(crate,0,.07,0,1.4,.14,1.4,shell);
+  box(crate,0,.155,0,1.22,.04,1.22,frame);
   for(const side of [-1,1]){
-    box(crate,side*.49,.58,0,.09,1.18,1.43,frame);
-    box(crate,0,.58,side*.49,1.43,1.18,.09,frame);
-    box(crate,0,side<0?.07:1.10,0,1.46,.10,1.46,frame);
+    box(crate,side*.655,.59,0,.09,1.04,1.4,shell);box(crate,0,.59,side*.655,1.4,1.04,.09,shell);
+    box(crate,side*.715,.58,side*.49,.035,1.05,.09,frame);box(crate,side*.49,.58,side*.715,.09,1.05,.035,frame);
   }
-  box(crate,0,1.165,0,.13,.02,1.38,yellow);box(crate,0,1.166,0,1.38,.02,.13,yellow);
+  // Reinforcement rails follow the walls instead of filling the interior.
+  // The top is a real hinged lid, with the portable case in the hollow cavity.
+  const lid=new THREE.Group();lid.name="Tampa articulada do caixote";lid.position.set(0,1.10,-.73);crate.add(lid);
+  box(lid,0,.04,.73,1.46,.12,1.46,shell);
+  box(lid,0,.105,.73,.13,.02,1.38,yellow);box(lid,0,.106,.73,1.38,.02,.13,yellow);
+  for(const x of [-.49,.49])box(lid,x,.10,.73,.09,.04,1.45,frame);
   box(crate,0,.65,.712,.53,.33,.018,yellow);
   for(const side of [-1,1])box(crate,side*.13,.65,.725,.04,.22,.015,frame);
   const chute=new THREE.Group();chute.name="Paraquedas articulado";root.add(chute);
@@ -41,9 +46,25 @@ export function createAirdrop(scene,colliders=[]) {
   const collider={minX:HELIPAD.x-.73,maxX:HELIPAD.x+.73,minZ:HELIPAD.z-.73,maxZ:HELIPAD.z+.73,bottom:0,top:1.18,walkable:true};
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(1,48),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
   shadow.name="Sombra de contato da entrega";shadow.rotation.x=-Math.PI/2;shadow.visible=false;scene.add(shadow);
-  let landed=false;
-  return {root,crate,chute,get landed(){return landed;},
+  let landed=false,lidProgress=0,lidTarget=0,lastNow=null,hollow=false;
+  const raycaster=new THREE.Raycaster();
+  return {root,crate,chute,lid,get landed(){return landed;},get opened(){return lidProgress>.85;},
+    tryOpen(camera){
+      if(!landed)return false;camera.updateMatrixWorld(true);root.updateWorldMatrix(true,true);raycaster.setFromCamera(new THREE.Vector2(),camera);
+      const hit=raycaster.intersectObject(lid,true)[0];if(!hit||hit.distance>2.7)return false;lidTarget=1;return true;
+    },
     update(now,delivery){
+      const dt=lastNow===null?0:Math.max(0,Math.min(.1,(now-lastNow)/60000));lastNow=now;
+      lidProgress=Math.min(lidTarget,lidProgress+dt*2.4);lid.rotation.x=-1.92*smooth(lidProgress);
+      if(lidProgress>.1&&landed&&!hollow){
+        hollow=true;const index=colliders.indexOf(collider);if(index>=0)colliders.splice(index,1);
+        const x=HELIPAD.x,z=HELIPAD.z;
+        colliders.push({minX:x-.70,maxX:x+.70,minZ:z-.70,maxZ:z+.70,bottom:0,top:.17,walkable:true});
+        for(const side of [-1,1]){
+          colliders.push({minX:x+(side<0?-.73:.61),maxX:x+(side<0?-.61:.73),minZ:z-.73,maxZ:z+.73,bottom:.10,top:1.11,walkable:true});
+          colliders.push({minX:x-.61,maxX:x+.61,minZ:z+(side<0?-.73:.61),maxZ:z+(side<0?-.61:.73),bottom:.10,top:1.11,walkable:true});
+        }
+      }
       if(!delivery||now<delivery.descentAt){root.visible=false;shadow.visible=false;return;}
       root.visible=true;shadow.visible=true;
       const t=clamp((now-delivery.descentAt)/(delivery.dueAt-delivery.descentAt)),endBlend=1-smooth((t-.82)/.18);

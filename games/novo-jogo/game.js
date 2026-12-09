@@ -1,3 +1,4 @@
+import {createAntennaSystem} from "./antenna-system.js";
 import {createAirdrop} from "./airdrop.js";
 import { getScenario, populateScenarioLinks } from "./scenarios.js";
 import * as THREE from "./vendor/three.module.js";
@@ -82,6 +83,8 @@ function startField(scenario) {
   const airdrop=createAirdrop(scene,worldColliders);
   scene.add(camera);
   const handheld = createHandheld(camera);
+  const antenna=createAntennaSystem({scene,camera,airdrop,colliders:worldColliders,onCarry:value=>handheld.setCarryCase(value)});
+  const antennaPosition=new THREE.Vector2();
   const vegetationOffset = new THREE.Vector2();
   const fieldPosition = new THREE.Vector2();
   const character = createCharacterController(camera.position);
@@ -130,7 +133,7 @@ function startField(scenario) {
   // A continuous, textured canopy covers the space beyond individual blades.
   // Both its distant color and the sky converge to the same atmospheric haze.
   const meadowMaterial = new THREE.ShaderMaterial({
-    uniforms: { helipadPosition: {value:new THREE.Vector2(HELIPAD.x,HELIPAD.z)},helipadRadius:{value:HELIPAD.clearingRadius},time: { value: 0 }, hazeColor: { value: hazeColor }, night: { value: 0 }, gazeboPosition: { value: new THREE.Vector2(GAZEBO.x, GAZEBO.z) }, gazeboEnabled: { value: gazebo ? 1 : 0 }, canopyScale: { value: grassProfile.bendScale }, coverageStart: { value: scenario.id === "2" ? 0 : 25 }, coverageEnd: { value: scenario.id === "2" ? 4 : 40 } },
+    uniforms: { antennaPosition:{value:antennaPosition},antennaRadius:{value:0},helipadPosition: {value:new THREE.Vector2(HELIPAD.x,HELIPAD.z)},helipadRadius:{value:HELIPAD.clearingRadius},time: { value: 0 }, hazeColor: { value: hazeColor }, night: { value: 0 }, gazeboPosition: { value: new THREE.Vector2(GAZEBO.x, GAZEBO.z) }, gazeboEnabled: { value: gazebo ? 1 : 0 }, canopyScale: { value: grassProfile.bendScale }, coverageStart: { value: scenario.id === "2" ? 0 : 25 }, coverageEnd: { value: scenario.id === "2" ? 4 : 40 } },
     vertexShader: meadowVertex, fragmentShader: meadowFragment,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
@@ -158,6 +161,7 @@ function startField(scenario) {
       gazeboPosition: { value: new THREE.Vector2(GAZEBO.x, GAZEBO.z) },
       gazeboEnabled: { value: gazebo ? 1 : 0 },
       castleClearing: { value: castleEnabled ? 1 : 0 },
+      antennaPosition:{value:antennaPosition},antennaRadius:{value:0},
       helipadPosition: { value: new THREE.Vector2(HELIPAD.x, HELIPAD.z) },
       helipadRadius: { value: HELIPAD.clearingRadius },
       night: { value: 0 },
@@ -191,9 +195,12 @@ function startField(scenario) {
   function syncEquipmentButtons() {
     gpsButton.setAttribute("aria-pressed", String(handheld.gpsOpen));
     document.querySelector("#aim").hidden = handheld.gpsOpen;
+    document.querySelector("#deploy-antenna").hidden=!(antenna.carrying||antenna.state==="dropped");
+    document.querySelector("#drop-antenna").hidden=!antenna.carrying;
   }
   function toggleGPS() {
     if (terminalInteraction.locked) { leaveTerminal(); return; }
+    if(antenna.interact()){syncEquipmentButtons();return;}
     if (character.grounded && terminalInteraction.tryEnter()) {
       resetInput();handheld.close();syncEquipmentButtons();
       mouse.resume();
@@ -203,6 +210,10 @@ function startField(scenario) {
     syncEquipmentButtons();
   }
   gpsButton.addEventListener("click", toggleGPS);
+  function deployAntenna(){antenna.deploy({feet:character.height,grounded:character.grounded});syncEquipmentButtons();}
+  function dropAntenna(){antenna.drop();syncEquipmentButtons();}
+  document.querySelector("#deploy-antenna").addEventListener("click",deployAntenna);
+  document.querySelector("#drop-antenna").addEventListener("click",dropAntenna);
 
   function look(dx, dy) {
     if (terminalInteraction.locked) return;
@@ -284,6 +295,7 @@ function startField(scenario) {
       return;
     }
     if(event.code!=="Escape")mouse.retry();
+    if(["KeyQ","KeyG"].includes(event.code)){event.preventDefault();if(!event.repeat&&mouse.active){if(event.code==="KeyQ")deployAntenna();else dropAntenna();}return;}
     if (event.code === "KeyE") {
       event.preventDefault();
       if (!event.repeat) {
@@ -400,6 +412,9 @@ function startField(scenario) {
       Math.sin(walkPhase) * 0.0015 * Math.min(1, speed) * groundedBlend);
 
     watcher?.update(seconds,{x:camera.position.x,z:camera.position.z,feet:character.height},{active:mouse.active&&!playerDead,darkness,observingWorld:!terminalInteraction.locked});
+    antenna.update(seconds);
+    const antennaClearing=antenna.clearing;antennaPosition.set(antennaClearing?.x??0,antennaClearing?.z??0);
+    grassMaterial.uniforms.antennaRadius.value=meadowMaterial.uniforms.antennaRadius.value=antennaClearing?.radius??0;
     fieldPosition.set(camera.position.x + vegetationOffset.x, camera.position.z + vegetationOffset.y);
     const cellX = Math.floor(fieldPosition.x / patchSize);
     const cellZ = Math.floor(fieldPosition.y / patchSize);

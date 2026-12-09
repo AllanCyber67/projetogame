@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as THREE from "../vendor/three.module.js";
+import {createAirdrop} from "../airdrop.js";
+import {createAntennaSystem} from "../antenna-system.js";
+import {createAntennaModel} from "../antenna-model.js";
+import {HELIPAD} from "../landmarks.js";
+function fixture(){
+  const scene=new THREE.Scene(),colliders=[],airdrop=createAirdrop(scene,colliders),camera=new THREE.PerspectiveCamera(72,1.5,.05,100);camera.rotation.order="YXZ";
+  let now=0;const delivery={descentAt:0,dueAt:480000};airdrop.update(delivery.dueAt,delivery);now=delivery.dueAt;
+  const carried=[],antenna=createAntennaSystem({scene,camera,airdrop,colliders,onCarry:value=>carried.push(value)});
+  function tick(dt=.05){now+=dt*60000;airdrop.update(now,delivery);antenna.update(dt);}
+  function look(x,y,z){camera.lookAt(x,y,z);camera.updateMatrixWorld(true);}
+  camera.position.set(HELIPAD.x,1.66,HELIPAD.z+1.10);tick();
+  function take(){look(HELIPAD.x,1.18,HELIPAD.z);assert.equal(antenna.interact(),true);for(let i=0;i<12;i++)tick();assert.equal(airdrop.opened,true);look(HELIPAD.x,.58,HELIPAD.z);assert.equal(antenna.interact(),true);assert.equal(antenna.carrying,true);}
+  return {scene,colliders,airdrop,camera,antenna,carried,tick,look,take};
+}
+
+test("crate has an animated real lid, and the case cannot be collected before it opens",()=>{
+  const f=fixture();assert.equal(f.antenna.state,"packed");assert.equal(f.airdrop.opened,false);
+  f.camera.position.z+=5;f.look(HELIPAD.x,1.18,HELIPAD.z);assert.equal(f.antenna.interact(),false);
+  f.camera.position.z-=5;f.take();assert.deepEqual(f.carried,[true]);assert.equal(f.antenna.model.root.visible,false);
+  assert.ok(f.airdrop.lid.rotation.x<-1.5);
+});
+
+test("G drops the case to the ground, and E can pick it up again",()=>{
+  const f=fixture();f.take();f.camera.position.set(HELIPAD.x+6,1.66,HELIPAD.z+6);f.camera.rotation.set(0,0,0);
+  assert.equal(f.antenna.drop(),true);assert.equal(f.antenna.state,"dropped");assert.deepEqual(f.carried,[true,false]);
+  for(let i=0;i<20;i++)f.tick();assert.equal(f.antenna.model.root.position.y,0);
+  const p=f.antenna.model.root.position;f.look(p.x,.18,p.z);assert.equal(f.antenna.interact(),true);assert.equal(f.antenna.carrying,true);
+});
+
+test("Q requires ground and clear space, places ahead and unfolds into a collidable weather antenna",()=>{
+  const f=fixture();f.take();f.camera.position.set(HELIPAD.x+6,1.66,HELIPAD.z+6);f.camera.rotation.set(0,0,0);
+  assert.equal(f.antenna.deploy({feet:.9,grounded:true}),false);assert.equal(f.antenna.deploy({feet:0,grounded:false}),false);
+  const obstruction={minX:f.camera.position.x-.5,maxX:f.camera.position.x+.5,minZ:f.camera.position.z-3,maxZ:f.camera.position.z-1.8,bottom:0,top:2};f.colliders.push(obstruction);
+  assert.equal(f.antenna.deploy({feet:0,grounded:true}),false);f.colliders.pop();assert.equal(f.antenna.carrying,true);
+  assert.equal(f.antenna.deploy({feet:0,grounded:true}),true);assert.equal(f.antenna.state,"placing");
+  for(let i=0;i<110;i++)f.tick();assert.equal(f.antenna.state,"deployed");assert.equal(f.antenna.assembly,1);
+  assert.ok(Math.abs(f.antenna.model.root.position.z-(f.camera.position.z-2.2))<1e-8);assert.equal(f.antenna.model.root.position.y,0);
+  assert.equal(f.colliders.length,16);assert.ok(f.antenna.clearing.radius>=1.4);
+});
+
+test("packed components fit a portable case and the deployed mast is over 2.5 metres tall",()=>{
+  const model=createAntennaModel();model.update(0);model.root.updateMatrixWorld(true);const packed=new THREE.Box3().setFromObject(model.root);
+  assert.ok(packed.max.x-packed.min.x<1.4);assert.ok(packed.max.y-packed.min.y<.6);
+  model.update(1,5);model.root.updateMatrixWorld(true);const open=new THREE.Box3().setFromObject(model.root);assert.ok(open.max.y>2.7);assert.ok(open.max.x-open.min.x>1.8);
+});
+
+test("G can release the case onto an elevated floor without deploying the antenna",()=>{
+  const f=fixture();f.take();f.camera.position.set(HELIPAD.x+9,2.56,HELIPAD.z+9);f.camera.rotation.set(0,0,0);
+  f.colliders.push({minX:f.camera.position.x-3,maxX:f.camera.position.x+3,minZ:f.camera.position.z-3,maxZ:f.camera.position.z+3,bottom:0,top:.9,walkable:true});
+  assert.equal(f.antenna.drop(),true);for(let i=0;i<30;i++)f.tick();assert.equal(f.antenna.model.root.position.y,.9);assert.equal(f.antenna.state,"dropped");
+});
+
+test("Q also assembles an aimed-at case resting on the grass",()=>{
+  const f=fixture();f.take();f.camera.position.set(HELIPAD.x+6,1.66,HELIPAD.z+6);f.camera.rotation.set(0,0,0);f.antenna.drop();for(let i=0;i<20;i++)f.tick();
+  const p=f.antenna.model.root.position;f.look(p.x,.18,p.z);assert.equal(f.antenna.deploy({feet:0,grounded:true}),true);for(let i=0;i<110;i++)f.tick();assert.equal(f.antenna.state,"deployed");
+});
