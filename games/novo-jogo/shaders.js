@@ -1,6 +1,9 @@
 export const grassVertex = /* glsl */ `
   attribute vec4 plant;
   attribute float variation;
+  attribute float densityRank;
+  uniform vec4 lodDistances;
+  uniform vec2 lodDensities;
   uniform float time;
   uniform float windStrength;
   uniform float windPulse;
@@ -26,6 +29,7 @@ export const grassVertex = /* glsl */ `
   varying float lighting;
   varying float distanceToCamera;
   varying float windShade;
+  varying float bladeVisibility;
 
   void main() {
     float height = position.y;
@@ -38,7 +42,12 @@ export const grassVertex = /* glsl */ `
     float gust = sin(alongWind * (6.283185 / windWaveLength) - windPhase + sin(crossWind * 0.13) * 0.35);
     float flutter = sin(alongWind * 2.1 - windPhase * 2.7 + variation * 6.283185);
     float bend = height * height;
-    float width = (0.055 + variation * 0.065) * widthScale;
+    float plantDistance=length(base.xz-cameraPosition.xz);
+    float density=mix(1.0,lodDensities.x,smoothstep(lodDistances.x,lodDistances.y,plantDistance));
+    density=mix(density,lodDensities.y,smoothstep(lodDistances.y,lodDistances.z,plantDistance));
+    density*=1.0-smoothstep(lodDistances.z,lodDistances.w,plantDistance);
+    bladeVisibility=1.0-smoothstep(max(0.0,density-.015),max(.00001,density),densityRank);
+    float width = (0.055 + variation * 0.065) * widthScale * min(2.0,inversesqrt(max(.05,density)));
     float curve = (0.12 + variation * 0.2) * bend * bendScale;
     vec3 local = vec3(
       plant.x + cos(angle) * position.x * width + sin(angle) * curve,
@@ -78,6 +87,7 @@ export const grassVertex = /* glsl */ `
     float stairDistance = min(max(gazeboDelta.x - 1.3, gazeboDelta.y - 6.16), max(gazeboDelta.x - 6.16, gazeboDelta.y - 1.3));
     float gazeboDistance = min(length(gazeboDelta) - 4.15, stairDistance);
     world.y = mix(world.y, -0.15, gazeboEnabled * (1.0 - smoothstep(0.0, 0.25, gazeboDistance)));
+    world.xz=mix(base.xz,world.xz,bladeVisibility);world.y*=bladeVisibility;
     vec3 normal = normalize(mat3(modelMatrix) * vec3(-sin(angle), 0.16, cos(angle)));
     lighting = 0.65 + 0.35 * abs(dot(normal, sunDirection));
     bladeHeight = height;
@@ -96,8 +106,10 @@ export const grassFragment = /* glsl */ `
   varying float lighting;
   varying float distanceToCamera;
   varying float windShade;
+  varying float bladeVisibility;
 
   void main() {
+    if(bladeVisibility<.01)discard;
     vec3 root = mix(vec3(0.075, 0.15, 0.035), vec3(0.14, 0.205, 0.045), tint);
     vec3 tip = mix(vec3(0.32, 0.46, 0.09), vec3(0.59, 0.57, 0.22), pow(tint, 3.0));
     root = mix(root, vec3(0.09, 0.19, 0.035), shortGrass);
@@ -105,7 +117,7 @@ export const grassFragment = /* glsl */ `
     vec3 color = mix(root, tip, pow(bladeHeight, 0.8));
     color *= lighting * (1.0 + windShade);
     color += vec3(0.09, 0.115, 0.025) * pow(bladeHeight, 3.0);
-    float vein = 0.975 + 0.025 * sin(bladeHeight * 100.0 + tint * 50.0);
+    float vein = 0.975 + 0.025 * sin(bladeHeight * 100.0 + tint * 50.0) * (1.0 - smoothstep(.005,.03,fwidth(bladeHeight)));
     color *= vein;
     float haze = 1.0 - exp(-pow(distanceToCamera / 260.0, 2.0));
     color *= mix(vec3(1.0), vec3(0.025, 0.04, 0.07), night);
@@ -160,60 +172,53 @@ export const skyFragment = /* glsl */ `
   }
 `;
 
+// Flat undergrowth, anchored in world coordinates. No displaced overlay or
+// high-frequency sine stripes: detail is filtered by its screen footprint.
 export const meadowVertex = /* glsl */ `
-  uniform float canopyScale;
-  uniform float windStrength;
   varying vec3 worldPoint;
-  void main() {
-    vec4 world = modelMatrix * vec4(position, 1.0);
-    world.y += sin(world.x * 0.11) * sin(world.z * 0.09) * 0.14 * canopyScale * (1.0 - windStrength);
-    worldPoint = world.xyz;
-    gl_Position = projectionMatrix * viewMatrix * world;
-  }
+  void main(){vec4 world=modelMatrix*vec4(position,1.0);worldPoint=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}
 `;
-
 export const meadowFragment = /* glsl */ `
   uniform vec2 helipadPosition;
   uniform float helipadRadius;
   uniform float gazeboEnabled;
   uniform vec2 gazeboPosition;
-  uniform vec2 windDirection;
   uniform vec2 fieldOffset;
-  uniform float coverageStart;
-  uniform float coverageEnd;
-  uniform float time;
+  uniform vec2 windDirection;
   uniform float windStrength;
-  uniform float windPulse;
   uniform float windPhase;
   uniform float windWaveAmplitude;
   uniform float windWaveLength;
-  uniform float windFlutter;
+  uniform float shortGrass;
   uniform float night;
   uniform vec3 hazeColor;
   varying vec3 worldPoint;
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  void main() {
-    if(length(worldPoint.xz - helipadPosition) < helipadRadius + 0.2) discard;
-    vec2 gazeboDelta = abs(worldPoint.xz - gazeboPosition);
-    float stairDistance = min(max(gazeboDelta.x - 1.3, gazeboDelta.y - 6.16), max(gazeboDelta.x - 6.16, gazeboDelta.y - 1.3));
-    if (gazeboEnabled > 0.5 && min(length(gazeboDelta) - 4.15, stairDistance) < 0.25) discard;
-    float distanceXZ = length(worldPoint.xz - cameraPosition.xz);
-    float coverage = smoothstep(coverageStart, coverageEnd, distanceXZ);
-    if (coverage < 0.001 || hash(floor(gl_FragCoord.xy)) > coverage) discard;
-    vec2 p = worldPoint.xz + fieldOffset;
-    vec2 axis = length(windDirection) > 0.01 ? normalize(windDirection) : vec2(0.0, -1.0);
-    float gust = sin(dot(p, axis) * (6.283185 / windWaveLength) - windPhase + sin(dot(p, vec2(-axis.y, axis.x)) * 0.13) * 0.35);
-    float grain = hash(floor(p * 8.0));
-    float detail = 1.0 - smoothstep(0.1, 1.5, length(fwidth(p)));
-    float stems = pow(abs(sin(p.x * 27.0 + p.y * 3.7 + gust * 0.4 * windStrength)), 4.0);
-    vec3 color = mix(vec3(0.22, 0.31, 0.065), vec3(0.46, 0.49, 0.16), grain * detail * 0.5 + stems * detail * 0.3 + 0.2);
-    float haze = 1.0 - exp(-pow(distanceXZ / 260.0, 2.0));
-    color *= 1.0 + gust * windWaveAmplitude * 1.8;
-    color *= mix(vec3(1.0), vec3(0.025, 0.04, 0.07), night);
-    color = mix(color, hazeColor, haze);
-    gl_FragColor = vec4(color, 1.0);
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float noise(vec2 p){vec2 cell=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(cell),hash(cell+vec2(1,0)),f.x),mix(hash(cell+vec2(0,1)),hash(cell+vec2(1,1)),f.x),f.y);}
+  void main(){
+    vec2 p=worldPoint.xz+fieldOffset;
+    float footprint=max(length(dFdx(p)),length(dFdy(p)));
+    float fine=1.0-smoothstep(.025,.16,footprint);
+    float middle=1.0-smoothstep(.15,1.4,footprint);
+    float coarse=1.0-smoothstep(.8,5.0,footprint);
+    float textureValue=.42+.22*mix(.5,noise(p*.32),coarse)+.22*mix(.5,noise(p*2.3),middle)+.14*mix(.5,hash(floor(p*24.0)),fine);
+    float distanceXZ=length(worldPoint.xz-cameraPosition.xz);
+    vec3 understory=mix(vec3(.085,.15,.027),vec3(.18,.255,.060),textureValue);
+    vec3 distant=mix(vec3(.19,.275,.055),vec3(.32,.41,.095),textureValue);
+    vec3 color=mix(understory,distant,smoothstep(12.0,44.0,distanceXZ));
+    color=mix(color,color*vec3(.94,1.0,.91),shortGrass);
+    vec2 axis=length(windDirection)>.01?normalize(windDirection):vec2(0,-1);
+    float wave=sin(dot(p,axis)*(6.283185/windWaveLength)-windPhase+sin(dot(p,vec2(-axis.y,axis.x))*.13)*.35);
+    color*=1.0+wave*windWaveAmplitude*.85;
+    vec2 gazeboDelta=abs(worldPoint.xz-gazeboPosition);
+    float stairDistance=min(max(gazeboDelta.x-1.3,gazeboDelta.y-6.16),max(gazeboDelta.x-6.16,gazeboDelta.y-1.3));
+    float paved=1.0-smoothstep(0.0,.25,min(length(gazeboDelta)-4.15,stairDistance));
+    float pad=1.0-smoothstep(helipadRadius,helipadRadius+.65,length(worldPoint.xz-helipadPosition));
+    color=mix(color,vec3(.10,.16,.035),max(pad,paved*gazeboEnabled));
+    color*=mix(vec3(1),vec3(.025,.04,.07),night);
+    float haze=1.0-exp(-pow(distanceXZ/260.0,2.0));
+    gl_FragColor=vec4(mix(color,hazeColor,haze),1);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
-

@@ -1,3 +1,4 @@
+import {createGrassField,grassLOD} from './grass-field.js';
 import {createWindVisualMotion,createWindParticles} from './wind-visuals.js';
 import {createWindSystem} from "./wind.js";
 import {createWindMotion,windExposure} from "./wind-effects.js";
@@ -130,38 +131,21 @@ function startField(scenario) {
   sky.renderOrder = -3;
   scene.add(sky);
 
-  const groundMaterial = new THREE.MeshBasicMaterial({ color: scenario.id === "2" ? 0x405322 : 0x303d1c });
-  const dayGround = groundMaterial.color.clone();
-  const nightGround = dayGround.clone().multiply(new THREE.Color(.02,.035,.06));
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(28000, 28000), groundMaterial);
-  ground.rotation.x = -Math.PI / 2;
-  ground.renderOrder=-2;
-  scene.add(ground);
-
-  // A continuous, textured canopy covers the space beyond individual blades.
-  // Both its distant color and the sky converge to the same atmospheric haze.
-  const meadowMaterial = new THREE.ShaderMaterial({
-    uniforms: { helipadPosition: {value:new THREE.Vector2(HELIPAD.x,HELIPAD.z)},helipadRadius:{value:HELIPAD.clearingRadius},time: { value: 0 },windStrength:{value:.05},windPulse:{value:0},windPhase:{value:0},windWaveAmplitude:{value:.006},windWaveLength:{value:11},windFlutter:{value:.002},windDirection:{value:new THREE.Vector2()},fieldOffset:{value:vegetationOffset}, hazeColor: { value: hazeColor }, night: { value: 0 }, gazeboPosition: { value: new THREE.Vector2(GAZEBO.x, GAZEBO.z) }, gazeboEnabled: { value: gazebo ? 1 : 0 }, canopyScale: { value: grassProfile.bendScale }, coverageStart: { value: scenario.id === "2" ? 18 : 25 }, coverageEnd: { value: scenario.id === "2" ? 30 : 40 } },
-    vertexShader: meadowVertex, fragmentShader: meadowFragment,
-    transparent: false, depthWrite: false, side: THREE.DoubleSide,
+  // One flat, filtered ground surface: no floating canopy crossing the blades.
+  const groundMaterial=new THREE.ShaderMaterial({
+    uniforms:{shortGrass:{value:scenario.id==='2'?1:0},helipadPosition:{value:new THREE.Vector2(HELIPAD.x,HELIPAD.z)},helipadRadius:{value:HELIPAD.clearingRadius},gazeboPosition:{value:new THREE.Vector2(GAZEBO.x,GAZEBO.z)},gazeboEnabled:{value:1},fieldOffset:{value:new THREE.Vector2()},windDirection:{value:new THREE.Vector2()},windStrength:{value:.05},windPulse:{value:0},windPhase:{value:0},windWaveAmplitude:{value:.006},windWaveLength:{value:11},windFlutter:{value:.002},hazeColor:{value:hazeColor},night:{value:0}},
+    vertexShader:meadowVertex,fragmentShader:meadowFragment,side:THREE.DoubleSide
   });
-  const meadow = new THREE.Mesh(new THREE.PlaneGeometry(28000, 28000, 256, 256), meadowMaterial);
-  meadow.rotation.x = -Math.PI / 2;
-  // Draw the distant fill after soil and before blades, so it can never paint
-  // over the short grass. Dithered coverage keeps the transition gradual.
-  meadow.renderOrder=-1;
-  meadow.frustumCulled = false;
-  scene.add(meadow);
-
-  const patchSize = 14;
-  const grassGeometry = createGrassGeometry(patchSize, grassProfile.nearCount, grassProfile);
-  const distantGrassGeometry = createGrassGeometry(patchSize, grassProfile.farCount, grassProfile);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(28000,28000),groundMaterial);
+  ground.rotation.x=-Math.PI/2;ground.renderOrder=-2;ground.frustumCulled=false;scene.add(ground);
+  const lod=grassLOD(grassProfile);
   const grassInteraction = createGrassInteraction();
   const grassMaterial = new THREE.ShaderMaterial({
     uniforms: {
       time: { value: 0 },windStrength:{value:.05},windPulse:{value:0},windPhase:{value:0},windWaveAmplitude:{value:.006},windWaveLength:{value:11},windFlutter:{value:.002},windDirection:{value:new THREE.Vector2(0,0)},
       bendScale: { value: grassProfile.bendScale },
       widthScale: { value: grassProfile.widthScale },
+      lodDistances:{value:new THREE.Vector4(...lod.ranges)},lodDensities:{value:new THREE.Vector2(...lod.densities)},
       shortGrass: { value: scenario.id === "2" ? 1 : 0 },
       sunDirection: { value: sunDirection },
       hazeColor: { value: hazeColor },
@@ -180,16 +164,7 @@ function startField(scenario) {
     fragmentShader: grassFragment,
     side: THREE.DoubleSide,
   });
-  const patches = [];
-  for (let z = -3; z <= 3; z++) {
-    for (let x = -3; x <= 3; x++) {
-      const close = Math.abs(x) <= 1 && Math.abs(z) <= 1;
-      const grass = new THREE.Mesh(close ? grassGeometry : distantGrassGeometry, grassMaterial);
-      grass.frustumCulled = true;
-      scene.add(grass);
-      patches.push({ mesh: grass, x, z });
-    }
-  }
+  const grassField=createGrassField(scene,grassMaterial,grassProfile);
 
   let yaw = Math.atan2(FIELD.spawnX - GAZEBO.x, FIELD.spawnZ - GAZEBO.z);
   let pitch = -0.025;
@@ -396,10 +371,10 @@ function startField(scenario) {
     moonlight.position.copy(moonDirection).multiplyScalar(120).add(moonlight.target.position);
     moonlight.intensity=skyState.moonIntensity;
     daylight.intensity=THREE.MathUtils.lerp(2,.018,darkness);
-    groundMaterial.color.copy(dayGround).lerp(nightGround, darkness);
+
     skyMaterial.uniforms.night.value = darkness;
     grassMaterial.uniforms.night.value = darkness;
-    meadowMaterial.uniforms.night.value = darkness;
+    groundMaterial.uniforms.night.value = darkness;
     const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
     const sideways = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
     intended.set(sideways, forward);
@@ -435,72 +410,28 @@ function startField(scenario) {
     watcher?.update(seconds,{x:camera.position.x,z:camera.position.z,feet:character.height},{active:mouse.active&&!playerDead,darkness,observingWorld:!terminalInteraction.locked,wind:climate.wind});
     antenna.update(seconds,climate.wind);
     fieldPosition.set(camera.position.x + vegetationOffset.x, camera.position.z + vegetationOffset.y);
-    const cellX = Math.floor(fieldPosition.x / patchSize);
-    const cellZ = Math.floor(fieldPosition.y / patchSize);
-    for (const patch of patches) {
-      const x = cellX + patch.x;
-      const z = cellZ + patch.z;
-      patch.mesh.position.set(x * patchSize - vegetationOffset.x, 0, z * patchSize - vegetationOffset.y);
-      patch.mesh.rotation.y = (Math.abs(x * 7 + z * 11) % 4) * Math.PI / 2;
-    }
+    grassField.update(camera.position,vegetationOffset);
     sky.position.copy(camera.position);
-    ground.position.set(camera.position.x, 0, camera.position.z);
-    meadow.position.set(camera.position.x, grassProfile.canopyHeight*Math.cos(windLook.bend*Math.PI/2), camera.position.z);
+    ground.position.set(camera.position.x,0,camera.position.z);
+    groundMaterial.uniforms.fieldOffset.value.copy(vegetationOffset);
     grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds, character.grounded && floorHeight < 0.1,watcher?.trail()??[]);
-    for(const material of [grassMaterial,meadowMaterial]){
+    for(const material of [grassMaterial,groundMaterial]){
       const u=material.uniforms;u.windStrength.value=windLook.bend;u.windPulse.value=windLook.pulse;u.windPhase.value=windLook.phase;u.windWaveAmplitude.value=windLook.waveAmplitude;u.windWaveLength.value=windLook.waveLength;u.windFlutter.value=windLook.flutter;
       u.windDirection.value.set(windLook.direction.x,windLook.direction.z);
     }
     windParticles.update(seconds,elapsed,camera.position,climate.wind,{darkness,exposure:exposed,viewportHeight:canvas.height});
     grassMaterial.uniforms.time.value = elapsed;
-    meadowMaterial.uniforms.time.value = elapsed;
+
     handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw,
       { windSway:windLook.hand, night: skyState.isNight, darkness, speed, walkPhase });
     const logicalPosition = camera.position.clone();
     const logicalRotation = camera.rotation.clone();
     terminalInteraction.apply(seconds);
+    grassField.cull(camera);
     renderer.render(scene, camera);
     camera.position.copy(logicalPosition);
     camera.rotation.copy(logicalRotation);
     if (!terminalInteraction.locked) handheld.render(renderer);
   }
   requestAnimationFrame(frame);
-}
-
-function createGrassGeometry(size, count, profile) {
-  const geometry = new THREE.InstancedBufferGeometry();
-  const vertices = [];
-  const indices = [];
-  const widths = profile.minHeight < 0.4
-    ? [0.4, 1, 0] : [0.18, 1, 0.85, 0.45, 0];
-  for (let level = 0; level < widths.length; level++) {
-    const y = level / (widths.length - 1);
-    vertices.push(-widths[level] * 0.5, y, 0, widths[level] * 0.5, y, 0);
-    if (level < widths.length - 1) {
-      const base = level * 2;
-      indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
-    }
-  }
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-  geometry.setIndex(indices);
-
-  let seed = 32917;
-  function random() {
-    seed = Math.imul(seed, 1664525) + 1013904223 | 0;
-    return (seed >>> 0) / 4294967296;
-  }
-  const plants = new Float32Array(count * 4);
-  const variations = new Float32Array(count);
-  for (let i = 0; i < count; i++) {
-    plants[i * 4] = (random() - 0.5) * size;
-    plants[i * 4 + 1] = (random() - 0.5) * size;
-    plants[i * 4 + 2] = profile.minHeight + random() * profile.heightRange;
-    plants[i * 4 + 3] = random() * Math.PI * 2;
-    variations[i] = random();
-  }
-  geometry.setAttribute("plant", new THREE.InstancedBufferAttribute(plants, 4));
-  geometry.setAttribute("variation", new THREE.InstancedBufferAttribute(variations, 1));
-  geometry.instanceCount = count;
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), size * Math.SQRT2 / 2 + 3);
-  return geometry;
 }
