@@ -13,8 +13,10 @@ export function createTerminalInteraction(camera, gazebo, onChange=()=>{}) {
     // Last screen pixel remains addressable; everything beyond the hotspot is
     // clipped by the cursor material, exactly like a desktop screen boundary.
     const halfPixel=.72/640/2;
+    const bounds=gazebo.apps?.cursorBounds;
+    const bottom=bounds ? .36-bounds.maxY/640*.72 : -.36+halfPixel;
     gazebo.cursor.position.set(THREE.MathUtils.clamp(x,-.58+halfPixel,.58-halfPixel),
-      THREE.MathUtils.clamp(y,-.36+halfPixel,.36-halfPixel),0);
+      THREE.MathUtils.clamp(y,bottom,.36-halfPixel),0);
     if(phase==="focused"){const p=desktopPoint();gazebo.apps?.move(p.x,p.y);}
   }
   function setPhase(value){phase=value;time=0;gazebo?.apps?.setViewed?.(value==="focused");onChange(value!=="idle");}

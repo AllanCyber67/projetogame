@@ -90,3 +90,19 @@ test("cursor hotspot reaches the last screen pixel and immediately reverses at e
 test('right-click reaches the virtual desktop only in the focused monitor and exit dismisses its menu',()=>{
   const {gazebo,interaction}=fixture();assert.equal(interaction.contextMenu(),false);assert.equal(interaction.tryEnter(),true);assert.equal(interaction.contextMenu(),false);interaction.apply(1);assert.equal(interaction.contextMenu(),true);assert.ok(gazebo.apps.files.state.menu);interaction.exit();assert.equal(gazebo.apps.files.state.menu,null);assert.equal(interaction.contextMenu(),false);
 });
+
+test('a captured title stays under the cursor past desktop edges, releases normally and keeps the taskbar reachable',()=>{
+  const {gazebo,interaction}=fixture();interaction.tryEnter();interaction.apply(1);gazebo.apps.central.open();
+  const s=gazebo.apps.central.state,offset={x:200,y:20};
+  gazebo.cursor.position.set((s.x+offset.x)/1024*1.16-.58,.36-(s.y+offset.y)/640*.72,0);
+  interaction.pointerDown();assert.equal(gazebo.apps.titleCapture.id,'central');
+  for(const [dx,dy] of [[-100000,100000],[100000,-100000],[100000,100000]]){
+    interaction.moveRelative(dx,dy,640);interaction.apply(0);
+    const x=(gazebo.cursor.position.x+.58)/1.16*1024,y=(.36-gazebo.cursor.position.y)/.72*640;
+    assert.ok(Math.abs(gazebo.apps.central.state.x+offset.x-x)<1e-7);
+    assert.ok(Math.abs(gazebo.apps.central.state.y+offset.y-y)<1e-7);
+    assert.ok(y<608);assert.ok(gazebo.apps.central.state.x<0||gazebo.apps.central.state.y<0||gazebo.apps.central.state.x+s.width>1024||gazebo.apps.central.state.y+s.height>608);
+  }
+  const before=gazebo.apps.central.state;interaction.pointerUp();assert.equal(gazebo.apps.titleCapture,null);
+  interaction.moveRelative(0,100000,640);assert.ok((.36-gazebo.cursor.position.y)/.72*640>608);assert.equal(gazebo.apps.central.state.x,before.x);assert.equal(gazebo.apps.central.state.y,before.y);
+});

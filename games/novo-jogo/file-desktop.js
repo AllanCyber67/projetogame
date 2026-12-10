@@ -1,3 +1,4 @@
+import {WORKAREA_HEIGHT} from "./desktop-metrics.js";
 import {createFileSystem} from './desktop-files.js';
 import {createCentralWindow,drawWindowFrame} from './central-window.js';
 import {createTextField,bindTextField,drawFieldText} from './text-field.js';
@@ -25,15 +26,16 @@ export function createFileDesktop({layout,storage=null,onOpen=()=>{},onChange=()
   function open(id){const item=fs.get(id);if(!item)return;let app=windows.get(id);if(!app){app=createFileWindow(id);windows.set(id,app);}app.open();onOpen(idFor(id));revision++;}
   function entryAt(x,y){return surfaces().find(entry=>entry.app.state.open&&!entry.app.state.minimized&&inside(x,y,entry.app.state));}
   function targetAt(x,y,movingId){
+    if(y>=WORKAREA_HEIGHT)return {blocked:true};
     const entry=entryAt(x,y);
     if(entry){if(!entry.id.startsWith('file:')||entry.app.kind!=='folder')return {blocked:true};const s=entry.app.state;if(y<s.y+86)return {blocked:true};const child=entry.app.itemAt(x,y);return {parent:child?.type==='folder'&&child.id!==movingId?child.id:entry.app.folderId};}
     const icon=layout.icons.find(icon=>icon.id!==idFor(movingId)&&inside(x,y,{...icon,width:88,height:84}));
     if(icon?.type==='folder')return {parent:icon.id.slice(5)};
-    return y<592?{parent:null}:{blocked:true};
+    return y<WORKAREA_HEIGHT?{parent:null}:{blocked:true};
   }
   function drop(id,x,y){const target=targetAt(x,y,id);if(target.blocked)return false;try{const moved=fs.move(id,target.parent);if(moved&&target.parent===null)layout.place(idFor(id),x-44,y-32);errorToast='';return moved;}catch(error){errorToast=error.message;revision++;return false;}}
   function itemMenu(item,x,y){return {x,y,width:232,rows:[{id:'rename',label:'Renomear',itemId:item.id},{id:'delete',label:'Deletar',itemId:item.id,disabled:!fs.canDelete(item.id)}],hint:fs.canDelete(item.id)?'':'Esvazie a pasta para deletar.'};}
-  function showMenu(next){next.origin={x:next.x,y:next.y};next.height=next.rows.length*32+12+(next.hint?28:0);next.x=Math.max(0,Math.min(1024-next.width,next.x));next.y=Math.max(0,Math.min(592-next.height,next.y));menu=next;press=null;revision++;}
+  function showMenu(next){next.origin={x:next.x,y:next.y};next.height=next.rows.length*32+12+(next.hint?28:0);next.x=Math.max(0,Math.min(1024-next.width,next.x));next.y=Math.max(0,Math.min(WORKAREA_HEIGHT-next.height,next.y));menu=next;press=null;revision++;}
   function menuRow(x,y){if(!menu||!inside(x,y,menu)||y<menu.y+6)return null;return menu.rows[Math.floor((y-menu.y-6)/32)]??null;}
   function beginName(action,item=null,parent=null,position=pointer){
     errorToast='';dialog={action,itemId:item?.id??null,type:item?.type??action,parent,position:{...position},error:''};menu=null;press=null;
@@ -78,9 +80,9 @@ export function createFileDesktop({layout,storage=null,onOpen=()=>{},onChange=()
     get revision(){return revision+nameField.revision;},setSurfaces(value){surfaces=value;},
     entries(){return [...windows].map(([id,app])=>({id:idFor(id),label:app.state.title,app,draw:drawFileWindow}));},
     isFile(id){return id?.startsWith('file:')&&!!fs.get(id.slice(5));},
-    context(x,y){if(dialog)return true;errorToast='';menu=null;const entry=entryAt(x,y);
+    context(x,y){if(dialog)return true;if(y>=WORKAREA_HEIGHT){menu=null;revision++;return false;}errorToast='';menu=null;const entry=entryAt(x,y);
       if(entry){if(entry.app.kind!=='folder'||y<entry.app.state.y+86){revision++;return false;}onOpen(entry.id);const item=entry.app.itemAt(x,y);entry.app.select(item?.id??null);showMenu(item?itemMenu(item,x,y):{x,y,width:232,parent:entry.app.folderId,rows:[{id:'folder',label:'Criar pasta'},{id:'txt',label:'Criar TXT'}]});return true;}
-      if(y>=592){revision++;return false;}const icon=layout.icons.find(icon=>inside(x,y,{...icon,width:88,height:84}));
+      if(y>=WORKAREA_HEIGHT){revision++;return false;}const icon=layout.icons.find(icon=>inside(x,y,{...icon,width:88,height:84}));
       layout.down(x,y);layout.cancel();
       if(icon){if(!api.isFile(icon.id)){revision++;return false;}showMenu(itemMenu(fs.get(icon.id.slice(5)),x,y));}
       else showMenu({x,y,width:232,parent:null,rows:[{id:'folder',label:'Criar pasta'},{id:'txt',label:'Criar TXT'}]});return true;
@@ -103,7 +105,7 @@ export function createFileDesktop({layout,storage=null,onOpen=()=>{},onChange=()
       if(errorToast){ctx.fillStyle='#3e2931';ctx.fillRect(224,545,576,34);ctx.fillStyle='#ffced1';ctx.font='13px Arial';ctx.textAlign='center';ctx.fillText(errorToast,512,567);}
       if(drag){ctx.globalAlpha=.8;drawFileIcon(ctx,drag.type,drag.x-18,drag.y-20);ctx.globalAlpha=1;}
       if(menu){ctx.fillStyle='#0006';ctx.fillRect(menu.x+3,menu.y+4,menu.width,menu.height);ctx.fillStyle='#242d39';ctx.fillRect(menu.x,menu.y,menu.width,menu.height);ctx.strokeStyle='#697586';ctx.strokeRect(menu.x+.5,menu.y+.5,menu.width-1,menu.height-1);menu.rows.forEach((row,i)=>{const y=menu.y+6+i*32;if(menu.hover===row.id&&!row.disabled){ctx.fillStyle='#35516c';ctx.fillRect(menu.x+4,y,menu.width-8,32);}ctx.fillStyle=row.disabled?'#74808c':'#edf4fc';ctx.font='14px Arial';ctx.textAlign='left';ctx.fillText(row.label,menu.x+18,y+21);});if(menu.hint){ctx.font='11px Arial';ctx.fillStyle='#9da9b7';ctx.fillText(menu.hint,menu.x+12,menu.y+menu.height-12);}}
-      if(dialog){ctx.fillStyle='#0006';ctx.fillRect(0,0,1024,592);ctx.fillStyle='#202a35';ctx.fillRect(316,188,392,216);ctx.strokeStyle='#69798c';ctx.strokeRect(316.5,188.5,391,215);ctx.fillStyle='#eff5fb';ctx.font='bold 17px Arial';ctx.textAlign='left';ctx.fillText(dialog.action==='rename'?'Renomear':dialog.type==='folder'?'Criar pasta':'Criar arquivo TXT',344,224);ctx.fillStyle='#111923';ctx.fillRect(344,258,336,42);ctx.strokeStyle='#6598bd';ctx.strokeRect(344.5,258.5,335,41);drawFieldText(ctx,nameField.state,{x:344,y:258,width:336,height:42,color:'#eef4fb',placeholder:dialog.type==='folder'?'Nome da pasta':'Nome do arquivo.txt'});ctx.font='12px Arial';ctx.textAlign='left';ctx.fillStyle='#ffadb3';ctx.fillText(clipName(dialog.error,54),344,324);for(const [x,label,color]of[[344,'Confirmar','#316782'],[526,'Cancelar','#3a4657']]){ctx.fillStyle=color;ctx.fillRect(x,342,154,38);ctx.fillStyle='#fff';ctx.font='14px Arial';ctx.fillText(label,x+36,366);}}
+      if(dialog){ctx.fillStyle='#0006';ctx.fillRect(0,0,1024,WORKAREA_HEIGHT);ctx.fillStyle='#202a35';ctx.fillRect(316,188,392,216);ctx.strokeStyle='#69798c';ctx.strokeRect(316.5,188.5,391,215);ctx.fillStyle='#eff5fb';ctx.font='bold 17px Arial';ctx.textAlign='left';ctx.fillText(dialog.action==='rename'?'Renomear':dialog.type==='folder'?'Criar pasta':'Criar arquivo TXT',344,224);ctx.fillStyle='#111923';ctx.fillRect(344,258,336,42);ctx.strokeStyle='#6598bd';ctx.strokeRect(344.5,258.5,335,41);drawFieldText(ctx,nameField.state,{x:344,y:258,width:336,height:42,color:'#eef4fb',placeholder:dialog.type==='folder'?'Nome da pasta':'Nome do arquivo.txt'});ctx.font='12px Arial';ctx.textAlign='left';ctx.fillStyle='#ffadb3';ctx.fillText(clipName(dialog.error,54),344,324);for(const [x,label,color]of[[344,'Confirmar','#316782'],[526,'Cancelar','#3a4657']]){ctx.fillStyle=color;ctx.fillRect(x,342,154,38);ctx.fillStyle='#fff';ctx.font='14px Arial';ctx.fillText(label,x+36,366);}}
     },
   };return api;
 }

@@ -17,13 +17,16 @@ test("central sidebar changes all three tabs and window controls minimize, resto
   assert.equal(app.state.open,false);
 });
 
-test("title dragging stays inside the desktop and cancellation restores its position",()=>{
+test("title dragging keeps the exact grab point outside all four desktop edges and cancel restores it",()=>{
   const app=createCentralWindow();app.open();let s=app.state;
-  app.down(s.x+100,s.y+20);app.move(9999,9999);app.up(9999,9999);
-  assert.equal(app.state.x+app.state.width,1024);assert.equal(app.state.y+app.state.height,592);
-  s=app.state;app.down(s.x+100,s.y+20);app.move(-1000,-1000);
-  assert.equal(app.state.x,0);assert.equal(app.state.y,0);
-  app.cancel();assert.equal(app.state.x,s.x);assert.equal(app.state.y,s.y);
+  app.down(s.x+100,s.y+20);app.move(0,0);
+  assert.equal(app.state.x,-100);assert.equal(app.state.y,-20);
+  app.move(1,1);assert.equal(app.state.x+100,1);assert.equal(app.state.y+20,1);app.up(1,1);
+  s=app.state;app.down(s.x+100,s.y+20);app.move(1024,608);app.up(1024,608);
+  assert.equal(app.state.x+100,1024);assert.equal(app.state.y+20,608);
+  assert.ok(app.state.x+app.state.width>1024);assert.ok(app.state.y+app.state.height>608);
+  s=app.state;app.down(s.x+100,s.y+20);app.move(-1000,-1000);app.cancel();
+  assert.equal(app.state.x,s.x);assert.equal(app.state.y,s.y);
 });
 
 test("close and minimize require releasing over the same button",()=>{

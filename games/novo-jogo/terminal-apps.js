@@ -1,3 +1,4 @@
+import {WORKAREA_HEIGHT,DESKTOP_WIDTH} from "./desktop-metrics.js";
 import {createFileDesktop,drawFileIcon} from "./file-desktop.js";
 import {bindTextField} from "./text-field.js";
 import {taskbarButton} from "./terminal-desktop.js";
@@ -56,7 +57,7 @@ export function createDesktopApps(display,canvas,storage=null) {
   const entries=()=>[{id:"central",label:"CENTRAL.exe",app:central,draw:drawCentralWindow},{id:"cmd",label:"CMD",app:cmd,draw:drawEditorWindow},{id:"macronet",label:"macronet",app:macronet,draw:drawPackageBrowser},{id:"climar",label:"Climar_ar.exe",app:climar,draw:drawClimarWindow},...files.entries()];
   files.setSurfaces(()=>entries().sort((a,b)=>Number(b.id===front)-Number(a.id===front)));
   const running=()=>entries().filter(entry=>entry.app.state.open);
-  let revision=-1,windowRevision=-1,route=null,pressIcon=null,lastClick=null,pointer={x:0,y:0};
+  let revision=-1,windowRevision=-1,route=null,pressIcon=null,lastClick=null,pointer={x:0,y:0},titleCapture=null;
   function drawIcon(id,x,y) {
     if(files.isFile(id)){drawFileIcon(ctx,files.fs.get(id.slice(5)).type,x,y);return;}
     ctx.lineWidth=1.5;
@@ -87,29 +88,31 @@ export function createDesktopApps(display,canvas,storage=null) {
     }
   }
   return {layout,central,cmd,session,macronet,climar,files,
-    context(x,y){layout.cancel();for(const entry of entries())entry.app.cancel();route=null;pressIcon=null;lastClick=null;central.clearSelection();cmd.blurBalance();macronet.blur();files.blur();return files.context(x,y);},
+    get cursorBounds(){return titleCapture?{maxY:WORKAREA_HEIGHT-.5}:null;},
+    get titleCapture(){return titleCapture?{...titleCapture}:null;},
+    context(x,y){titleCapture=null;layout.cancel();for(const entry of entries())entry.app.cancel();route=null;pressIcon=null;lastClick=null;central.clearSelection();cmd.blurBalance();macronet.blur();files.blur();return files.context(x,y);},
     setViewed(value){viewed=value;if(!value){cmd.blurBalance();macronet.blur();central.clearSelection();files.cancel();}},
     wheel(delta){return entries().find(entry=>entry.id===front)?.app.wheel?.(delta)??false;},
     get runningApps(){return running().map(entry=>({id:entry.id,label:entry.label,unread:entry.id==="central"?session.snapshot.unread:0,...entry.app.state}));},
     setEditorWorld(source){cmd?.setSource(source);},
     down(x,y){
-      pointer={x,y};pressIcon=null;
+      pointer={x,y};pressIcon=null;titleCapture=null;
       if(files.downOverlay(x,y)){route="files-overlay";return;}
       files.blur();
       const tasks=running(),index=tasks.findIndex((entry,i)=>{const r=taskbarButton(i,tasks.length);return x>=r.x&&x<r.x+r.width;}),task=tasks[index];
-      if(task&&y>=592){route=`task:${task.id}`;lastClick=null;return;}
+      if(y>=WORKAREA_HEIGHT){route=task?`task:${task.id}`:null;lastClick=null;return;}
       const order=entries().sort((a,b)=>Number(b.id===front)-Number(a.id===front));
-      for(const entry of order)if(entry.app.down(x,y)){if(entry.id!=="central")central.clearSelection();if(entry.id!=="cmd")cmd.blurBalance();if(entry.id!=="macronet")macronet.blur();route=entry.id;front=entry.id;surfaceRevision++;lastClick=null;return;}
+      for(const entry of order)if(entry.app.down(x,y)){const s=entry.app.state;if(y<s.y+38&&x<s.x+s.width-88)titleCapture={id:entry.id,offsetX:x-s.x,offsetY:y-s.y};if(entry.id!=="central")central.clearSelection();if(entry.id!=="cmd")cmd.blurBalance();if(entry.id!=="macronet")macronet.blur();route=entry.id;front=entry.id;surfaceRevision++;lastClick=null;return;}
       central.clearSelection();cmd.blurBalance();macronet.blur();route="icons";layout.down(x,y);pressIcon=layout.icons.find(icon=>icon.selected)?.id??null;
     },
-    move(x,y){pointer={x,y};files.move(x,y);for(const entry of entries())entry.app.move(x,y);if(route==="icons")layout.move(x,y);},
+    move(x,y){if(titleCapture){x=Math.max(0,Math.min(DESKTOP_WIDTH,x));y=Math.max(0,Math.min(WORKAREA_HEIGHT-.5,y));}pointer={x,y};files.move(x,y);for(const entry of entries())entry.app.move(x,y);if(route==="icons")layout.move(x,y);},
     up(now=typeof performance!=="undefined"?performance.now():Date.now()){
-      const {x,y}=pointer;
+      const {x,y}=pointer;titleCapture=null;
       if(route==="files-overlay"){files.upOverlay();route=null;return;}
       if(route?.startsWith("task:")){
         const id=route.slice(5),index=running().findIndex(entry=>entry.id===id),entry=running()[index];
         const r=taskbarButton(index,running().length);
-        if(entry&&y>=592&&x>=r.x&&x<r.x+r.width){if(entry.app.state.minimized||front!==id)entry.app.open();else entry.app.toggleTask();front=id;if(id!=="central")central.clearSelection();if(id!=="cmd")cmd.blurBalance();if(id!=="macronet")macronet.blur();surfaceRevision++;}
+        if(entry&&y>=WORKAREA_HEIGHT&&x>=r.x&&x<r.x+r.width){if(entry.app.state.minimized||front!==id)entry.app.open();else entry.app.toggleTask();front=id;if(id!=="central")central.clearSelection();if(id!=="cmd")cmd.blurBalance();if(id!=="macronet")macronet.blur();surfaceRevision++;}
       } else if(entries().some(entry=>entry.id===route))entries().find(entry=>entry.id===route).app.up(x,y);
       else if(route==="icons") {
         const dragged=layout.dragging;if(dragged&&files.dropDesktop(pressIcon,x,y))layout.cancel();else layout.up();
@@ -122,7 +125,7 @@ export function createDesktopApps(display,canvas,storage=null) {
       }
       route=null;pressIcon=null;
     },
-    cancel(){files.cancel();layout.cancel();for(const entry of entries())entry.app.cancel();route=null;lastClick=null;pressIcon=null;},
+    cancel(){titleCapture=null;files.cancel();layout.cancel();for(const entry of entries())entry.app.cancel();route=null;lastClick=null;pressIcon=null;},
     update(now=gameTime,seconds=0){
       gameTime=now;session.update(seconds);central.tick(front==="central"&&viewed);cmd.tick();
       if(session.snapshot.installed)layout.addApp({id:"climar",label:"Climar_ar.exe"});
@@ -138,7 +141,7 @@ export function createDesktopApps(display,canvas,storage=null) {
         ctx.fillStyle="#162e49";ctx.fillText(icon.label.length>14?icon.label.slice(0,13)+"…":icon.label,icon.x+45,icon.y+65);
         ctx.fillStyle="#fff";ctx.fillText(icon.label.length>14?icon.label.slice(0,13)+"…":icon.label,icon.x+44,icon.y+64);
       }
-      ctx.save();ctx.beginPath();ctx.rect(0,0,1024,592);ctx.clip();
+      ctx.save();ctx.beginPath();ctx.rect(0,0,1024,WORKAREA_HEIGHT);ctx.clip();
       for(const entry of entries().sort((a,b)=>Number(a.id===front)-Number(b.id===front)))entry.draw(ctx,entry.app.state);
       ctx.restore();
       const toast=session.snapshot.toast;

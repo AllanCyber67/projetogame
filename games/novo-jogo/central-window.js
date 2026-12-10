@@ -46,8 +46,8 @@ export function createCentralWindow({x=132,y=32,width=760,height=520}={}) {
         const index=centralTextIndex(api.state,x,y);if(selection.focus!==index){selection.focus=index;onSelection(api.selectedText);revision++;}return;
       }
       if(press?.target!=="title")return;
-      if(!press.moving&&Math.hypot(x-press.x,y-press.y)<3)return;
-      const px=clamp(press.originalX+x-press.x,0,1024-state.width),py=clamp(press.originalY+y-press.y,0,592-state.height);
+      // Preserve the exact title-bar grab point, even across desktop edges.
+      const px=press.originalX+x-press.x,py=press.originalY+y-press.y;
       if(px!==state.x||py!==state.y){state.x=px;state.y=py;revision++;}
       press.moving=true;
     },

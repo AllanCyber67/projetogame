@@ -1,4 +1,5 @@
-export const DESKTOP_GRID=Object.freeze({width:1024,height:592,margin:8,cellWidth:96,cellHeight:96,iconWidth:88,iconHeight:84,columns:10,rows:6});
+import {WORKAREA_HEIGHT} from "./desktop-metrics.js";
+export const DESKTOP_GRID=Object.freeze({width:1024,height:WORKAREA_HEIGHT,margin:8,cellWidth:96,cellHeight:96,iconWidth:88,iconHeight:84,columns:10,rows:6});
 const APPS=[{id:"trash",label:"Lixeira"},{id:"macronet",label:"macronet"},{id:"central",label:"CENTRAL.exe"},{id:"cmd",label:"CMD"}];
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 
