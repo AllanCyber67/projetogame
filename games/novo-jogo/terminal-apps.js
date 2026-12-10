@@ -1,3 +1,4 @@
+import {createWindEditor,drawWindEditor} from "./wind-editor.js";
 import {createClimateWindow,drawClimateWindow} from "./climate-window.js";
 import {cube} from "./central-theme.js";
 import {WORKAREA_HEIGHT,DESKTOP_WIDTH} from "./desktop-metrics.js";
@@ -21,7 +22,7 @@ export function createDesktopApps(display,canvas,storage=null) {
   layer.name="Ícones da área de trabalho";layer.position.z=.0004;layer.renderOrder=3;display.add(layer);
   let gameTime=GAME_START;
   const session=createCentralSession({now:()=>gameTime});
-  const central=createCentralWindow({x:12,y:8,width:1000,height:592}),cmd=createEditorWindow(),macronet=createBrowserWindow(),climar=createClimateWindow();
+  const central=createCentralWindow({x:12,y:8,width:1000,height:592}),cmd=createEditorWindow(),macronet=createBrowserWindow(),climar=createClimateWindow(),windEditor=createWindEditor();
   if(session.snapshot.installed)layout.addApp({id:"climar",label:"Clima_Ar.exe"});
   central.setSession(session);cmd.setSession(session);
   if(typeof document!=="undefined"){
@@ -51,8 +52,9 @@ export function createDesktopApps(display,canvas,storage=null) {
   if(typeof document!=="undefined"){
     for(const [id,field]of Object.entries(central.reportFields))bindTextField(field,{label:central.reportLabels[id],onEdit:(value,start,end,direction)=>central.editReport(id,value,start,end,direction),onEnter:()=>central.submitReport(),onTab:backward=>central.focusNext(id,backward),onEscape:()=>field.blur()});
   }
+  cmd.setWindHandler(()=>{windEditor.open();front="wind-editor";surfaceRevision++;});
   const files=createFileDesktop({layout,storage:null,onOpen:id=>{front=id;surfaceRevision++;},onChange:()=>{surfaceRevision++;}});
-  const entries=()=>[{id:"central",label:"CENTRAL.exe",app:central,draw:drawCentralWindow},{id:"cmd",label:"CMD",app:cmd,draw:drawEditorWindow},{id:"macronet",label:"macronet",app:macronet,draw:drawBrowserWindow},{id:"climar",label:"Clima_Ar.exe",app:climar,draw:drawClimateWindow},...files.entries()];
+  const entries=()=>[{id:"central",label:"CENTRAL.exe",app:central,draw:drawCentralWindow},{id:"cmd",label:"CMD",app:cmd,draw:drawEditorWindow},{id:"macronet",label:"macronet",app:macronet,draw:drawBrowserWindow},{id:"climar",label:"Clima_Ar.exe",app:climar,draw:drawClimateWindow},{id:"wind-editor",label:"Ventos",app:windEditor,draw:drawWindEditor},...files.entries()];
   files.setSurfaces(()=>entries().sort((a,b)=>Number(b.id===front)-Number(a.id===front)));
   const running=()=>entries().filter(entry=>entry.app.state.open);
   let revision=-1,windowRevision=-1,route=null,pressIcon=null,lastClick=null,pointer={x:0,y:0},titleCapture=null;
@@ -80,13 +82,14 @@ export function createDesktopApps(display,canvas,storage=null) {
     } else {cube(ctx,x+17,y+20,30);
     }
   }
-  return {layout,central,cmd,session,macronet,climar,files,
+  return {layout,central,cmd,session,macronet,climar,files,windEditor,
     get cursorBounds(){return titleCapture?{maxY:WORKAREA_HEIGHT-.5}:null;},
     get titleCapture(){return titleCapture?{...titleCapture}:null;},
     context(x,y){titleCapture=null;layout.cancel();for(const entry of entries())entry.app.cancel();route=null;pressIcon=null;lastClick=null;central.clearSelection();central.blurFields();cmd.blurBalance();macronet.blur();files.blur();return files.context(x,y);},
     setViewed(value){viewed=value;if(!value){cmd.blurBalance();macronet.blur();central.clearSelection();central.blurFields();files.cancel();}},
     wheel(delta){return entries().find(entry=>entry.id===front)?.app.wheel?.(delta)??false;},
     get runningApps(){return running().map(entry=>({id:entry.id,label:entry.label,unread:entry.id==="central"?session.snapshot.unread:0,...entry.app.state}));},
+    setWindSource(source){windEditor.setSource(source);surfaceRevision++;},
     setClimateSource(source){climar.setSource(source);surfaceRevision++;},
     setEditorWorld(source){cmd?.setSource(source);},
     down(x,y){
@@ -121,7 +124,7 @@ export function createDesktopApps(display,canvas,storage=null) {
     },
     cancel(){titleCapture=null;files.cancel();layout.cancel();for(const entry of entries())entry.app.cancel();route=null;lastClick=null;pressIcon=null;},
     update(now=gameTime,seconds=0){
-      gameTime=now;session.update(seconds);central.tick(front==="central"&&viewed);cmd.tick();climar.tick(gameTime);
+      gameTime=now;session.update(seconds);central.tick(front==="central"&&viewed);cmd.tick();climar.tick(gameTime);windEditor.tick(gameTime);
       if(session.snapshot.installed)layout.addApp({id:"climar",label:"Clima_Ar.exe"});
       const combined=entries().reduce((sum,entry)=>sum+entry.app.revision,0)+surfaceRevision+session.revision+files.revision+Math.floor(gameTime/86400000);
       if(revision===layout.revision&&windowRevision===combined)return;revision=layout.revision;windowRevision=combined;

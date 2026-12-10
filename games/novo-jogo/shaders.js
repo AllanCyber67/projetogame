@@ -37,7 +37,9 @@ export const grassVertex = /* glsl */ `
       plant.y + sin(angle) * position.x * width - cos(angle) * curve
     );
     vec3 world = (modelMatrix * vec4(local, 1.0)).xyz;
-    world.xz += windDirection * (gust * 0.18 + flutter * 0.035) * windStrength * bend * bendScale;
+    float windTilt = min(1.25, windStrength * 0.9);
+    world.xz += windDirection * (sin(windTilt) * plant.z + (gust * 0.09 + flutter * 0.025) * windStrength) * bend * bendScale;
+    world.y *= mix(1.0, cos(windTilt), bend);
     vec2 interactionUV = (fieldBase - interactionOrigin) / interactionSize;
     if (interactionUV.x >= 0.0 && interactionUV.y >= 0.0 &&
         interactionUV.x <= 1.0 && interactionUV.y <= 1.0) {

@@ -1,3 +1,5 @@
+import {createWindMotion,moveWindObject,windExposure} from "./wind-effects.js";
+import {findSupport} from "./character-controller.js";
 import * as THREE from "./vendor/three.module.js";
 import {HELIPAD} from "./landmarks.js";
 const clamp=value=>Math.max(0,Math.min(1,value));
@@ -46,39 +48,53 @@ export function createAirdrop(scene,colliders=[]) {
   const collider={minX:HELIPAD.x-.73,maxX:HELIPAD.x+.73,minZ:HELIPAD.z-.73,maxZ:HELIPAD.z+.73,bottom:0,top:1.18,walkable:true};
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(1,48),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
   shadow.name="Sombra de contato da entrega";shadow.rotation.x=-Math.PI/2;shadow.visible=false;scene.add(shadow);
-  let landed=false,lidProgress=0,lidTarget=0,lastNow=null,hollow=false;
+  let landed=false,lidProgress=0,lidTarget=0,lastNow=null,hollow=false,landedAt=null,landingX=HELIPAD.x,landingZ=HELIPAD.z,groundY=0,fallVelocity=0;
+  const airMotion=createWindMotion({factor:1.25,maxSpeed:5,response:2}),groundMotion=createWindMotion({factor:.10,maxSpeed:3}),drift={x:0,z:0},groundShift={x:0,z:0},solidOffset={x:0,y:0,z:0},crateParts=[];
+  function addSolid(part){if(part.minX!==undefined){part.minX+=solidOffset.x;part.maxX+=solidOffset.x;part.minZ+=solidOffset.z;part.maxZ+=solidOffset.z;}else{part.x+=solidOffset.x;part.z+=solidOffset.z;}part.bottom+=solidOffset.y;part.top+=solidOffset.y;crateParts.push(part);colliders.push(part);}
+  function syncSolids(){const next={x:root.position.x-HELIPAD.x,z:root.position.z-HELIPAD.z,y:root.position.y};for(const part of crateParts){const dx=next.x-solidOffset.x,dz=next.z-solidOffset.z,dy=next.y-solidOffset.y;if(part.minX!==undefined){part.minX+=dx;part.maxX+=dx;part.minZ+=dz;part.maxZ+=dz;}else{part.x+=dx;part.z+=dz;}part.bottom+=dy;part.top+=dy;}Object.assign(solidOffset,next);}
+
   const raycaster=new THREE.Raycaster();
   return {root,crate,chute,lid,get landed(){return landed;},get opened(){return lidProgress>.85;},
     tryOpen(camera){
       if(!landed)return false;camera.updateMatrixWorld(true);root.updateWorldMatrix(true,true);raycaster.setFromCamera(new THREE.Vector2(),camera);
       const hit=raycaster.intersectObject(lid,true)[0];if(!hit||hit.distance>2.7)return false;lidTarget=1;return true;
     },
-    update(now,delivery){
+    update(now,delivery,wind={level:0,speedKmh:0}){
       const dt=lastNow===null?0:Math.max(0,Math.min(.1,(now-lastNow)/60000));lastNow=now;
       lidProgress=Math.min(lidTarget,lidProgress+dt*2.4);lid.rotation.x=-1.92*smooth(lidProgress);
       if(lidProgress>.1&&landed&&!hollow){
-        hollow=true;const index=colliders.indexOf(collider);if(index>=0)colliders.splice(index,1);
+        hollow=true;const index=colliders.indexOf(collider);if(index>=0)colliders.splice(index,1);const own=crateParts.indexOf(collider);if(own>=0)crateParts.splice(own,1);
         const x=HELIPAD.x,z=HELIPAD.z;
-        colliders.push({minX:x-.70,maxX:x+.70,minZ:z-.70,maxZ:z+.70,bottom:0,top:.17,walkable:true});
+        addSolid({minX:x-.70,maxX:x+.70,minZ:z-.70,maxZ:z+.70,bottom:0,top:.17,walkable:true});
         for(const side of [-1,1]){
-          colliders.push({minX:x+(side<0?-.73:.61),maxX:x+(side<0?-.61:.73),minZ:z-.73,maxZ:z+.73,bottom:.10,top:1.11,walkable:true});
-          colliders.push({minX:x-.61,maxX:x+.61,minZ:z+(side<0?-.73:.61),maxZ:z+(side<0?-.61:.73),bottom:.10,top:1.11,walkable:true});
+          addSolid({minX:x+(side<0?-.73:.61),maxX:x+(side<0?-.61:.73),minZ:z-.73,maxZ:z+.73,bottom:.10,top:1.11,walkable:true});
+          addSolid({minX:x-.61,maxX:x+.61,minZ:z+(side<0?-.73:.61),maxZ:z+(side<0?-.61:.73),bottom:.10,top:1.11,walkable:true});
         }
       }
       if(!delivery||now<delivery.descentAt){root.visible=false;shadow.visible=false;return;}
       root.visible=true;shadow.visible=true;
-      const t=clamp((now-delivery.descentAt)/(delivery.dueAt-delivery.descentAt)),endBlend=1-smooth((t-.82)/.18);
-      root.position.set(HELIPAD.x+Math.sin(t*Math.PI)*2.1,35*(1-t),HELIPAD.z+Math.sin(t*Math.PI*2)*.65);
-      shadow.position.set(root.position.x,.021,root.position.z);shadow.scale.setScalar(1.0+(1-t)*2.2);shadow.material.opacity=.035+.18*t*t;
+      const t=clamp((now-delivery.descentAt)/(delivery.dueAt-delivery.descentAt)),external=colliders.filter(w=>!crateParts.includes(w));
+      if(!landed){
+        const delta=airMotion.step(dt,wind);drift.x+=delta.dx;drift.z+=delta.dz;
+        root.position.set(HELIPAD.x+Math.sin(t*Math.PI)*2.1+drift.x,35*(1-t),HELIPAD.z+Math.sin(t*Math.PI*2)*.65+drift.z);
+        const floor=findSupport(root.position,Infinity,external);
+        if(t>=1||root.position.y<=floor&&t>.2){landed=true;landedAt=Math.min(now,delivery.dueAt);landingX=root.position.x;landingZ=root.position.z;groundY=floor;root.position.y=floor;addSolid(collider);}
+      }else{
+        const body={x:landingX+groundShift.x,y:groundY,z:landingZ+groundShift.z},exposure=windExposure(body,wind,external,{height:.6}),delta=groundMotion.step(dt,wind,{exposure});
+        moveWindObject(body,delta.dx,delta.dz,external,{radius:.73,height:1.18});groundShift.x=body.x-landingX;groundShift.z=body.z-landingZ;
+        const floor=findSupport(body,groundY+.001,external);if(groundY>floor+.001){groundY=Math.max(floor,groundY+fallVelocity*dt-4.9*dt*dt);fallVelocity-=9.8*dt;}else fallVelocity=0;
+        root.position.set(body.x,groundY,body.z);
+      }
+      syncSolids();const endBlend=landed?0:1-smooth((t-.82)/.18);
+      shadow.position.set(root.position.x,groundY+.021,root.position.z);shadow.scale.setScalar(1.0+(1-t)*2.2);shadow.material.opacity=.035+.18*t*t;
       const phase=(now-delivery.descentAt)/60000;
-      crate.rotation.set(Math.sin(phase*1.7)*.025*endBlend,Math.sin(phase*.35)*.12*endBlend,Math.sin(phase*1.3)*.025*endBlend);
-      const collapse=smooth((now-delivery.dueAt)/180000),fade=1-smooth((now-delivery.dueAt-180000)/120000);
-      chute.visible=t<1||fade>0;
-      const opening=.65+.35*smooth(t/.10);
-      chute.scale.set(opening*(1-collapse*.18),1-collapse*.94,opening*(1-collapse*.18));
+      crate.rotation.set(Math.sin(phase*1.7)*.025*endBlend,Math.sin(phase*.35)*.12*endBlend,(Math.sin(phase*1.3)*.025+(wind.worldVector?.x??0)*.08*(wind.forceMultiplier??0))*endBlend);
+      const impact=landedAt??delivery.dueAt,collapse=smooth((now-impact)/180000),fade=1-smooth((now-impact-180000)/120000);
+      chute.visible=!landed||fade>0;
+      const opening=.65+.35*smooth(t/.10);chute.scale.set(opening*(1-collapse*.18),1-collapse*.94,opening*(1-collapse*.18));
       chute.position.set(collapse*4.3,0,collapse*.9);chute.rotation.z=Math.sin(phase*1.4)*.045*endBlend;
       cloth.forEach(material=>material.opacity=fade);ropeMaterial.opacity=(1-collapse)*fade;
-      if(t>=1&&!landed){landed=true;colliders.push(collider);}
+
     },
   };
 }

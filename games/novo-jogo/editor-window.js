@@ -2,7 +2,7 @@ import {createTextField,drawFieldText} from "./text-field.js";
 import {createCentralWindow,drawWindowFrame} from "./central-window.js";
 export function createEditorWindow() {
   const base=createCentralWindow({x:112,y:42,width:800,height:500});
-  let session=null,balanceDirty=false,balanceError="";
+  let session=null,balanceDirty=false,balanceError="",onWind=()=>{};
   const balanceField=createTextField({font:"14px monospace",width:162});
   let source=null,data={player:{x:0,z:0},gazebo:{x:0,z:0},creatures:[]},revision=0,pending=null,hover=null,message="Selecione O Vigia e clique no mapa.",selected="vigia",lastRefresh=0,fingerprint="";
   const mapRect=()=>{const s=base.state;return {x:s.x+222,y:s.y+82,width:s.width-246,height:s.height-124};};
@@ -15,12 +15,13 @@ export function createEditorWindow() {
     editBalance(value,start,end,direction){balanceField.setValue(value,start,end,direction);balanceDirty=true;balanceError="";revision++;},
     applyBalance(){if(!session?.setBalance(balanceField.value)){balanceError="Valor inválido. Use 0,00.";revision++;return false;}balanceDirty=false;balanceError="";balanceField.blur();revision++;return true;},
     blurBalance(){balanceField.blur();},
+    setWindHandler(value){onWind=value;},
     setSource(value){source=value;refresh(true);},
     open(){base.open();if(!balanceDirty)balanceField.setValue(((session?.snapshot.balance??0)/100).toFixed(2).replace(".",","));refresh(true);},close(){base.close();balanceField.blur();},toggleTask(){base.toggleTask();balanceField.blur();refresh(true);},tick(){refresh();},
     down(x,y){
       const s=base.state;if(!s.open||s.minimized||!inRect(x,y,s))return false;
       if(y<s.y+38)return base.down(x,y);
-      pending={x,y,action:x>=s.x+18&&x<s.x+196&&y>=s.y+262&&y<s.y+297?"balance":x>=s.x+18&&x<s.x+196&&y>=s.y+307&&y<s.y+340?"apply":inRect(x,y,mapRect())?"spawn":x<s.x+204&&y>=s.y+86&&y<s.y+150?"select":x<s.x+204&&y>s.y+s.height-66?"clear":"body"};if(pending.action==="balance")balanceField.down(x-s.x-26);return true;
+      pending={x,y,action:x>=s.x+18&&x<s.x+196&&y>=s.y+382&&y<s.y+416?"wind":x>=s.x+18&&x<s.x+196&&y>=s.y+262&&y<s.y+297?"balance":x>=s.x+18&&x<s.x+196&&y>=s.y+307&&y<s.y+340?"apply":inRect(x,y,mapRect())?"spawn":x<s.x+204&&y>=s.y+86&&y<s.y+150?"select":x<s.x+204&&y>s.y+s.height-66?"clear":"body"};if(pending.action==="balance")balanceField.down(x-s.x-26);return true;
     },
     move(x,y){base.move(x,y);if(pending?.action==="balance")balanceField.move(x-base.state.x-26);const point=inRect(x,y,mapRect())?{x,y}:null;if(point?.x!==hover?.x||point?.y!==hover?.y){hover=point;revision++;}},
     up(x,y){
@@ -28,6 +29,7 @@ export function createEditorWindow() {
       if(p.action==="balance"){balanceField.up(x-base.state.x-26);balanceError="";revision++;return;}
       if(Math.hypot(x-p.x,y-p.y)>5)return;
 
+      if(p.action==="wind")onWind();
       if(p.action==="apply")this.applyBalance();
       if(p.action==="select"){selected="vigia";message="Clique no mapa para criar O Vigia.";revision++;}
       if(p.action==="clear"){source?.clear();message="Criaturas removidas.";refresh(true);revision++;}
@@ -57,6 +59,7 @@ export function drawEditorWindow(ctx,s) {
   drawFieldText(ctx,s.balanceEditing,{x:x+18,y:y+262,width:178,height:35,padding:8,color:"#dcf3e4"});
   ctx.fillStyle="#345c4c";ctx.fillRect(x+18,y+307,178,33);ctx.fillStyle="#e1f5e8";ctx.font="12px monospace";ctx.fillText("Aplicar saldo",x+35,y+329);
   ctx.fillStyle=s.balanceError?"#ed9e8b":"#778f85";ctx.font="10px monospace";ctx.fillText(s.balanceError||"Clique no valor para editar.",x+18,y+361);
+  ctx.fillStyle="#254c48";ctx.fillRect(x+18,y+382,178,34);ctx.fillStyle="#d1e7e1";ctx.font="13px monospace";ctx.fillText("VENTOS",x+74,y+404);
   ctx.fillStyle="#28352f";ctx.fillRect(x+16,y+h-56,183,34);ctx.fillStyle="#d1ddd6";ctx.fillText("Limpar criaturas",x+30,y+h-34);
   ctx.fillStyle="#b7cec3";ctx.font="13px monospace";ctx.fillText("MAPA · VISTA SUPERIOR",r.x,y+66);
   ctx.fillStyle="#263b27";ctx.fillRect(r.x,r.y,r.width,r.height);

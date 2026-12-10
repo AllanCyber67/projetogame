@@ -105,14 +105,14 @@ export function createAntennaModel(){
   }
   let rotorPhase=0,lastWindTime=0;
   const identity=new THREE.Quaternion(),v=(x,y,z)=>new THREE.Vector3(x,y,z);
-  return {root,shell,mast,head,legs,grips:{left:new THREE.Vector3(-.585,.10,.10),right:new THREE.Vector3(.585,.22,.10)},update(progress,elapsed=0,wind={speedKmh:0,directionDegrees:null}){
+  return {root,shell,mast,head,legs,grips:{left:new THREE.Vector3(-.585,.10,.10),right:new THREE.Vector3(.585,.22,.10)},update(progress,elapsed=0,wind={speedKmh:0,directionDegrees:null},anchored=false){
     const p=THREE.MathUtils.clamp(progress,0,1),spread=smooth(.02,.34,p),stand=smooth(.27,.65,p),extend=smooth(.52,.94,p),unfold=smooth(.66,1,p);
     cover.scale.z=Math.max(.001,stand);cover.position.z=-.285+.285*stand;bolts.forEach(bolt=>bolt.visible=stand>.85);controls.position.y=stand*.23;
     packedInstruments.scale.setScalar(Math.max(.001,1-stand));mast.scale.setScalar(Math.max(.001,smooth(.14,.50,p)));
     shell.position.set(0,stand*.57,stand*.35);shell.quaternion.slerpQuaternions(identity,caseTarget,stand);
     legs.forEach(({upper,lower,knee,foot,pin})=>{
       const a=v(0,THREE.MathUtils.lerp(.14,.85,spread),0),b=v(0,THREE.MathUtils.lerp(.14,.43,spread),THREE.MathUtils.lerp(.18,.64,spread)),c=v(0,THREE.MathUtils.lerp(.14,.035,spread),THREE.MathUtils.lerp(.32,1.30,spread));
-      upper.set(a,b);lower.set(b,c);knee.position.copy(b);foot.position.copy(c);pin.position.copy(c).add(v(0,.09,0));
+      upper.set(a,b);lower.set(b,c);knee.position.copy(b);foot.position.copy(c);pin.position.copy(c).add(v(0,anchored?-.005:.09,0));
     });
     collar.position.y=THREE.MathUtils.lerp(.14,.85,spread);collar.scale.setScalar(.7+spread*.3);
     mast.position.set(THREE.MathUtils.lerp(-.40,0,stand),THREE.MathUtils.lerp(.16,.38,stand),0);mast.rotation.z=-(1-stand)*Math.PI/2;

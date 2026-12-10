@@ -1,3 +1,6 @@
+import {createWindSystem} from "./wind.js";
+import {createWindMotion,windExposure} from "./wind-effects.js";
+import {createWindAudio} from "./wind-audio.js";
 import {createWeather} from "./weather.js";
 import {createAntennaSystem,ANTENNA_CARRY_SPEED} from "./antenna-system.js";
 import {createAirdrop} from "./airdrop.js";
@@ -58,7 +61,7 @@ function startField(scenario) {
   const nightHaze = new THREE.Color(0.002, 0.004, 0.009);
   const daylight = new THREE.HemisphereLight(0xd6eaff, 0x4e542f, 2);
   scene.add(daylight);
-  const clock=createGameClock(),weather=createWeather();
+  const clock=createGameClock(),wind=createWindSystem({automatic:true,now:clock.now}),weather=createWeather({windSystem:wind}),windMotion=createWindMotion(),windAudio=createWindAudio();
   const moonDirection=new THREE.Vector3();
   const moonlight=new THREE.DirectionalLight(0xa6c3ee,0);
   moonlight.target.position.set(GAZEBO.x,0,GAZEBO.z);
@@ -85,6 +88,7 @@ function startField(scenario) {
   scene.add(camera);
   const handheld = createHandheld(camera);
   const antenna=createAntennaSystem({scene,camera,airdrop,colliders:worldColliders,onCarry:value=>{handheld.setCarryCase(value);if(value)character.cancel();}});
+  gazebo.apps.setWindSource({snapshot:()=>wind.sample(clock.now),add:options=>{wind.setAutomatic(false);return options.speedKmh?wind.start(options,clock.now):wind.clear();},clear:()=>{wind.setAutomatic(false);wind.clear();},setAutomatic:value=>wind.setAutomatic(value)});
   gazebo.apps.setClimateSource({snapshot:now=>({...antenna.telemetry,weather:weather.sample(now)})});
   const vegetationOffset = new THREE.Vector2();
   const fieldPosition = new THREE.Vector2();
@@ -195,7 +199,7 @@ function startField(scenario) {
   function syncEquipmentButtons() {
     gpsButton.setAttribute("aria-pressed", String(handheld.gpsOpen));
     document.querySelector("#aim").hidden = handheld.gpsOpen;
-    document.querySelector("#deploy-antenna").hidden=!(antenna.carrying||["dropped","deployed"].includes(antenna.state));
+    document.querySelector("#deploy-antenna").hidden=!(antenna.carrying||["dropped","deployed","fallen"].includes(antenna.state));
     document.querySelector("#drop-antenna").hidden=!antenna.carrying;
   }
   function toggleGPS() {
@@ -245,7 +249,7 @@ function startField(scenario) {
 
   canvas.addEventListener("pointerdown", (event) => {
     if(playerDead)return;
-    watcher?.unlock();
+    watcher?.unlock();windAudio.unlock();
     if (terminalInteraction.locked) {
       if (document.pointerLockElement !== canvas) terminalInteraction.moveCursor(event.clientX,event.clientY,innerWidth,innerHeight);
       if (event.button === 0) {
@@ -291,7 +295,7 @@ function startField(scenario) {
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
   window.addEventListener("keydown", (event) => {
     if(playerDead){if(event.code==="Enter")restart();event.preventDefault();return;}
-    watcher?.unlock();
+    watcher?.unlock();windAudio.unlock();
     if(event.code==="Escape")escapeHandled=true;
     if (terminalInteraction.locked) {
       if (movementKeys.has(event.code) || ["Escape","KeyE"].includes(event.code)) event.preventDefault();
@@ -332,7 +336,7 @@ function startField(scenario) {
     velocity.set(0, 0);
     lookDrag = null;
     mouse.resetMotion();
-    character.cancel();
+    character.cancel();windMotion.reset();windAudio.update(wind.sample(clock.now),{active:false});
     terminalInteraction.cancelDrag();
   }
   window.addEventListener("blur", resetInput);
@@ -347,6 +351,7 @@ function startField(scenario) {
     previousTime = null;
   });
 
+  document.addEventListener("visibilitychange",()=>windAudio.update(wind.sample(clock.now),{active:!document.hidden&&document.hasFocus()}));
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
@@ -371,9 +376,10 @@ function startField(scenario) {
     previousTime = now;
     elapsed += seconds;
     clock.update(realSeconds);
-    gazebo.update(seconds,camera.position,clock.now);
-    airdrop.update(clock.now,gazebo.apps.session.snapshot.delivery);
     const climate=weather.sample(clock.now);
+    climate.wind=wind.update(clock.now,{temperatureC:climate.temperatureC,clearDay:climate.cloudCover===0,precipitationActive:climate.precipitation?.active??false});
+    gazebo.update(seconds,camera.position,clock.now);
+    airdrop.update(clock.now,gazebo.apps.session.snapshot.delivery,climate.wind);
     const skyState=clock.sky,darkness=skyState.darkness;
     hazeColor.copy(dayHaze).lerp(nightHaze,darkness);
     sunDirection.set(skyState.sun.x,skyState.sun.y,skyState.sun.z);
@@ -403,7 +409,10 @@ function startField(scenario) {
     const dx = (velocity.x * cos - velocity.y * sin) * seconds;
     const dz = (-velocity.x * sin - velocity.y * cos) * seconds;
     const previousX = camera.position.x, previousZ = camera.position.z;
-    if (!terminalInteraction.locked&&!playerDead&&(!watcher||mouse.active)) character.update(seconds, dx, dz, worldColliders);
+    const exposed=windExposure({x:camera.position.x,y:character.height,z:camera.position.z},climate.wind,worldColliders);
+    const windMove=windMotion.step(seconds,climate.wind,{exposure:exposed,active:!terminalInteraction.locked&&!playerDead&&mouse.active});
+    if (!terminalInteraction.locked&&!playerDead&&(!watcher||mouse.active)) character.update(seconds, dx+windMove.dx, dz+windMove.dz, worldColliders);
+    windAudio.update(climate.wind,{active:document.hasFocus()&&!document.hidden&&!playerDead,exposure:exposed,heading:yaw});
     const floorHeight = character.groundHeight;
     const speed = seconds > 0 ? Math.hypot(camera.position.x-previousX, camera.position.z-previousZ)/seconds : 0;
     const strideRate = THREE.MathUtils.mapLinear(
@@ -416,7 +425,7 @@ function startField(scenario) {
     camera.rotation.set(pitch + character.cameraOffset * 0.16, yaw,
       Math.sin(walkPhase) * 0.0015 * Math.min(1, speed) * groundedBlend);
 
-    watcher?.update(seconds,{x:camera.position.x,z:camera.position.z,feet:character.height},{active:mouse.active&&!playerDead,darkness,observingWorld:!terminalInteraction.locked});
+    watcher?.update(seconds,{x:camera.position.x,z:camera.position.z,feet:character.height},{active:mouse.active&&!playerDead,darkness,observingWorld:!terminalInteraction.locked,wind:climate.wind});
     antenna.update(seconds,climate.wind);
     fieldPosition.set(camera.position.x + vegetationOffset.x, camera.position.z + vegetationOffset.y);
     const cellX = Math.floor(fieldPosition.x / patchSize);
@@ -431,9 +440,9 @@ function startField(scenario) {
     ground.position.set(camera.position.x, 0, camera.position.z);
     meadow.position.set(camera.position.x, grassProfile.canopyHeight, camera.position.z);
     grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds, character.grounded && floorHeight < 0.1,watcher?.trail()??[]);
-    const windStrength=Math.min(1,climate.wind.speedKmh/30),windAngle=(climate.wind.directionDegrees??0)*Math.PI/180;
+    const windStrength=climate.wind.visualStrength??0;
     grassMaterial.uniforms.windStrength.value=meadowMaterial.uniforms.windStrength.value=windStrength;
-    grassMaterial.uniforms.windDirection.value.set(-Math.sin(windAngle),Math.cos(windAngle));
+    grassMaterial.uniforms.windDirection.value.set(climate.wind.visualVector.x,climate.wind.visualVector.z);
     grassMaterial.uniforms.time.value = elapsed;
     meadowMaterial.uniforms.time.value = elapsed;
     handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw,

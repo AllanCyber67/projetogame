@@ -3,8 +3,10 @@ import {GAME_START} from './game-clock.js';
 import {windDirectionName} from './weather.js';
 const SAMPLE_INTERVAL=5*60000;
 export function createClimateWindow(){
-  const base=createCentralWindow({x:86,y:34,width:852,height:544});let source=null,telemetry={connected:false,antennaId:'ANTENA_01',weather:null},revision=0,lastBucket=null,lastConnected=null,time=GAME_START;
-  function refresh(force=false){if(!source||!base.state.open||base.state.minimized)return;const current=source.snapshot(time),connected=!!current?.connected,bucket=Math.floor(time/SAMPLE_INTERVAL);if(!force&&bucket===lastBucket&&connected===lastConnected)return;lastBucket=bucket;lastConnected=connected;telemetry={connected,antennaId:'ANTENA_01',weather:connected?current.weather:null};revision++;}
+  const base=createCentralWindow({x:86,y:34,width:852,height:544});let source=null,telemetry={connected:false,antennaId:'ANTENA_01',weather:null},revision=0,lastBucket=null,lastConnected=null,lastWindBucket=null,lastLevel=null,time=GAME_START;
+  function refresh(force=false){if(!source||!base.state.open||base.state.minimized)return;const current=source.snapshot(time),connected=!!current?.connected,bucket=Math.floor(time/SAMPLE_INTERVAL),windBucket=Math.floor(time/12000),wind=current?.weather?.wind,level=wind?.level??(wind?.speedKmh>0?1:0),thermal=force||bucket!==lastBucket||connected!==lastConnected,windDue=windBucket!==lastWindBucket&&(level>0||lastLevel>0)||level!==lastLevel;
+    if(!thermal&&!windDue)return;lastBucket=bucket;lastConnected=connected;lastWindBucket=windBucket;lastLevel=level;telemetry={connected,antennaId:'ANTENA_01',weather:connected?(thermal?current.weather:{...telemetry.weather,wind}):null};revision++;}
+
   return {get state(){return {...base.state,telemetry};},get revision(){return base.revision+revision;},setSource(value){source=value;lastBucket=null;refresh(true);},tick(now){time=Number.isFinite(now)?now:time;refresh();},open(){base.open();refresh(true);},close(){base.close();},toggleTask(){base.toggleTask();refresh(true);},down:(x,y)=>base.down(x,y),move:(x,y)=>base.move(x,y),up:(x,y)=>base.up(x,y),cancel:()=>base.cancel()};
 }
 const WHITE='#e0e6e7',MUTED='#889399',GREEN='#31ed59',EDGE='#69767d';
@@ -28,7 +30,7 @@ export function drawClimateWindow(ctx,s){
   const panelTop=y+132,panelHeight=h-190,panelWidth=(w-72)/2,lx=x+24,rx=lx+panelWidth+24;ctx.strokeStyle=EDGE;ctx.lineWidth=2;ctx.strokeRect(lx,panelTop,panelWidth,panelHeight);ctx.strokeRect(rx,panelTop,panelWidth,panelHeight);
   ctx.fillStyle=WHITE;ctx.font='bold 24px monospace';ctx.textAlign='center';ctx.fillText('VENTO',lx+panelWidth/2,panelTop+39);ctx.fillText('CONDIÇÕES',rx+panelWidth/2,panelTop+39);
   const wind=data?.wind??{speedKmh:0,directionDegrees:null};drawWindDial(ctx,{x:lx+panelWidth/2,y:panelTop+137,...wind});
-  ctx.fillStyle=WHITE;ctx.font='bold 22px monospace';ctx.textAlign='center';ctx.fillText('VELOCIDADE: '+(data?Number(wind.speedKmh).toLocaleString('pt-BR'):'—')+' km/h',lx+panelWidth/2,panelTop+panelHeight-72);ctx.fillText('DIREÇÃO: '+(data?(wind.speedKmh>0?windDirectionName(wind.directionDegrees):'SEM'):'—'),lx+panelWidth/2,panelTop+panelHeight-32);
+  ctx.fillStyle=WHITE;ctx.font='bold 22px monospace';ctx.textAlign='center';ctx.fillText('VELOCIDADE: '+(data?Number(wind.speedKmh).toLocaleString('pt-BR',{maximumFractionDigits:1}):'—')+' km/h',lx+panelWidth/2,panelTop+panelHeight-72);ctx.fillText('DIREÇÃO: '+(data?(wind.speedKmh>0?windDirectionName(wind.directionDegrees):'SEM'):'—'),lx+panelWidth/2,panelTop+panelHeight-32);
   ctx.textAlign='left';ctx.font='bold 25px monospace';ctx.fillText('TEMP: '+(data?number(data.temperatureC):'—')+' °C',rx+25,panelTop+126);ctx.font='bold 23px monospace';ctx.fillText('UMIDADE: '+(data?Math.round(data.humidityPct):'—')+'%',rx+25,panelTop+190);
   const filled=data?Math.round(data.humidityPct/10):0;for(let i=0;i<10;i++){ctx.strokeStyle='#65757d';ctx.lineWidth=1;const bx=rx+panelWidth-123+i*10;ctx.strokeRect(bx,panelTop+175,6,17);if(i<filled){ctx.fillStyle=GREEN;ctx.fillRect(bx,panelTop+175,6,17);}}
   ctx.font='bold 22px monospace';ctx.fillStyle=data?GREEN:MUTED;const quality='QUALIDADE DO AR: '+(data?data.airQuality:'—');ctx.fillText(quality,rx+25,panelTop+258);if(data){const qualityWidth=ctx.measureText?.(quality)?.width??230;ctx.fillRect(rx+36+qualityWidth,panelTop+244,12,12);}

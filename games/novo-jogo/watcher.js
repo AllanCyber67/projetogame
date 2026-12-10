@@ -1,3 +1,4 @@
+import {windSoundPropagation} from "./wind-effects.js";
 import * as THREE from "./vendor/three.module.js";
 import {createWatcherAI,createStamina,hasWatcherSight,WATCHER} from "./watcher-ai.js";
 import {createWatcherRig} from "./watcher-rig.js";
@@ -53,18 +54,18 @@ export function createWatcher({scene,camera,gazebo,colliders,onDeath}) {
   }
   return {stamina,unlock:audio.unlock,spawn,clear,get ai(){return actors[0]?.ai;},get rig(){return actors[0]?.rig;},
     snapshot(){return actors.map(actor=>({id:actor.id,type:"vigia",x:actor.ai.position.x,z:actor.ai.position.z,feet:actor.body.height,state:actor.ai.state}));},
-    update(dt,player,{active=true,darkness=0,observingWorld=true}={}) {
-      elapsed+=dt;let nearest=Infinity,hunting=false;
+    update(dt,player,{active=true,darkness=0,observingWorld=true,wind=null}={}) {
+      elapsed+=dt;let nearest=Infinity,hunting=false,propagation={gain:1,cutoffHz:14000};
       for(const actor of actors) {
         const {ai,body,rig}=actor;actor.previous={...ai.position};actor.resetMoved();
         if(active){ai.update(dt,{player,...perception(actor,player,observingWorld)});if(!actor.moved())body.update(dt,0,0,colliders);}
         ai.position.feet=body.height;
-        const distance=Math.hypot(player.x-ai.position.x,player.z-ai.position.z);nearest=Math.min(nearest,distance);hunting ||= ai.state==="hunting";
-        if(ai.takeScream())audio.cry(distance);
+        const distance=Math.hypot(player.x-ai.position.x,player.z-ai.position.z);if(distance<nearest)propagation=windSoundPropagation(ai.position,player,wind);nearest=Math.min(nearest,distance);hunting ||= ai.state==="hunting";
+        if(ai.takeScream())audio.cry(distance,windSoundPropagation(ai.position,player,wind));
         rig.update(active?dt:0,elapsed,ai,player,(x,z)=>surface(x,z,body.height+.7));
         if(ai.dead&&!deadNotified){deadNotified=true;onDeath();}
       }
-      audio.update(elapsed,1-stamina.value,hunting,nearest,active);
+      audio.update(elapsed,1-stamina.value,hunting,nearest,active,propagation);
       const vignette=document.querySelector("#survival-vignette");
       if(vignette)vignette.style.opacity=String(active?Math.min(.6,(1-stamina.value)*.3+(hunting?Math.max(0,1-nearest/20)*.3:0)):0);
     },
