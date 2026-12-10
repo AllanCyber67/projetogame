@@ -1,3 +1,4 @@
+import {createWindRibbon} from './wind-ribbon.js';
 import * as THREE from "./vendor/three.module.js";
 const smooth=(a,b,value)=>THREE.MathUtils.smoothstep(value,a,b);
 export function createAntennaModel(){
@@ -103,9 +104,11 @@ export function createAntennaModel(){
     const points=[new THREE.Vector3(side*.38,-.04,0),new THREE.Vector3(side*.32,-.24,.07),new THREE.Vector3(side*.10,-.29,.08),new THREE.Vector3(0,-.08,0)];
     mesh(head,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),16,.012,5,false),dark);
   }
+  box(head,0,.16,0,.035,.12,.035,metal);
+  const windRibbon=createWindRibbon(head,{length:.56,width:.075,color:0xd0ad69,phase:1.3});windRibbon.root.position.set(0,.22,0);
   let rotorPhase=0,lastWindTime=0;
   const identity=new THREE.Quaternion(),v=(x,y,z)=>new THREE.Vector3(x,y,z);
-  return {root,shell,mast,head,legs,grips:{left:new THREE.Vector3(-.585,.10,.10),right:new THREE.Vector3(.585,.22,.10)},update(progress,elapsed=0,wind={speedKmh:0,directionDegrees:null},anchored=false){
+  return {root,shell,mast,head,legs,windRibbon,grips:{left:new THREE.Vector3(-.585,.10,.10),right:new THREE.Vector3(.585,.22,.10)},update(progress,elapsed=0,wind={speedKmh:0,directionDegrees:null},anchored=false){
     const p=THREE.MathUtils.clamp(progress,0,1),spread=smooth(.02,.34,p),stand=smooth(.27,.65,p),extend=smooth(.52,.94,p),unfold=smooth(.66,1,p);
     cover.scale.z=Math.max(.001,stand);cover.position.z=-.285+.285*stand;bolts.forEach(bolt=>bolt.visible=stand>.85);controls.position.y=stand*.23;
     packedInstruments.scale.setScalar(Math.max(.001,1-stand));mast.scale.setScalar(Math.max(.001,smooth(.14,.50,p)));
@@ -118,6 +121,7 @@ export function createAntennaModel(){
     mast.position.set(THREE.MathUtils.lerp(-.40,0,stand),THREE.MathUtils.lerp(.16,.38,stand),0);mast.rotation.z=-(1-stand)*Math.PI/2;
     slide1.position.y=THREE.MathUtils.lerp(.035,.74,extend);slide2.position.y=THREE.MathUtils.lerp(.035,.74,extend);
     head.position.y=THREE.MathUtils.lerp(.35,.85,unfold);head.rotation.z=(1-stand)*Math.PI/2;head.scale.setScalar(.55+unfold*.45);
-    rotorPhase+=Math.max(0,Math.min(.1,elapsed-lastWindTime))*Math.max(0,wind.speedKmh??0)*.12;lastWindTime=elapsed;rotor.rotation.y=rotorPhase*unfold;vane.rotation.y=wind.speedKmh>0&&Number.isFinite(wind.directionDegrees)?(-Math.PI/2-wind.directionDegrees*Math.PI/180-root.rotation.y)*unfold:0;
+    const windDt=Math.max(0,Math.min(.1,elapsed-lastWindTime));windRibbon.root.visible=unfold>.8;windRibbon.update(windDt,elapsed,wind);
+    rotorPhase+=windDt*Math.max(0,wind.speedKmh??0)*.12;lastWindTime=elapsed;rotor.rotation.y=rotorPhase*unfold;vane.rotation.y=wind.speedKmh>0&&Number.isFinite(wind.directionDegrees)?(-Math.PI/2-wind.directionDegrees*Math.PI/180-root.rotation.y)*unfold:0;
   }};
 }

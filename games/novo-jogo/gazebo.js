@@ -1,3 +1,4 @@
+import {createWindRibbon} from './wind-ribbon.js';
 import * as THREE from "./vendor/three.module.js";
 import { createDesktopApps } from "./terminal-apps.js";
 import { createTerminalCursor } from "./terminal-cursor.js";
@@ -91,7 +92,7 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
     paver.rotation.y=random()*Math.PI;
   }
 
-  const columns=[];
+  const columns=[],windRibbons=[];let windElapsed=0;
   for(let i=0;i<8;i++) {
     const angle=Math.PI/8+i*Math.PI/4;
     const x=Math.sin(angle)*3.65,z=Math.cos(angle)*3.65;
@@ -106,6 +107,8 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
     for(const [y,r] of [[.3,.3],[3.02,.29],[3.12,.35],[3.24,.44]])
       cylinder(group,"Moldura do capitel",r,r,.1,x,y,z,y>3.1?lightStone:worn);
     solid(x,z,.7,.7,0,3.35);
+    const tie=ring(group,"Laço de fixação da fita",.245,.012,2.82,bronze);tie.position.x=x;tie.position.z=z;
+    const ribbon=createWindRibbon(group,{length:.82,width:.10,phase:i*.73});ribbon.root.position.set(x+Math.sin(angle)*.26,2.82,z+Math.cos(angle)*.26);windRibbons.push(ribbon);
   }
   for(let i=0;i<8;i++) {
     const start=columns[i],end=columns[(i+1)%8];
@@ -228,7 +231,7 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
   solid(0,0,1.4,1.4,0,2.02);
   solid(0,0,8,8,3.4,5.7);
   scene.add(group);
-  return {group,colliders,terminal,display,cursor,apps,update(seconds,player,gameTime){apps.update(gameTime,seconds);taskbar.update(gameTime,apps.runningApps,apps.session.snapshot.unread);if(!terminal.userData.focused)terminal.rotation.y=tracking.update(seconds,player);}};
+  return {group,colliders,terminal,display,cursor,apps,windRibbons,update(seconds,player,gameTime,wind){windElapsed+=seconds;for(const ribbon of windRibbons)ribbon.update(seconds,windElapsed,wind);apps.update(gameTime,seconds);taskbar.update(gameTime,apps.runningApps,apps.session.snapshot.unread);if(!terminal.userData.focused)terminal.rotation.y=tracking.update(seconds,player);}};
 }
 
 export function getSupportHeight(x,z,feet,colliders) {

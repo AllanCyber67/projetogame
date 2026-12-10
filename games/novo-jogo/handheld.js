@@ -115,7 +115,7 @@ export function createHandheld(camera) {
       targetRotation.set(pose.pitch,pose.yaw,0);targetQuaternion.setFromEuler(targetRotation);
       inverseCamera.copy(camera.quaternion).invert();aimRig.quaternion.copy(inverseCamera).multiply(targetQuaternion);
       if(viewCamera.aspect!==aspect){viewCamera.aspect=aspect;viewCamera.updateProjectionMatrix();}
-      const darkness=state.darkness??0;
+      const darkness=state.darkness??0,windSway=state.windSway??{x:0,y:0,roll:0};
       pixelHands.update(darkness);
       gps.screen.material.color.setScalar(1-darkness*.92);
       ambient.intensity=1.3*(1-darkness*.93);light.intensity=1.5*(1-darkness*.97);
@@ -127,8 +127,8 @@ export function createHandheld(camera) {
       const carryDistance=aspect<1?1.02:.90;
       const carrySway=Math.sin((state.walkPhase??0)*.55)*.006*Math.min(1,(state.speed??0)/2.05);
       carryRig.scale.setScalar(carryScale);
-      carryRig.position.set(0,-.50-(1-carryLift)*.90+carrySway,-carryDistance);
-      carryRig.rotation.set(0,0,Math.sin((state.walkPhase??0)*.35)*.003);
+      carryRig.position.set(windSway.x,-.50-(1-carryLift)*.90+carrySway+windSway.y,-carryDistance);
+      carryRig.rotation.set(0,0,Math.sin((state.walkPhase??0)*.35)*.003+windSway.roll);
       caseHands.update(carryModel,casePivot,darkness);
       const target=equipped?1:0;
       gps.raise+=(target-gps.raise)*(1-Math.exp(-seconds*11));
@@ -137,8 +137,8 @@ export function createHandheld(camera) {
       const lift=gps.raise*gps.raise*(3-2*gps.raise),scale=Math.min(1,Math.max(.68,aspect/.92));
       gps.root.scale.setScalar(scale);
       const sway=Math.sin((state.walkPhase??0)*2)*.004*Math.min(1,(state.speed??0)/6.8);
-      gps.root.position.set(-.015*scale,-.9+lift*.875+sway,-.62);
-      gps.root.rotation.set(-.55*(1-lift)+.015,-.025,-.005);
+      gps.root.position.set(-.015*scale+windSway.x,-.9+lift*.875+sway+windSway.y,-.62);
+      gps.root.rotation.set(-.55*(1-lift)+.015,-.025,-.005+windSway.roll);
       if(equipped){gps.clock+=seconds;if(gps.clock>=.05){paint(player,heading,elapsed,lastNight);gps.clock%=.05;}}
     },
     render(renderer){

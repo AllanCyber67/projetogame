@@ -3,6 +3,11 @@ export const grassVertex = /* glsl */ `
   attribute float variation;
   uniform float time;
   uniform float windStrength;
+  uniform float windPulse;
+  uniform float windPhase;
+  uniform float windWaveAmplitude;
+  uniform float windWaveLength;
+  uniform float windFlutter;
   uniform vec2 windDirection;
   uniform float bendScale;
   uniform float widthScale;
@@ -20,14 +25,18 @@ export const grassVertex = /* glsl */ `
   varying float tint;
   varying float lighting;
   varying float distanceToCamera;
+  varying float windShade;
 
   void main() {
     float height = position.y;
     float angle = plant.w;
     vec3 base = (modelMatrix * vec4(plant.x, 0.0, plant.y, 1.0)).xyz;
     vec2 fieldBase = base.xz + fieldOffset;
-    float gust = sin(fieldBase.x * 0.18 + fieldBase.y * 0.13 - time * 0.95);
-    float flutter = sin(fieldBase.x * 0.7 - fieldBase.y * 0.35 + time * 1.8);
+    vec2 windAxis = length(windDirection) > 0.01 ? normalize(windDirection) : vec2(0.0, -1.0);
+    float alongWind = dot(fieldBase, windAxis);
+    float crossWind = dot(fieldBase, vec2(-windAxis.y, windAxis.x));
+    float gust = sin(alongWind * (6.283185 / windWaveLength) - windPhase + sin(crossWind * 0.13) * 0.35);
+    float flutter = sin(alongWind * 2.1 - windPhase * 2.7 + variation * 6.283185);
     float bend = height * height;
     float width = (0.055 + variation * 0.065) * widthScale;
     float curve = (0.12 + variation * 0.2) * bend * bendScale;
@@ -37,9 +46,14 @@ export const grassVertex = /* glsl */ `
       plant.y + sin(angle) * position.x * width - cos(angle) * curve
     );
     vec3 world = (modelMatrix * vec4(local, 1.0)).xyz;
-    float windTilt = min(1.25, windStrength * 0.9);
-    world.xz += windDirection * (sin(windTilt) * plant.z + (gust * 0.09 + flutter * 0.025) * windStrength) * bend * bendScale;
-    world.y *= mix(1.0, cos(windTilt), bend);
+    float windTilt = clamp(windStrength + gust * windWaveAmplitude + flutter * windFlutter * (0.45 + windPulse * 0.55), 0.01, 0.94) * 1.570796;
+    vec2 bendDirection = length(windDirection) > 0.01 ? windAxis : vec2(sin(angle), -cos(angle));
+    // Height-relative bending keeps short grass expressive too. Roots remain
+    // fixed; tips lay down during a gust and rise in the relief phase.
+    float stemAngle = windTilt * height;
+    world.xz += bendDirection * sin(stemAngle) * height * plant.z;
+    world.y = height * plant.z * cos(stemAngle);
+    windShade = gust * windWaveAmplitude * 0.8;
     vec2 interactionUV = (fieldBase - interactionOrigin) / interactionSize;
     if (interactionUV.x >= 0.0 && interactionUV.y >= 0.0 &&
         interactionUV.x <= 1.0 && interactionUV.y <= 1.0) {
@@ -81,6 +95,7 @@ export const grassFragment = /* glsl */ `
   varying float tint;
   varying float lighting;
   varying float distanceToCamera;
+  varying float windShade;
 
   void main() {
     vec3 root = mix(vec3(0.075, 0.15, 0.035), vec3(0.14, 0.205, 0.045), tint);
@@ -88,7 +103,7 @@ export const grassFragment = /* glsl */ `
     root = mix(root, vec3(0.09, 0.19, 0.035), shortGrass);
     tip = mix(tip, mix(vec3(0.25, 0.39, 0.07), vec3(0.40, 0.49, 0.12), tint), shortGrass);
     vec3 color = mix(root, tip, pow(bladeHeight, 0.8));
-    color *= lighting;
+    color *= lighting * (1.0 + windShade);
     color += vec3(0.09, 0.115, 0.025) * pow(bladeHeight, 3.0);
     float vein = 0.975 + 0.025 * sin(bladeHeight * 100.0 + tint * 50.0);
     color *= vein;
@@ -147,10 +162,11 @@ export const skyFragment = /* glsl */ `
 
 export const meadowVertex = /* glsl */ `
   uniform float canopyScale;
+  uniform float windStrength;
   varying vec3 worldPoint;
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
-    world.y += sin(world.x * 0.11) * sin(world.z * 0.09) * 0.14 * canopyScale;
+    world.y += sin(world.x * 0.11) * sin(world.z * 0.09) * 0.14 * canopyScale * (1.0 - windStrength);
     worldPoint = world.xyz;
     gl_Position = projectionMatrix * viewMatrix * world;
   }
@@ -161,10 +177,17 @@ export const meadowFragment = /* glsl */ `
   uniform float helipadRadius;
   uniform float gazeboEnabled;
   uniform vec2 gazeboPosition;
+  uniform vec2 windDirection;
+  uniform vec2 fieldOffset;
   uniform float coverageStart;
   uniform float coverageEnd;
   uniform float time;
   uniform float windStrength;
+  uniform float windPulse;
+  uniform float windPhase;
+  uniform float windWaveAmplitude;
+  uniform float windWaveLength;
+  uniform float windFlutter;
   uniform float night;
   uniform vec3 hazeColor;
   varying vec3 worldPoint;
@@ -176,17 +199,19 @@ export const meadowFragment = /* glsl */ `
     if (gazeboEnabled > 0.5 && min(length(gazeboDelta) - 4.15, stairDistance) < 0.25) discard;
     float distanceXZ = length(worldPoint.xz - cameraPosition.xz);
     float coverage = smoothstep(coverageStart, coverageEnd, distanceXZ);
-    if (coverage < 0.001) discard;
-    vec2 p = worldPoint.xz;
-    float gust = sin(p.x * 0.18 + p.y * 0.13 - time * 0.95);
+    if (coverage < 0.001 || hash(floor(gl_FragCoord.xy)) > coverage) discard;
+    vec2 p = worldPoint.xz + fieldOffset;
+    vec2 axis = length(windDirection) > 0.01 ? normalize(windDirection) : vec2(0.0, -1.0);
+    float gust = sin(dot(p, axis) * (6.283185 / windWaveLength) - windPhase + sin(dot(p, vec2(-axis.y, axis.x)) * 0.13) * 0.35);
     float grain = hash(floor(p * 8.0));
     float detail = 1.0 - smoothstep(0.1, 1.5, length(fwidth(p)));
     float stems = pow(abs(sin(p.x * 27.0 + p.y * 3.7 + gust * 0.4 * windStrength)), 4.0);
     vec3 color = mix(vec3(0.22, 0.31, 0.065), vec3(0.46, 0.49, 0.16), grain * detail * 0.5 + stems * detail * 0.3 + 0.2);
     float haze = 1.0 - exp(-pow(distanceXZ / 260.0, 2.0));
+    color *= 1.0 + gust * windWaveAmplitude * 1.8;
     color *= mix(vec3(1.0), vec3(0.025, 0.04, 0.07), night);
     color = mix(color, hazeColor, haze);
-    gl_FragColor = vec4(color, coverage);
+    gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
