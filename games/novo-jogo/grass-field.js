@@ -26,15 +26,27 @@ export function createGrassField(scene,material,profile){
  const variants=Array.from({length:4},(_,i)=>createGrassGeometry(size,count,profile,{seed:32917+i*7919}));
  const shapes=[variants[0],createGrassGeometry(size,count,profile,{simple:true})];
  const frustum=new THREE.Frustum(),viewProjection=new THREE.Matrix4();
+ function batchGeometry(shape){
+  const source=shapes[shape],geometry=new THREE.InstancedBufferGeometry();
+  // Each renderable batch owns its static attributes too: disposing an old
+  // allocation must not invalidate another batch's vertex/index bindings.
+  geometry.setAttribute('position',source.attributes.position.clone());geometry.setIndex(source.index.clone());geometry.instanceCount=0;return geometry;
+ }
  const groups=[],meshes=[];let packedAt=null,packedOffset=null,snapshots=[],stats=null;
  // Sixteen angular sectors retain coarse frustum culling, with one instanced
  // draw per shape per sector rather than one draw for every little tile.
  for(let sector=0;sector<16;sector++)for(let shape=0;shape<2;shape++){
-  const geometry=new THREE.InstancedBufferGeometry(),source=shapes[shape];geometry.setAttribute('position',source.attributes.position);geometry.setIndex(source.index);geometry.instanceCount=0;
+  const geometry=batchGeometry(shape);
   const mesh=new THREE.Mesh(geometry,material);mesh.name='Grama · lote setorial '+sector;mesh.visible=false;scene.add(mesh);meshes.push(mesh);
   groups.push({sector,shape,mesh,geometry,bounds:new THREE.Box3(),capacity:0,tiles:[],needed:0});
  }
- function reserve(g,n){if(g.capacity>=n)return;g.capacity=2**Math.ceil(Math.log2(Math.max(16,n)));
+ function reserve(g,n){if(g.capacity>=n)return;
+  // Three.js caches the maximum instance count on the geometry/VAO. Replacing
+  // attributes on that same geometry leaves the old cap active after growth,
+  // cutting off the tail of the packed tiles. A fresh geometry rebuilds all
+  // renderer bindings using the new capacity through the public lifecycle.
+  const previous=g.geometry;g.geometry=batchGeometry(g.shape);g.mesh.geometry=g.geometry;previous.dispose();
+  g.capacity=2**Math.ceil(Math.log2(Math.max(16,n)));
   g.geometry.setAttribute('plant',new THREE.InstancedBufferAttribute(new Float32Array(g.capacity*4),4).setUsage(THREE.DynamicDrawUsage));
   g.geometry.setAttribute('variation',new THREE.InstancedBufferAttribute(new Float32Array(g.capacity),1).setUsage(THREE.DynamicDrawUsage));
   g.geometry.setAttribute('densityRank',new THREE.InstancedBufferAttribute(new Float32Array(g.capacity),1).setUsage(THREE.DynamicDrawUsage));
@@ -54,7 +66,7 @@ export function createGrassField(scene,material,profile){
    const tile={x,z,px,pz,n,variant:h%4,rotation:((h>>>2)%4)*Math.PI/2};g.tiles.push(tile);g.needed+=n;snapshots.push({x,z,variant:tile.variant,rotation:tile.rotation});
   }
   let instances=0,triangles=0;
-  for(const g of groups){const n=g.needed;g.mesh.visible=n>0;g.geometry.instanceCount=n;if(!n)continue;reserve(g,n);g.mesh.position.set(position.x,0,position.z);
+  for(const g of groups){const n=g.needed;g.mesh.visible=n>0;if(!n){g.geometry.instanceCount=0;continue;}reserve(g,n);g.geometry.instanceCount=n;g.mesh.position.set(position.x,0,position.z);
    const plant=g.geometry.attributes.plant.array,variation=g.geometry.attributes.variation.array,rank=g.geometry.attributes.densityRank.array;
    let index=0,minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
    for(const t of g.tiles){const source=variants[t.variant],p=source.attributes.plant.array,v=source.attributes.variation.array,r=source.attributes.densityRank.array,c=Math.cos(t.rotation),s=Math.sin(t.rotation);

@@ -21,3 +21,25 @@ test('repacking batches preserves nearby world-space roots instead of sliding th
  field.update(a);const first=roots();field.update(b);const second=roots();assert.equal(second.size,first.size);for(const[key,p]of first){const q=second.get(key);assert.ok(q);assert.ok(Math.hypot(q.x-p.x,q.z-p.z)<.0001);}
 });
 test('sector culling rejects offscreen batches and keeps the visible side when the view rotates',()=>{const field=createGrassField(new THREE.Scene(),new THREE.MeshBasicMaterial(),SCENARIOS[0].grass),camera=new THREE.PerspectiveCamera(72,16/9,.08,12000);camera.position.set(490,1.66,640);field.update(camera.position);const first=field.cull(camera),visible=field.meshes.map(m=>m.visible);assert.ok(first>0&&first<32);camera.rotation.y=Math.PI;const second=field.cull(camera);assert.ok(second>0&&second<32);assert.notDeepEqual(field.meshes.map(m=>m.visible),visible);});
+for(const scenario of SCENARIOS)test(`scenario ${scenario.id}: renderer instance limits never truncate batches after walking and buffer growth`,()=>{
+ const field=createGrassField(new THREE.Scene(),new THREE.MeshBasicMaterial(),scenario.grass);
+ for(let step=0;step<80;step++){
+  field.update({x:490+Math.sin(step*.71)*29+step*.43,z:640+Math.cos(step*.43)*31});
+  for(const m of field.meshes){const g=m.geometry;if(!g.instanceCount)continue;
+   // Three.js caches this bound when its instanced vertex bindings are built.
+   const drawn=Math.min(g.instanceCount,g._maxInstanceCount??Infinity);
+   assert.equal(drawn,g.instanceCount,`step ${step}: GPU would omit ${g.instanceCount-drawn} blades`);
+   assert.ok(g.attributes.plant.count>=g.instanceCount);
+   g._maxInstanceCount??=g.attributes.plant.count;
+  }
+ }
+ field.dispose();
+});
+test('growing batches retire their own GPU resources without disposing shared neighbours',()=>{
+ const field=createGrassField(new THREE.Scene(),new THREE.MeshBasicMaterial(),SCENARIOS[1].grass);field.update({x:490,z:640});
+ const geometries=field.meshes.map(m=>m.geometry);let disposed=0;for(const g of geometries)g.addEventListener('dispose',()=>disposed++);
+ assert.equal(new Set(geometries.map(g=>g.index)).size,32);assert.equal(new Set(geometries.map(g=>g.attributes.position)).size,32);
+ field.update({x:519,z:671});assert.ok(disposed>0);
+ for(const m of field.meshes)if(m.geometry.instanceCount){assert.ok(m.geometry.instanceCount<=m.geometry.attributes.plant.count);assert.equal(m.geometry.attributes.plant.count,m.geometry.attributes.densityRank.count);}
+ field.dispose();
+});
