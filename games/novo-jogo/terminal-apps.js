@@ -49,7 +49,6 @@ export function createDesktopApps(display,canvas,storage=null) {
   }
   if(typeof document!=="undefined"){
     for(const [id,field]of Object.entries(central.reportFields))bindTextField(field,{label:central.reportLabels[id],onEdit:(value,start,end,direction)=>central.editReport(id,value,start,end,direction),onEnter:()=>central.submitReport(),onTab:backward=>central.focusNext(id,backward),onEscape:()=>field.blur()});
-    bindTextField(central.messageField,{label:"Digite uma mensagem",onEdit:central.editMessage,onEnter:central.sendMessage,onTab:()=>central.messageField.focus(),onEscape:()=>central.messageField.blur()});
   }
   const files=createFileDesktop({layout,storage:null,onOpen:id=>{front=id;surfaceRevision++;},onChange:()=>{surfaceRevision++;}});
   const entries=()=>[{id:"central",label:"CENTRAL.exe",app:central,draw:drawCentralWindow},{id:"cmd",label:"CMD",app:cmd,draw:drawEditorWindow},{id:"macronet",label:"macronet",app:macronet,draw:drawBrowserWindow},{id:"climar",label:"Clima_Ar.exe",app:climar,draw:drawClimarWindow},...files.entries()];

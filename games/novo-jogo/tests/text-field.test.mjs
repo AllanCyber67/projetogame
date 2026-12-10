@@ -28,7 +28,7 @@ test("long field reveals the actual caret at beginning or end",()=>{
 });
 
 test("report retains unsent text across clicks, blur, close and reopen",()=>{
-  const session=createCentralSession(),form=createCentralWindow();form.setSession(session);session.startJob();form.open();form.editReport("date","01/12/2999");const f=centralLayout(form.state).fields[0];
+  const session=createCentralSession(),form=createCentralWindow();form.setSession(session);session.chooseReply('antenna-received');session.chooseReply('request-report');session.startJob();form.open();form.editReport("date","01/12/2999");const f=centralLayout(form.state).fields[0];
   form.down(f.x+13,f.y+20);form.up(f.x+13,f.y+20);assert.equal(form.reportFields.date.value,"01/12/2999");assert.equal(form.reportFields.date.state.focus,0);
   form.blurFields();form.close();form.open();assert.equal(form.reportFields.date.value,"01/12/2999");
 });
