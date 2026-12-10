@@ -86,8 +86,8 @@ export function createAntennaSystem({scene,camera,airdrop,colliders=[],onCarry=(
         const exposure=windExposure(body,wind,external,{height:.3}),delta=looseMotion.step(dt,wind,{exposure});
         moveWindObject(body,delta.dx,delta.dz,external,{radius:state==="fallen"?.7:.58,height:state==="fallen"?1.4:.45});
         model.root.position.x=body.x;model.root.position.z=body.z;
-        if(state==="dropped")dropFloor=findSupport(body,old.y+.001,external);
-        else{const floor=findSupport(body,baseHeight+.001,external);if(baseHeight>floor+.001){baseHeight=Math.max(floor,baseHeight+verticalSpeed*dt-4.9*dt*dt);verticalSpeed-=9.8*dt;}else verticalSpeed=0;model.root.position.y=baseHeight+fallenLift;for(const part of parts){part.x+=body.x-old.x;part.z+=body.z-old.z;part.bottom+=model.root.position.y-old.y;part.top+=model.root.position.y-old.y;}}
+        if(state==="dropped")dropFloor=findSupport(body,Math.max(old.y,body.y)+.001,external);
+        else{const floor=findSupport(body,Math.max(baseHeight,body.y)+.001,external);if(floor>baseHeight)baseHeight=floor;if(baseHeight>floor+.001){baseHeight=Math.max(floor,baseHeight+verticalSpeed*dt-4.9*dt*dt);verticalSpeed-=9.8*dt;}else verticalSpeed=0;model.root.position.y=baseHeight+fallenLift;for(const part of parts){part.x+=body.x-old.x;part.z+=body.z-old.z;part.bottom+=model.root.position.y-old.y;part.top+=model.root.position.y-old.y;}}
       }
       if(state==="deployed"){
         const exposure=windExposure(model.root.position,wind,external,{height:2.5});

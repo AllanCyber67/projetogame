@@ -6,7 +6,12 @@ export function createWatcherNavigator(gazebo,colliders) {
   return {direction(position,target,feet) {
     let goal=target;
     const radius=Math.hypot(position.x-gazebo.x,position.z-gazebo.z),targetRadius=Math.hypot(target.x-gazebo.x,target.z-gazebo.z);
-    if(targetRadius<6.4&&(target.feet??0)>.1&&radius>3.8) {
+    if(gazebo.ramp&&(target.feet??0)>1){
+      const path=[gazebo.ramp.start,gazebo.ramp.end,gazebo.ramp.inside];
+      if(!route?.train)route={train:true,index:feet>4?2:feet>.5?1:0};
+      if(route.index<path.length&&Math.hypot(position.x-path[route.index].x,position.z-path[route.index].z)<.6)route.index++;
+      goal=path[route.index]??target;
+    }else if(targetRadius<6.4&&(target.feet??0)>.1&&radius>3.8) {
       if(!route){const [x,z]=entries.slice().sort((a,b)=>Math.hypot(position.x-gazebo.x-a[0]*6.5,position.z-gazebo.z-a[1]*6.5)-Math.hypot(position.x-gazebo.x-b[0]*6.5,position.z-gazebo.z-b[1]*6.5))[0];route={x,z,inner:false};}
       const outer={x:gazebo.x+route.x*6.5,z:gazebo.z+route.z*6.5};
       if(Math.hypot(position.x-outer.x,position.z-outer.z)<.32)route.inner=true;

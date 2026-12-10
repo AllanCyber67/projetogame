@@ -1,8 +1,6 @@
 import {createWindRibbon} from './wind-ribbon.js';
 import * as THREE from "./vendor/three.module.js";
-import { createDesktopApps } from "./terminal-apps.js";
-import { createTerminalCursor } from "./terminal-cursor.js";
-import { createTaskbar } from "./terminal-desktop.js";
+import {createTerminalComputer} from './terminal-computer.js';
 import { footprintContact } from "./world-motion.js";
 
 import {GAZEBO} from "./landmarks.js";
@@ -208,25 +206,7 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
   cylinder(terminal,"Capitel do suporte",.38,.31,.14,0,.93,0,lightStone);
   cylinder(terminal,"Junta giratória",.22,.22,.08,0,1.04,0,bronze);
   mesh(terminal,"Encaixe do monitor",new THREE.BoxGeometry(.18,.12,.10),bronze,0,1.10,-.03);
-  const screenRig=new THREE.Group();screenRig.position.set(0,1.48,0);screenRig.rotation.x=-.10;terminal.add(screenRig);
-  mesh(screenRig,"Computador",new THREE.BoxGeometry(1.2,.76,.16),dark);
-  screenCanvas.width=1024;screenCanvas.height=640;
-  const ctx=screenCanvas.getContext("2d");
-  ctx.fillStyle="#397ad6";ctx.fillRect(0,0,1024,640);
-  const texture=new THREE.CanvasTexture(screenCanvas);texture.colorSpace=THREE.SRGBColorSpace;
-  const display=new THREE.Mesh(new THREE.PlaneGeometry(1.16,.72),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
-  display.name="Área de trabalho do terminal";
-  display.position.z=.081;screenRig.add(display);
-  if(typeof document!=="undefined") {
-    new THREE.TextureLoader().load(new URL("./assets/terminal-wallpaper.png",import.meta.url).href,wallpaper=>{
-      wallpaper.colorSpace=THREE.SRGBColorSpace;
-      display.material.map=wallpaper;display.material.needsUpdate=true;texture.dispose();
-    });
-  }
-  const apps=createDesktopApps(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas);apps.setViewed(false);apps.update();
-  const cursor=createTerminalCursor();display.add(cursor);
-  const taskbar=createTaskbar(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas);
-  taskbar.update();
+  const {display,cursor,apps,taskbar}=createTerminalComputer(terminal,{canvas:screenCanvas});
   const tracking=createTerminalTracking();
   solid(0,0,1.4,1.4,0,2.02);
   solid(0,0,8,8,3.4,5.7);

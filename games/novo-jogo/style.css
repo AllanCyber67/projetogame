@@ -65,11 +65,12 @@ html, body {
 #gps-device { right: max(20px, env(safe-area-inset-right)); }
 @media (pointer: coarse) { .phone-control { display: grid; } }
 
-.choosing-scenario { background: #111b16; }
+.choosing-scenario { background: #111b16; overflow-y: auto; }
 .choosing-scenario #game, .choosing-scenario #aim,
 .choosing-scenario .phone-control { display: none; }
 #scenario-menu:not([hidden]) {
-  min-height: 100dvh;
+  min-height: calc(100dvh - 40px);
+  padding: 20px 0;
   width: min(420px, calc(100% - 48px));
   margin: auto;
   display: flex;

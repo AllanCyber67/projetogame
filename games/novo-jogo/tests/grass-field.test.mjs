@@ -10,7 +10,7 @@ for(const scenario of SCENARIOS){const profile=scenario.grass,lod=grassLOD(profi
  const stable=field.tileSnapshots.find(t=>t.x===70&&t.z===91);
  field.update({x:497.1,z:647.1});assert.deepEqual(field.tileSnapshots.find(t=>t.x===70&&t.z===91),stable);
  for(let x=500;x<900;x+=8)field.update({x,z:640});assert.equal(field.meshes.length,pool);field.update({x:490,z:640});assert.deepEqual(field.tileSnapshots.find(t=>t.x===70&&t.z===91),stable);assert.ok(first.draws<=32);
- const baseline=9*profile.nearCount*(scenario.id==='2'?4:8)+40*profile.farCount*(scenario.id==='2'?4:8)+131072;assert.ok(first.triangles<baseline*.7);field.dispose();assert.equal(scene.children.length,0);
+ const baseline=9*profile.nearCount*(profile.minHeight<.4?4:8)+40*profile.farCount*(profile.minHeight<.4?4:8)+131072;assert.ok(first.triangles<baseline*.7);field.dispose();assert.equal(scene.children.length,0);
  });
 }
 test('floating-origin changes preserve grass roots in field coordinates',()=>{const field=createGrassField(new THREE.Scene(),new THREE.MeshBasicMaterial(),SCENARIOS[1].grass);field.update({x:490,z:640});const tiles=field.tileSnapshots;field.update({x:390,z:440},{x:100,y:200});assert.deepEqual(field.tileSnapshots,tiles);for(const m of field.meshes)if(m.visible)assert.equal(m.position.x,390);});

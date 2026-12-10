@@ -5,7 +5,7 @@ import { GPS, paintGPS } from "./gps.js";
 import { createPixelHands } from "./pixel-hands.js";
 import { createViewmodelFollow } from "./viewmodel-follow.js";
 
-export function createHandheld(camera) {
+export function createHandheld(camera,{landmarks}={}) {
   const scene = new THREE.Scene();
   const viewCamera = new THREE.PerspectiveCamera(camera.fov, camera.aspect, 0.01, 4);
   scene.add(viewCamera);
@@ -99,7 +99,7 @@ export function createHandheld(camera) {
   carryRig.visible=false;let carrying=false,carryRaise=0;
   let equipped=false,lastNight=false;
   function paint(player,heading,elapsed,night) {
-    paintGPS(gps.ctx,player,heading,elapsed,night);
+    paintGPS(gps.ctx,player,heading,elapsed,night,landmarks);
     gps.texture.needsUpdate=true;
   }
   paint(camera.position,camera.rotation.y,0,false);

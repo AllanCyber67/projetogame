@@ -1,4 +1,4 @@
-import { footprintContact, moveWithCollisions } from "./world-motion.js";
+import { footprintContact, moveWithCollisions, surfaceHeightAt } from "./world-motion.js";
 
 export const BODY = Object.freeze({ radius: .32, height: 1.65, step: .201, gravity: 15.5, jumpSpeed: 5.5 });
 const EPSILON=1e-6;
@@ -8,7 +8,8 @@ export function findSupport(position, feet, colliders) {
   for(const wall of colliders) {
     // The whole foot disk supports the body. Using just its center caused the
     // player to fall while still intersecting the side of the circular deck.
-    if(wall.top<=feet+EPSILON && wall.top>top && footprintContact(position,wall).depth>=-EPSILON)top=wall.top;
+    const surface=surfaceHeightAt(wall,position);
+    if(surface<=feet+EPSILON && surface>top && footprintContact(position,wall).depth>=-EPSILON)top=surface;
   }
   return top;
 }
@@ -68,7 +69,8 @@ export function createCharacterController(position, initialHeight=0) {
             // through a thin tread, even during a long render frame.
             let floor=0;
             for(const wall of colliders) {
-              if(wall.top<=previous+EPSILON && wall.top>=next-EPSILON && footprintContact(position,wall).depth>=-EPSILON)floor=Math.max(floor,wall.top);
+              const surface=surfaceHeightAt(wall,position);
+              if(surface<=previous+EPSILON && surface>=next-EPSILON && footprintContact(position,wall).depth>=-EPSILON)floor=Math.max(floor,surface);
             }
             if(next<=floor) {next=floor;land(Math.abs(verticalSpeed));}
           }

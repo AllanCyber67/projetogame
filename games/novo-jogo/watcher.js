@@ -5,12 +5,12 @@ import {createWatcherRig} from "./watcher-rig.js";
 import {createWatcherAudio} from "./watcher-audio.js";
 import {createWatcherNavigator} from "./watcher-navigation.js";
 import {createCharacterController} from "./character-controller.js";
-import {footprintContact,moveWithCollisions} from "./world-motion.js";
+import {footprintContact,moveWithCollisions,surfaceHeightAt} from "./world-motion.js";
 
 export function createWatcher({scene,camera,gazebo,colliders,onDeath}) {
   const actors=[],audio=createWatcherAudio(),stamina=createStamina();let nextId=1,elapsed=0,deadNotified=false;
   const projected=new THREE.Vector3();
-  function surface(x,z,max=Infinity){let height=0;for(const wall of colliders)if(wall.walkable&&wall.top<=max&&footprintContact({x,z},wall,.05).depth>=0)height=Math.max(height,wall.top);return height;}
+  function surface(x,z,max=Infinity){let height=0;for(const wall of colliders){const top=surfaceHeightAt(wall,{x,z});if(wall.walkable&&top<=max&&footprintContact({x,z},wall,.05).depth>=0)height=Math.max(height,top);}return height;}
   function spawn(x,z) {
     if(actors.length>=8)return false;
     const start={x,z};let height=surface(x,z);moveWithCollisions(start,0,0,colliders,height);height=surface(start.x,start.z);

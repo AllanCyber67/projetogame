@@ -12,7 +12,7 @@ export function compassGPS(heading){
   const center={x:0,z:0},distance=118*GPS.metersPerPixel;
   return [["N",0,-1],["S",0,1],["L",1,0],["O",-1,0]].map(([label,x,z])=>({label,...projectGPS({x:x*distance,z:z*distance},center,heading,false)}));
 }
-export function paintGPS(ctx,player,heading,elapsed,night=false) {
+export function paintGPS(ctx,player,heading,elapsed,night=false,{gazebo:base=GAZEBO,helipad:pad=HELIPAD,train=null}={}) {
   const cx=GPS.width/2,cy=GPS.height/2;
   ctx.save();ctx.clearRect(0,0,GPS.width,GPS.height);ctx.beginPath();ctx.arc(cx,cy,127,0,Math.PI*2);ctx.clip();
   ctx.fillStyle=night?"#719b3b":"#789c3c";ctx.fillRect(0,0,GPS.width,GPS.height);
@@ -25,21 +25,23 @@ export function paintGPS(ctx,player,heading,elapsed,night=false) {
     ctx.fillStyle=night?["#6f9836","#759e3d","#7ba442"][n%3]:["#73983a","#7ba03f","#80a442"][n%3];ctx.fillRect(x,z,tile,tile);
     ctx.strokeStyle=night?"#658a3b":"#8eae4d";ctx.lineWidth=.22;ctx.beginPath();ctx.moveTo(x+n*.35,z+1);ctx.lineTo(x+.5+n*.35,z+2);ctx.stroke();
   }
-  ctx.save();ctx.translate(HELIPAD.x,HELIPAD.z);
-  ctx.fillStyle=night?"#677e38":"#8b9c4b";ctx.beginPath();ctx.arc(0,0,HELIPAD.clearingRadius,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle="#ebcf49";ctx.lineWidth=.5;ctx.beginPath();ctx.arc(0,0,HELIPAD.radius-.25,0,Math.PI*2);ctx.stroke();
-  ctx.fillStyle="#ebcf49";ctx.fillRect(-2.475,-3.5,.65,7);ctx.fillRect(1.825,-3.5,.65,7);ctx.fillRect(-2.15,-.325,4.3,.65);ctx.restore();
-  ctx.save();ctx.translate(GAZEBO.x,GAZEBO.z);
+  if(pad){ctx.save();ctx.translate(pad.x,pad.z);
+  ctx.fillStyle=night?"#677e38":"#8b9c4b";ctx.beginPath();ctx.arc(0,0,pad.clearingRadius,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#ebcf49";ctx.lineWidth=.5;ctx.beginPath();ctx.arc(0,0,pad.radius-.25,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle="#ebcf49";ctx.fillRect(-2.475,-3.5,.65,7);ctx.fillRect(1.825,-3.5,.65,7);ctx.fillRect(-2.15,-.325,4.3,.65);ctx.restore();}
+  if(base){ctx.save();ctx.translate(base.x,base.z);
   ctx.fillStyle="#b7c19a";
   for(let turn=0;turn<4;turn++){ctx.save();ctx.rotate(turn*Math.PI/2);ctx.fillRect(-1.3,3.8,2.6,2.36);ctx.restore();}
-  ctx.fillStyle="#cad0b0";ctx.beginPath();ctx.arc(0,0,GAZEBO.radius,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#cad0b0";ctx.beginPath();ctx.arc(0,0,base.radius,0,Math.PI*2);ctx.fill();
   ctx.strokeStyle="#445b3b";ctx.lineWidth=.22;
   for(let i=0;i<8;i++){const a=i/8*Math.PI*2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*4.15,Math.sin(a)*4.15);ctx.stroke();}
-  ctx.strokeStyle="#354f36";ctx.lineWidth=.5;ctx.beginPath();ctx.arc(0,0,4.15,0,Math.PI*2);ctx.stroke();ctx.restore();ctx.restore();
+  ctx.strokeStyle="#354f36";ctx.lineWidth=.5;ctx.beginPath();ctx.arc(0,0,4.15,0,Math.PI*2);ctx.stroke();ctx.restore();}
+  if(train){ctx.fillStyle="#4a5551";ctx.fillRect(player.x-100,train.z-train.width/2,200,train.width);ctx.strokeStyle="#a2a68a";ctx.lineWidth=.25;for(const offset of[-3.65,3.65]){ctx.beginPath();ctx.moveTo(player.x-100,train.z+offset);ctx.lineTo(player.x+100,train.z+offset);ctx.stroke();}ctx.fillStyle="#a9ad83";ctx.fillRect(train.entryX-train.rampWidth/2,train.rampEndZ,train.rampWidth,train.rampStartZ-train.rampEndZ);}
+  ctx.restore();
   // A restrained range grid overlays the actual map, not a blank radar screen.
   ctx.strokeStyle=night?"#304e383f":"#35542b3f";ctx.lineWidth=.6;
   for(const radius of [32,64,96]){ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);ctx.stroke();}
-  const gazebo=projectGPS(GAZEBO,player,heading);
+  const gazebo=projectGPS(base??{x:train.entryX,z:train.z},player,heading);
   ctx.fillStyle="#153f9c";ctx.beginPath();ctx.arc(gazebo.x,gazebo.y,3.6,0,Math.PI*2);ctx.fill();
   ctx.fillStyle="#63acff";ctx.beginPath();ctx.arc(gazebo.x,gazebo.y,2.4,0,Math.PI*2);ctx.fill();
   ctx.font="bold 12px monospace";ctx.textAlign="center";ctx.textBaseline="middle";
@@ -48,5 +50,5 @@ export function paintGPS(ctx,player,heading,elapsed,night=false) {
     ctx.fillStyle=point.label==="N"?"#ffffff":"#e0ebc0";ctx.fillText(point.label,point.x,point.y+.5);
   }
   ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(cx,cy,2,0,Math.PI*2);ctx.fill();ctx.restore();
-  return {gazebo,helipad:projectGPS(HELIPAD,player,heading)};
+  return {gazebo,helipad:pad?projectGPS(pad,player,heading):null};
 }

@@ -100,8 +100,13 @@ export function footprintContact(position, wall, radius = .32) {
   return {nx:side===0?-1:side===1?1:0,nz:side===2?-1:side===3?1:0,depth:radius+distances[side]};
 }
 
+// Sloping walkable planes share the same collision footprint as flat floors.
+export function surfaceHeightAt(wall,position){
+ if(!wall.slope)return wall.top;const s=wall.slope,t=Math.max(0,Math.min(1,(position[s.axis]-s.start)/(s.end-s.start)));return s.from+(s.to-s.from)*t;
+}
+
 export function hasHeadroom(position, feet, colliders, height=1.65) {
-  return !colliders.some(wall=>wall.top>feet+1e-6 && wall.bottom>=feet-1e-6 && wall.bottom<feet+height-1e-6 && footprintContact(position,wall).depth>1e-6);
+  return !colliders.some(wall=>surfaceHeightAt(wall,position)>feet+1e-6 && wall.bottom>=feet-1e-6 && wall.bottom<feet+height-1e-6 && footprintContact(position,wall).depth>1e-6);
 }
 
 export function moveWithCollisions(position, dx, dz, colliders, feet = 0, stepHeight = 0) {
@@ -114,10 +119,11 @@ export function moveWithCollisions(position, dx, dz, colliders, feet = 0, stepHe
       for(const wall of colliders) {
         const contact=footprintContact(position,wall);
         if(contact.depth<=1e-8)continue;
-        if(wall.walkable && wall.top<=maxStep+1e-6 && wall.top>feet+1e-6 && hasHeadroom(position,wall.top,colliders)) {
-          feet=wall.top;continue;
+        const top=surfaceHeightAt(wall,position);
+        if(wall.walkable && top<=maxStep+1e-6 && top>feet+1e-6 && hasHeadroom(position,top,colliders)) {
+          feet=top;continue;
         }
-        if(feet>=wall.top-1e-6 || feet+1.65<=wall.bottom+1e-6)continue;
+        if(feet>=top-1e-6 || feet+1.65<=wall.bottom+1e-6)continue;
         position.x+=contact.nx*contact.depth;
         position.z+=contact.nz*contact.depth;
         resolved=true;

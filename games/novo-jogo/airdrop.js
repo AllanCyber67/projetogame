@@ -5,7 +5,7 @@ import {HELIPAD} from "./landmarks.js";
 const clamp=value=>Math.max(0,Math.min(1,value));
 const smooth=value=>{const t=clamp(value);return t*t*(3-2*t);};
 
-export function createAirdrop(scene,colliders=[]) {
+export function createAirdrop(scene,colliders=[],{destination=HELIPAD}={}) {
   const root=new THREE.Group();root.name="Entrega da Vistoria 01 · caixa com paraquedas";root.visible=false;scene.add(root);
   const crate=new THREE.Group();crate.name="Caixa de suprimentos";root.add(crate);
   const shell=new THREE.MeshStandardMaterial({color:0x6c7256,roughness:.88});
@@ -45,13 +45,13 @@ export function createAirdrop(scene,colliders=[]) {
     const a=i/8*Math.PI*2,top=new THREE.Vector3(Math.cos(a)*2.8,5.3,Math.sin(a)*2.8),bottom=new THREE.Vector3(Math.cos(a)>=0?.64:-.64,1.08,Math.sin(a)>=0?.64:-.64);
     const curve=new THREE.LineCurve3(bottom,top),rope=new THREE.Mesh(new THREE.TubeGeometry(curve,1,.013,5,false),ropeMaterial);ropes.add(rope);
   }
-  const collider={minX:HELIPAD.x-.73,maxX:HELIPAD.x+.73,minZ:HELIPAD.z-.73,maxZ:HELIPAD.z+.73,bottom:0,top:1.18,walkable:true};
+  const collider={minX:destination.x-.73,maxX:destination.x+.73,minZ:destination.z-.73,maxZ:destination.z+.73,bottom:0,top:1.18,walkable:true};
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(1,48),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
   shadow.name="Sombra de contato da entrega";shadow.rotation.x=-Math.PI/2;shadow.visible=false;scene.add(shadow);
-  let landed=false,lidProgress=0,lidTarget=0,lastNow=null,hollow=false,landedAt=null,landingX=HELIPAD.x,landingZ=HELIPAD.z,groundY=0,fallVelocity=0;
+  let landed=false,lidProgress=0,lidTarget=0,lastNow=null,hollow=false,landedAt=null,landingX=destination.x,landingZ=destination.z,groundY=0,fallVelocity=0;
   const airMotion=createWindMotion({factor:1.25,maxSpeed:5,response:2}),groundMotion=createWindMotion({factor:.10,maxSpeed:3}),drift={x:0,z:0},groundShift={x:0,z:0},solidOffset={x:0,y:0,z:0},crateParts=[];
   function addSolid(part){if(part.minX!==undefined){part.minX+=solidOffset.x;part.maxX+=solidOffset.x;part.minZ+=solidOffset.z;part.maxZ+=solidOffset.z;}else{part.x+=solidOffset.x;part.z+=solidOffset.z;}part.bottom+=solidOffset.y;part.top+=solidOffset.y;crateParts.push(part);colliders.push(part);}
-  function syncSolids(){const next={x:root.position.x-HELIPAD.x,z:root.position.z-HELIPAD.z,y:root.position.y};for(const part of crateParts){const dx=next.x-solidOffset.x,dz=next.z-solidOffset.z,dy=next.y-solidOffset.y;if(part.minX!==undefined){part.minX+=dx;part.maxX+=dx;part.minZ+=dz;part.maxZ+=dz;}else{part.x+=dx;part.z+=dz;}part.bottom+=dy;part.top+=dy;}Object.assign(solidOffset,next);}
+  function syncSolids(){const next={x:root.position.x-destination.x,z:root.position.z-destination.z,y:root.position.y};for(const part of crateParts){const dx=next.x-solidOffset.x,dz=next.z-solidOffset.z,dy=next.y-solidOffset.y;if(part.minX!==undefined){part.minX+=dx;part.maxX+=dx;part.minZ+=dz;part.maxZ+=dz;}else{part.x+=dx;part.z+=dz;}part.bottom+=dy;part.top+=dy;}Object.assign(solidOffset,next);}
 
   const raycaster=new THREE.Raycaster();
   return {root,crate,chute,lid,get landed(){return landed;},get opened(){return lidProgress>.85;},
@@ -64,7 +64,7 @@ export function createAirdrop(scene,colliders=[]) {
       lidProgress=Math.min(lidTarget,lidProgress+dt*2.4);lid.rotation.x=-1.92*smooth(lidProgress);
       if(lidProgress>.1&&landed&&!hollow){
         hollow=true;const index=colliders.indexOf(collider);if(index>=0)colliders.splice(index,1);const own=crateParts.indexOf(collider);if(own>=0)crateParts.splice(own,1);
-        const x=HELIPAD.x,z=HELIPAD.z;
+        const x=destination.x,z=destination.z;
         addSolid({minX:x-.70,maxX:x+.70,minZ:z-.70,maxZ:z+.70,bottom:0,top:.17,walkable:true});
         for(const side of [-1,1]){
           addSolid({minX:x+(side<0?-.73:.61),maxX:x+(side<0?-.61:.73),minZ:z-.73,maxZ:z+.73,bottom:.10,top:1.11,walkable:true});
@@ -76,13 +76,13 @@ export function createAirdrop(scene,colliders=[]) {
       const t=clamp((now-delivery.descentAt)/(delivery.dueAt-delivery.descentAt)),external=colliders.filter(w=>!crateParts.includes(w));
       if(!landed){
         const delta=airMotion.step(dt,wind);drift.x+=delta.dx;drift.z+=delta.dz;
-        root.position.set(HELIPAD.x+Math.sin(t*Math.PI)*2.1+drift.x,35*(1-t),HELIPAD.z+Math.sin(t*Math.PI*2)*.65+drift.z);
+        root.position.set(destination.x+Math.sin(t*Math.PI)*2.1+drift.x,35*(1-t),destination.z+Math.sin(t*Math.PI*2)*.65+drift.z);
         const floor=findSupport(root.position,Infinity,external);
         if(t>=1||root.position.y<=floor&&t>.2){landed=true;landedAt=Math.min(now,delivery.dueAt);landingX=root.position.x;landingZ=root.position.z;groundY=floor;root.position.y=floor;addSolid(collider);}
       }else{
         const body={x:landingX+groundShift.x,y:groundY,z:landingZ+groundShift.z},exposure=windExposure(body,wind,external,{height:.6}),delta=groundMotion.step(dt,wind,{exposure});
         moveWindObject(body,delta.dx,delta.dz,external,{radius:.73,height:1.18});groundShift.x=body.x-landingX;groundShift.z=body.z-landingZ;
-        const floor=findSupport(body,groundY+.001,external);if(groundY>floor+.001){groundY=Math.max(floor,groundY+fallVelocity*dt-4.9*dt*dt);fallVelocity-=9.8*dt;}else fallVelocity=0;
+        const floor=findSupport(body,Math.max(groundY,body.y)+.001,external);if(floor>groundY)groundY=floor;if(groundY>floor+.001){groundY=Math.max(floor,groundY+fallVelocity*dt-4.9*dt*dt);fallVelocity-=9.8*dt;}else fallVelocity=0;
         root.position.set(body.x,groundY,body.z);
       }
       syncSolids();const endBlend=landed?0:1-smooth((t-.82)/.18);

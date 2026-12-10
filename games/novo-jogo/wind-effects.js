@@ -1,4 +1,4 @@
-import {footprintContact} from './world-motion.js';
+import {footprintContact,surfaceHeightAt} from './world-motion.js';
 import {hasWatcherSight} from './watcher-ai.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function windExposure(position,wind,colliders=[],{height=1,ignore=[]}={}){
@@ -16,7 +16,7 @@ export function createWindMotion({factor=1,maxSpeed=4.2,response=3.4}={}){
   }};
 }
 export function moveWindObject(position,dx,dz,colliders,{radius=.5,height=.5}={}){
-  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.06));for(let i=0;i<steps;i++){position.x+=dx/steps;position.z+=dz/steps;for(let pass=0;pass<4;pass++){let hit=false;for(const wall of colliders){if(position.y>=wall.top-1e-6||position.y+height<=wall.bottom+1e-6)continue;const c=footprintContact(position,wall,radius);if(c.depth>1e-8){position.x+=c.nx*c.depth;position.z+=c.nz*c.depth;hit=true;}}if(!hit)break;}}
+  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.06));for(let i=0;i<steps;i++){position.x+=dx/steps;position.z+=dz/steps;for(let pass=0;pass<4;pass++){let hit=false;for(const wall of colliders){const top=surfaceHeightAt(wall,position);if(wall.slope&&position.y>=top-.10&&position.y+height>wall.bottom){position.y=Math.max(position.y,top);continue;}if(position.y>=top-1e-6||position.y+height<=wall.bottom+1e-6)continue;const c=footprintContact(position,wall,radius);if(c.depth>1e-8){position.x+=c.nx*c.depth;position.z+=c.nz*c.depth;hit=true;}}if(!hit)break;}}
 }
 export function windSoundPropagation(source,listener,wind){
   if(!wind||wind.level===0)return{gain:1,cutoffHz:14000};const dx=listener.x-source.x,dz=listener.z-source.z,length=Math.hypot(dx,dz)||1,v=wind.worldVector??{x:0,z:0},along=(dx*v.x+dz*v.z)/length,strength=clamp(wind.speedKmh/45,0,1.4),gust=wind.level===2?.4+.6*(wind.forceMultiplier??0):.25;

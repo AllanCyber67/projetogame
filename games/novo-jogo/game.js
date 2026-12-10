@@ -1,3 +1,4 @@
+import {createTrain,TRAIN} from './train.js';
 import {createGrassField,grassLOD} from './grass-field.js';
 import {createWindVisualMotion,createWindParticles} from './wind-visuals.js';
 import {createWindSystem} from "./wind.js";
@@ -44,7 +45,9 @@ if (!scenario) {
 }
 
 function startField(scenario) {
-  const grassProfile = scenario.grass;
+  const grassProfile = scenario.grass,isTrain=scenario.structure==='train',isShort=grassProfile.minHeight<.4;
+  const landmark=isTrain?{x:TRAIN.entryX,z:TRAIN.z,ramp:TRAIN.ramp}:GAZEBO;
+  const mapLandmarks={gazebo:isTrain?null:GAZEBO,helipad:isTrain?null:HELIPAD,train:isTrain?TRAIN:null};
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -53,6 +56,7 @@ function startField(scenario) {
   renderer.toneMappingExposure = 0.9;
 
   const scene = new THREE.Scene();
+  if(isTrain)scene.fog=new THREE.FogExp2(0x667d4a,.009);
   const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 12000);
   camera.rotation.order = "YXZ";
   const eyeHeight = 1.66;
@@ -67,7 +71,7 @@ function startField(scenario) {
   const windVisuals=createWindVisualMotion(),windParticles=createWindParticles(scene);
   const moonDirection=new THREE.Vector3();
   const moonlight=new THREE.DirectionalLight(0xa6c3ee,0);
-  moonlight.target.position.set(GAZEBO.x,0,GAZEBO.z);
+  moonlight.target.position.set(landmark.x,isTrain?TRAIN.floor:0,landmark.z);
   scene.add(moonlight,moonlight.target);
   const sunlight = new THREE.DirectionalLight(0xffeed0, 2.7);
   sunlight.position.copy(sunDirection).multiplyScalar(120);
@@ -76,20 +80,20 @@ function startField(scenario) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   sunlight.castShadow = true;
   sunlight.shadow.mapSize.set(1024,1024);
-  Object.assign(sunlight.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:220});
+  Object.assign(sunlight.shadow.camera,{left:isTrain?-32:-16,right:isTrain?32:16,top:isTrain?32:16,bottom:isTrain?-32:-16,near:1,far:220});
   sunlight.shadow.bias=-0.0003;
   sunlight.shadow.normalBias=0.025;
-  sunlight.target.position.set(GAZEBO.x,0,GAZEBO.z);
+  sunlight.target.position.set(landmark.x,isTrain?TRAIN.floor:0,landmark.z);
   scene.add(sunlight.target);
   // Preserve the castle builder and collisions for a later stage of the game.
   const castleEnabled = false;
   const castle = castleEnabled ? createCastle(scene) : null;
-  createHelipad(scene);
-  const gazebo = createGazebo(scene);
+  if(!isTrain)createHelipad(scene);
+  const gazebo = isTrain?createTrain(scene):createGazebo(scene);
   const worldColliders = [...(gazebo?.colliders ?? []), ...(castle?.colliders ?? [])];
-  const airdrop=createAirdrop(scene,worldColliders);
+  const airdrop=createAirdrop(scene,worldColliders,{destination:isTrain?TRAIN.supply:HELIPAD});
   scene.add(camera);
-  const handheld = createHandheld(camera);
+  const handheld = createHandheld(camera,{landmarks:mapLandmarks});
   const antenna=createAntennaSystem({scene,camera,airdrop,colliders:worldColliders,onCarry:value=>{handheld.setCarryCase(value);if(value)character.cancel();}});
   gazebo.apps.setWindSource({snapshot:()=>wind.sample(clock.now),add:options=>{wind.setAutomatic(false);return options.speedKmh?wind.start(options,clock.now):wind.clear();},clear:()=>{wind.setAutomatic(false);wind.clear();},setAutomatic:value=>wind.setAutomatic(value)});
   gazebo.apps.setClimateSource({snapshot:now=>({...antenna.telemetry,weather:weather.sample(now)})});
@@ -108,12 +112,12 @@ function startField(scenario) {
   });
 
   let playerDead=false;
-  const watcher=createWatcher({scene,camera,gazebo:GAZEBO,colliders:worldColliders,onDeath(){
+  const watcher=createWatcher({scene,camera,gazebo:landmark,colliders:worldColliders,onDeath(){
     playerDead=true;resetInput();handheld.close();mouse.release();
     document.querySelector("#watcher-death").hidden=false;
   }});
   gazebo.apps.setEditorWorld({
-    snapshot:()=>({player:{x:camera.position.x,z:camera.position.z},gazebo:{x:GAZEBO.x,z:GAZEBO.z},helipad:HELIPAD,creatures:watcher.snapshot()}),
+    snapshot:()=>({player:{x:camera.position.x,z:camera.position.z},gazebo:{x:landmark.x,z:landmark.z},helipad:mapLandmarks.helipad,train:mapLandmarks.train,creatures:watcher.snapshot()}),
     spawn:(x,z)=>watcher.spawn(x,z),clear:()=>watcher.clear(),
   });
   function restart(){clock.reset();location.reload();}
@@ -133,7 +137,7 @@ function startField(scenario) {
 
   // One flat, filtered ground surface: no floating canopy crossing the blades.
   const groundMaterial=new THREE.ShaderMaterial({
-    uniforms:{shortGrass:{value:scenario.id==='2'?1:0},helipadPosition:{value:new THREE.Vector2(HELIPAD.x,HELIPAD.z)},helipadRadius:{value:HELIPAD.clearingRadius},gazeboPosition:{value:new THREE.Vector2(GAZEBO.x,GAZEBO.z)},gazeboEnabled:{value:1},fieldOffset:{value:new THREE.Vector2()},windDirection:{value:new THREE.Vector2()},windStrength:{value:.05},windPulse:{value:0},windPhase:{value:0},windWaveAmplitude:{value:.006},windWaveLength:{value:11},windFlutter:{value:.002},hazeColor:{value:hazeColor},night:{value:0}},
+    uniforms:{shortGrass:{value:isShort?1:0},helipadPosition:{value:new THREE.Vector2(HELIPAD.x,HELIPAD.z)},helipadRadius:{value:isTrain?-1000:HELIPAD.clearingRadius},gazeboPosition:{value:new THREE.Vector2(GAZEBO.x,GAZEBO.z)},gazeboEnabled:{value:isTrain?0:1},fieldOffset:{value:new THREE.Vector2()},windDirection:{value:new THREE.Vector2()},windStrength:{value:.05},windPulse:{value:0},windPhase:{value:0},windWaveAmplitude:{value:.006},windWaveLength:{value:11},windFlutter:{value:.002},hazeColor:{value:hazeColor},night:{value:0}},
     vertexShader:meadowVertex,fragmentShader:meadowFragment,side:THREE.DoubleSide
   });
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(28000,28000),groundMaterial);
@@ -146,7 +150,7 @@ function startField(scenario) {
       bendScale: { value: grassProfile.bendScale },
       widthScale: { value: grassProfile.widthScale },
       lodDistances:{value:new THREE.Vector4(...lod.ranges)},lodDensities:{value:new THREE.Vector2(...lod.densities)},
-      shortGrass: { value: scenario.id === "2" ? 1 : 0 },
+      shortGrass: { value: isShort?1:0 },
       sunDirection: { value: sunDirection },
       hazeColor: { value: hazeColor },
       interactionMap: { value: grassInteraction.texture },
@@ -154,19 +158,20 @@ function startField(scenario) {
       interactionSize: { value: grassInteraction.size },
       fieldOffset: { value: vegetationOffset },
       gazeboPosition: { value: new THREE.Vector2(GAZEBO.x, GAZEBO.z) },
-      gazeboEnabled: { value: gazebo ? 1 : 0 },
+      gazeboEnabled: { value: isTrain?0:1 },
       castleClearing: { value: castleEnabled ? 1 : 0 },
       helipadPosition: { value: new THREE.Vector2(HELIPAD.x, HELIPAD.z) },
-      helipadRadius: { value: HELIPAD.clearingRadius },
+      helipadRadius: { value: isTrain?-1000:HELIPAD.clearingRadius },
       night: { value: 0 },
     },
     vertexShader: grassVertex,
     fragmentShader: grassFragment,
     side: THREE.DoubleSide,
   });
+  for(const material of [grassMaterial,groundMaterial])Object.assign(material.uniforms,{trainEnabled:{value:isTrain?1:0},trainZ:{value:TRAIN.z},trainRamp:{value:new THREE.Vector4(TRAIN.entryX,TRAIN.rampEndZ,TRAIN.rampStartZ,TRAIN.rampWidth)}});
   const grassField=createGrassField(scene,grassMaterial,grassProfile);
 
-  let yaw = Math.atan2(FIELD.spawnX - GAZEBO.x, FIELD.spawnZ - GAZEBO.z);
+  let yaw = Math.atan2(FIELD.spawnX - landmark.x, FIELD.spawnZ - (isTrain?TRAIN.frontZ:landmark.z));
   let pitch = -0.025;
   let walkPhase = 0;
   let lookDrag = null;
@@ -363,8 +368,10 @@ function startField(scenario) {
     airdrop.update(clock.now,gazebo.apps.session.snapshot.delivery,climate.wind);
     const skyState=clock.sky,darkness=skyState.darkness;
     hazeColor.copy(dayHaze).lerp(nightHaze,darkness);
+    if(scene.fog)scene.fog.color.copy(hazeColor);
     sunDirection.set(skyState.sun.x,skyState.sun.y,skyState.sun.z);
     moonDirection.set(skyState.moon.x,skyState.moon.y,skyState.moon.z);
+    if(isTrain)sunlight.target.position.set(camera.position.x,TRAIN.floor,TRAIN.z);
     sunlight.position.copy(sunDirection).multiplyScalar(120).add(sunlight.target.position);
     sunlight.intensity=skyState.sunIntensity;
     sunlight.color.setRGB(1,1-.25*(1-skyState.daylight),.82-.25*(1-skyState.daylight));

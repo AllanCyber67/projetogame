@@ -19,6 +19,9 @@ export const grassVertex = /* glsl */ `
   uniform vec2 interactionOrigin;
   uniform float interactionSize;
   uniform vec2 fieldOffset;
+  uniform float trainEnabled;
+  uniform float trainZ;
+  uniform vec4 trainRamp;
   uniform float gazeboEnabled;
   uniform vec2 gazeboPosition;
   uniform float castleClearing;
@@ -88,6 +91,11 @@ export const grassVertex = /* glsl */ `
     float gazeboDistance = min(length(gazeboDelta) - 4.15, stairDistance);
     world.y = mix(world.y, -0.15, gazeboEnabled * (1.0 - smoothstep(0.0, 0.25, gazeboDistance)));
     world.xz=mix(base.xz,world.xz,bladeVisibility);world.y*=bladeVisibility;
+    if(trainEnabled>.5){
+      float track=1.0-smoothstep(5.35,5.65,abs(base.z-trainZ));
+      float onRamp=(1.0-smoothstep(trainRamp.w*.5,trainRamp.w*.5+.12,abs(base.x-trainRamp.x)))*step(trainRamp.y,base.z)*step(base.z,trainRamp.z);
+      world.y=mix(world.y,-.15,max(track,onRamp));
+    }
     vec3 normal = normalize(mat3(modelMatrix) * vec3(-sin(angle), 0.16, cos(angle)));
     lighting = 0.65 + 0.35 * abs(dot(normal, sunDirection));
     bladeHeight = height;
@@ -181,6 +189,9 @@ export const meadowVertex = /* glsl */ `
 export const meadowFragment = /* glsl */ `
   uniform vec2 helipadPosition;
   uniform float helipadRadius;
+  uniform float trainEnabled;
+  uniform float trainZ;
+  uniform vec4 trainRamp;
   uniform float gazeboEnabled;
   uniform vec2 gazeboPosition;
   uniform vec2 fieldOffset;
