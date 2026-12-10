@@ -1,3 +1,4 @@
+import {cube} from "./central-theme.js";
 import {DESKTOP_HEIGHT,TASKBAR_HEIGHT} from "./desktop-metrics.js";
 import * as THREE from "./vendor/three.module.js";
 import {GAME_START,formatGameTime} from "./game-clock.js";
@@ -21,7 +22,7 @@ export function createTaskbar(display, canvas) {
       const {x,width}=taskbarButton(index,apps.length);
       ctx.fillStyle=item.minimized?"#535656":"#283c46";ctx.fillRect(x,3,width,26);
       if(!item.minimized){ctx.fillStyle="#78d0c4";ctx.fillRect(x,29,width,2);}
-      ctx.textAlign="left";ctx.font="bold 14px Arial, sans-serif";ctx.fillStyle="#8bdfd1";ctx.fillText(item.id==="cmd"?">":item.kind==="folder"?"▰":item.kind==="txt"?"T":"C",x+12,22);
+      ctx.textAlign="left";ctx.font="bold 14px Arial, sans-serif";ctx.fillStyle="#8bdfd1";if(item.id==="central")cube(ctx,x+19,16,15);else ctx.fillText(item.id==="cmd"?">":item.kind==="folder"?"▰":item.kind==="txt"?"T":"☁",x+12,22);
       ctx.font="12px Arial, sans-serif";ctx.fillStyle="#edf5f8";ctx.save();ctx.beginPath();ctx.rect(x+34,3,Math.max(0,width-40),26);ctx.clip();ctx.fillText(item.label,x+35,22);ctx.restore();
     });
     ctx.strokeStyle="#f4f4f4";ctx.fillStyle="#f4f4f4";ctx.lineWidth=1;

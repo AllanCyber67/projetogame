@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createTextField} from "../text-field.js";
-import {createPackageBrowser} from "../terminal-web.js";
+import {createCentralWindow,centralLayout} from "../central-window.js";
 import {createCentralSession} from "../central-session.js";
 import {createEditorWindow} from "../editor-window.js";
 
@@ -27,10 +27,10 @@ test("long field reveals the actual caret at beginning or end",()=>{
   field.syncSelection(10,10);assert.ok(field.state.scroll>0);assert.equal(field.value,"0123456789");
 });
 
-test("form retains unsent text across repeated clicks, blur, close and reopen",()=>{
-  const form=createPackageBrowser(createCentralSession());form.open();form.edit("5350628");const f=form.state.field;
-  form.down(f.x+13,f.y+20);form.up(f.x+13,f.y+20);assert.equal(form.state.draft,"5350628");assert.equal(form.state.editing.focus,0);
-  form.blur();form.close();form.open();assert.equal(form.state.draft,"5350628");
+test("report retains unsent text across clicks, blur, close and reopen",()=>{
+  const session=createCentralSession(),form=createCentralWindow();form.setSession(session);session.startJob();form.open();form.editReport("date","01/12/2999");const f=centralLayout(form.state).fields[0];
+  form.down(f.x+13,f.y+20);form.up(f.x+13,f.y+20);assert.equal(form.reportFields.date.value,"01/12/2999");assert.equal(form.reportFields.date.state.focus,0);
+  form.blurFields();form.close();form.open();assert.equal(form.reportFields.date.value,"01/12/2999");
 });
 
 test("CMD caret clicks do not reset an uncommitted balance",()=>{

@@ -220,8 +220,7 @@ export function createGazebo(scene, screenCanvas = document.createElement("canva
       display.material.map=wallpaper;display.material.needsUpdate=true;texture.dispose();
     });
   }
-  let storage=null;try{if(typeof localStorage!=="undefined")storage=localStorage;}catch{}
-  const apps=createDesktopApps(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas,storage);apps.setViewed(false);apps.update();
+  const apps=createDesktopApps(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas);apps.setViewed(false);apps.update();
   const cursor=createTerminalCursor();display.add(cursor);
   const taskbar=createTaskbar(display,typeof document!=="undefined"?document.createElement("canvas"):screenCanvas);
   taskbar.update();

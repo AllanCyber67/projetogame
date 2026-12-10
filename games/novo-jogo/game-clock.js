@@ -1,6 +1,6 @@
 // One real second is one game minute: 24 real minutes per calendar day.
-export const GAME_START = Date.UTC(2026, 11, 1, 5, 0);
-export const GAME_DAY_START = Date.UTC(2026, 11, 1);
+export const GAME_START = Date.UTC(2999, 11, 1, 5, 0);
+export const GAME_DAY_START = Date.UTC(2999, 11, 1);
 const DAY = 86400000;
 const smooth = (a,b,x) => {const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 

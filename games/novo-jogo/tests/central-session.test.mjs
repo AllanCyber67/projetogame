@@ -1,62 +1,10 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-import * as THREE from "../vendor/three.module.js";
-import {createCentralSession,WELCOME_MESSAGE,formatTrix,parseTrix} from "../central-session.js";
-import {drawCentralWindow} from "../central-window.js";
-import {createDesktopApps} from "../terminal-apps.js";
-const storage=()=>{const map=new Map();return {getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value)};};
-function apps(saved=null){const canvas={getContext:()=>new Proxy({}, {get:(o,k)=>o[k]??(()=>{})})};return createDesktopApps(new THREE.Group(),canvas,saved);}
-function tab(app,index){const s=app.central.state;app.down(s.x+65,s.y+104+index*52);app.up();app.update();}
-
-test("welcome is a single unread Central conversation, initial work and zero Trix",()=>{
-  const session=createCentralSession();assert.equal(session.snapshot.balance,0);assert.equal(formatTrix(session.snapshot.balance),"0,00 Trix");
-  assert.equal(session.snapshot.unread,1);assert.equal(session.snapshot.messages[0].text,WELCOME_MESSAGE);assert.equal(session.snapshot.job,"available");
-});
-
-test("money uses cents, accepts Brazilian values and rejects invalid balances",()=>{
-  assert.equal(parseTrix("1.234,56"),123456);assert.equal(parseTrix("12.50"),1250);
-  for(const value of ["-1","NaN","1,234","1e4",""])assert.equal(parseTrix(value),null);
-  const session=createCentralSession();assert.equal(session.setBalance("1234,56"),true);assert.equal(formatTrix(session.snapshot.balance),"1.234,56 Trix");
-  assert.equal(session.setBalance("-1"),false);assert.equal(session.snapshot.balance,123456);
-});
-
-test("messages increment counts, delivery stages notify once each; reload resets notices while retaining Trix and job",()=>{
-  const saved=storage(),session=createCentralSession({storage:saved});session.markRead();
-  session.publish({id:"second",text:"Novo comunicado"});session.deliveryStatus("order1","approaching","Ampolas");session.deliveryStatus("order1","arrived","Ampolas");
-  assert.equal(session.snapshot.unread,3);assert.equal(session.deliveryStatus("order1","arrived","Ampolas"),false);assert.equal(session.snapshot.unread,3);
-  session.setBalance("42,70");session.startJob();
-  const other=createCentralSession({storage:saved});assert.equal(other.snapshot.messages.length,1);assert.equal(other.snapshot.messages[0].text,WELCOME_MESSAGE);assert.equal(other.snapshot.unread,1);assert.equal(other.snapshot.balance,4270);assert.equal(other.snapshot.job,"active");
-  other.markRead();assert.equal(other.snapshot.unread,0);assert.equal(other.snapshot.toast,null);
-  assert.equal(createCentralSession({storage:saved}).snapshot.unread,1);
-});
-
-test("Support read receipts require the visible foreground tab, CMD edits update Commerce",()=>{
-  const desktop=apps();desktop.central.open();desktop.update();assert.equal(desktop.session.snapshot.unread,1);
-  tab(desktop,1);assert.equal(desktop.session.snapshot.unread,1);
-  tab(desktop,2);assert.equal(desktop.session.snapshot.unread,0);
-  desktop.central.minimize();desktop.session.publish({id:"unread",text:"Não lida"});desktop.update();assert.equal(desktop.session.snapshot.unread,1);
-  desktop.cmd.open();let s=desktop.cmd.state;
-  desktop.cmd.down(s.x+30,s.y+280);desktop.cmd.up(s.x+30,s.y+280);
-  desktop.cmd.editBalance("99,25");assert.equal(desktop.cmd.applyBalance(),true);
-  assert.equal(desktop.central.state.data.balance,9925);assert.equal(desktop.cmd.state.balance,9925);
-  desktop.cmd.editBalance("-1");assert.equal(desktop.cmd.applyBalance(),false);assert.equal(desktop.session.snapshot.balance,9925);
-});
-
-test("Vistoria #01 starts once without granting unearned currency",()=>{
-  const desktop=apps();desktop.central.open();tab(desktop,2);tab(desktop,0);let s=desktop.central.state;
-  desktop.down(s.x+250,s.y+253);desktop.up();assert.equal(desktop.session.snapshot.job,"active");
-  assert.equal(desktop.session.startJob(),false);assert.equal(desktop.session.snapshot.balance,0);
-});
-
-test("work is hidden and cannot start until Support welcome is viewed, including after reload",()=>{
-  const saved=storage(),desktop=apps(saved);desktop.central.open();desktop.update();
-  const labels=[],ctx=new Proxy({fillText:text=>labels.push(text)}, {get:(o,k)=>o[k]??(()=>{})});
-  drawCentralWindow(ctx,desktop.central.state);
-  assert.equal(desktop.session.snapshot.jobVisible,false);assert.equal(labels.some(text=>String(text).includes("Vistoria")),false);
-  const s=desktop.central.state;desktop.down(s.x+250,s.y+253);desktop.up();
-  assert.equal(desktop.session.snapshot.job,"available");assert.equal(desktop.session.startJob(),false);
-  tab(desktop,2);assert.equal(desktop.session.snapshot.jobVisible,true);tab(desktop,0);
-  labels.length=0;drawCentralWindow(ctx,desktop.central.state);assert.ok(labels.includes("Vistoria #01"));
-  assert.equal(desktop.session.startJob(),true);
-  const fresh=apps(saved);assert.equal(fresh.session.snapshot.jobVisible,false);assert.equal(fresh.session.snapshot.job,"active");
-});
+import test from 'node:test';import assert from 'node:assert/strict';import * as THREE from '../vendor/three.module.js';
+import {createCentralSession,WELCOME_MESSAGE,ANTENNA_MESSAGE,formatTrix,parseTrix} from '../central-session.js';import {createDesktopApps} from '../terminal-apps.js';import {centralLayout} from '../central-window.js';
+function apps(storage=null){return createDesktopApps(new THREE.Group(),{getContext:()=>new Proxy({}, {get:(o,k)=>o[k]??(()=>{})})},storage);}
+function tab(app,index){const r=centralLayout(app.central.state).tabs[index];app.down(r.x+30,r.y+18);app.up();app.update();}
+const report={date:'01/12/2999',temperature:'24,5',humidity:'67',wind:'12'};
+test('Clara, delivery coordinates and download are available at the beginning with no application installed',()=>{const s=createCentralSession();assert.equal(s.snapshot.balance,0);assert.equal(s.snapshot.unread,2);assert.deepEqual(s.snapshot.messages.map(m=>m.text),[WELCOME_MESSAGE,ANTENNA_MESSAGE]);assert.equal(s.snapshot.messages[1].attachment.name,'Clima_Ar.exe');assert.equal(s.snapshot.jobVisible,true);assert.equal(s.snapshot.job,'available');assert.equal(s.snapshot.installed,false);assert.equal(s.snapshot.delivery.phase,'delivered');});
+test('Trix uses exact cents and only a deliberate button action installs the weather application',()=>{assert.equal(parseTrix('1.234,56'),123456);assert.equal(parseTrix('12.50'),1250);for(const v of ['-1','NaN','1,234','1e4',''])assert.equal(parseTrix(v),null);const s=createCentralSession();s.setBalance('42,70');assert.equal(formatTrix(s.snapshot.balance),'42,70 Trix');s.markRead();s.update(100000);assert.equal(s.snapshot.installed,false);assert.equal(s.downloadClimar(),true);assert.equal(s.downloadClimar(),false);assert.equal(s.snapshot.messages.length,2);});
+test('every new terminal ignores ALL saved state, including files, wallet, installation, icons and completed reports',()=>{const stale={getItem:()=>assert.fail('terminal must not read storage'),setItem:()=>assert.fail('terminal must not write storage')};const first=apps(stale);first.session.setBalance('999');first.session.downloadClimar();first.session.startJob();first.session.submitReport(report);first.files.fs.create('txt','nota');first.update();assert.ok(first.layout.icons.some(i=>i.id==='climar'));const fresh=apps(stale);assert.equal(fresh.session.snapshot.balance,0);assert.equal(fresh.session.snapshot.installed,false);assert.equal(fresh.session.snapshot.job,'available');assert.equal(fresh.session.snapshot.report,null);assert.equal(fresh.session.snapshot.unread,2);assert.equal(fresh.files.fs.list().length,0);assert.equal(fresh.layout.icons.length,4);assert.equal(fresh.layout.icons.some(i=>i.id==='climar'),false);});
+test('only foreground Support marks messages read; CMD still edits Commerce balance',()=>{const app=apps();app.central.open();tab(app,1);assert.equal(app.session.snapshot.unread,2);tab(app,2);assert.equal(app.session.snapshot.unread,0);app.central.minimize();app.session.publish({id:'new',text:'Comunicado'});app.update();assert.equal(app.session.snapshot.unread,1);app.cmd.open();app.cmd.editBalance('99,25');assert.equal(app.cmd.applyBalance(),true);assert.equal(app.central.state.data.balance,9925);});
+test('the report starts immediately and submitting collapses it exactly once without inventing payment',()=>{const app=apps();app.central.open();const r=centralLayout(app.central.state).start;app.down(r.x+20,r.y+20);app.up();assert.equal(app.session.snapshot.job,'active');assert.equal(app.central.reportFields.date.value,'01/12/2999');for(const[k,v]of Object.entries(report))app.central.editReport(k,v);assert.equal(app.central.submitReport(),true);assert.equal(app.session.snapshot.job,'completed');assert.equal(app.central.submitReport(),false);assert.equal(app.session.snapshot.balance,0);assert.deepEqual({...app.session.snapshot.report,sentAt:undefined},{...report,sentAt:undefined});});

@@ -19,7 +19,7 @@ export function createTextField({font="15px Arial, sans-serif",width=638,measure
   const api={
     get value(){return value;},get focused(){return focused;},get revision(){return revision;},
     get state(){return {value,anchor,focus,...range(),focused,scroll,font};},
-    setEditor(value){editor=value;},
+    setEditor(value){editor=value;},focus(){focused=true;reveal();const r=range();editor?.focus(value,r.start,r.end,r.direction);revision++;},
     setValue(text,start=String(text).length,end=start,direction="none"){
       value=String(text);start=clamp(start??value.length,0,value.length);end=clamp(end??start,0,value.length);
       anchor=direction==="backward"?end:start;focus=direction==="backward"?start:end;reveal();revision++;
@@ -36,7 +36,7 @@ export function createTextField({font="15px Arial, sans-serif",width=638,measure
   };return api;
 }
 
-export function bindTextField(field,{label,inputMode="text",onEdit,onEnter,onEscape,multiline=false}){
+export function bindTextField(field,{label,inputMode="text",onEdit,onEnter,onEscape,onTab,multiline=false}){
   const input=document.createElement(multiline?"textarea":"input");if(!multiline)input.type="text";input.inputMode=inputMode;input.autocomplete="off";input.setAttribute("aria-label",label);
   Object.assign(input.style,{position:"fixed",left:"0",bottom:"0",width:"1px",height:"1px",opacity:"0",pointerEvents:"none"});document.body.append(input);
   const sync=()=>field.syncSelection(input.selectionStart,input.selectionEnd,input.selectionDirection);
@@ -46,7 +46,7 @@ export function bindTextField(field,{label,inputMode="text",onEdit,onEnter,onEsc
   const selectionChanged=()=>{if(document.activeElement===input)sync();};document.addEventListener("selectionchange",selectionChanged);
   if(multiline)input.wrap="off";
   input.dispose=()=>{document.removeEventListener("selectionchange",selectionChanged);input.remove();field.setEditor(null);};
-  input.addEventListener("keydown",event=>{event.stopPropagation();if(multiline&&["ArrowUp","ArrowDown"].includes(event.key)&&!event.ctrlKey&&!event.metaKey&&field.moveVertical){event.preventDefault();field.moveVertical(event.key==="ArrowUp"?-1:1,event.shiftKey);return;}if(multiline&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();return;}if(event.key==="Enter"&&!multiline){event.preventDefault();onEnter();}else if(event.key==="Escape"){event.preventDefault();onEscape();}else setTimeout(sync,0);});
+  input.addEventListener("keydown",event=>{event.stopPropagation();if(event.key==="Tab"&&onTab){event.preventDefault();onTab(event.shiftKey);return;}if(multiline&&["ArrowUp","ArrowDown"].includes(event.key)&&!event.ctrlKey&&!event.metaKey&&field.moveVertical){event.preventDefault();field.moveVertical(event.key==="ArrowUp"?-1:1,event.shiftKey);return;}if(multiline&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();return;}if(event.key==="Enter"&&!multiline){event.preventDefault();onEnter();}else if(event.key==="Escape"){event.preventDefault();onEscape();}else setTimeout(sync,0);});
   field.setEditor({focus(value,start,end,direction){if(input.value!==value)input.value=value;input.focus({preventScroll:true});input.setSelectionRange(start,end,direction);},blur(){input.blur();}});
   return input;
 }
