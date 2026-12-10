@@ -73,3 +73,10 @@ test("stable elevated soil is preserved through mounting and folding, without a 
   assert.equal(f.antenna.deploy({feet:.9,grounded:true}),true);for(let i=0;i<110;i++)f.tick();assert.equal(f.antenna.model.root.position.y,.9);assert.equal(f.antenna.clearing,null);
   const p=f.antenna.model.root.position;f.look(p.x,1.9,p.z);assert.equal(f.antenna.deploy(),true);for(let i=0;i<90;i++)f.tick();assert.equal(f.antenna.model.root.position.y,.9);
 });
+
+test('antenna telemetry connects only when fully deployed outdoors, and rejects overhead covers and nearby walls',()=>{
+ const f=fixture();assert.equal(f.antenna.telemetry.connected,false);f.take();f.camera.position.set(HELIPAD.x+9,1.66,HELIPAD.z+9);f.camera.rotation.set(0,0,0);assert.equal(f.antenna.deploy({feet:0,grounded:true}),true);assert.equal(f.antenna.telemetry.connected,false);for(let i=0;i<110;i++)f.tick();assert.equal(f.antenna.telemetry.connected,true);const p=f.antenna.model.root.position;
+ const roof={minX:p.x-2,maxX:p.x+2,minZ:p.z-2,maxZ:p.z+2,bottom:3.4,top:4};f.colliders.push(roof);assert.equal(f.antenna.telemetry.connected,false);f.colliders.pop();const wall={x:p.x+2,z:p.z,radius:.1,bottom:0,top:3};f.colliders.push(wall);assert.equal(f.antenna.telemetry.connected,false);wall.x=p.x+4;assert.equal(f.antenna.telemetry.connected,true);f.colliders.pop();f.look(p.x,1.4,p.z);assert.equal(f.antenna.deploy(),true);assert.equal(f.antenna.telemetry.connected,false);
+});
+
+test('the physical anemometer and vane remain still in calm weather',()=>{const model=createAntennaModel();model.update(1,1,{speedKmh:0,directionDegrees:null});const rotor=model.head.children.find(c=>c.type==='Group'&&c.position.x<0),vane=model.head.children.find(c=>c.type==='Group'&&c.position.x>0);const angle=rotor.rotation.y,heading=vane.rotation.y;for(let i=2;i<90;i++)model.update(1,i,{speedKmh:0,directionDegrees:null});assert.equal(rotor.rotation.y,angle);assert.equal(vane.rotation.y,heading);model.update(1,90,{speedKmh:12,directionDegrees:45});assert.notEqual(rotor.rotation.y,angle);});

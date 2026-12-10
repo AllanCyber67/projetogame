@@ -28,6 +28,14 @@ export function createAntennaSystem({scene,camera,airdrop,colliders=[],onCarry=(
     for(const part of parts)colliders.push(part);
   }
   return {model,get state(){return state;},get carrying(){return state==="carried";},get assembly(){return assembly;},
+    get telemetry(){
+      const origin=model.root.position,head=origin.y+3.2;
+      const blocked=state!=="deployed"||colliders.some(wall=>!parts.includes(wall)&&(
+        wall.top>head&&footprintContact(origin,wall,.25).depth>0||
+        wall.bottom<head&&wall.top>origin.y+1.2&&footprintContact(origin,wall,2.5).depth>0
+      ));
+      return {antennaId:"ANTENA_01",connected:!blocked};
+    },
     get clearing(){return null;},
     interact(){
       if(state==="carried")return true;
@@ -64,7 +72,7 @@ export function createAntennaSystem({scene,camera,airdrop,colliders=[],onCarry=(
       model.root.position.set(target.x,Math.max(baseHeight+.35,camera.position.y-.65),target.z);model.root.rotation.set(0,target.yaw,0);placingHeight=model.root.position.y;
       state="placing";phase=0;verticalSpeed=0;model.root.visible=true;onCarry(false);return true;
     },
-    update(dt){
+    update(dt,wind={speedKmh:0,directionDegrees:null}){
       elapsed+=dt;
       if(state==="packed"){
         model.root.visible=airdrop.landed;airdrop.root.getWorldPosition(position);model.root.position.set(position.x,position.y+.40,position.z);model.root.rotation.set(0,0,0);
@@ -78,7 +86,7 @@ export function createAntennaSystem({scene,camera,airdrop,colliders=[],onCarry=(
         phase+=dt;assembly=Math.max(0,1-phase/3.8);
         if(assembly===0){state="dropped";dropFloor=baseHeight;verticalSpeed=0;}
       }
-      model.update(assembly,elapsed);
+      model.update(assembly,elapsed,wind);
     },
   };
 }

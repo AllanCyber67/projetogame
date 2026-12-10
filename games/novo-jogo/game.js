@@ -1,3 +1,4 @@
+import {createWeather} from "./weather.js";
 import {createAntennaSystem,ANTENNA_CARRY_SPEED} from "./antenna-system.js";
 import {createAirdrop} from "./airdrop.js";
 import { getScenario, populateScenarioLinks } from "./scenarios.js";
@@ -57,7 +58,7 @@ function startField(scenario) {
   const nightHaze = new THREE.Color(0.002, 0.004, 0.009);
   const daylight = new THREE.HemisphereLight(0xd6eaff, 0x4e542f, 2);
   scene.add(daylight);
-  const clock=createGameClock();
+  const clock=createGameClock(),weather=createWeather();
   const moonDirection=new THREE.Vector3();
   const moonlight=new THREE.DirectionalLight(0xa6c3ee,0);
   moonlight.target.position.set(GAZEBO.x,0,GAZEBO.z);
@@ -84,6 +85,7 @@ function startField(scenario) {
   scene.add(camera);
   const handheld = createHandheld(camera);
   const antenna=createAntennaSystem({scene,camera,airdrop,colliders:worldColliders,onCarry:value=>{handheld.setCarryCase(value);if(value)character.cancel();}});
+  gazebo.apps.setClimateSource({snapshot:now=>({...antenna.telemetry,weather:weather.sample(now)})});
   const vegetationOffset = new THREE.Vector2();
   const fieldPosition = new THREE.Vector2();
   const character = createCharacterController(camera.position);
@@ -132,7 +134,7 @@ function startField(scenario) {
   // A continuous, textured canopy covers the space beyond individual blades.
   // Both its distant color and the sky converge to the same atmospheric haze.
   const meadowMaterial = new THREE.ShaderMaterial({
-    uniforms: { helipadPosition: {value:new THREE.Vector2(HELIPAD.x,HELIPAD.z)},helipadRadius:{value:HELIPAD.clearingRadius},time: { value: 0 }, hazeColor: { value: hazeColor }, night: { value: 0 }, gazeboPosition: { value: new THREE.Vector2(GAZEBO.x, GAZEBO.z) }, gazeboEnabled: { value: gazebo ? 1 : 0 }, canopyScale: { value: grassProfile.bendScale }, coverageStart: { value: scenario.id === "2" ? 0 : 25 }, coverageEnd: { value: scenario.id === "2" ? 4 : 40 } },
+    uniforms: { helipadPosition: {value:new THREE.Vector2(HELIPAD.x,HELIPAD.z)},helipadRadius:{value:HELIPAD.clearingRadius},time: { value: 0 }, windStrength:{value:0}, hazeColor: { value: hazeColor }, night: { value: 0 }, gazeboPosition: { value: new THREE.Vector2(GAZEBO.x, GAZEBO.z) }, gazeboEnabled: { value: gazebo ? 1 : 0 }, canopyScale: { value: grassProfile.bendScale }, coverageStart: { value: scenario.id === "2" ? 0 : 25 }, coverageEnd: { value: scenario.id === "2" ? 4 : 40 } },
     vertexShader: meadowVertex, fragmentShader: meadowFragment,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
@@ -147,7 +149,7 @@ function startField(scenario) {
   const grassInteraction = createGrassInteraction();
   const grassMaterial = new THREE.ShaderMaterial({
     uniforms: {
-      time: { value: 0 },
+      time: { value: 0 },windStrength:{value:0},windDirection:{value:new THREE.Vector2(0,0)},
       bendScale: { value: grassProfile.bendScale },
       widthScale: { value: grassProfile.widthScale },
       shortGrass: { value: scenario.id === "2" ? 1 : 0 },
@@ -371,6 +373,7 @@ function startField(scenario) {
     clock.update(realSeconds);
     gazebo.update(seconds,camera.position,clock.now);
     airdrop.update(clock.now,gazebo.apps.session.snapshot.delivery);
+    const climate=weather.sample(clock.now);
     const skyState=clock.sky,darkness=skyState.darkness;
     hazeColor.copy(dayHaze).lerp(nightHaze,darkness);
     sunDirection.set(skyState.sun.x,skyState.sun.y,skyState.sun.z);
@@ -414,7 +417,7 @@ function startField(scenario) {
       Math.sin(walkPhase) * 0.0015 * Math.min(1, speed) * groundedBlend);
 
     watcher?.update(seconds,{x:camera.position.x,z:camera.position.z,feet:character.height},{active:mouse.active&&!playerDead,darkness,observingWorld:!terminalInteraction.locked});
-    antenna.update(seconds);
+    antenna.update(seconds,climate.wind);
     fieldPosition.set(camera.position.x + vegetationOffset.x, camera.position.z + vegetationOffset.y);
     const cellX = Math.floor(fieldPosition.x / patchSize);
     const cellZ = Math.floor(fieldPosition.y / patchSize);
@@ -428,6 +431,9 @@ function startField(scenario) {
     ground.position.set(camera.position.x, 0, camera.position.z);
     meadow.position.set(camera.position.x, grassProfile.canopyHeight, camera.position.z);
     grassInteraction.update(fieldPosition.x, fieldPosition.y, seconds, character.grounded && floorHeight < 0.1,watcher?.trail()??[]);
+    const windStrength=Math.min(1,climate.wind.speedKmh/30),windAngle=(climate.wind.directionDegrees??0)*Math.PI/180;
+    grassMaterial.uniforms.windStrength.value=meadowMaterial.uniforms.windStrength.value=windStrength;
+    grassMaterial.uniforms.windDirection.value.set(-Math.sin(windAngle),Math.cos(windAngle));
     grassMaterial.uniforms.time.value = elapsed;
     meadowMaterial.uniforms.time.value = elapsed;
     handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw,

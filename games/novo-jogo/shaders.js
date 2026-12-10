@@ -2,6 +2,8 @@ export const grassVertex = /* glsl */ `
   attribute vec4 plant;
   attribute float variation;
   uniform float time;
+  uniform float windStrength;
+  uniform vec2 windDirection;
   uniform float bendScale;
   uniform float widthScale;
   uniform vec3 sunDirection;
@@ -35,8 +37,7 @@ export const grassVertex = /* glsl */ `
       plant.y + sin(angle) * position.x * width - cos(angle) * curve
     );
     vec3 world = (modelMatrix * vec4(local, 1.0)).xyz;
-    world.x += (gust * 0.16 + flutter * 0.035 + 0.12) * bend * bendScale;
-    world.z += (gust * 0.08 + 0.06) * bend * bendScale;
+    world.xz += windDirection * (gust * 0.18 + flutter * 0.035) * windStrength * bend * bendScale;
     vec2 interactionUV = (fieldBase - interactionOrigin) / interactionSize;
     if (interactionUV.x >= 0.0 && interactionUV.y >= 0.0 &&
         interactionUV.x <= 1.0 && interactionUV.y <= 1.0) {
@@ -161,6 +162,7 @@ export const meadowFragment = /* glsl */ `
   uniform float coverageStart;
   uniform float coverageEnd;
   uniform float time;
+  uniform float windStrength;
   uniform float night;
   uniform vec3 hazeColor;
   varying vec3 worldPoint;
@@ -177,7 +179,7 @@ export const meadowFragment = /* glsl */ `
     float gust = sin(p.x * 0.18 + p.y * 0.13 - time * 0.95);
     float grain = hash(floor(p * 8.0));
     float detail = 1.0 - smoothstep(0.1, 1.5, length(fwidth(p)));
-    float stems = pow(abs(sin(p.x * 27.0 + p.y * 3.7 + gust * 0.4)), 4.0);
+    float stems = pow(abs(sin(p.x * 27.0 + p.y * 3.7 + gust * 0.4 * windStrength)), 4.0);
     vec3 color = mix(vec3(0.22, 0.31, 0.065), vec3(0.46, 0.49, 0.16), grain * detail * 0.5 + stems * detail * 0.3 + 0.2);
     float haze = 1.0 - exp(-pow(distanceXZ / 260.0, 2.0));
     color *= mix(vec3(1.0), vec3(0.025, 0.04, 0.07), night);
