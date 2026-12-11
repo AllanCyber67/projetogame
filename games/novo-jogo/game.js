@@ -1,3 +1,5 @@
+import {createWorldTablet} from './world-tablet.js';
+import {createInteractionOutline} from './interaction-outline.js';
 import {createTrainPassenger} from './train-drive.js';
 import {createTablet} from './tablet.js';
 import {createTrain,TRAIN} from './train.js';
@@ -103,6 +105,8 @@ function startField(scenario) {
     document.body.classList.toggle('holding-tablet',locked);
     if(!locked){syncEquipmentButtons();mouse.returnFromTerminal();}
   }}):null;
+  const worldTablet=tablet?createWorldTablet(scene,camera,tablet,worldColliders):null;
+  const interactionOutline=createInteractionOutline(scene,camera,worldColliders);
   if(tablet)gazebo.apps=tablet.apps;
   const antenna=createAntennaSystem({scene,camera,airdrop,colliders:worldColliders,onCarry:value=>{handheld.setCarryCase(value);if(value)character.cancel();}});
   gazebo.apps.setWindSource({snapshot:()=>wind.sample(clock.now),add:options=>{wind.setAutomatic(false);return options.speedKmh?wind.start(options,clock.now):wind.clear();},clear:()=>{wind.setAutomatic(false);wind.clear();},setAutomatic:value=>wind.setAutomatic(value)});
@@ -202,8 +206,9 @@ function startField(scenario) {
   }
   function toggleGPS() {
     if (terminalInteraction.locked) { leaveTerminal(); return; }
-    if(isTrain&&gazebo.tryInteract(camera))return;
-    if(antenna.interact()){syncEquipmentButtons();return;}
+    if(isTrain&&gazebo.lever.locked){gazebo.lever.exit();character.leaveClimb();yaw=camera.rotation.y;pitch=camera.rotation.x;return;}
+    if(antenna.carrying||isTrain&&!worldTablet.owned)return;
+
     if (isTrain || character.grounded) {
      if(terminalInteraction.tryEnter()) {
       if(!isTrain)resetInput();handheld.close();syncEquipmentButtons();
@@ -218,17 +223,29 @@ function startField(scenario) {
   gpsButton.addEventListener("click", toggleGPS);
   if(isTrain)gpsButton.setAttribute("aria-label","Tablet de campo (E)");
   function deployAntenna(){antenna.deploy({feet:character.height,grounded:character.grounded});syncEquipmentButtons();}
-  function dropAntenna(){antenna.drop();syncEquipmentButtons();}
+  function dropAntenna(){throwHeldItem();}
   document.querySelector("#deploy-antenna").addEventListener("click",deployAntenna);
   document.querySelector("#drop-antenna").addEventListener("click",dropAntenna);
 
+  function inheritedSpeed(){return isTrain&&(gazebo.supports(camera.position,character.height)||gazebo.lever.locked)?gazebo.drive.speed:0;}
+  function throwHeldItem(){if(antenna.carrying){antenna.throw(inheritedSpeed());syncEquipmentButtons();return true;}if(worldTablet&&tablet.locked&&!tablet.typing){const result=worldTablet.throw(inheritedSpeed());syncEquipmentButtons();return result;}return false;}
+  function selectableObjects(){
+    const candidates=[];
+    if(antenna.selectable)candidates.push({id:'antenna',object:antenna.model.root,ownColliders:antenna.ownColliders,range:3.1,act:()=>antenna.interact()});
+    if(airdrop.landed&&!airdrop.opened)candidates.push({id:'crate',object:airdrop.lid,act:()=>airdrop.tryOpen(camera)});
+    if(worldTablet?.thrown)candidates.push({id:'tablet',object:worldTablet.root,act:()=>worldTablet.pickup()});
+    if(isTrain)candidates.push({id:'lever',object:gazebo.lever.root,ownColliders:gazebo.lever.ownColliders,range:2.6,act:()=>{if(!gazebo.lever.enter(camera))return false;tablet.exit();keys.clear();velocity.set(0,0);character.cancel();return true;}});
+    else if(gazebo.screenRig)candidates.push({id:'terminal',object:gazebo.screenRig,act:()=>{if(!terminalInteraction.tryEnter())return false;resetInput();handheld.close();mouse.resume();return true;}});
+    return candidates;
+  }
   function look(dx, dy) {
-    if (terminalInteraction.locked&&!isTrain) return;
+    if (terminalInteraction.locked&&!isTrain||isTrain&&gazebo.lever.locked) return;
     yaw -= dx * 0.0022;
     pitch = THREE.MathUtils.clamp(pitch - dy * 0.0022, -1.35, 1.35);
   }
 
   function releaseWorldMouse() {
+    if(isTrain&&gazebo.lever.locked){gazebo.lever.exit();character.leaveClimb();yaw=camera.rotation.y;pitch=camera.rotation.x;}
     mouse.release();resetInput();handheld.close();syncEquipmentButtons();
   }
   function leaveTerminal() {
@@ -263,7 +280,8 @@ function startField(scenario) {
       return;
     }
     if (event.button !== 0) return;
-    if(isTrain&&mouse.active&&!tablet?.typing&&!antenna.carrying&&gazebo.ladder.tryAttach(camera,character)){keys.clear();velocity.set(0,0);windMotion.reset();}
+    if(isTrain&&gazebo.lever.locked){gazebo.lever.down();return;}
+    if(mouse.active&&!tablet?.typing){if(!throwHeldItem()){const selected=interactionOutline.update(selectableObjects());if(selected?.act()){syncEquipmentButtons();interactionOutline.clear();}}}
     mouse.resume();
     if(event.pointerType === "touch") {
       lookDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -271,6 +289,7 @@ function startField(scenario) {
     }
   });
   document.addEventListener("pointermove", (event) => {
+    if(isTrain&&gazebo.lever.locked){gazebo.lever.drag(event.movementY||0);return;}
     if (terminalInteraction.locked&&!isTrain) {
       if (document.pointerLockElement === canvas) terminalInteraction.moveRelative(event.movementX,event.movementY,innerHeight);
       else terminalInteraction.moveCursor(event.clientX,event.clientY,innerWidth,innerHeight);
@@ -286,7 +305,7 @@ function startField(scenario) {
   function releaseLook(event) {
     if (lookDrag?.id === event.pointerId) lookDrag = null;
   }
-  document.addEventListener("pointerup", event=>{if(event.button===0)terminalInteraction.pointerUp();});
+  document.addEventListener("pointerup", event=>{if(event.button===0){terminalInteraction.pointerUp();if(isTrain)gazebo.lever.up();}});
   document.addEventListener("pointercancel", ()=>terminalInteraction.cancelDrag());
   canvas.addEventListener("pointerup", releaseLook);
   canvas.addEventListener("pointercancel", releaseLook);
@@ -328,7 +347,7 @@ function startField(scenario) {
     event.preventDefault();
     keys.add(event.code);
     if (event.code === "Space" && !event.repeat && !antenna.carrying) {
-      if(isTrain&&gazebo.ladder.detach(character,true))return;
+      if(isTrain&&gazebo.lever.locked)return;
       character.request();if(character.grounded)watcher?.stamina.jump();
     }
   });
@@ -389,9 +408,10 @@ function startField(scenario) {
     const climate=weather.sample(clock.now);
     climate.wind=wind.update(clock.now,{temperatureC:climate.temperatureC,clearDay:climate.cloudCover===0,precipitationActive:climate.precipitation?.active??false});
     const supported=isTrain&&gazebo.supports(camera.position,character.height);
+    const tabletSupported=isTrain&&worldTablet.thrown&&worldTablet.grounded&&gazebo.supports(worldTablet.body.position,worldTablet.feet);
     const antennaSupported=isTrain&&antenna.transportable&&gazebo.supports(antenna.model.root.position,antenna.platformFeet);
     const trainDelta=gazebo.update(seconds,camera.position,clock.now,climate.wind);
-    if(isTrain){if(antennaSupported)antenna.translateWithPlatform(trainDelta);camera.position.z+=trainPassenger.step(seconds,{supported:supported||gazebo.ladder.attached,grounded:character.grounded||gazebo.ladder.attached,speed:gazebo.drive.speed,deltaZ:trainDelta});landmark.z=gazebo.positionZ;mapLandmarks.train.z=mapLandmarks.train.entryZ=gazebo.positionZ;mapLandmarks.train.rampProgress=gazebo.rampProgress;}
+    if(isTrain){if(antennaSupported)antenna.translateWithPlatform(trainDelta,gazebo.drive.speed);if(tabletSupported)worldTablet.translate(trainDelta,gazebo.drive.speed);camera.position.z+=trainPassenger.step(seconds,{supported:supported||gazebo.lever.locked,grounded:character.grounded||gazebo.lever.locked,speed:gazebo.drive.speed,deltaZ:trainDelta});landmark.z=gazebo.positionZ;mapLandmarks.train.z=mapLandmarks.train.entryZ=gazebo.positionZ;mapLandmarks.train.rampProgress=gazebo.rampProgress;}
     airdrop.update(clock.now,gazebo.apps.session.snapshot.delivery,climate.wind);
     const skyState=clock.sky,darkness=skyState.darkness;
     hazeColor.copy(dayHaze).lerp(nightHaze,darkness);
@@ -429,9 +449,9 @@ function startField(scenario) {
     const exposed=windExposure({x:camera.position.x,y:character.height,z:camera.position.z},climate.wind,worldColliders);
     const windLook=windVisuals.update(seconds,elapsed,climate.wind,{heading:yaw,exposure:exposed,active:(!terminalInteraction.locked||isTrain)&&!playerDead});
     const windMove=windMotion.step(seconds,climate.wind,{exposure:exposed,active:(!terminalInteraction.locked||isTrain)&&!tablet?.typing&&!playerDead&&mouse.active});
-    const climbing=isTrain&&gazebo.ladder.attached;
-    if(climbing){velocity.set(0,0);windMotion.reset();gazebo.ladder.update(seconds,mouse.active&&!tablet?.typing?forward:0,camera.position,character);}
-    if (!climbing&&(!terminalInteraction.locked||isTrain)&&!playerDead&&(!watcher||mouse.active)) character.update(seconds, dx+windMove.dx, dz+windMove.dz, worldColliders);
+    const controlling=isTrain&&gazebo.lever.locked;
+    if(controlling){velocity.set(0,0);windMotion.reset();}
+    if (!controlling&&(!terminalInteraction.locked||isTrain)&&!playerDead&&(!watcher||mouse.active)) character.update(seconds, dx+windMove.dx, dz+windMove.dz, worldColliders);
     windAudio.update(climate.wind,{active:document.hasFocus()&&!document.hidden&&!playerDead,exposure:exposed,heading:yaw});
     const floorHeight = character.groundHeight;
     const speed = seconds > 0 ? Math.hypot(camera.position.x-previousX, camera.position.z-previousZ)/seconds : 0;
@@ -442,11 +462,17 @@ function startField(scenario) {
     const groundedBlend = Math.exp(-Math.max(0, character.height - floorHeight) * 8);
     const bob = Math.sin(walkPhase * 2) * 0.019 * Math.min(1, speed) * groundedBlend;
     camera.position.y = eyeHeight + character.height + character.cameraOffset + bob;
-    camera.rotation.set(pitch + character.cameraOffset * 0.16, yaw,
+    const brakeShake=isTrain?gazebo.brakes.update(seconds,gazebo.drive,gazebo.positionZ,camera.position):{roll:0,y:0};
+    if(!supported&&!controlling){brakeShake.y=0;brakeShake.roll=0;}
+    if(!controlling)camera.rotation.set(pitch + character.cameraOffset * 0.16, yaw,
       Math.sin(walkPhase) * 0.0015 * Math.min(1, speed) * groundedBlend + windLook.roll);
+    if(controlling)gazebo.lever.update(seconds,camera,character);
+    camera.position.y+=brakeShake.y;camera.rotateZ(brakeShake.roll);
 
     watcher?.update(seconds,{x:camera.position.x,z:camera.position.z,feet:character.height},{active:mouse.active&&!playerDead,darkness,observingWorld:!terminalInteraction.locked||isTrain,wind:climate.wind});
-    antenna.update(seconds,climate.wind);
+    antenna.update(seconds,climate.wind,{speed:antennaSupported?gazebo.drive?.speed??0:0,acceleration:antennaSupported?(gazebo.drive.brakeIntensity>0?-1.25:gazebo.drive.state==='ACELERANDO'?.65:0):0});
+    worldTablet?.update(seconds);
+    if(mouse.active&&!tablet?.typing&&!antenna.carrying&&!(tablet?.locked)&&!controlling)interactionOutline.update(selectableObjects());else interactionOutline.clear();
     fieldPosition.set(camera.position.x + vegetationOffset.x, camera.position.z + vegetationOffset.y);
     grassField.update(camera.position,vegetationOffset);
     sky.position.copy(camera.position);

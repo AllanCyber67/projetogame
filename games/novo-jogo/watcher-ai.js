@@ -47,7 +47,8 @@ export function hasWatcherSight(from,to,colliders) {
       const dx=to.x-from.x,dz=to.z-from.z,x=from.x-wall.x,z=from.z-wall.z,a=dx*dx+dz*dz,b=2*(x*dx+z*dz),c=x*x+z*z-wall.radius**2;
       if(a<1e-9){if(c>0)continue;}else {const disc=b*b-4*a*c;if(disc<0)continue;lo=Math.max(lo,(-b-Math.sqrt(disc))/(2*a));hi=Math.min(hi,(-b+Math.sqrt(disc))/(2*a));}
     }
-    ranges.push([from.y,to.y-from.y,wall.bottom,wall.top]);
+    if(wall.slope&&wall.thickness!==undefined){const s=wall.slope,k=(s.to-s.from)/(s.end-s.start),surface=s.from+(from[s.axis]-s.start)*k;ranges.push([from.y-surface,to.y-from.y-(to[s.axis]-from[s.axis])*k,-wall.thickness,0]);}
+    else ranges.push([from.y,to.y-from.y,wall.bottom,wall.top]);
     for(const [origin,delta,min,max] of ranges){
       if(Math.abs(delta)<1e-9){if(origin<min||origin>max){lo=2;break;}}
       else {const a=(min-origin)/delta,b=(max-origin)/delta;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));}

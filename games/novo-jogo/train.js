@@ -1,4 +1,6 @@
-import {createTrainLadder} from './train-ladder.js';
+import {createTrainAccess} from './train-access.js';
+import {createTrainLever} from './train-lever.js';
+import {createTrainBrakeEffects} from './train-brakes.js';
 import {createTrainDrive} from './train-drive.js';
 import {footprintContact,surfaceHeightAt} from './world-motion.js';
 import * as THREE from './vendor/three.module.js';
@@ -56,13 +58,13 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
    box('ribs','Mesa interna da viga I','frame',side*3.79,cy,z,.08,h,.58,o);box('ribs','Alma da viga I','frame',side*3.98,cy,z,.34,h,.13,o);box('ribs','Mesa externa da viga I','frame',side*4.15,cy,z,.10,h,.58,o);
   }
   for(let i=0;i<3;i++)part('pipes','Tubulação Ø0,36 com curvas','frame',[0,0,0],[1,1,1],{geometry:geo.pipeCluster(i,side),near:true});
-  box('catwalks','Passarela de manutenção perfurada','grate',side*4.6,11.08,0,1.6,.14,24,{near:true,omitEntry:side===1});
-  if(side===1)for(const[a,b]of[[-12,7.35],[8.65,12]])box('catwalks','Passarela com acesso da escada','grate',4.6,11.08,(a+b)/2,1.6,.14,b-a,{entryOnly:true});
+  box('catwalks','Passarela de manutenção perfurada','grate',side===1?5.05:-4.6,11.08,0,side===1?2.5:1.6,.14,24,{near:true,omitEntry:side===1});
+  if(side===1)for(const[a,b]of[[-12,12]])box('catwalks','Passarela com acesso da escada','grate',5.05,11.08,(a+b)/2,2.5,.14,b-a,{entryOnly:true});
   for(const z of[-10,-6,-2,2,6,10]){
    box('catwalks','Mão francesa do balanço','frame',side*4.15,10.62,z,.12,1.05,.12,{near:true,rotation:[0,0,side*-.72]});
-   box('catwalks','Montante do guarda-corpo','frame',side*5.37,11.58,z,.055,.86,.055,{near:true});
+   box('catwalks','Montante do guarda-corpo','frame',side===1?6.27:-5.37,11.58,z,.055,.86,.055,{near:true});
   }
-  for(const y of[11.6,12.0])box('catwalks','Guarda-corpo tubular','frame',side*5.37,y,0,.055,.055,23.5,{near:true});
+  for(const y of[11.6,12.0])box('catwalks','Guarda-corpo tubular','frame',side===1?6.27:-5.37,y,0,.055,.055,23.5,{near:true});
   box('roof','Parapeito externo','hull',side*3.67,15.53,0,.17,.94,23.8);
  }
  // Opaque inner skin seals panel joints and vent recesses. Only the real
@@ -91,13 +93,6 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
  box('hull','Lintel chanfrado da eclusa','frame',3.92,11.17,0,.78,.42,5.25,{entryOnly:true});
  box('hull','Faixa de risco do lintel','hazard',4.325,11.17,0,.035,.22,4.8,{entryOnly:true});
  box('hull','Soleira da baia','grate',3.52,7.12,0,1.35,.16,4.25,{entryOnly:true});
- // Caged service ladder and a compact roof-service kit on the boarding car.
- for(const side of[-1,1]){
-  for(const z of[7.5,8.5])cyl('catwalks','Longarina da escada gaiola','frame',side*4.28,11.0,z,.045,8.0,{entryOnly:true});
-  for(let y=7.3;y<15.2;y+=.34)cyl('catwalks','Degrau da escada gaiola','frame',side*4.28,y,8,.035,1.0,{rotation:[Math.PI/2,0,0],entryOnly:true});
-  for(const y of[8.3,10.3,12.3,14.3])part('catwalks','Anel da gaiola','frame',[side*4.66,y,8],[1,1,1],{geometry:geo.torus(.48,.035),rotation:[Math.PI/2,0,0],entryOnly:true});
-  for(const dz of[-.45,0,.45])cyl('catwalks','Barra da gaiola','frame',side*(dz===0?5.14:4.66),11.3,8+dz,.035,6.0,{entryOnly:true});
- }
  box('roof','Base do guindaste','frame',-.7,15.4,8,1.3,.35,1.3,{entryOnly:true});cyl('roof','Coluna do guindaste','frame',-.7,16.35,8,.23,1.9,{entryOnly:true});
  box('roof','Lança do pequeno guindaste','frame',.45,17.25,8,3.25,.23,.26,{rotation:[0,0,-.1],entryOnly:true});cyl('roof','Cabo do guindaste','dark',1.9,16.55,8,.025,1.25,{entryOnly:true});
  cyl('roof','Mastro do radar','frame',-1.1,15.9,-7.5,.10,1.45,{entryOnly:true});part('roof','Antena parabólica','hull',[-1.1,16.6,-7.5],[1,1,1],{geometry:geo.dish,rotation:[0,0,-.55],entryOnly:true});
@@ -110,7 +105,8 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
  for(let i=0;i<(TRAIN.streamRadius*2+1)*8;i++)wheelColliders.push(solid(0,0,0,0,.36,2.06));
  const huge=1e8;
  solid(-3.75,3.75,-huge,huge,1.25,3,true);solid(-3.75,3.75,-huge,huge,6.98,7.2,true);solid(-3.75,3.75,-huge,huge,11,11.2,true);solid(-3.75,3.75,-huge,huge,14.98,15.2,true);
- for(const side of[-1,1]){for(const[a,b]of(side===1?[[-huge,7.35],[8.65,huge]]:[[-huge,huge]]))solid(side===1?3.8:-5.4,side===1?5.4:-3.8,a,b,11.01,11.15,true);solid(side===1?5.33:-5.42,side===1?5.42:-5.33,-huge,huge,11.15,12.03);}
+ for(const side of[-1,1]){solid(side===1?4.2:-5.4,side===1?6.3:-3.8,-14.4,14.4,11.01,11.15,true);solid(side===1?6.23:-5.42,side===1?6.32:-5.33,-12.2,12.2,11.15,12.03);}
+ const access=createTrainAccess(carriages,materials,solid);
  solid(-3.9,-3.55,-huge,huge,3,16);for(const sign of[-1,1]){for(const[a,b]of[[2.1,3.4],[5,huge]])solid(3.55,4.2,sign===1?a:-b,sign===1?b:-a,3,16);solid(3.55,4.2,sign===1?3.4:-5,sign===1?5:-3.4,10,16);}solid(3.55,3.75,-2.1,2.1,3,7.2,true);solid(3.55,4.2,-2.1,2.1,11,16);
  for(const sign of[-1,1])solid(3.55,3.75,sign===1?3.4:-5,sign===1?5:-3.4,3,7.2,true);
  solid(3.4,hingeX-.32,-2.12,2.12,7.03,7.2,true);
@@ -142,15 +138,11 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
   const z=sign*6.95;
   meshBox(cabin,'Passarela externa habitável','grate',4.55,-.09,z,2.3,.18,7.3);
   const floor=solid(3.4,5.7,sign===1?3.3:-10.6,sign===1?10.6:-3.3,7.02,7.2,true);balconies.push(floor);
-  for(const y of[.45,.85])meshBox(cabin,'Guarda-corpo da passarela','frame',5.7,y,z,.06,.06,7.3);
-  for(let k=0;k<=6;k++)meshBox(cabin,'Pilar do guarda-corpo externo','frame',5.7,.43,sign*(3.3+k*7.3/6),.065,.86,.065);
-  solid(5.66,5.75,floor.minZ,floor.maxZ,7.2,8.08);
+  for(const[a,b]of(sign===1?[[4.8,10.6]]:[[-10.6,-3.3]]))for(const y of[.45,.85])meshBox(cabin,'Guarda-corpo da passarela','frame',5.7,y,(a+b)/2,.06,.06,b-a);
+  for(let k=0;k<=6;k++){const postZ=sign*(3.3+k*7.3/6);if(sign===1&&postZ>3.4&&postZ<4.8)continue;meshBox(cabin,'Pilar do guarda-corpo externo','frame',5.7,.43,postZ,.065,.86,.065);}
+  solid(5.66,5.75,sign===1?4.8:floor.minZ,floor.maxZ,7.2,8.08);
   for(const edge of[sign*3.3,sign*10.6]){for(const y of[.45,.85])meshBox(cabin,'Fechamento da passarela','frame',4.9,y,edge,1.65,.06,.06);solid(4.08,5.75,edge-.045,edge+.045,7.2,8.08);}
  }
- const startPanel=new THREE.Group();startPanel.name='Comando de tração';startPanel.position.set(1.6,1.45,-5.43);cabin.add(startPanel);
- meshBox(startPanel,'Placa de comando','frame',0,0,0,.44,.64,.10);
- const button=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.065,16),new THREE.MeshStandardMaterial({color:0xb44b30,emissive:0x441408,emissiveIntensity:.25,roughness:.75,metalness:.3}));button.name='Botão de partida';button.rotation.x=Math.PI/2;button.position.set(0,-.06,.085);startPanel.add(button);
- if(typeof document!=='undefined'){const c=document.createElement('canvas');c.width=256;c.height=64;const ctx=c.getContext('2d');ctx.fillStyle='#d0c59c';ctx.fillRect(0,0,256,64);ctx.fillStyle='#171d19';ctx.font='bold 32px monospace';ctx.textAlign='center';ctx.fillText('PARTIDA',128,44);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const label=new THREE.Mesh(new THREE.PlaneGeometry(.35,.09),new THREE.MeshBasicMaterial({map:t,toneMapped:false}));label.position.set(0,.20,.056);startPanel.add(label);}
  const ramp=new THREE.Group();ramp.name='Rampa dobrável blindada';ramp.position.set(hingeX,7.2,0);scene.add(ramp);
  const panels=[],panelLength=rampLength/4;let parent=ramp;
  for(let i=0;i<4;i++){
@@ -178,22 +170,21 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
   else{inactive(rampSurface);pose.segments.forEach(({start:a,end:b},i)=>{const wall=panelColliders[i],dx=Math.abs(b.x-a.x);Object.assign(wall,{minX:Math.min(a.x,b.x)-.08,maxX:Math.max(a.x,b.x)+.08,bottom:Math.min(a.y,b.y)-.18,top:Math.max(a.y,b.y),walkable:false});if(dx>.08){wall.slope={axis:'x',start:a.x,end:b.x,from:a.y,to:b.y};wall.thickness=.18/Math.max(.2,dx/panelLength);}else{delete wall.slope;delete wall.thickness;}});}
   for(const h of hydraulics){h.anchor.z=h.localZ+positionZ;h.pin.position.copy(h.anchor);h.attachment.set(1.6,-.16,Math.sign(h.localZ)*2.10).applyMatrix4(ramp.matrixWorld);direction.subVectors(h.attachment,h.anchor).normalize();midpoint.copy(h.anchor).addScaledVector(direction,1.2);beam(h.body,h.anchor,midpoint,.16);const rodStart=h.anchor.clone().addScaledVector(direction,1.0);beam(h.rod,rodStart,h.attachment,.085);}
  }
- const ladder=createTrainLadder(carriages,()=>positionZ);
- const raycaster=new THREE.Raycaster();
+ const lever=createTrainLever(carriages,materials,drive,()=>positionZ,value=>{drive.control(value);if(value>.01)targetProgress=0;});
+ lever.ownColliders=[solid(4.2,5,9.62,10.78,11.15,12.14)];
+ const brakes=createTrainBrakeEffects(scene);
  function onRamp(point,feet){return progress>.999&&Math.abs(surfaceHeightAt(rampSurface,point)-feet)<.08&&footprintContact(point,rampSurface).depth>=-.001;}
  function requestRamp(action,point=null,feet=0){
   const opening=action==='abrir';if(opening&&(drive.speed>.05||drive.requested))return {ok:false,message:'FREIE O TREM PRIMEIRO'};
-  const inThreshold=point&&Math.abs(point.z-positionZ)<2.4&&point.x>3.35&&point.x<TRAIN.rampStartX+.35&&feet<11.3;
-  if(point&&(onRamp(point,feet)||inThreshold))return {ok:false,message:'SAIA DA AREA DA RAMPA'};
   targetProgress=opening?1:0;return {ok:true,message:opening?'ABRINDO RAMPA':'RECOLHENDO RAMPA'};
  }
  function start(){drive.start();targetProgress=0;return true;}
- function tryInteract(camera){if(Math.abs(camera.position.x)>3.35||Math.abs(camera.position.z-positionZ)>5.5||camera.position.y<7.7||camera.position.y>10.8)return false;camera.updateMatrixWorld(true);button.updateWorldMatrix(true,false);raycaster.setFromCamera(new THREE.Vector2(),camera);const hit=raycaster.intersectObject(button)[0];if(!hit||hit.distance>2.7)return false;if(drive.requested)drive.stop();else start();return true;}
+ function tryInteract(camera){return lever.enter(camera);}
  function supports(point,feet){return colliders.some(wall=>surfaceHeightAt(wall,point)>0&&Math.abs(surfaceHeightAt(wall,point)-feet)<.045&&footprintContact(point,wall).depth>=-.001);}
  function spinWheels(){for(const{mesh,definitions}of batches){if(!definitions.some(p=>p.name.startsWith('Roda de ferro')||p.name==='Cubo da roda'))continue;let n=0;for(const index of trainSegmentIndices(lastCenter*24))for(const p of definitions){if(p.near&&Math.abs(index*24-lastLocalZ)>108)continue;dummy.position.set(...p.position);dummy.position.z+=index*24;dummy.rotation.set(...p.rotation);dummy.rotateY(drive.distance/TRAIN.wheelRadius);dummy.scale.set(...p.scale);dummy.updateMatrix();if(n<mesh.count)mesh.setMatrixAt(n++,dummy.matrix);}mesh.instanceMatrix.needsUpdate=true;}}
  updateRamp();stream(TRAIN.spawn);
- return{group,carriages,cabin,ramp,panels,colliders,terminal,...computer,batches,parts,materials,textures,hydraulics,button,balconies,drive,ladder,landmark:{x:0,z:0,ramp:TRAIN.ramp},
-  get positionZ(){return positionZ;},get telemetry(){return {speedKmh:drive.speed*3.6,distanceM:drive.distance,brakes:!drive.requested||progress>.001,state:drive.state,ramp:progress<.001?'FECHADA':progress>.999?'ABERTA':'EM MOVIMENTO',positionZ};},
+ return{group,carriages,cabin,ramp,panels,colliders,terminal,...computer,batches,parts,materials,textures,hydraulics,balconies,drive,lever,access,brakes,landmark:{x:0,z:0,ramp:TRAIN.ramp},
+  get positionZ(){return positionZ;},get telemetry(){return {speedKmh:drive.speed*3.6,distanceM:drive.distance,brakes:drive.brakeIntensity>0||!drive.requested||progress>.001,throttle:drive.throttle,state:drive.state,ramp:progress<.001?'FECHADA':progress>.999?'ABERTA':'EM MOVIMENTO',positionZ};},
   get rampProgress(){return progress;},set rampProgress(value){progress=targetProgress=THREE.MathUtils.clamp(Number(value)||0,0,1);updateRamp();},setRampProgress(value){this.rampProgress=value;},animateRampTo(value){targetProgress=THREE.MathUtils.clamp(Number(value)||0,0,1);},getRampPose:()=>rampPose(progress),stream,supports,onRamp,requestRamp,start,stop:()=>drive.stop(),tryInteract,
   get segments(){return trainSegmentIndices(lastCenter*24);},
   update(dt,player,time){
@@ -202,7 +193,7 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
    if(deltaZ)for(const wall of colliders){wall.minZ+=deltaZ;wall.maxZ+=deltaZ;}
    carriages.position.z=cabin.position.z=ramp.position.z=positionZ;updateRamp();stream(player);if(deltaZ)spinWheels();
    const near=Math.hypot(player.x,player.z-positionZ)<280;cabin.visible=ramp.visible=near;for(const h of hydraulics)h.body.visible=h.rod.visible=h.pin.visible=near;
-   button.material.color.setHex(drive.requested?0x72a35a:0xb44b30);
+   lever.update(0);
    if(computer){computer.apps.update(time,dt);computer.taskbar.update(time,computer.apps.runningApps,computer.apps.session.snapshot.unread);}return deltaZ;
   },
  };
