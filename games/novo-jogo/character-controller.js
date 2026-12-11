@@ -24,6 +24,8 @@ export function createCharacterController(position, initialHeight=0) {
   }
   return {
     request(){jumpBuffer=.10;},
+    climbTo(feet){height=groundHeight=feet;grounded=false;verticalSpeed=0;jumpBuffer=coyote=0;stepOffset=landingOffset=landingSpeed=0;},
+    leaveClimb(jump=false){grounded=false;verticalSpeed=jump?BODY.jumpSpeed:0;jumpBuffer=coyote=0;},
     cancel(){jumpBuffer=0;coyote=grounded?.08:0;},
     get height(){return height;},
     get grounded(){return grounded;},

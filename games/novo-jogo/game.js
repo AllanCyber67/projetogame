@@ -263,6 +263,7 @@ function startField(scenario) {
       return;
     }
     if (event.button !== 0) return;
+    if(isTrain&&mouse.active&&!tablet?.typing&&!antenna.carrying&&gazebo.ladder.tryAttach(camera,character)){keys.clear();velocity.set(0,0);windMotion.reset();}
     mouse.resume();
     if(event.pointerType === "touch") {
       lookDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -327,6 +328,7 @@ function startField(scenario) {
     event.preventDefault();
     keys.add(event.code);
     if (event.code === "Space" && !event.repeat && !antenna.carrying) {
+      if(isTrain&&gazebo.ladder.detach(character,true))return;
       character.request();if(character.grounded)watcher?.stamina.jump();
     }
   });
@@ -389,7 +391,7 @@ function startField(scenario) {
     const supported=isTrain&&gazebo.supports(camera.position,character.height);
     const antennaSupported=isTrain&&antenna.transportable&&gazebo.supports(antenna.model.root.position,antenna.platformFeet);
     const trainDelta=gazebo.update(seconds,camera.position,clock.now,climate.wind);
-    if(isTrain){if(antennaSupported)antenna.translateWithPlatform(trainDelta);camera.position.z+=trainPassenger.step(seconds,{supported,grounded:character.grounded,speed:gazebo.drive.speed,deltaZ:trainDelta});landmark.z=gazebo.positionZ;mapLandmarks.train.z=mapLandmarks.train.entryZ=gazebo.positionZ;mapLandmarks.train.rampProgress=gazebo.rampProgress;}
+    if(isTrain){if(antennaSupported)antenna.translateWithPlatform(trainDelta);camera.position.z+=trainPassenger.step(seconds,{supported:supported||gazebo.ladder.attached,grounded:character.grounded||gazebo.ladder.attached,speed:gazebo.drive.speed,deltaZ:trainDelta});landmark.z=gazebo.positionZ;mapLandmarks.train.z=mapLandmarks.train.entryZ=gazebo.positionZ;mapLandmarks.train.rampProgress=gazebo.rampProgress;}
     airdrop.update(clock.now,gazebo.apps.session.snapshot.delivery,climate.wind);
     const skyState=clock.sky,darkness=skyState.darkness;
     hazeColor.copy(dayHaze).lerp(nightHaze,darkness);
@@ -427,7 +429,9 @@ function startField(scenario) {
     const exposed=windExposure({x:camera.position.x,y:character.height,z:camera.position.z},climate.wind,worldColliders);
     const windLook=windVisuals.update(seconds,elapsed,climate.wind,{heading:yaw,exposure:exposed,active:(!terminalInteraction.locked||isTrain)&&!playerDead});
     const windMove=windMotion.step(seconds,climate.wind,{exposure:exposed,active:(!terminalInteraction.locked||isTrain)&&!tablet?.typing&&!playerDead&&mouse.active});
-    if ((!terminalInteraction.locked||isTrain)&&!playerDead&&(!watcher||mouse.active)) character.update(seconds, dx+windMove.dx, dz+windMove.dz, worldColliders);
+    const climbing=isTrain&&gazebo.ladder.attached;
+    if(climbing){velocity.set(0,0);windMotion.reset();gazebo.ladder.update(seconds,mouse.active&&!tablet?.typing?forward:0,camera.position,character);}
+    if (!climbing&&(!terminalInteraction.locked||isTrain)&&!playerDead&&(!watcher||mouse.active)) character.update(seconds, dx+windMove.dx, dz+windMove.dz, worldColliders);
     windAudio.update(climate.wind,{active:document.hasFocus()&&!document.hidden&&!playerDead,exposure:exposed,heading:yaw});
     const floorHeight = character.groundHeight;
     const speed = seconds > 0 ? Math.hypot(camera.position.x-previousX, camera.position.z-previousZ)/seconds : 0;
