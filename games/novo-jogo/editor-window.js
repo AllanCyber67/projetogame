@@ -69,7 +69,7 @@ export function drawEditorWindow(ctx,s) {
   for(let n=-80;n<=80;n+=20){const px=project(data.gazebo.x+n,data.gazebo.z),pz=project(data.gazebo.x,data.gazebo.z+n);ctx.beginPath();ctx.moveTo(px.x,r.y);ctx.lineTo(px.x,r.y+r.height);ctx.moveTo(r.x,pz.y);ctx.lineTo(r.x+r.width,pz.y);ctx.stroke();}
   if(data.helipad){const pad=project(data.helipad.x,data.helipad.z);ctx.strokeStyle="#d6bb52";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(pad.x,pad.y,data.helipad.radius*r.width/160,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#e5cf74";ctx.font="bold 11px monospace";ctx.fillText("H",pad.x-3,pad.y+4);}
   const g=project(data.gazebo.x,data.gazebo.z),scale=r.width/160;
-  if(data.train){const t=data.train,p=project(t.entryX,t.z);ctx.fillStyle='#616c64';ctx.fillRect(r.x,p.y-t.width/2*scale,r.width,t.width*scale);ctx.fillStyle='#a4aa83';ctx.fillRect(p.x-t.rampWidth/2*scale,p.y+(t.rampEndZ-t.z)*scale,t.rampWidth*scale,(t.rampStartZ-t.rampEndZ)*scale);ctx.fillStyle='#d0d7c9';ctx.font='11px monospace';ctx.fillText('Trem',p.x+20,p.y-12);}else{
+  if(data.train){const t=data.train,p=project(t.x,t.z);ctx.fillStyle='#616c64';ctx.fillRect(p.x-t.width/2*scale,r.y,t.width*scale,r.height);ctx.fillStyle='#a4aa83';ctx.fillRect(p.x+(t.rampEndX-t.x)*scale,p.y-t.rampWidth/2*scale,(t.rampStartX-t.rampEndX)*scale,t.rampWidth*scale);ctx.fillStyle='#d0d7c9';ctx.font='11px monospace';ctx.fillText('Trem',p.x+20,p.y-12);}else{
   ctx.fillStyle="#8b9286";ctx.beginPath();ctx.arc(g.x,g.y,4.15*scale,0,Math.PI*2);ctx.fill();
   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])ctx.fillRect(g.x+dx*5.15*scale-(dx?1.15:1.3)*scale,g.y+dz*5.15*scale-(dz?1.15:1.3)*scale,(dx?2.3:2.6)*scale,(dz?2.3:2.6)*scale);
   ctx.fillStyle="#d0d7c9";ctx.font="11px monospace";ctx.fillText("Gazebo",g.x+22,g.y-15);

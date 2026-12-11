@@ -20,7 +20,9 @@ export const grassVertex = /* glsl */ `
   uniform float interactionSize;
   uniform vec2 fieldOffset;
   uniform float trainEnabled;
-  uniform float trainZ;
+  uniform float trainX;
+  uniform float rampProgress;
+  uniform float industrialGrass;
   uniform vec4 trainRamp;
   uniform float gazeboEnabled;
   uniform vec2 gazeboPosition;
@@ -92,8 +94,8 @@ export const grassVertex = /* glsl */ `
     world.y = mix(world.y, -0.15, gazeboEnabled * (1.0 - smoothstep(0.0, 0.25, gazeboDistance)));
     world.xz=mix(base.xz,world.xz,bladeVisibility);world.y*=bladeVisibility;
     if(trainEnabled>.5){
-      float track=1.0-smoothstep(5.35,5.65,abs(base.z-trainZ));
-      float onRamp=(1.0-smoothstep(trainRamp.w*.5,trainRamp.w*.5+.12,abs(base.x-trainRamp.x)))*step(trainRamp.y,base.z)*step(base.z,trainRamp.z);
+      float track=1.0-smoothstep(4.05,4.3,abs(base.x-trainX));
+      float onRamp=(1.0-smoothstep(trainRamp.w*.5,trainRamp.w*.5+.12,abs(base.z-trainRamp.x)))*step(trainRamp.y,base.x)*step(base.x,trainRamp.z)*step(.999,rampProgress);
       world.y=mix(world.y,-.15,max(track,onRamp));
     }
     vec3 normal = normalize(mat3(modelMatrix) * vec3(-sin(angle), 0.16, cos(angle)));
@@ -106,6 +108,7 @@ export const grassVertex = /* glsl */ `
 `;
 
 export const grassFragment = /* glsl */ `
+  uniform float industrialGrass;
   uniform float shortGrass;
   uniform vec3 hazeColor;
   uniform float night;
@@ -122,6 +125,7 @@ export const grassFragment = /* glsl */ `
     vec3 tip = mix(vec3(0.32, 0.46, 0.09), vec3(0.59, 0.57, 0.22), pow(tint, 3.0));
     root = mix(root, vec3(0.09, 0.19, 0.035), shortGrass);
     tip = mix(tip, mix(vec3(0.25, 0.39, 0.07), vec3(0.40, 0.49, 0.12), tint), shortGrass);
+    root=mix(root,vec3(.045,.065,.025),industrialGrass);tip=mix(tip,mix(vec3(.10,.15,.043),vec3(.16,.205,.075),tint),industrialGrass);
     vec3 color = mix(root, tip, pow(bladeHeight, 0.8));
     color *= lighting * (1.0 + windShade);
     color += vec3(0.09, 0.115, 0.025) * pow(bladeHeight, 3.0);
@@ -146,6 +150,7 @@ export const skyVertex = /* glsl */ `
 export const skyFragment = /* glsl */ `
   uniform vec3 sunDirection;
   uniform vec3 moonDirection;
+  uniform float industrialSky;
   uniform float night;
   uniform vec3 hazeColor;
   varying vec3 direction;
@@ -157,6 +162,7 @@ export const skyFragment = /* glsl */ `
     vec3 color = mix(horizon, zenith, pow(altitude, 0.45));
     // The far meadow dissolves into haze, without a dark horizontal cutoff.
     color = mix(hazeColor, color, smoothstep(0.0, 0.055, ray.y));
+    color=mix(color,mix(hazeColor,vec3(.16,.205,.24),pow(altitude,.6)),industrialSky);
     float alignment = max(0.0, dot(ray, sunDirection));
     float twilight = (1.0 - smoothstep(0.0, 0.22, abs(sunDirection.y))) * pow(1.0 - altitude, 4.0);
     vec3 nightSky = mix(hazeColor, vec3(0.0007, 0.0015, 0.0045), pow(altitude, 0.5));
@@ -190,7 +196,9 @@ export const meadowFragment = /* glsl */ `
   uniform vec2 helipadPosition;
   uniform float helipadRadius;
   uniform float trainEnabled;
-  uniform float trainZ;
+  uniform float trainX;
+  uniform float rampProgress;
+  uniform float industrialGrass;
   uniform vec4 trainRamp;
   uniform float gazeboEnabled;
   uniform vec2 gazeboPosition;
@@ -218,6 +226,7 @@ export const meadowFragment = /* glsl */ `
     vec3 distant=mix(vec3(.19,.275,.055),vec3(.32,.41,.095),textureValue);
     vec3 color=mix(understory,distant,smoothstep(12.0,44.0,distanceXZ));
     color=mix(color,color*vec3(.94,1.0,.91),shortGrass);
+    color=mix(color,mix(vec3(.065,.095,.032),vec3(.13,.17,.06),textureValue),industrialGrass);
     vec2 axis=length(windDirection)>.01?normalize(windDirection):vec2(0,-1);
     float wave=sin(dot(p,axis)*(6.283185/windWaveLength)-windPhase+sin(dot(p,vec2(-axis.y,axis.x))*.13)*.35);
     color*=1.0+wave*windWaveAmplitude*.85;

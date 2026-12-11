@@ -36,12 +36,13 @@ export function paintGPS(ctx,player,heading,elapsed,night=false,{gazebo:base=GAZ
   ctx.strokeStyle="#445b3b";ctx.lineWidth=.22;
   for(let i=0;i<8;i++){const a=i/8*Math.PI*2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*4.15,Math.sin(a)*4.15);ctx.stroke();}
   ctx.strokeStyle="#354f36";ctx.lineWidth=.5;ctx.beginPath();ctx.arc(0,0,4.15,0,Math.PI*2);ctx.stroke();ctx.restore();}
-  if(train){ctx.fillStyle="#4a5551";ctx.fillRect(player.x-100,train.z-train.width/2,200,train.width);ctx.strokeStyle="#a2a68a";ctx.lineWidth=.25;for(const offset of[-3.65,3.65]){ctx.beginPath();ctx.moveTo(player.x-100,train.z+offset);ctx.lineTo(player.x+100,train.z+offset);ctx.stroke();}ctx.fillStyle="#a9ad83";ctx.fillRect(train.entryX-train.rampWidth/2,train.rampEndZ,train.rampWidth,train.rampStartZ-train.rampEndZ);}
+  if(train){ctx.fillStyle="#4a5551";ctx.fillRect(train.x-train.width/2,player.z-100,train.width,200);ctx.strokeStyle="#a2a68a";ctx.lineWidth=.25;for(const offset of[-train.gauge/2,train.gauge/2]){ctx.beginPath();ctx.moveTo(train.x+offset,player.z-100);ctx.lineTo(train.x+offset,player.z+100);ctx.stroke();}ctx.fillStyle="#a9ad83";ctx.fillRect(train.rampEndX,train.entryZ-train.rampWidth/2,train.rampStartX-train.rampEndX,train.rampWidth);}
+
   ctx.restore();
   // A restrained range grid overlays the actual map, not a blank radar screen.
   ctx.strokeStyle=night?"#304e383f":"#35542b3f";ctx.lineWidth=.6;
   for(const radius of [32,64,96]){ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);ctx.stroke();}
-  const gazebo=projectGPS(base??{x:train.entryX,z:train.z},player,heading);
+  const gazebo=projectGPS(base??{x:train.x,z:train.z},player,heading);
   ctx.fillStyle="#153f9c";ctx.beginPath();ctx.arc(gazebo.x,gazebo.y,3.6,0,Math.PI*2);ctx.fill();
   ctx.fillStyle="#63acff";ctx.beginPath();ctx.arc(gazebo.x,gazebo.y,2.4,0,Math.PI*2);ctx.fill();
   ctx.font="bold 12px monospace";ctx.textAlign="center";ctx.textBaseline="middle";
