@@ -8,10 +8,14 @@ const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().t
 const MENU=['[1] RADAR.EXE       - RADAR DE PROXIMIDADE E MAPA','[2] TELEMETRIA.SYS  - STATUS DO TREM, VELOCIDADE E FREIOS','[3] CENTRAL.EXE     - COMUNICACOES E COMANDO CENTRAL','[4] CARGA_LOG.DAT   - LOGISTICA E MANIFESTO DE CARGA','[5] DIAGNOSTICO.BAT - ANALISE DE SISTEMAS E ENERGIA'];
 const REPORT=['date','temperature','humidity','wind'],LABELS=['DATA DE INICIALIZACAO','TEMPERATURA (C)','UMIDADE DO AR (%)','VENTO (km/h)'];
 export function createTabletCommandSystem({now=()=>GAME_START,onTyping=()=>{}}={}){
- const session=createCentralSession({now}),field=createTextField({font:'18px monospace',width:560});let page='inicio',typing=false,revision=0,status='',world=null,wind=null,climate=null,message=0,reportIndex=0,report={date:'',temperature:'',humidity:'',wind:''};
+ const session=createCentralSession({now}),field=createTextField({font:'18px monospace',width:560});let page='inicio',typing=false,revision=0,status='',world=null,wind=null,climate=null,train=null,message=0,reportIndex=0,report={date:'',temperature:'',humidity:'',wind:''};
  function endInput(){typing=false;field.blur();onTyping(false);revision++;}
  function go(next){page=next;status='';if(next==='suporte'){message=0;session.markRead();}revision++;}
  function execute(text){const input=String(text).trim(),cmd=clean(input),parts=cmd.split(/\s+/);status='';if(!input){revision++;return true;}
+  if(['rampa abrir','abrir rampa','rampa recolher','recolher rampa','rampa fechar','fechar rampa'].includes(cmd)){
+   const result=train?.ramp(cmd.includes('abrir')?'abrir':'recolher');const ok=typeof result==='object'?!!result.ok:!!result;status=result?.message??(ok?'RAMPA ACIONADA':'RAMPA INDISPONIVEL');revision++;return ok;
+  }
+  if(cmd==='parar'||cmd==='frear'){const ok=!!train?.stop();status=ok?'FREANDO O TREM':'TREM INDISPONIVEL';revision++;return ok;}
   if(page==='relatorio'&&reportIndex<4&&!['menu','voltar','inicio','home'].includes(cmd)){report[REPORT[reportIndex]]=cmd==='hoje'&&reportIndex===0?formatGameTime(now()).date:input;reportIndex++;revision++;return true;}
   if(['voltar','inicio','menu','0','home'].includes(cmd)){go('inicio');return true;}
   if(['radar','radar.exe'].includes(cmd)||page==='inicio'&&cmd==='1'){go('radar');return true;}
@@ -50,7 +54,7 @@ export function createTabletCommandSystem({now=()=>GAME_START,onTyping=()=>{}}={
   begin(){if(typing)return false;typing=true;field.setValue('');field.focus();onTyping(true);revision++;return true;},
   edit(value,start,end,direction){if(typing)field.setValue(value,start,end,direction);},
   submit(){if(!typing)return false;const text=field.value;endInput();return execute(text);},cancel(){if(typing)endInput();},execute,
-  setEditorWorld:value=>{world=value;},setWindSource:value=>{wind=value;},setClimateSource:value=>{climate=value;},
+  setEditorWorld:value=>{world=value;},setWindSource:value=>{wind=value;},setClimateSource:value=>{climate=value;},setTrainSource:value=>{train=value;},
   getWorld:()=>world?.snapshot()??null,getClimate:time=>climate?.snapshot(time)??null,
   lines(){const data=session.snapshot;
    if(page==='inicio')return MENU.map((line,i)=>i===2&&data.unread?line+' ['+data.unread+']':line);
@@ -59,7 +63,7 @@ export function createTabletCommandSystem({now=()=>GAME_START,onTyping=()=>{}}={
    if(page==='comercio')return ['COMERCIO','SALDO: '+formatTrix(data.balance)];
    if(page==='suporte'){const m=data.messages[message],lines=['CLARA // PESQUISA & CAMPO',`COMUNICADO ${message+1}/${data.messages.length}`,m?.text??''];if(m?.attachment)lines.push('BAIXAR - '+m.attachment.name);lines.push(...data.replyOptions.map((o,i)=>`[${i+1}] ${o.text}`),'ANTERIOR / PROXIMO');return lines;}
    if(page==='relatorio')return ['VISTORIA 01',...REPORT.map((id,i)=>`${i===reportIndex?'>':' '} ${LABELS[i]}: ${report[id]}`),reportIndex===4?'ENVIAR RELATORIO: ENVIAR':''];
-   if(page==='telemetria')return ['TELEMETRIA.SYS','VELOCIDADE: 0 km/h','FREIOS: ACIONADOS','TREM: PARADO'];
+   if(page==='telemetria'){const t=train?.snapshot()??{speedKmh:0,brakes:true,state:'PARADO',ramp:'ABERTA',distanceM:0};return ['TELEMETRIA.SYS',`VELOCIDADE: ${t.speedKmh.toFixed(1)} km/h`,'FREIOS: '+(t.brakes?'ACIONADOS':'LIBERADOS'),'TREM: '+t.state,'RAMPA: '+t.ramp,'RAMPA ABRIR / RAMPA RECOLHER','PARAR',`PERCURSO: ${t.distanceM.toFixed(0)} m`];}
    if(page==='carga')return ['CARGA_LOG.DAT','ANTENA METEOROLOGICA 01','ENTREGA: '+(data.delivery.phase==='delivered'?'CONCLUIDA':data.delivery.phase.toUpperCase())];
    if(page==='diagnostico')return ['DIAGNOSTICO.BAT','TERMINAL: OPERACIONAL','REDE: ONLINE','ENERGIA DO TREM: SEM TELEMETRIA'];
    if(page==='cmd')return ['CMD // MODO EDITOR','SALDO <VALOR>','SPAWN VIGIA <X> <Z>','LIMPAR','VENTO <KM/H> <N/NE/L/SE/S/SO/O/NO>','CALMARIA / AUTO ON / AUTO OFF'];

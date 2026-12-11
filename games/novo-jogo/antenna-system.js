@@ -33,6 +33,9 @@ export function createAntennaSystem({scene,camera,airdrop,colliders=[],onCarry=(
     for(const part of parts)colliders.push(part);
   }
   return {model,get state(){return state;},get carrying(){return state==="carried";},get assembly(){return assembly;},get anchored(){return anchored;},get stress(){return stress;},
+    get transportable(){return ['dropped','placing','assembling','deployed','toppling','fallen','folding'].includes(state);},
+    get platformFeet(){return state==='dropped'?dropFloor:baseHeight;},
+    translateWithPlatform(dz){if(!this.transportable||!Number.isFinite(dz))return;model.root.position.z+=dz;for(const part of parts){if(part.z!==undefined)part.z+=dz;else{part.minZ+=dz;part.maxZ+=dz;}}},
     get telemetry(){
       const origin=model.root.position,head=origin.y+3.2;
       const blocked=state!=="deployed"||colliders.some(wall=>!parts.includes(wall)&&(

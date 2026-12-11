@@ -1,3 +1,4 @@
+import {createTrainPassenger} from './train-drive.js';
 import {createTablet} from './tablet.js';
 import {createTrain,TRAIN} from './train.js';
 import {createGrassField,grassLOD} from './grass-field.js';
@@ -49,7 +50,7 @@ function startField(scenario) {
   const grassProfile = scenario.grass,isTrain=scenario.structure==='train',isShort=grassProfile.minHeight<.4;
   const landmark=isTrain?{x:TRAIN.x,z:TRAIN.z,ramp:TRAIN.ramp}:GAZEBO;
   const spawn=isTrain?TRAIN.spawn:{x:FIELD.spawnX,z:FIELD.spawnZ};
-  const mapLandmarks={gazebo:isTrain?null:GAZEBO,helipad:isTrain?null:HELIPAD,train:isTrain?TRAIN:null};
+  const mapLandmarks={gazebo:isTrain?null:GAZEBO,helipad:isTrain?null:HELIPAD,train:isTrain?{...TRAIN}:null};
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -109,6 +110,8 @@ function startField(scenario) {
   const vegetationOffset = new THREE.Vector2();
   const fieldPosition = new THREE.Vector2();
   const character = createCharacterController(camera.position);
+  const trainPassenger=isTrain?createTrainPassenger():null;
+  if(isTrain)gazebo.apps.setTrainSource({snapshot:()=>gazebo.telemetry,ramp:action=>gazebo.requestRamp(action,camera.position,character.height),stop:()=>{gazebo.stop();return true;}});
   const mouse = createMouseControl({
     isCaptured:()=>document.pointerLockElement===canvas,
     requestCapture:()=>capturePointer(),releaseCapture:()=>document.exitPointerLock(),
@@ -199,6 +202,7 @@ function startField(scenario) {
   }
   function toggleGPS() {
     if (terminalInteraction.locked) { leaveTerminal(); return; }
+    if(isTrain&&gazebo.tryInteract(camera))return;
     if(antenna.interact()){syncEquipmentButtons();return;}
     if (isTrain || character.grounded) {
      if(terminalInteraction.tryEnter()) {
@@ -382,7 +386,10 @@ function startField(scenario) {
     clock.update(realSeconds);
     const climate=weather.sample(clock.now);
     climate.wind=wind.update(clock.now,{temperatureC:climate.temperatureC,clearDay:climate.cloudCover===0,precipitationActive:climate.precipitation?.active??false});
-    gazebo.update(seconds,camera.position,clock.now,climate.wind);
+    const supported=isTrain&&gazebo.supports(camera.position,character.height);
+    const antennaSupported=isTrain&&antenna.transportable&&gazebo.supports(antenna.model.root.position,antenna.platformFeet);
+    const trainDelta=gazebo.update(seconds,camera.position,clock.now,climate.wind);
+    if(isTrain){if(antennaSupported)antenna.translateWithPlatform(trainDelta);camera.position.z+=trainPassenger.step(seconds,{supported,grounded:character.grounded,speed:gazebo.drive.speed,deltaZ:trainDelta});landmark.z=gazebo.positionZ;mapLandmarks.train.z=mapLandmarks.train.entryZ=gazebo.positionZ;mapLandmarks.train.rampProgress=gazebo.rampProgress;}
     airdrop.update(clock.now,gazebo.apps.session.snapshot.delivery,climate.wind);
     const skyState=clock.sky,darkness=skyState.darkness;
     hazeColor.copy(dayHaze).lerp(nightHaze,darkness);
