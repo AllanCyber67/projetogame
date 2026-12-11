@@ -105,13 +105,19 @@ export function surfaceHeightAt(wall,position){
  if(!wall.slope)return wall.top;const s=wall.slope,t=Math.max(0,Math.min(1,(position[s.axis]-s.start)/(s.end-s.start)));return s.from+(s.to-s.from)*t;
 }
 
+// Sloped decks are thin slabs, never solid wedges down to the ground.
+export function surfaceBottomAt(wall,position){
+ return wall.slope&&wall.thickness!==undefined?surfaceHeightAt(wall,position)-wall.thickness:wall.bottom;
+}
+
 export function hasHeadroom(position, feet, colliders, height=1.65) {
-  return !colliders.some(wall=>surfaceHeightAt(wall,position)>feet+1e-6 && wall.bottom>=feet-1e-6 && wall.bottom<feet+height-1e-6 && footprintContact(position,wall).depth>1e-6);
+  return !colliders.some(wall=>surfaceHeightAt(wall,position)>feet+1e-6 && surfaceBottomAt(wall,position)>=feet-1e-6 && surfaceBottomAt(wall,position)<feet+height-1e-6 && footprintContact(position,wall).depth>1e-6);
 }
 
 export function moveWithCollisions(position, dx, dz, colliders, feet = 0, stepHeight = 0) {
   const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.08));
   for(let step=0;step<steps;step++) {
+    const previous={x:position.x,z:position.z};
     position.x+=dx/steps;position.z+=dz/steps;
     const maxStep=feet+stepHeight;
     for(let pass=0;pass<5;pass++) {
@@ -120,10 +126,25 @@ export function moveWithCollisions(position, dx, dz, colliders, feet = 0, stepHe
         const contact=footprintContact(position,wall);
         if(contact.depth<=1e-8)continue;
         const top=surfaceHeightAt(wall,position);
+        // Crossing the deck from its upper side must resolve vertically. A
+        // horizontal minimum-translation would eject a jumping player sideways.
+        if(wall.slope && wall.walkable && feet>=surfaceHeightAt(wall,previous)-1e-6 && hasHeadroom(position,Math.max(feet,top),colliders)){
+          feet=Math.max(feet,top);continue;
+        }
         if(wall.walkable && top<=maxStep+1e-6 && top>feet+1e-6 && hasHeadroom(position,top,colliders)) {
           feet=top;continue;
         }
-        if(feet>=top-1e-6 || feet+1.65<=wall.bottom+1e-6)continue;
+        if(feet>=top-1e-6 || feet+1.65<=surfaceBottomAt(wall,position)+1e-6)continue;
+        if(wall.slope && wall.thickness!==undefined){
+          const before=surfaceBottomAt(wall,previous),after=surfaceBottomAt(wall,position),head=feet+1.65;
+          if(head<=before+1e-6 && head>after+1e-6 && before>after){
+            // Meeting a descending underside stops only the uphill component;
+            // the nearest outer edge of the entire ramp may be metres away.
+            const axis=wall.slope.axis,t=Math.max(0,Math.min(1,(before-head)/(before-after)));
+            position[axis]=previous[axis]+(position[axis]-previous[axis])*t;
+            resolved=true;continue;
+          }
+        }
         position.x+=contact.nx*contact.depth;
         position.z+=contact.nz*contact.depth;
         resolved=true;

@@ -20,6 +20,7 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
  box('track','Balastro de brita','gravel',0,.035,0,8.4,.07,24);
  for(let z=-11;z<12;z+=1.5)box('track','Dormente de concreto','concrete',0,.12,z,4.6,.18,.34);
  for(const x of[-1.4,1.4]){box('track','Base do trilho','frame',x,.235,0,.26,.09,24);box('track','Cabeça do trilho','chrome',x,.315,0,.14,.09,24);}
+ box('bogies','Blindagem contínua do ventre','dark',0,1.8,0,6.9,1.1,24);
  box('bogies','Longarina inferior','dark',0,2.25,0,6.3,.50,23.5);box('bogies','Chassi de transição','frame',0,2.87,0,7.25,.25,23.7);
  for(const z of[-8.6,-6.6,6.6,8.6]){
   cyl('bogies','Eixo pesado','dark',0,1.21,z,.22,3.5,{rotation:[0,0,Math.PI/2]});
@@ -55,6 +56,16 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
   for(const y of[11.65,12.25])box('catwalks','Guarda-corpo tubular','frame',side*5.01,y,0,.055,.055,23.5,{near:true});
   box('roof','Parapeito externo','hull',side*3.67,15.53,0,.17,.94,23.8);
  }
+ // Opaque inner skin seals panel joints and vent recesses. Only the real
+ // boarding doorway is cut out; no transparent shell or see-through seams.
+ for(const side of[-1,1]){
+  box('hull','Casco interno contínuo','dark',side*3.30,9.5,0,.18,13,24,{omitEntry:side===1});
+  if(side===1){
+   for(const z of[-7.05,7.05])box('hull','Casco interno ao lado da porta','dark',3.30,9.5,z,.18,13,9.9,{entryOnly:true});
+   box('hull','Casco interno abaixo da porta','dark',3.30,5.1,0,.18,4.2,4.2,{entryOnly:true});
+   box('hull','Casco interno acima da porta','dark',3.30,13.5,0,.18,5,4.2,{entryOnly:true});
+  }
+ }
  for(const y of[2.9,7.1,11.1,15.1])box('hull','Cinta de piso estrutural','frame',0,y,0,7.5,.20,23.8);
  // Boarding car: the centre rib and adjacent deck-2 panels are replaced by a
  // deep, chamfered airlock reveal, with windows beside the 4.2 m clear opening.
@@ -88,7 +99,7 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
  const solid=(minX,maxX,minZ,maxZ,bottom,top,walkable=false)=>{const c={minX,maxX,minZ,maxZ,bottom,top,walkable};colliders.push(c);return c;};
  for(let i=0;i<(TRAIN.streamRadius*2+1)*8;i++)wheelColliders.push(solid(0,0,0,0,.36,2.06));
  const huge=1e8;
- solid(-3.75,3.75,-huge,huge,1.7,3,true);solid(-3.75,3.75,-huge,huge,6.98,7.2,true);solid(-3.75,3.75,-huge,huge,11,11.2,true);solid(-3.75,3.75,-huge,huge,14.98,15.2,true);
+ solid(-3.75,3.75,-huge,huge,1.25,3,true);solid(-3.75,3.75,-huge,huge,6.98,7.2,true);solid(-3.75,3.75,-huge,huge,11,11.2,true);solid(-3.75,3.75,-huge,huge,14.98,15.2,true);
  solid(-3.9,-3.55,-huge,huge,3,16);solid(3.55,4.2,-huge,-2.1,3,16);solid(3.55,4.2,2.1,huge,3,16);solid(3.55,3.75,-2.1,2.1,3,7.2,true);solid(3.55,4.2,-2.1,2.1,11,16);
  solid(3.4,hingeX-.32,-2.12,2.12,7.03,7.2,true);
  function stream(player){
@@ -129,14 +140,20 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
   hydraulics.push({anchor,attachment,body,rod,mount,pin});
  }
  const rampSurface=solid(hingeX,TRAIN.rampStartX,-2,2,-.2,7.2,true),railColliders=[];
- for(const side of[-1,1])for(let i=0;i<16;i++)railColliders.push({side,index:i,wall:solid(0,0,side*2.07-.06,side*2.07+.06,0,0)});
+ for(const side of[-1,1])railColliders.push({side,wall:solid(0,0,side*2.07-.06,side*2.07+.06,0,0)});
  let progress=THREE.MathUtils.clamp(rampProgress,0,1),targetProgress=progress;
  function beam(m,a,b,r){beamDirection.subVectors(b,a);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(Y,beamDirection.clone().normalize());m.scale.set(r,beamDirection.length(),r);}
  function updateRamp(){
   const pose=rampPose(progress);ramp.rotation.z=pose.angle;ramp.updateWorldMatrix(true,true);
-  if(Math.abs(Math.cos(pose.angle))>.08){Object.assign(rampSurface,{minX:hingeX,maxX:pose.tip.x,bottom:Math.min(7.2,pose.tip.y)-.18,top:Math.max(7.2,pose.tip.y),walkable:true,slope:{axis:'x',start:hingeX,end:pose.tip.x,from:7.2,to:pose.tip.y}});}
-  else {Object.assign(rampSurface,{minX:hingeX-.16,maxX:hingeX+.16,bottom:7.05,top:pose.tip.y,walkable:false});delete rampSurface.slope;}
-  for(const{side,index,wall}of railColliders){const t=(index+.5)/16,u=t*rampLength,x=hingeX+Math.cos(pose.angle)*u,y=7.2+Math.sin(pose.angle)*u,half=Math.max(.06,Math.cos(pose.angle)*rampLength/32);Object.assign(wall,{minX:x-half,maxX:x+half,bottom:y+.35,top:y+1.25});}
+  if(Math.abs(Math.cos(pose.angle))>.08){Object.assign(rampSurface,{minX:hingeX,maxX:pose.tip.x,bottom:Math.min(7.2,pose.tip.y)-.18,top:Math.max(7.2,pose.tip.y),walkable:true,thickness:.18,slope:{axis:'x',start:hingeX,end:pose.tip.x,from:7.2,to:pose.tip.y}});}
+  else {Object.assign(rampSurface,{minX:hingeX-.16,maxX:hingeX+.16,bottom:7.05,top:pose.tip.y,walkable:false});delete rampSurface.slope;delete rampSurface.thickness;}
+  // Continuous sloped barriers replace overlapping stair-shaped boxes.
+  // Their lower edge follows the deck, leaving the space underneath empty.
+  for(const{wall}of railColliders){
+   const cosine=Math.cos(pose.angle),offset=1.25/Math.max(.08,cosine),shift=-.6*Math.sin(pose.angle),rise=Math.tan(pose.angle)*shift;
+   Object.assign(wall,{minX:hingeX+shift,maxX:pose.tip.x+shift,bottom:Math.min(7.2,pose.tip.y),top:Math.max(7.2,pose.tip.y)+offset,thickness:Math.max(.08,offset),slope:{axis:'x',start:hingeX+shift,end:pose.tip.x+shift,from:7.2+rise+offset,to:pose.tip.y+rise+offset}});
+   if(Math.abs(Math.cos(pose.angle))<=.08){wall.maxX=wall.minX+.08;wall.bottom=7.2;wall.top=pose.tip.y+.1;delete wall.slope;delete wall.thickness;}
+  }
   for(const h of hydraulics){h.attachment.set(13.8,-.15,Math.sign(h.anchor.z)*2.22).applyMatrix4(ramp.matrixWorld);direction.subVectors(h.attachment,h.anchor).normalize();midpoint.copy(h.anchor).addScaledVector(direction,8.8);beam(h.body,h.anchor,midpoint,.24);const rodStart=h.anchor.clone().addScaledVector(direction,8.45);beam(h.rod,rodStart,h.attachment,.125);}
  }
  updateRamp();stream(TRAIN.spawn);

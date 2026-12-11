@@ -1,4 +1,4 @@
-import { footprintContact, moveWithCollisions, surfaceHeightAt } from "./world-motion.js";
+import { footprintContact, moveWithCollisions, surfaceHeightAt, surfaceBottomAt } from "./world-motion.js";
 
 export const BODY = Object.freeze({ radius: .32, height: 1.65, step: .201, gravity: 15.5, jumpSpeed: 5.5 });
 const EPSILON=1e-6;
@@ -59,7 +59,7 @@ export function createCharacterController(position, initialHeight=0) {
           if(next>previous) {
             for(const wall of colliders) {
               if(footprintContact(position,wall).depth<=EPSILON)continue;
-              const ceiling=wall.bottom-BODY.height;
+              const ceiling=surfaceBottomAt(wall,position)-BODY.height;
               if(previous<=ceiling+EPSILON && next>=ceiling) {
                 next=Math.min(next,ceiling);verticalSpeed=Math.min(0,verticalSpeed);
               }

@@ -14,3 +14,31 @@ test('wheels and their collisions recycle on the longitudinal axis without excee
 test('falling beside the ramp follows gravity to the grass',()=>{const t=build(),p={x:TRAIN.entryX+3,z:3},body=createCharacterController(p,7.2),heights=[];for(let i=0;i<120;i++){body.update(1/60,0,.01,t.colliders);heights.push(body.height);}near(body.height,0);assert.ok(heights[0]>7.18);assert.ok(heights.some(h=>h>1&&h<5));});
 test('loose objects rest on the actual ramp plane rather than being ejected to its sides',async()=>{const{moveWindObject}=await import('../wind-effects.js');const t=build(),p={x:(TRAIN.rampStartX+TRAIN.entryX)/2,y:3.6,z:0};moveWindObject(p,0,0,t.colliders,{radius:.58,height:.45});near(p.z,0);moveWindObject(p,-.10,0,t.colliders,{radius:.58,height:.45});near(p.z,0);assert.ok(p.y>3.6);});
 test('GPS draws the longitudinal train and cabin instead of the former helipad',async()=>{const{paintGPS,projectGPS}=await import('../gps.js');const fills=[],ctx=new Proxy({fillRect(){fills.push(ctx.fillStyle);}},{get:(o,k)=>o[k]??(()=>{})}),player=TRAIN.spawn,map=paintGPS(ctx,player,0,0,false,{gazebo:null,helipad:null,train:TRAIN});assert.equal(map.helipad,null);assert.deepEqual(map.gazebo,projectGPS({x:0,z:0},player,0));assert.equal(fills.includes('#ebcf49'),false);});
+for(const dt of[1/144,1/60,1/30,.1])test(`jumping uphill beside a ramp railing never ejects sideways at dt=${dt}`,()=>{
+ const t=build(),p={x:12,z:1.66},y=7.2*(TRAIN.rampStartX-p.x)/TRAIN.rampRun,body=createCharacterController(p,y);body.request();let peak=y;
+ for(let elapsed=0;elapsed<1.4;elapsed+=dt){const old={...p};body.update(dt,-2*dt,0,t.colliders);near(p.z,old.z);assert.ok(Math.abs(p.x-old.x)<=2*dt+1e-5);peak=Math.max(peak,body.height);}
+ assert.ok(peak>y+.6);assert.ok(body.grounded);
+});
+test('the empty area beneath the ramp and both railings remains traversable',()=>{
+ const t=build();for(const x of[6,10,13]){const p={x,z:-4},body=createCharacterController(p);for(let i=0;i<180;i++){body.update(1/60,0,3/60,t.colliders);near(p.x,x);near(body.height,0);}near(p.z,5);}
+});
+test('jumping under the ramp hits its actual underside without lateral displacement',()=>{
+ const t=build(),p={x:13,z:0},body=createCharacterController(p);body.request();let peak=0;for(let i=0;i<90;i++){body.update(1/60,0,0,t.colliders);near(p.x,13);near(p.z,0);peak=Math.max(peak,body.height);}const underside=7.2*(TRAIN.rampStartX-13)/TRAIN.rampRun-.18;assert.ok(peak+1.65<=underside+1e-6);assert.ok(peak>.3);near(body.height,0);
+});
+test('standing players cannot walk underneath the train from either side, including between bogies',()=>{
+ const t=build();for(const side of[-1,1])for(const z of[0,5,12,60]){const p={x:side*6,z},body=createCharacterController(p);for(let i=0;i<150;i++)body.update(1/60,-side*4/60,0,t.colliders);assert.ok(Math.abs(p.x)>=4.06);near(body.height,0);}
+});
+test('inner opaque hull backs all panel seams while preserving the real boarding doorway',()=>{
+ const t=build(),backs=t.parts.filter(p=>p.name.startsWith('Casco interno'));assert.ok(backs.length>=6);for(const p of backs){assert.equal(t.materials[p.material].transparent,false);assert.equal(t.materials[p.material].alphaTest,0);}
+ const covers=(x,y,z,boarding)=>backs.some(p=>!(p.omitEntry&&boarding)&&!(p.entryOnly&&!boarding)&&Math.abs(x-p.position[0])<=p.scale[0]/2+.001&&Math.abs(y-p.position[1])<=p.scale[1]/2&&Math.abs(z-p.position[2])<=p.scale[2]/2);
+ for(const boarding of[false,true])for(const side of[-1,1])for(const z of[-11,-6,0,6,11])for(const y of[3.2,6.95,9,10.95,14.95]){if(boarding&&side===1&&Math.abs(z)<2.1&&y>=7.2&&y<=11)continue;assert.ok(covers(side*3.3,y,z,boarding),`${side},${y},${z},${boarding}`);}assert.equal(covers(3.3,9,0,true),false);
+});
+test('jumping against either guardrail stops locally without sideways or uphill teleportation',()=>{
+ const t=build();for(const side of[-1,1]){const p={x:10,z:side*1.6},body=createCharacterController(p,7.2*(TRAIN.rampStartX-10)/TRAIN.rampRun);body.request();for(let i=0;i<90;i++){const z=p.z;body.update(1/60,0,side*2/60,t.colliders);near(p.x,10);assert.ok(Math.abs(p.z-z)<=2/60+1e-5);}assert.ok(Math.abs(p.z)<1.70);}
+});
+test('loose objects can pass beneath the ramp and are not lifted by distant slopes',async()=>{
+ const{moveWindObject}=await import('../wind-effects.js');const t=build();for(const z of[0,6]){const p={x:10,y:0,z};moveWindObject(p,0,.1,t.colliders);near(p.y,0);near(p.x,10);near(p.z,z+.1);}
+});
+test('walking beneath the descending ramp stops at head clearance without being ejected sideways',()=>{
+ const t=build();for(const z of[0,1.66]){const p={x:10,z},body=createCharacterController(p);for(let i=0;i<240;i++){const x=p.x;body.update(1/60,3/60,0,t.colliders);assert.ok(p.x-x<=3/60+1e-6);assert.ok(p.x>=x-1e-6);near(p.z,z);near(body.height,0);}assert.ok(p.x>13&&p.x<15);}
+});
