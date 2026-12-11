@@ -17,5 +17,5 @@ for(const dt of[1/144,1/30,.1])test(`jump clears gallery rail and lands on grass
  assert.ok(p.x>6.2,`rail blocked jump: ${p.x}`);near(b.height,0);assert.ok(b.grounded);assert.ok(p.z>0,'jump retained train momentum');
 });
 test('upper maintenance guardrail is also jumpable',()=>{
- const t=build(),p={x:5.4,z:-4.2},b=createCharacterController(p,11.15);b.request();for(let i=0;i<180;i++)b.update(1/60,i<50?3.4/60:0,0,t.colliders);assert.ok(p.x>5.8);near(b.height,0);
+ const t=build(),p={x:4.9,z:16.5},b=createCharacterController(p,11.15);b.request();for(let i=0;i<180;i++)b.update(1/60,i<50?3.4/60:0,0,t.colliders);assert.ok(p.x>5.8);near(b.height,0);
 });

@@ -196,6 +196,7 @@ function startField(scenario) {
   let active = true;
   const keys = new Set();
   const velocity = new THREE.Vector2();
+  const recentLook=new THREE.Vector2();
   const intended = new THREE.Vector2();
   const gpsButton = document.querySelector("#gps-device");
   function syncEquipmentButtons() {
@@ -228,7 +229,8 @@ function startField(scenario) {
   document.querySelector("#drop-antenna").addEventListener("click",dropAntenna);
 
   function inheritedSpeed(){return isTrain&&(gazebo.supports(camera.position,character.height)||gazebo.lever.locked)?gazebo.drive.speed:0;}
-  function throwHeldItem(){if(antenna.carrying){antenna.throw(inheritedSpeed());syncEquipmentButtons();return true;}if(worldTablet&&tablet.locked&&!tablet.typing){const result=worldTablet.throw(inheritedSpeed());syncEquipmentButtons();return result;}return false;}
+  function throwContext(){const sin=Math.sin(yaw),cos=Math.cos(yaw);return {look:{x:recentLook.x,y:recentLook.y},motion:{x:velocity.x*cos-velocity.y*sin,z:-velocity.x*sin-velocity.y*cos}};}
+  function throwHeldItem(){if(antenna.carrying){antenna.throw(inheritedSpeed(),throwContext());syncEquipmentButtons();return true;}if(worldTablet&&tablet.locked&&!tablet.typing){const result=worldTablet.throw(inheritedSpeed(),throwContext());syncEquipmentButtons();return result;}return false;}
   function selectableObjects(){
     const candidates=[];
     if(antenna.selectable)candidates.push({id:'antenna',object:antenna.model.root,ownColliders:antenna.ownColliders,range:3.1,act:()=>antenna.interact()});
@@ -240,6 +242,7 @@ function startField(scenario) {
   }
   function look(dx, dy) {
     if (terminalInteraction.locked&&!isTrain||isTrain&&gazebo.lever.locked) return;
+    recentLook.set(recentLook.x*.65+dx*.35,recentLook.y*.65+dy*.35);
     yaw -= dx * 0.0022;
     pitch = THREE.MathUtils.clamp(pitch - dy * 0.0022, -1.35, 1.35);
   }
@@ -403,7 +406,7 @@ function startField(scenario) {
     const realSeconds=previousTime===null?0:Math.max(0,(now-previousTime)/1000);
     const seconds=Math.min(realSeconds,.05);
     previousTime = now;
-    elapsed += seconds;
+    elapsed += seconds;recentLook.multiplyScalar(Math.exp(-seconds*8));
     clock.update(realSeconds);
     const climate=weather.sample(clock.now);
     climate.wind=wind.update(clock.now,{temperatureC:climate.temperatureC,clearDay:climate.cloudCover===0,precipitationActive:climate.precipitation?.active??false});

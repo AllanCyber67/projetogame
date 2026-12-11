@@ -1,4 +1,4 @@
-import {createLooseItem,sampleSurface} from './loose-item.js';
+import {createLooseItem,sampleSurface,placeLooseModel} from './loose-item.js';
 import {createWindMotion,windExposure} from "./wind-effects.js";
 import * as THREE from "./vendor/three.module.js";
 import {createAntennaModel} from "./antenna-model.js";
@@ -10,8 +10,9 @@ const smooth=t=>THREE.MathUtils.smoothstep(t,0,1);
 export function createAntennaSystem({scene,camera,airdrop,colliders=[],onCarry=()=>{}}){
   const model=createAntennaModel();scene.add(model.root);model.root.visible=false;
   let state="packed",elapsed=0,phase=0,assembly=0,verticalSpeed=0,dropFloor=0,placingHeight=0,baseHeight=0,anchored=false,stress=0,deploymentYaw=0,fallenLift=0,foldTilt=false;
-  const loosePosition=new THREE.Vector3(),looseBody=createLooseItem(loosePosition,{radius:.5,height:.4,bounce:.1}),supportTilt=new THREE.Quaternion();let support=null,platformSpeed=0;
+  const loosePosition=new THREE.Vector3(),looseBody=createLooseItem(loosePosition,{radius:.5,height:.4,bounce:.1,mass:8.2}),supportTilt=new THREE.Quaternion();let support=null,platformSpeed=0;
   const looseMotion=createWindMotion({factor:.25,maxSpeed:3}),tipStart=new THREE.Quaternion(),tipTarget=new THREE.Quaternion(),upright=new THREE.Quaternion(),bounds=new THREE.Box3();
+  model.update(0);model.root.updateMatrixWorld(true);const caseBounds=new THREE.Box3().setFromObject(model.root);
   const raycaster=new THREE.Raycaster(),position=new THREE.Vector3(),parts=[];
   function facing(distance){const yaw=camera.rotation.y;return {x:camera.position.x-Math.sin(yaw)*distance,z:camera.position.z-Math.cos(yaw)*distance,yaw};}
   function aimed(maxDistance=2.7){
@@ -57,9 +58,9 @@ export function createAntennaSystem({scene,camera,airdrop,colliders=[],onCarry=(
       }
       if(!target)return false;
       model.root.position.set(target.x,Math.max(target.floor+.35,camera.position.y-.6),target.z);model.root.rotation.set(0,target.yaw,0);
-      loosePosition.copy(model.root.position);looseBody.release();support=null;dropFloor=target.floor;deploymentYaw=target.yaw;anchored=false;stress=0;verticalSpeed=0;state="dropped";model.root.visible=true;onCarry(false);return true;
+      loosePosition.copy(model.root.position);looseBody.release(0,model.root.quaternion);support=null;dropFloor=target.floor;deploymentYaw=target.yaw;anchored=false;stress=0;verticalSpeed=0;state="dropped";model.root.visible=true;onCarry(false);return true;
     },
-    throw(inherited=0){if(state!=="carried")return false;removeParts();const direction=camera.getWorldDirection(new THREE.Vector3()),origin=camera.position.clone().addScaledVector(direction,.75);looseBody.launch(origin,direction,5.6,inherited);model.root.position.copy(origin);model.root.rotation.set(0,camera.rotation.y,0);deploymentYaw=camera.rotation.y;assembly=0;support=null;state="dropped";model.root.visible=true;onCarry(false);return true;},
+    throw(inherited=0,context={}){if(state!=="carried")return false;removeParts();const direction=camera.getWorldDirection(new THREE.Vector3()),origin=camera.position.clone().addScaledVector(direction,.75);looseBody.launch(origin,direction,5.6,inherited,{...context,yaw:camera.rotation.y});model.root.position.copy(origin);model.root.rotation.set(0,camera.rotation.y,0);deploymentYaw=camera.rotation.y;assembly=0;support=null;state="dropped";model.root.visible=true;onCarry(false);return true;},
     deploy({feet=0,grounded=true}={}){
       if(state==="deployed"||state==="fallen"){
         if(!aimed(3.1))return false;removeParts();anchored=false;stress=0;looseMotion.reset();
@@ -85,7 +86,7 @@ export function createAntennaSystem({scene,camera,airdrop,colliders=[],onCarry=(
       if(state==="dropped"||state==="fallen"){
         const exposure=windExposure(model.root.position,wind,external,{height:.3}),drift=looseMotion.step(dt,wind,{exposure});looseBody.velocity.x+=drift.dx*3;looseBody.velocity.z+=drift.dz*3;
         looseBody.update(dt,external);baseHeight=dropFloor=loosePosition.y;model.root.position.copy(loosePosition);if(state==='fallen'){restOnFloor();fallenLift=model.root.position.y-baseHeight;fallenColliders();}
-        else if(looseBody.grounded){const surface=sampleSurface(loosePosition,loosePosition.y+.15,external);supportTilt.setFromUnitVectors(new THREE.Vector3(0,1,0),surface.normal);model.root.quaternion.setFromEuler(new THREE.Euler(0,deploymentYaw,0)).premultiply(supportTilt);}
+        else{placeLooseModel(model.root,looseBody,caseBounds);supportTilt.setFromUnitVectors(new THREE.Vector3(0,1,0),looseBody.surface.normal);}
       }
       if(state==="deployed"){
         const exposure=windExposure(model.root.position,wind,external,{height:2.5});
@@ -105,7 +106,7 @@ export function createAntennaSystem({scene,camera,airdrop,colliders=[],onCarry=(
         phase+=dt;model.root.quaternion.slerpQuaternions(tipStart,tipTarget,smooth(phase/.9));if(phase>=.9){state="fallen";verticalSpeed=0;loosePosition.set(model.root.position.x,baseHeight,model.root.position.z);looseBody.release(platformSpeed);}
       }else if(state==="folding"){
         phase+=dt;assembly=Math.max(0,1-phase/3.8);if(foldTilt)model.root.quaternion.slerpQuaternions(tipStart,upright,smooth(phase/3.8));
-        if(assembly===0){state="dropped";model.root.quaternion.copy(upright);model.root.position.y=baseHeight;dropFloor=baseHeight;loosePosition.copy(model.root.position);looseBody.settle(baseHeight);verticalSpeed=0;foldTilt=false;}
+        if(assembly===0){state="dropped";model.root.quaternion.copy(upright);model.root.position.y=baseHeight;dropFloor=baseHeight;loosePosition.copy(model.root.position);looseBody.settle(baseHeight,upright);verticalSpeed=0;foldTilt=false;}
       }
       model.update(assembly,elapsed,wind,anchored);
       if(state==="toppling"||state==="fallen"&&phase>=.9){restOnFloor();fallenLift=model.root.position.y-baseHeight;fallenColliders();if(state==="fallen")phase=0;}

@@ -58,13 +58,6 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
    box('ribs','Mesa interna da viga I','frame',side*3.79,cy,z,.08,h,.58,o);box('ribs','Alma da viga I','frame',side*3.98,cy,z,.34,h,.13,o);box('ribs','Mesa externa da viga I','frame',side*4.15,cy,z,.10,h,.58,o);
   }
   for(let i=0;i<3;i++)part('pipes','Tubulação Ø0,36 com curvas','frame',[0,0,0],[1,1,1],{geometry:geo.pipeCluster(i,side),near:true});
-  box('catwalks','Passarela de manutenção perfurada','grate',side===1?5.05:-4.6,11.08,0,side===1?2.5:1.6,.14,24,{near:true,omitEntry:side===1});
-  if(side===1)for(const[a,b]of[[-12,12]])box('catwalks','Passarela com acesso da escada','grate',5.05,11.08,(a+b)/2,2.5,.14,b-a,{entryOnly:true});
-  for(const z of[-10,-6,-2,2,6,10]){
-   box('catwalks','Mão francesa do balanço','frame',side*4.15,10.62,z,.12,1.05,.12,{near:true,rotation:[0,0,side*-.72]});
-   box('catwalks','Montante do guarda-corpo','frame',side===1?6.27:-5.37,11.58,z,.055,.86,.055,{near:true});
-  }
-  for(const y of[11.6,12.0])box('catwalks','Guarda-corpo tubular','frame',side===1?6.27:-5.37,y,0,.055,.055,23.5,{near:true});
   box('roof','Parapeito externo','hull',side*3.67,15.53,0,.17,.94,23.8);
  }
  // Opaque inner skin seals panel joints and vent recesses. Only the real
@@ -105,7 +98,6 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
  for(let i=0;i<(TRAIN.streamRadius*2+1)*8;i++)wheelColliders.push(solid(0,0,0,0,.36,2.06));
  const huge=1e8;
  solid(-3.75,3.75,-huge,huge,1.25,3,true);solid(-3.75,3.75,-huge,huge,6.98,7.2,true);solid(-3.75,3.75,-huge,huge,11,11.2,true);solid(-3.75,3.75,-huge,huge,14.98,15.2,true);
- for(const side of[-1,1]){solid(side===1?4.2:-5.4,side===1?6.3:-3.8,-14.4,14.4,11.01,11.15,true);solid(side===1?6.23:-5.42,side===1?6.32:-5.33,-12.2,12.2,11.15,12.03);}
  const access=createTrainAccess(carriages,materials,solid);
  solid(-3.9,-3.55,-huge,huge,3,16);for(const sign of[-1,1]){for(const[a,b]of[[2.1,3.4],[5,huge]])solid(3.55,4.2,sign===1?a:-b,sign===1?b:-a,3,16);solid(3.55,4.2,sign===1?3.4:-5,sign===1?5:-3.4,10,16);}solid(3.55,3.75,-2.1,2.1,3,7.2,true);solid(3.55,4.2,-2.1,2.1,11,16);
  for(const sign of[-1,1])solid(3.55,3.75,sign===1?3.4:-5,sign===1?5:-3.4,3,7.2,true);
@@ -135,13 +127,13 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
  meshBox(cabin,'Fluorescente da baia','lamp',3.12,3.48,0,.18,.09,2.5);const cabinLight=new THREE.PointLight('#d8e8f0',80,12,2);cabinLight.position.set(1.2,2.9,0);cabin.add(cabinLight);
  const balconies=[];
  for(const sign of[-1,1]){
-  const z=sign*6.95;
-  meshBox(cabin,'Passarela externa habitável','grate',4.55,-.09,z,2.3,.18,7.3);
-  const floor=solid(3.4,5.7,sign===1?3.3:-10.6,sign===1?10.6:-3.3,7.02,7.2,true);balconies.push(floor);
-  for(const[a,b]of(sign===1?[[4.8,10.6]]:[[-10.6,-3.3]]))for(const y of[.45,.85])meshBox(cabin,'Guarda-corpo da passarela','frame',5.7,y,(a+b)/2,.06,.06,b-a);
-  for(let k=0;k<=6;k++){const postZ=sign*(3.3+k*7.3/6);if(sign===1&&postZ>3.4&&postZ<4.8)continue;meshBox(cabin,'Pilar do guarda-corpo externo','frame',5.7,.43,postZ,.065,.86,.065);}
-  solid(5.66,5.75,sign===1?4.8:floor.minZ,floor.maxZ,7.2,8.08);
-  for(const edge of[sign*3.3,sign*10.6]){for(const y of[.45,.85])meshBox(cabin,'Fechamento da passarela','frame',4.9,y,edge,1.65,.06,.06);solid(4.08,5.75,edge-.045,edge+.045,7.2,8.08);}
+  const z=sign*4.65;
+  meshBox(cabin,'Passarela externa habitável','grate',4.55,-.09,z,2.3,.18,2.7);
+  const floor=solid(3.4,5.7,sign===1?3.3:-6,sign===1?6:-3.3,7.02,7.2,true);balconies.push(floor);
+  for(const y of[.45,.85])meshBox(cabin,'Guarda-corpo da passarela','frame',5.7,y,z,.06,.06,2.7);
+  for(const postZ of[sign*3.3,sign*4.65,sign*6])meshBox(cabin,'Pilar do guarda-corpo externo','frame',5.7,.43,postZ,.065,.86,.065);
+  solid(5.66,5.75,floor.minZ,floor.maxZ,7.2,8.08);
+  const edge=sign*3.3;for(const y of[.45,.85])meshBox(cabin,'Fechamento interno da passarela','frame',4.9,y,edge,1.65,.06,.06);solid(4.08,5.75,edge-.045,edge+.045,7.2,8.08);
  }
  const ramp=new THREE.Group();ramp.name='Rampa dobrável blindada';ramp.position.set(hingeX,7.2,0);scene.add(ramp);
  const panels=[],panelLength=rampLength/4;let parent=ramp;
@@ -171,7 +163,7 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
   for(const h of hydraulics){h.anchor.z=h.localZ+positionZ;h.pin.position.copy(h.anchor);h.attachment.set(1.6,-.16,Math.sign(h.localZ)*2.10).applyMatrix4(ramp.matrixWorld);direction.subVectors(h.attachment,h.anchor).normalize();midpoint.copy(h.anchor).addScaledVector(direction,1.2);beam(h.body,h.anchor,midpoint,.16);const rodStart=h.anchor.clone().addScaledVector(direction,1.0);beam(h.rod,rodStart,h.attachment,.085);}
  }
  const lever=createTrainLever(carriages,materials,drive,()=>positionZ,value=>{drive.control(value);if(value>.01)targetProgress=0;});
- lever.ownColliders=[solid(4.2,5,9.62,10.78,11.15,12.14)];
+ lever.ownColliders=[solid(-1.05,-.25,4.375,5.525,7.2,8.19)];
  const brakes=createTrainBrakeEffects(scene);
  function onRamp(point,feet){return progress>.999&&Math.abs(surfaceHeightAt(rampSurface,point)-feet)<.08&&footprintContact(point,rampSurface).depth>=-.001;}
  function requestRamp(action,point=null,feet=0){
