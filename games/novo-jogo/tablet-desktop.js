@@ -3,8 +3,8 @@ import {createDesktopApps} from './terminal-apps.js';
 import {paintGPS} from './gps.js';
 import {formatGameTime,GAME_START} from './game-clock.js';
 export const TABLET_UI=Object.freeze({width:1024,height:640,header:44,contentScale:596/640});
-const BUTTONS=[{id:'home',label:'RADAR',x:12,w:132},{id:'macronet',label:'MACRONET',x:156,w:182},{id:'central',label:'CENTRAL',x:350,w:174},{id:'cmd',label:'CMD',x:536,w:126},{id:'close',label:'[ E ]',x:938,w:74}];
-export function createTabletDesktop(display,{canvasFactory=()=>document.createElement('canvas'),landmarks,onClose=()=>{}}={}){
+const BUTTONS=[{id:'home',label:'RADAR',x:12,w:132},{id:'macronet',label:'MACRONET',x:156,w:182},{id:'central',label:'CENTRAL',x:350,w:174},{id:'cmd',label:'CMD',x:536,w:126}];
+export function createTabletDesktop(display,{canvasFactory=()=>document.createElement('canvas'),landmarks}={}){
  const canvas=canvasFactory(),appCanvas=canvasFactory(),mapCanvas=canvasFactory(),hidden=new THREE.Group();
  canvas.width=1024;canvas.height=640;mapCanvas.width=mapCanvas.height=256;
  const ctx=canvas.getContext('2d'),mapCtx=mapCanvas.getContext('2d'),base=createDesktopApps(hidden,appCanvas,null,{tablet:true});
@@ -23,7 +23,7 @@ export function createTabletDesktop(display,{canvasFactory=()=>document.createEl
   context(){return false;},
   down(x,y){pointer={x,y};pressed=hit(x,y)?.id??null;if(y<TABLET_UI.header)return;if(mode==='apps'){const p=local(x,y);base.down(p.x,p.y);}},
   move(x,y){pointer={x,y};if(mode==='apps'&&!pressed){const p=local(x,y);base.move(p.x,p.y);}},
-  up(now){if(pressed){const id=pressed;pressed=null;if(hit(pointer.x,pointer.y)?.id===id){if(id==='close')onClose();else if(id==='home')api.showHome();else api.launch(id);}return;}if(mode==='apps')base.up(now);},
+  up(now){if(pressed){const id=pressed;pressed=null;if(hit(pointer.x,pointer.y)?.id===id){if(id==='home')api.showHome();else api.launch(id);}return;}if(mode==='apps')base.up(now);},
   cancel(){pressed=null;base.cancel();},
   wheel(delta){return mode==='apps'?base.wheel(delta):false;},
   update(now=GAME_START,seconds=0,state=null){
