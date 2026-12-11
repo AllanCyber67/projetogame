@@ -1,4 +1,4 @@
-export const TABLET_DRAW_SECONDS=.42,TABLET_STOW_SECONDS=.30;
+export const TABLET_DRAW_SECONDS=.18,TABLET_STOW_SECONDS=.14;
 export function createTabletMotion(){
  let progress=0,target=false;
  const phase=()=>target?(progress===1?'focused':'entering'):(progress===0?'idle':'leaving');
