@@ -6,7 +6,7 @@ const rampLength=15.5,floor=7.2,hingeX=4.15,run=Math.sqrt(rampLength*rampLength-
 export const TRAIN=Object.freeze({x:0,z:0,length:24,width:7.5,height:16,floor,gauge:2.8,wheelRadius:.85,entryX:hingeX,entryZ:0,frontX:3.75,rampWidth:4,rampLength,rampEndX:hingeX,rampStartX:hingeX+run,rampRun:run,streamRadius:12,spawn:{x:25,z:8},supply:{x:23,z:-5},ramp:{start:{x:hingeX+run+1,z:0},end:{x:hingeX+.4,z:0},inside:{x:1.4,z:0}}});
 export function trainSegmentIndices(playerZ){const center=Math.round((playerZ-TRAIN.z)/TRAIN.length);return Array.from({length:TRAIN.streamRadius*2+1},(_,i)=>center+i-TRAIN.streamRadius);}
 export function rampPose(progress){const p=THREE.MathUtils.clamp(progress,0,1),e=p*p*(3-2*p),angle=THREE.MathUtils.lerp(Math.PI/2,-Math.asin(TRAIN.floor/TRAIN.rampLength),e);return{progress:p,angle,tip:{x:TRAIN.entryX+Math.cos(angle)*TRAIN.rampLength,y:TRAIN.floor+Math.sin(angle)*TRAIN.rampLength,z:0}};}
-export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptions={}}={}){
+export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptions={},withComputer=true}={}){
  const group=new THREE.Group();group.name='Trem industrial · estrutura sem fim';scene.add(group);
  const{materials,textures}=createTrainMaterials(textureOptions),geo=createIndustrialGeometryLibrary(),parts=[];
  const systems={};for(const key of['track','bogies','hull','ribs','vents','pipes','catwalks','roof']){systems[key]=new THREE.Group();systems[key].name='Módulo · '+key;group.add(systems[key]);}
@@ -119,8 +119,11 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
  }
  for(const x of[-1.7,1.7])for(const z of[-3.7,0,3.7])meshBox(cabin,'Chapa de piso antiderrapante','frame',x,.015,z,3.32,.03,3.6);
  const terminal=new THREE.Group();terminal.name='Terminal da cabine';terminal.position.set(-1.8,0,0);terminal.rotation.y=Math.PI/2;cabin.add(terminal);
+ let computer=null;
+ if(withComputer){
  meshBox(terminal,'Console de comando','frame',0,.50,0,1.8,1,.85);meshBox(terminal,'Painel inclinado do console','dark',0,1.02,.1,2,.13,1.0);meshBox(terminal,'Teclado integrado','frame',0,1.11,.35,.72,.035,.22);
- const computer=createTerminalComputer(terminal,{canvas:screenCanvas,position:[0,1.61,-.12],tilt:-.08,color:0x303537});computer.screenRig.getObjectByName('Computador').material=materials.frame;solid(-2.35,-1.2,-1,1,7.2,8.4);
+ computer=createTerminalComputer(terminal,{canvas:screenCanvas,position:[0,1.61,-.12],tilt:-.08,color:0x303537});computer.screenRig.getObjectByName('Computador').material=materials.frame;solid(-2.35,-1.2,-1,1,7.2,8.4);
+ }
  meshBox(cabin,'Fluorescente da baia','lamp',3.12,3.48,0,.18,.09,2.5);const cabinLight=new THREE.PointLight('#d8e8f0',80,12,2);cabinLight.position.set(1.2,2.9,0);cabin.add(cabinLight);
  const ramp=new THREE.Group();ramp.name='Rampa hidráulica articulada';ramp.position.set(hingeX,7.2,0);scene.add(ramp);
  meshBox(ramp,'Grelha de aço perfurada','grate',rampLength/2,-.08,0,rampLength,.16,4);
@@ -157,5 +160,5 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
   for(const h of hydraulics){h.attachment.set(13.8,-.15,Math.sign(h.anchor.z)*2.22).applyMatrix4(ramp.matrixWorld);direction.subVectors(h.attachment,h.anchor).normalize();midpoint.copy(h.anchor).addScaledVector(direction,8.8);beam(h.body,h.anchor,midpoint,.24);const rodStart=h.anchor.clone().addScaledVector(direction,8.45);beam(h.rod,rodStart,h.attachment,.125);}
  }
  updateRamp();stream(TRAIN.spawn);
- return{group,cabin,ramp,colliders,terminal,...computer,batches,parts,materials,textures,hydraulics,landmark:{x:0,z:0,ramp:TRAIN.ramp},get rampProgress(){return progress;},set rampProgress(value){progress=targetProgress=THREE.MathUtils.clamp(Number(value)||0,0,1);updateRamp();},setRampProgress(value){this.rampProgress=value;},animateRampTo(value){targetProgress=THREE.MathUtils.clamp(Number(value)||0,0,1);},getRampPose:()=>rampPose(progress),stream,get segments(){return trainSegmentIndices(lastCenter*24);},update(dt,player,time){if(progress!==targetProgress){const delta=Math.sign(targetProgress-progress)*Math.min(Math.abs(targetProgress-progress),Math.max(0,dt)*.45);progress+=delta;updateRamp();}stream(player);const near=Math.hypot(player.x,player.z)<280;cabin.visible=ramp.visible=near;for(const h of hydraulics){h.body.visible=h.rod.visible=h.pin.visible=near;}computer.apps.update(time,dt);computer.taskbar.update(time,computer.apps.runningApps,computer.apps.session.snapshot.unread);}};
+ return{group,cabin,ramp,colliders,terminal,...computer,batches,parts,materials,textures,hydraulics,landmark:{x:0,z:0,ramp:TRAIN.ramp},get rampProgress(){return progress;},set rampProgress(value){progress=targetProgress=THREE.MathUtils.clamp(Number(value)||0,0,1);updateRamp();},setRampProgress(value){this.rampProgress=value;},animateRampTo(value){targetProgress=THREE.MathUtils.clamp(Number(value)||0,0,1);},getRampPose:()=>rampPose(progress),stream,get segments(){return trainSegmentIndices(lastCenter*24);},update(dt,player,time){if(progress!==targetProgress){const delta=Math.sign(targetProgress-progress)*Math.min(Math.abs(targetProgress-progress),Math.max(0,dt)*.45);progress+=delta;updateRamp();}stream(player);const near=Math.hypot(player.x,player.z)<280;cabin.visible=ramp.visible=near;for(const h of hydraulics){h.body.visible=h.rod.visible=h.pin.visible=near;}if(computer){computer.apps.update(time,dt);computer.taskbar.update(time,computer.apps.runningApps,computer.apps.session.snapshot.unread);}}};
 }

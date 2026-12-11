@@ -95,8 +95,7 @@ export const grassVertex = /* glsl */ `
     world.xz=mix(base.xz,world.xz,bladeVisibility);world.y*=bladeVisibility;
     if(trainEnabled>.5){
       float track=1.0-smoothstep(4.05,4.3,abs(base.x-trainX));
-      float onRamp=(1.0-smoothstep(trainRamp.w*.5,trainRamp.w*.5+.12,abs(base.z-trainRamp.x)))*step(trainRamp.y,base.x)*step(base.x,trainRamp.z)*step(.999,rampProgress);
-      world.y=mix(world.y,-.15,max(track,onRamp));
+      world.y=mix(world.y,-.15,track);
     }
     vec3 normal = normalize(mat3(modelMatrix) * vec3(-sin(angle), 0.16, cos(angle)));
     lighting = 0.65 + 0.35 * abs(dot(normal, sunDirection));

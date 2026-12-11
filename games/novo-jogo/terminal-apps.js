@@ -13,8 +13,9 @@ import {createEditorWindow,drawEditorWindow} from "./editor-window.js";
 import { createCentralWindow, drawCentralWindow, drawBadge } from "./central-window.js";
 import { createIconLayout } from "./desktop-icons.js";
 
-export function createDesktopApps(display,canvas,storage=null) {
+export function createDesktopApps(display,canvas,storage=null,{tablet=false}={}) {
   const layout=createIconLayout();
+  if(tablet)layout.removeApp("trash");
   canvas.width=1024;canvas.height=640;
   const ctx=canvas.getContext("2d");
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
@@ -60,6 +61,10 @@ export function createDesktopApps(display,canvas,storage=null) {
   let revision=-1,windowRevision=-1,route=null,pressIcon=null,lastClick=null,pointer={x:0,y:0},titleCapture=null;
   function drawIcon(id,x,y) {
     if(files.isFile(id)){drawFileIcon(ctx,files.fs.get(id.slice(5)).type,x,y);return;}
+    if(tablet){
+      ctx.strokeStyle="#c1cbb0";ctx.fillStyle="#18251e";ctx.lineWidth=2;ctx.strokeRect(x-3,y,40,40);
+      ctx.font="bold 19px monospace";ctx.textAlign="center";ctx.fillStyle="#d0d9b8";ctx.fillText(id==='cmd'?'>_':id==='central'?'[C]':id==='macronet'?'(@)':'[~]',x+17,y+27);return;
+    }
     ctx.lineWidth=1.5;
     if(id==="trash") {
       ctx.fillStyle="#bbc9cf";ctx.fillRect(x+5,y+7,24,29);
@@ -83,9 +88,11 @@ export function createDesktopApps(display,canvas,storage=null) {
     }
   }
   return {layout,central,cmd,session,macronet,climar,files,windEditor,
+    get revision(){return texture.version;},
+    launch(id){const entry=entries().find(entry=>entry.id===id);if(!entry)return false;entry.app.open();front=id;surfaceRevision++;return true;},
     get cursorBounds(){return titleCapture?{maxY:WORKAREA_HEIGHT-.5}:null;},
     get titleCapture(){return titleCapture?{...titleCapture}:null;},
-    context(x,y){titleCapture=null;layout.cancel();for(const entry of entries())entry.app.cancel();route=null;pressIcon=null;lastClick=null;central.clearSelection();central.blurFields();cmd.blurBalance();macronet.blur();files.blur();return files.context(x,y);},
+    context(x,y){if(tablet)return false;titleCapture=null;layout.cancel();for(const entry of entries())entry.app.cancel();route=null;pressIcon=null;lastClick=null;central.clearSelection();central.blurFields();cmd.blurBalance();macronet.blur();files.blur();return files.context(x,y);},
     setViewed(value){viewed=value;if(!value){cmd.blurBalance();macronet.blur();central.clearSelection();central.blurFields();files.cancel();}},
     wheel(delta){return entries().find(entry=>entry.id===front)?.app.wheel?.(delta)??false;},
     get runningApps(){return running().map(entry=>({id:entry.id,label:entry.label,unread:entry.id==="central"?session.snapshot.unread:0,...entry.app.state}));},
@@ -97,7 +104,7 @@ export function createDesktopApps(display,canvas,storage=null) {
       if(files.downOverlay(x,y)){route="files-overlay";return;}
       files.blur();
       const tasks=running(),index=tasks.findIndex((entry,i)=>{const r=taskbarButton(i,tasks.length);return x>=r.x&&x<r.x+r.width;}),task=tasks[index];
-      if(y>=WORKAREA_HEIGHT){route=task?`task:${task.id}`:null;lastClick=null;return;}
+      if(!tablet&&y>=WORKAREA_HEIGHT){route=task?`task:${task.id}`:null;lastClick=null;return;}
       const order=entries().sort((a,b)=>Number(b.id===front)-Number(a.id===front));
       for(const entry of order)if(entry.app.down(x,y)){const s=entry.app.state;if(y<s.y+38&&x<s.x+s.width-(s.brandCentral?132:88))titleCapture={id:entry.id,offsetX:x-s.x,offsetY:y-s.y};if(entry.id!=="central"){central.clearSelection();central.blurFields();}if(entry.id!=="cmd")cmd.blurBalance();if(entry.id!=="macronet")macronet.blur();route=entry.id;front=entry.id;surfaceRevision++;lastClick=null;return;}
       central.clearSelection();central.blurFields();cmd.blurBalance();macronet.blur();route="icons";layout.down(x,y);pressIcon=layout.icons.find(icon=>icon.selected)?.id??null;
@@ -129,12 +136,13 @@ export function createDesktopApps(display,canvas,storage=null) {
       const combined=entries().reduce((sum,entry)=>sum+entry.app.revision,0)+surfaceRevision+session.revision+files.revision+Math.floor(gameTime/86400000);
       if(revision===layout.revision&&windowRevision===combined)return;revision=layout.revision;windowRevision=combined;
       ctx.clearRect(0,0,1024,640);
+      if(tablet){ctx.fillStyle="#101a16";ctx.fillRect(0,0,1024,640);}
       const icons=layout.icons.sort((a,b)=>Number(a.selected)-Number(b.selected));
       for(const icon of icons) {
         if(icon.selected){ctx.fillStyle="#598dd866";ctx.fillRect(icon.x+2,icon.y,84,80);ctx.strokeStyle="#c6e1ff";ctx.lineWidth=1;ctx.strokeRect(icon.x+2.5,icon.y+.5,83,79);}
         drawIcon(icon.id,icon.x+27,icon.y+5);
         if(icon.id==="central"&&session.snapshot.unread)drawBadge(ctx,icon.x+65,icon.y+16,session.snapshot.unread);
-        ctx.textAlign="center";ctx.font="14px Arial, sans-serif";
+        ctx.textAlign="center";ctx.font=tablet?"14px monospace":"14px Arial, sans-serif";
         ctx.fillStyle="#162e49";ctx.fillText(icon.label.length>14?icon.label.slice(0,13)+"…":icon.label,icon.x+45,icon.y+65);
         ctx.fillStyle="#fff";ctx.fillText(icon.label.length>14?icon.label.slice(0,13)+"…":icon.label,icon.x+44,icon.y+64);
       }

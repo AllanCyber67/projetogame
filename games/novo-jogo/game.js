@@ -1,3 +1,4 @@
+import {createTablet} from './tablet.js';
 import {createTrain,TRAIN} from './train.js';
 import {createGrassField,grassLOD} from './grass-field.js';
 import {createWindVisualMotion,createWindParticles} from './wind-visuals.js';
@@ -92,11 +93,16 @@ function startField(scenario) {
   const castleEnabled = false;
   const castle = castleEnabled ? createCastle(scene) : null;
   if(!isTrain)createHelipad(scene);
-  const gazebo = isTrain?createTrain(scene):createGazebo(scene);
+  const gazebo = isTrain?createTrain(scene,null,{withComputer:false}):createGazebo(scene);
   const worldColliders = [...(gazebo?.colliders ?? []), ...(castle?.colliders ?? [])];
   const airdrop=createAirdrop(scene,worldColliders,{destination:isTrain?TRAIN.supply:HELIPAD});
   scene.add(camera);
   const handheld = createHandheld(camera,{landmarks:mapLandmarks});
+  const tablet=isTrain?createTablet(camera,{landmarks:mapLandmarks,onChange:locked=>{
+    document.body.classList.toggle('using-terminal',locked);
+    if(!locked){syncEquipmentButtons();mouse.returnFromTerminal();}
+  }}):null;
+  if(tablet)gazebo.apps=tablet.apps;
   const antenna=createAntennaSystem({scene,camera,airdrop,colliders:worldColliders,onCarry:value=>{handheld.setCarryCase(value);if(value)character.cancel();}});
   gazebo.apps.setWindSource({snapshot:()=>wind.sample(clock.now),add:options=>{wind.setAutomatic(false);return options.speedKmh?wind.start(options,clock.now):wind.clear();},clear:()=>{wind.setAutomatic(false);wind.clear();},setAutomatic:value=>wind.setAutomatic(value)});
   gazebo.apps.setClimateSource({snapshot:now=>({...antenna.telemetry,weather:weather.sample(now)})});
@@ -109,14 +115,14 @@ function startField(scenario) {
     onMode:active=>document.body.classList.toggle("mouse-released",!active),
   });
   let escapeHandled=false;
-  const terminalInteraction = createTerminalInteraction(camera,gazebo,locked=>{
+  const terminalInteraction = tablet??createTerminalInteraction(camera,gazebo,locked=>{
     document.body.classList.toggle("using-terminal",locked);
     if (!locked) { syncEquipmentButtons(); mouse.returnFromTerminal(); }
   });
 
   let playerDead=false;
   const watcher=createWatcher({scene,camera,gazebo:landmark,colliders:worldColliders,onDeath(){
-    playerDead=true;resetInput();handheld.close();mouse.release();
+    playerDead=true;resetInput();handheld.close();tablet?.exit();mouse.release();
     document.querySelector("#watcher-death").hidden=false;
   }});
   gazebo.apps.setEditorWorld({
@@ -186,23 +192,27 @@ function startField(scenario) {
   const intended = new THREE.Vector2();
   const gpsButton = document.querySelector("#gps-device");
   function syncEquipmentButtons() {
-    gpsButton.setAttribute("aria-pressed", String(handheld.gpsOpen));
-    document.querySelector("#aim").hidden = handheld.gpsOpen;
+    gpsButton.setAttribute("aria-pressed", String(isTrain?tablet.locked:handheld.gpsOpen));
+    document.querySelector("#aim").hidden = terminalInteraction.locked||handheld.gpsOpen;
     document.querySelector("#deploy-antenna").hidden=!(antenna.carrying||["dropped","deployed","fallen"].includes(antenna.state));
     document.querySelector("#drop-antenna").hidden=!antenna.carrying;
   }
   function toggleGPS() {
     if (terminalInteraction.locked) { leaveTerminal(); return; }
     if(antenna.interact()){syncEquipmentButtons();return;}
-    if (character.grounded && terminalInteraction.tryEnter()) {
-      resetInput();handheld.close();syncEquipmentButtons();
+    if (isTrain || character.grounded) {
+     if(terminalInteraction.tryEnter()) {
+      if(!isTrain)resetInput();handheld.close();syncEquipmentButtons();
       mouse.resume();
       return;
+     }
     }
+    if(isTrain)return;
     handheld.toggleGPS();
     syncEquipmentButtons();
   }
   gpsButton.addEventListener("click", toggleGPS);
+  if(isTrain)gpsButton.setAttribute("aria-label","Tablet de campo (E)");
   function deployAntenna(){antenna.deploy({feet:character.height,grounded:character.grounded});syncEquipmentButtons();}
   function dropAntenna(){antenna.drop();syncEquipmentButtons();}
   document.querySelector("#deploy-antenna").addEventListener("click",deployAntenna);
@@ -287,6 +297,7 @@ function startField(scenario) {
     watcher?.unlock();windAudio.unlock();
     if(event.code==="Escape")escapeHandled=true;
     if (terminalInteraction.locked) {
+      if(isTrain&&['KeyW','KeyA','KeyS','KeyD'].includes(event.code)){event.preventDefault();keys.add(event.code);return;}
       if (movementKeys.has(event.code) || ["Escape","KeyE"].includes(event.code)) event.preventDefault();
       if (!event.repeat && (event.code === "Escape" || event.code === "KeyE")) leaveTerminal();
       return;
@@ -329,6 +340,7 @@ function startField(scenario) {
     terminalInteraction.cancelDrag();
   }
   window.addEventListener("blur", resetInput);
+  document.addEventListener("focusin",event=>{if(tablet?.locked&&event.target?.matches?.("input,textarea")){keys.clear();velocity.set(0,0);}});
   document.addEventListener("pointerlockchange", () => {
     if(document.pointerLockElement===canvas){mouse.captured();return;}
     resetInput();
@@ -390,7 +402,7 @@ function startField(scenario) {
     const sideways = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
     intended.set(sideways, forward);
     if (intended.lengthSq() > 1) intended.normalize();
-    const sprinting = keys.has("ShiftLeft") || keys.has("ShiftRight");
+    const sprinting = !terminalInteraction.locked&&(keys.has("ShiftLeft") || keys.has("ShiftRight"));
     const survivalSpeed=watcher?watcher.stamina.update(mouse.active&&!playerDead?seconds:0,sprinting&&!antenna.carrying&&!terminalInteraction.locked,!!(forward||sideways)):sprinting?runSpeed:walkSpeed;
     intended.multiplyScalar(antenna.carrying?ANTENNA_CARRY_SPEED:survivalSpeed);
     const response = 1 - Math.exp(-seconds * (forward || sideways ? (antenna.carrying?7:12) : 16));
@@ -403,8 +415,8 @@ function startField(scenario) {
     const previousX = camera.position.x, previousZ = camera.position.z;
     const exposed=windExposure({x:camera.position.x,y:character.height,z:camera.position.z},climate.wind,worldColliders);
     const windLook=windVisuals.update(seconds,elapsed,climate.wind,{heading:yaw,exposure:exposed,active:!terminalInteraction.locked&&!playerDead});
-    const windMove=windMotion.step(seconds,climate.wind,{exposure:exposed,active:!terminalInteraction.locked&&!playerDead&&mouse.active});
-    if (!terminalInteraction.locked&&!playerDead&&(!watcher||mouse.active)) character.update(seconds, dx+windMove.dx, dz+windMove.dz, worldColliders);
+    const windMove=windMotion.step(seconds,climate.wind,{exposure:exposed,active:(!terminalInteraction.locked||isTrain)&&!playerDead&&mouse.active});
+    if ((!terminalInteraction.locked||isTrain)&&!playerDead&&(!watcher||mouse.active)) character.update(seconds, dx+windMove.dx, dz+windMove.dz, worldColliders);
     windAudio.update(climate.wind,{active:document.hasFocus()&&!document.hidden&&!playerDead,exposure:exposed,heading:yaw});
     const floorHeight = character.groundHeight;
     const speed = seconds > 0 ? Math.hypot(camera.position.x-previousX, camera.position.z-previousZ)/seconds : 0;
@@ -415,8 +427,8 @@ function startField(scenario) {
     const groundedBlend = Math.exp(-Math.max(0, character.height - floorHeight) * 8);
     const bob = Math.sin(walkPhase * 2) * 0.019 * Math.min(1, speed) * groundedBlend;
     camera.position.y = eyeHeight + character.height + character.cameraOffset + bob;
-    camera.rotation.set(pitch + character.cameraOffset * 0.16, yaw,
-      Math.sin(walkPhase) * 0.0015 * Math.min(1, speed) * groundedBlend + windLook.roll);
+    camera.rotation.set(pitch + (isTrain&&terminalInteraction.locked?0:character.cameraOffset * 0.16), yaw,
+      isTrain&&terminalInteraction.locked?0:Math.sin(walkPhase) * 0.0015 * Math.min(1, speed) * groundedBlend + windLook.roll);
 
     watcher?.update(seconds,{x:camera.position.x,z:camera.position.z,feet:character.height},{active:mouse.active&&!playerDead,darkness,observingWorld:!terminalInteraction.locked,wind:climate.wind});
     antenna.update(seconds,climate.wind);
@@ -435,6 +447,7 @@ function startField(scenario) {
 
     handheld.update(seconds, elapsed, camera.aspect, camera.position, yaw,
       { windSway:windLook.hand, night: skyState.isNight, darkness, speed, walkPhase });
+    tablet?.update(seconds,elapsed,clock.now,camera.position,yaw,darkness);
     const logicalPosition = camera.position.clone();
     const logicalRotation = camera.rotation.clone();
     terminalInteraction.apply(seconds);
@@ -443,6 +456,7 @@ function startField(scenario) {
     camera.position.copy(logicalPosition);
     camera.rotation.copy(logicalRotation);
     if (!terminalInteraction.locked) handheld.render(renderer);
+    tablet?.render(renderer);
   }
   requestAnimationFrame(frame);
 }
