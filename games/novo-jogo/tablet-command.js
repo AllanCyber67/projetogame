@@ -1,3 +1,4 @@
+import {TRAIN_DRIVE} from './train-drive.js';
 import * as THREE from './vendor/three.module.js';
 import {createCentralSession,formatTrix,reportErrors} from './central-session.js';
 import {createTextField,bindTextField} from './text-field.js';
@@ -5,7 +6,7 @@ import {GAME_START,formatGameTime} from './game-clock.js';
 import {paintGPS} from './gps.js';
 import {windDirectionName} from './weather.js';
 const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-const MENU=['[1] RADAR.EXE       - RADAR DE PROXIMIDADE E MAPA','[2] TELEMETRIA.SYS  - STATUS DO TREM, VELOCIDADE E FREIOS','[3] CENTRAL.EXE     - COMUNICACOES E COMANDO CENTRAL','[4] CARGA_LOG.DAT   - LOGISTICA E MANIFESTO DE CARGA','[5] DIAGNOSTICO.BAT - ANALISE DE SISTEMAS E ENERGIA'];
+const MENU=['[1] RADAR.EXE       - RADAR DE PROXIMIDADE E MAPA','[2] TELEMETRIA.SYS  - NIVEIS DE TRACAO E FREIOS','[3] CENTRAL.EXE     - COMUNICACOES E COMANDO CENTRAL','[4] CARGA_LOG.DAT   - LOGISTICA E MANIFESTO DE CARGA','[5] DIAGNOSTICO.BAT - ANALISE DE SISTEMAS E ENERGIA'];
 const REPORT=['date','temperature','humidity','wind'],LABELS=['DATA DE INICIALIZACAO','TEMPERATURA (C)','UMIDADE DO AR (%)','VENTO (km/h)'];
 export function createTabletCommandSystem({now=()=>GAME_START,onTyping=()=>{}}={}){
  const session=createCentralSession({now}),field=createTextField({font:'18px monospace',width:560});let page='inicio',typing=false,revision=0,status='',world=null,wind=null,climate=null,train=null,message=0,reportIndex=0,report={date:'',temperature:'',humidity:'',wind:''};
@@ -63,7 +64,7 @@ export function createTabletCommandSystem({now=()=>GAME_START,onTyping=()=>{}}={
    if(page==='comercio')return ['COMERCIO','SALDO: '+formatTrix(data.balance)];
    if(page==='suporte'){const m=data.messages[message],lines=['CLARA // PESQUISA & CAMPO',`COMUNICADO ${message+1}/${data.messages.length}`,m?.text??''];if(m?.attachment)lines.push('BAIXAR - '+m.attachment.name);lines.push(...data.replyOptions.map((o,i)=>`[${i+1}] ${o.text}`),'ANTERIOR / PROXIMO');return lines;}
    if(page==='relatorio')return ['VISTORIA 01',...REPORT.map((id,i)=>`${i===reportIndex?'>':' '} ${LABELS[i]}: ${report[id]}`),reportIndex===4?'ENVIAR RELATORIO: ENVIAR':''];
-   if(page==='telemetria'){const t=train?.snapshot()??{speedKmh:0,brakes:true,state:'PARADO',ramp:'ABERTA',distanceM:0};return ['TELEMETRIA.SYS',`VELOCIDADE: ${t.speedKmh.toFixed(1)} km/h`,'FREIOS: '+(t.brakes?'ACIONADOS':'LIBERADOS'),'TREM: '+t.state,'RAMPA: '+t.ramp,'RAMPA ABRIR / RAMPA RECOLHER','PARAR',`PERCURSO: ${t.distanceM.toFixed(0)} m`];}
+   if(page==='telemetria'){const t=train?.snapshot()??{level:0,brakes:true,state:'PARADO',ramp:'ABERTA'};return ['TELEMETRIA.SYS',`TRACAO: NIVEL ${t.level??Math.round((t.throttle??0)*TRAIN_DRIVE.levels)} / ${TRAIN_DRIVE.levels}`,'FREIOS: '+(t.brakes?'ACIONADOS':'LIBERADOS'),'TREM: '+t.state,'RAMPA: '+t.ramp,'RAMPA ABRIR / RAMPA RECOLHER','PARAR'];}
    if(page==='carga')return ['CARGA_LOG.DAT','ANTENA METEOROLOGICA 01','ENTREGA: '+(data.delivery.phase==='delivered'?'CONCLUIDA':data.delivery.phase.toUpperCase())];
    if(page==='diagnostico')return ['DIAGNOSTICO.BAT','TERMINAL: OPERACIONAL','REDE: ONLINE','ENERGIA DO TREM: SEM TELEMETRIA'];
    if(page==='cmd')return ['CMD // MODO EDITOR','SALDO <VALOR>','SPAWN VIGIA <X> <Z>','LIMPAR','VENTO <KM/H> <N/NE/L/SE/S/SO/O/NO>','CALMARIA / AUTO ON / AUTO OFF'];
@@ -93,7 +94,7 @@ export function createTabletCommandDisplay(display,{canvasFactory=()=>document.c
    else{let lines=system.lines().flatMap(line=>wrap(line));const spacing=s.page==='inicio'?54:s.page==='suporte'?23:34;const limit=s.page==='suporte'?13:9;lines.slice(0,limit).forEach((line,i)=>text(line,24,(s.page==='inicio'?112:94)+i*spacing));}
    if(s.status)text(s.status,24,374,'#ffb56c',16);
    text('------------------------------------------------------------',24,394);text('MEM: 612KB / 640KB FREE',24,420);text('STATUS: ESTAVEL [OK]',414,420);
-   text(`TRAIN LINK: CONECTADO [${Math.round(Math.abs(reading.player.x))}m]`,24,446);text('SINAL: EXCELENTE',453,446);text('------------------------------------------------------------',24,474);
+   text('TRAIN LINK: CONECTADO',24,446);text('SINAL: EXCELENTE',453,446);text('------------------------------------------------------------',24,474);
    const path=s.page==='inicio'?'TREM':'TREM\\'+s.page.toUpperCase(),prefix='C:\\'+path+'> ',draft=s.typing?s.draft:'',focus=s.typing?s.editing.focus:0,offset=Math.max(0,focus-40),shown=draft.slice(offset);
    ctx.save();ctx.beginPath();ctx.rect(24,490,592,42);ctx.clip();ctx.font='18px monospace';
    const advance=str=>(ctx.measureText(str)?.width??str.length*10.8)*.82;

@@ -176,13 +176,13 @@ export function createTrain(scene,screenCanvas=null,{rampProgress=1,textureOptio
  function spinWheels(){for(const{mesh,definitions}of batches){if(!definitions.some(p=>p.name.startsWith('Roda de ferro')||p.name==='Cubo da roda'))continue;let n=0;for(const index of trainSegmentIndices(lastCenter*24))for(const p of definitions){if(p.near&&Math.abs(index*24-lastLocalZ)>108)continue;dummy.position.set(...p.position);dummy.position.z+=index*24;dummy.rotation.set(...p.rotation);dummy.rotateY(drive.distance/TRAIN.wheelRadius);dummy.scale.set(...p.scale);dummy.updateMatrix();if(n<mesh.count)mesh.setMatrixAt(n++,dummy.matrix);}mesh.instanceMatrix.needsUpdate=true;}}
  updateRamp();stream(TRAIN.spawn);
  return{group,carriages,cabin,ramp,panels,colliders,terminal,...computer,batches,parts,materials,textures,hydraulics,balconies,drive,lever,access,brakes,landmark:{x:0,z:0,ramp:TRAIN.ramp},
-  get positionZ(){return positionZ;},get telemetry(){return {speedKmh:drive.speed*3.6,distanceM:drive.distance,brakes:drive.brakeIntensity>0||!drive.requested||progress>.001,throttle:drive.throttle,state:drive.state,ramp:progress<.001?'FECHADA':progress>.999?'ABERTA':'EM MOVIMENTO',positionZ};},
+  get positionZ(){return positionZ;},get telemetry(){return {speedKmh:drive.speed*3.6,distanceM:drive.distance,brakes:drive.brakeIntensity>0||!drive.requested||progress>.001,throttle:drive.throttle,level:drive.level,state:drive.state,ramp:progress<.001?'FECHADA':progress>.999?'ABERTA':'EM MOVIMENTO',positionZ};},
   get rampProgress(){return progress;},set rampProgress(value){progress=targetProgress=THREE.MathUtils.clamp(Number(value)||0,0,1);updateRamp();},setRampProgress(value){this.rampProgress=value;},animateRampTo(value){targetProgress=THREE.MathUtils.clamp(Number(value)||0,0,1);},getRampPose:()=>rampPose(progress),stream,supports,onRamp,requestRamp,start,stop:()=>drive.stop(),tryInteract,
   get segments(){return trainSegmentIndices(lastCenter*24);},
   update(dt,player,time){
    if(progress!==targetProgress){const delta=Math.sign(targetProgress-progress)*Math.min(Math.abs(targetProgress-progress),Math.max(0,dt)*.35);progress+=delta;}
    const deltaZ=drive.update(dt,{rampClosed:progress<.001});positionZ=drive.distance;
-   if(deltaZ)for(const wall of colliders){wall.minZ+=deltaZ;wall.maxZ+=deltaZ;}
+   if(deltaZ)for(const wall of colliders){wall.minZ+=deltaZ;wall.maxZ+=deltaZ;if(wall.slope?.axis==='z'){wall.slope.start+=deltaZ;wall.slope.end+=deltaZ;}}
    carriages.position.z=cabin.position.z=ramp.position.z=positionZ;updateRamp();stream(player);if(deltaZ)spinWheels();
    const near=Math.hypot(player.x,player.z-positionZ)<280;cabin.visible=ramp.visible=near;for(const h of hydraulics)h.body.visible=h.rod.visible=h.pin.visible=near;
    lever.update(0);

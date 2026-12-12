@@ -1,6 +1,6 @@
 import {createWorldTablet} from './world-tablet.js';
 import {createInteractionOutline} from './interaction-outline.js';
-import {createTrainPassenger} from './train-drive.js';
+import {createTrainPassenger,TRAIN_DRIVE} from './train-drive.js';
 import {createTablet} from './tablet.js';
 import {createTrain,TRAIN} from './train.js';
 import {createGrassField,grassLOD} from './grass-field.js';
@@ -464,7 +464,7 @@ function startField(scenario) {
     walkPhase += speed * seconds * strideRate;
     const groundedBlend = Math.exp(-Math.max(0, character.height - floorHeight) * 8);
     const bob = Math.sin(walkPhase * 2) * 0.019 * Math.min(1, speed) * groundedBlend;
-    camera.position.y = eyeHeight + character.height + character.cameraOffset + bob;
+    if(!controlling)camera.position.y = eyeHeight + character.height + character.cameraOffset + bob;
     const brakeShake=isTrain?gazebo.brakes.update(seconds,gazebo.drive,gazebo.positionZ,camera.position):{roll:0,y:0};
     if(!supported&&!controlling){brakeShake.y=0;brakeShake.roll=0;}
     if(!controlling)camera.rotation.set(pitch + character.cameraOffset * 0.16, yaw,
@@ -473,7 +473,7 @@ function startField(scenario) {
     camera.position.y+=brakeShake.y;camera.rotateZ(brakeShake.roll);
 
     watcher?.update(seconds,{x:camera.position.x,z:camera.position.z,feet:character.height},{active:mouse.active&&!playerDead,darkness,observingWorld:!terminalInteraction.locked||isTrain,wind:climate.wind});
-    antenna.update(seconds,climate.wind,{speed:antennaSupported?gazebo.drive?.speed??0:0,acceleration:antennaSupported?(gazebo.drive.brakeIntensity>0?-1.25:gazebo.drive.state==='ACELERANDO'?.65:0):0});
+    antenna.update(seconds,climate.wind,{speed:antennaSupported?gazebo.drive?.speed??0:0,acceleration:antennaSupported?(gazebo.drive.brakeIntensity>0?-TRAIN_DRIVE.braking:gazebo.drive.state==='ACELERANDO'?TRAIN_DRIVE.acceleration:0):0});
     worldTablet?.update(seconds);
     if(mouse.active&&!tablet?.typing&&!antenna.carrying&&!(tablet?.locked)&&!controlling)interactionOutline.update(selectableObjects());else interactionOutline.clear();
     fieldPosition.set(camera.position.x + vegetationOffset.x, camera.position.z + vegetationOffset.y);
