@@ -1,3 +1,4 @@
+import {boardMetrics} from './board-metrics.js';
 import {createRoomEditor} from './room-editor.js';
 import {createPillarEffects} from './pillar-effects.js';
 import {ChessBattle,NAMES} from './engine.js';
@@ -6,15 +7,16 @@ import {loadObjects,objectImage,obstacleSprite,OBJECT_NAMES} from './objects.js'
 import {createTestPalette} from './test-palette.js';
 import {paintField} from './field-art.js';
 const game=new ChessBattle(),board=document.querySelector('#board'),tiles=new Map(),files='abcdefgh',promotion=document.querySelector('#promotion-dialog');
-let selected=null,focusSquare='e1',drag=null,suppressClick=false,enemyTimer=null,editorPaused=false,editorTool=null,layoutFiles=null,roomPanelPaused=false,palettePaused=false,roomEditor=null;
+let selected=null,focusSquare='e1',drag=null,suppressClick=false,enemyTimer=null,editorPaused=false,editorTool=null,layoutFiles=null,roomPanelPaused=false,palettePaused=false,roomEditor=null,returnToRooms=false;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pillarEffects=createPillarEffects({layer:document.querySelector('.drag-layer'),tiles,reduced});
 
 for(let rank=8;rank>=1;rank--)for(const file of files){const square=file+rank,el=document.createElement('button');el.type='button';el.className='square';el.dataset.square=square;el.setAttribute('role','gridcell');board.append(el);tiles.set(square,el);}
 await Promise.all([loadPieces(),loadObjects()]);
-const palette=createTestPalette({onChange({selected:tool,paused}){pillarEffects.clear();if(paused)roomEditor?.close();palettePaused=paused;editorTool=tool;editorPaused=paused||roomPanelPaused;selected=null;clearTimeout(enemyTimer);if(drag){drag.el?.remove();drag=null;}render();if(!editorPaused)requestEnemyTurn();}});
-roomEditor=createRoomEditor({game,onOpen(){palette.finish();},onPause(paused){roomPanelPaused=paused;editorPaused=palettePaused||paused;selected=null;clearTimeout(enemyTimer);if(!editorPaused)requestEnemyTurn();},onLoad(floors,floorId,roomId){pillarEffects.clear();clearTimeout(enemyTimer);if(drag){drag.el?.remove();drag=null;}if(promotion.open)promotion.close();game.loadCampaign(floors,floorId,roomId);selected=null;focusSquare=game.kingSquare;render();}});
-function syncLayout(){const active=game.activeFiles,rows=game.rows,width=150+active.length*131.25,height=150+rows*131.25,battlefield=document.querySelector('.battlefield'),key=active+':'+rows;if(key!==layoutFiles){paintField(document.querySelector('#field'),active.length,rows);layoutFiles=key;board.style.gridTemplateColumns=`repeat(${active.length},minmax(0,1fr))`;board.style.gridTemplateRows=`repeat(${rows},minmax(0,1fr))`;board.style.left=board.style.right=(75/width*100)+'%';board.style.top=board.style.bottom=(75/height*100)+'%';battlefield.style.aspectRatio=width+'/'+height;battlefield.style.width=`min(96vw,${96*width/height}svh,${1320*width/height}px)`;}const size=Math.min(innerWidth*.96,innerHeight*.96*width/height,1320*width/height),offset=active.length%2?Math.max(0,Math.min(size*131.25/width/2,(innerWidth-size)/2-8)):0;battlefield.style.transform=`translateX(${-offset}px)`;board.setAttribute('aria-colcount',active.length);board.setAttribute('aria-rowcount',rows);}
+const palette=createTestPalette({onChange({selected:tool,paused}){pillarEffects.clear();if(paused)roomEditor?.close();palettePaused=paused;editorTool=tool;editorPaused=paused||roomPanelPaused;selected=null;clearTimeout(enemyTimer);if(drag){drag.el?.remove();drag=null;}render();if(returnToRooms&&!paused){returnToRooms=false;roomEditor.show({reload:false,fromPalette:true});}if(!editorPaused)requestEnemyTurn();}});
+roomEditor=createRoomEditor({game,onPlace(){returnToRooms=true;palette.show();},onOpen(){palette.finish();},onPause(paused){roomPanelPaused=paused;editorPaused=palettePaused||paused;selected=null;clearTimeout(enemyTimer);if(!editorPaused)requestEnemyTurn();},onLoad(floors,floorId,roomId){pillarEffects.clear();clearTimeout(enemyTimer);if(drag){drag.el?.remove();drag=null;}if(promotion.open)promotion.close();game.loadCampaign(floors,floorId,roomId);selected=null;focusSquare=game.kingSquare;render();}});
+roomEditor.startSaved();
+function syncLayout(){const active=game.activeFiles,rows=game.rows,width=150+active.length*131.25,height=150+rows*131.25,battlefield=document.querySelector('.battlefield'),key=active+':'+rows;if(key!==layoutFiles){paintField(document.querySelector('#field'),active.length,rows);layoutFiles=key;board.style.gridTemplateColumns=`repeat(${active.length},minmax(0,1fr))`;board.style.gridTemplateRows=`repeat(${rows},minmax(0,1fr))`;board.style.left=board.style.right=(75/width*100)+'%';board.style.top=board.style.bottom=(75/height*100)+'%';battlefield.style.aspectRatio=width+'/'+height;}const metrics=boardMetrics(active.length,rows,innerWidth,innerHeight);battlefield.style.width=metrics.width+'px';battlefield.style.transform=`translateX(${-metrics.shift}px)`;board.setAttribute('aria-colcount',active.length);board.setAttribute('aria-rowcount',rows);}
 
 window.addEventListener('resize',syncLayout);
 function announce(text){document.querySelector('#announcement').textContent=text;}

@@ -1,0 +1,1 @@
+export function boardMetrics(columns,rows,viewportWidth,viewportHeight){const scale=Math.min(viewportWidth*.96,viewportHeight*.96,1320)/1200,width=(150+columns*131.25)*scale,height=(150+rows*131.25)*scale,cell=131.25*scale,shift=columns%2?Math.max(0,Math.min(cell/2,(viewportWidth-width)/2-8)):0;return {width,height,cell,shift};}
