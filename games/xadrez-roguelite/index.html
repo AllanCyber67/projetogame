@@ -1,27 +1,10 @@
 <!doctype html>
 <html lang="pt-BR">
-<head>
- <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#17251c">
- <title>Campo Verde · Xadrez Roguelite</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
-</head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#14271e"><title>Primeira sala · Xadrez Roguelite</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"></head>
 <body>
- <header class="topbar"><a class="brand" href="../../" aria-label="Voltar aos jogos"><svg viewBox="0 0 32 36" aria-hidden="true"><path d="M12 4h8v6h6v7H6v-7h6zM9 17l2 10h10l2-10M7 28h18v5H7z"/></svg><span>XADREZ<span class="brand-sub">ROGUELITE</span></span></a><div class="top-right"><button id="help-button" class="text-button">Como jogar <span>?</span></button><button id="sound-button" class="icon-button" aria-label="Ativar som" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l4 6m0-6-4 6"/></svg></button></div></header>
- <main class="game-layout">
-  <section class="arena" aria-label="Campo de batalha">
-   <div class="arena-header"><div><span class="eyebrow" id="encounter-label">PRIMEIRO ENCONTRO</span><h1>Campo Verde</h1></div><div class="weather"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M20 4l-2 2M6 18l-2 2"/></svg><span>Céu limpo</span></div></div>
-   <div class="battlefield" id="battlefield"><canvas id="field" aria-hidden="true"></canvas><div class="coordinates files" aria-hidden="true"></div><div class="coordinates ranks" aria-hidden="true"></div><div id="board" role="grid" aria-label="Tabuleiro de xadrez, brancas na parte inferior"></div><div class="drag-layer" aria-hidden="true"></div><div id="battle-result" class="result" hidden><div class="result-card"><span class="result-mark">♜</span><span class="eyebrow">FIM DO ENCONTRO</span><h2 id="result-title"></h2><p id="result-reason"></p><button id="play-again" class="primary">Jogar novamente <span>→</span></button><button id="view-board" class="text-button">Ver tabuleiro</button></div></div></div>
-   <div class="arena-footer"><span><i class="dot"></i> <span id="board-caption">Posicione suas peças</span></span><span>CAMPO 01 <span class="footer-rule"></span> 8 × 8</span></div>
-  </section>
-  <aside class="side-panel" aria-label="Informações da partida">
-   <section class="turn-card"><div class="turn-heading"><span class="eyebrow" id="phase-label">PREPARAÇÃO</span><span class="round-pill" id="round-label">01</span></div><h2 id="turn-title">Seu exército começa aqui.</h2><p id="turn-description">Posicione o rei e o peão nas fileiras iniciais.</p><button id="start-battle" class="primary">Iniciar batalha <span>→</span></button><div id="turn-status" class="turn-status" hidden><i class="turn-stone"></i><span id="turn-status-label">Vez das brancas</span></div></section>
-   <section class="army-section"><div class="section-heading"><h3>Seu exército</h3><span id="white-count">02 PEÇAS</span></div><div class="army" id="white-army"></div><div class="enemy-row"><span>Adversário</span><div id="black-army" aria-label="Exército adversário"></div></div></section>
-   <section class="history-section"><div class="section-heading"><h3>Registro de batalha</h3><span id="move-count">00</span></div><div id="history" class="history" aria-live="off"><p class="empty-history">O primeiro lance ainda está por vir.</p></div></section>
-   <div class="panel-controls"><button id="undo-button" class="secondary" disabled><span>↶</span> Desfazer</button><button id="resign-button" class="secondary" disabled>Desistir</button></div><button id="new-game" class="new-game">Nova partida <span>→</span></button>
-  </aside>
- </main>
- <div class="sr-only" id="announcement" role="status" aria-live="polite"></div>
- <dialog id="promotion-dialog" aria-labelledby="promotion-title"><div class="dialog-content"><span class="eyebrow">ÚLTIMA FILEIRA</span><h2 id="promotion-title">Promova seu peão.</h2><p>Escolha a peça que entra em campo.</p><div id="promotion-choices" class="promotion-choices"></div><button id="cancel-promotion" class="text-button">Voltar ao lance</button></div></dialog>
- <dialog id="new-dialog" aria-labelledby="new-title"><div class="dialog-content"><button class="dialog-close" data-close aria-label="Fechar">×</button><span class="eyebrow">ESCOLHA SUA PARTIDA</span><h2 id="new-title">O próximo movimento.</h2><div class="mode-list"><button data-mode="encounter"><strong>Batalha inicial</strong><span>Rei e peão · prepare seu exército</span><i>→</i></button><button data-mode="classic"><strong>Xadrez clássico</strong><span>Exército completo · contra a IA</span><i>→</i></button><button data-mode="local"><strong>Dois jogadores</strong><span>Exército completo · no mesmo dispositivo</span><i>→</i></button></div></div></dialog>
- <dialog id="help-dialog" aria-labelledby="help-title"><div class="dialog-content"><button class="dialog-close" data-close aria-label="Fechar">×</button><span class="eyebrow">NO CAMPO</span><h2 id="help-title">Cada movimento conta.</h2><p>Clique numa peça e depois numa casa marcada, ou arraste até o destino. No teclado, use as setas e Enter.</p><p>Na preparação, o rei pode ocupar as duas primeiras fileiras; o peão começa na segunda. Quando estiver pronto, inicie a batalha.</p><p>O rei precisa estar protegido: xeque deve ser resolvido no próximo lance. Roque, en passant e promoção seguem as regras do xadrez. Na última fileira, escolha rainha, torre, bispo ou cavalo.</p><p>Vença por xeque-mate. Afogamento, material insuficiente, repetição de posição e 50 lances sem captura nem avanço de peão encerram a partida em empate.</p></div></dialog>
+ <main class="battlefield" aria-label="Primeira sala, Campo Verde"><canvas id="field" aria-hidden="true"></canvas><div id="board" role="grid" aria-label="Tabuleiro de xadrez"></div></main>
+ <div class="drag-layer" aria-hidden="true"></div>
+ <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
+ <dialog id="promotion-dialog" aria-label="Promoção de peão"><div id="promotion-choices"></div><button id="cancel-promotion">Voltar</button></dialog>
  <script type="module" src="app.js"></script>
 </body></html>

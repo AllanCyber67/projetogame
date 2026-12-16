@@ -2,7 +2,7 @@
 
 Os jogos ficam em diretórios independentes.
 
-- `games/xadrez-roguelite/` contém Xadrez Roguelite, com a batalha Campo Verde e modos de xadrez clássico.
+- `games/xadrez-roguelite/` contém Xadrez Roguelite, com a primeira sala Campo Verde.
 - `games/mansao/` contém Jojo · A mansão, com seus scripts, imagens e controles.
 - `games/novo-jogo/` contém Campo, uma cena 3D em primeira pessoa com mato alto, céu azul e sol.
 
@@ -95,10 +95,12 @@ As mãos têm uma silhueta menor, preservando o contato com os aparelhos. O conj
 
 ## Xadrez roguelite — Campo Verde
 
-Acesso pelo menu inicial ou por `games/xadrez-roguelite/`. O campo e as seis peças de cada cor são arte vetorial/procedural própria, inspirada nas referências. O primeiro encontro começa com rei e peão brancos contra um rei e dois peões pretos. Antes da batalha, clique ou arraste para posicionar suas duas peças nas fileiras iniciais. Ao iniciar, as pretas jogam por IA em um Web Worker. A opção **Nova partida** também oferece xadrez clássico com IA ou dois jogadores no mesmo dispositivo.
+Acesso pelo menu inicial ou por `games/xadrez-roguelite/`. A primeira sala exibe somente o tabuleiro, ampliado e centralizado sobre fundo verde escuro, com um rei branco em e1. Não há HUD, menu de partida, fase de preparação, peão, inimigos ou espera de turno de IA nessa sala. Clique na peça e depois em uma casa marcada, ou arraste. Setas e Enter também permitem selecionar e mover.
 
-Movimentos legais, capturas, bloqueios, xeque, xeque-mate, afogamento, ambos os roques, en passant e as quatro promoções usam `chess.js` 1.4.0, distribuído localmente sob BSD-2-Clause (`vendor/LICENSE.chess.js`). Material insuficiente, repetição tripla e a regra dos 50 lances encerram em empate. Não é possível deixar o próprio rei em xeque. A promoção pede uma escolha antes de passar o turno. Desfazer reverte um turno completo contra a IA, ou um lance no modo local; reiniciar cancela respostas pendentes da IA.
+O rei anda exatamente uma casa na horizontal, vertical ou diagonal, respeitando as bordas; não existe reposicionamento livre. A sala vazia permite movimentos consecutivos do jogador, sem declarar empate por ausência de adversário. `ChessBattle` mantém separadas essa exploração inicial e as regras de partidas completas para as próximas salas.
 
-Interface em português, com seleção por clique, arrasto, setas/Enter, histórico, contagem de peças, som opcional e layout para celular. O cenário inicial tem céu limpo. `engine.js` mantém o estado da batalha, `ai.js` escolhe lances legais, `pieces.js` desenha as peças e `field-art.js` desenha o campo. Os jogos anteriores ficam independentes.
+As doze peças são recortes da folha de referência enviada, com o fundo verde removido em `assets/pieces-reference.png`. `pieces.js` usa os recortes dessa imagem, centraliza a arte em buffers de 48 × 48 e aplica nearest-neighbour apenas aos sprites. O campo procedural continua com renderização suave. As casas usam uma grade fixa e os sprites têm o centro alinhado ao centro de cada casa; clicar e arrastar passam pela mesma validação de lance.
 
-Validação: `node --test games/xadrez-roguelite/tests/*.test.mjs`. Inclui contagens perft da abertura e de Kiwipete, roque sob ataque, cravadas, en passant, promoções, empates, desfazer e IA.
+O motor completo conserva os movimentos normais, capturas, bloqueios, xeque, mate, afogamento, roques, en passant e as quatro promoções, com `chess.js` 1.4.0 local sob BSD-2-Clause (`vendor/LICENSE.chess.js`). A escolha de promoção só aparece quando uma sala com peões a exige.
+
+Validação: `node --test games/xadrez-roguelite/tests/*.test.mjs`. Inclui movimentos do rei na primeira sala, bordas, rejeição de saltos, contagens perft, roque sob ataque, cravadas, en passant, promoções, empates e motor de IA. A interação e a centralização visual são verificadas em navegador desktop e celular.
