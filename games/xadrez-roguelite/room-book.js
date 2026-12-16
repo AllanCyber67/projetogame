@@ -1,4 +1,4 @@
-import {validateTransport} from './room-transport.js';
+import {validateTransport,trimRoomTransport} from './room-transport.js';
 import {obstacleCells} from './pillar-directions.js';
 const copy=value=>structuredClone(value);let serial=0;const uid=()=>`layout-${Date.now().toString(36)}-${++serial}`;
 export function roomFiles(width){return 'abcdefgh'.slice(4-Math.floor(width/2),4-Math.floor(width/2)+width);}
@@ -20,4 +20,4 @@ export class RoomBook{
  static import(json){const data=JSON.parse(json);if(data.version!==1)throw Error('Versão de arquivo incompatível.');return new RoomBook(data.floors);}
 }
 export function roomCells(room){return room.cells?[...room.cells]:[...roomFiles(room.width)].flatMap(file=>Array.from({length:room.height},(_,i)=>file+(i+1)));}
-export function shapeRoom(room,cells){const unique=[...new Set(cells)];if(!unique.includes(room.pieces.find(p=>p.color==='w'&&p.type==='k')?.square))throw Error('Mova o rei antes de retirar esta casa.');return {...structuredClone(room),width:8,height:8,...(room.transport?{transport:{entry:unique.includes(room.transport.entry)?room.transport.entry:room.pieces.find(p=>p.color==='w'&&p.type==='k').square,exits:room.transport.exits.filter(at=>unique.includes(at))}}:{}),cells:unique.sort((a,b)=>Number(a[1])-Number(b[1])||a[0].localeCompare(b[0])),pieces:room.pieces.filter(p=>unique.includes(p.square)),obstacles:room.obstacles.filter(o=>obstacleCells(o).every(at=>unique.includes(at)))};}
+export function shapeRoom(room,cells){const unique=[...new Set(cells)];if(!unique.includes(room.pieces.find(p=>p.color==='w'&&p.type==='k')?.square))throw Error('Mova o rei antes de retirar esta casa.');return {...structuredClone(room),width:8,height:8,...(room.transport?{transport:trimRoomTransport(room,unique)}:{}),cells:unique.sort((a,b)=>Number(a[1])-Number(b[1])||a[0].localeCompare(b[0])),pieces:room.pieces.filter(p=>unique.includes(p.square)),obstacles:room.obstacles.filter(o=>obstacleCells(o).every(at=>unique.includes(at)))};}
