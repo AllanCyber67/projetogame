@@ -1,3 +1,4 @@
+import {pillarDirection,FALLEN_PILLARS} from './pillar-directions.js';
 const FILES='abcdefgh',VALUE={p:100,n:320,b:330,r:500,q:900,k:0};
 const coords=s=>[FILES.indexOf(s?.[0]),Number(s?.[1])],valid=(f,r)=>f>=0&&f<8&&r>=1&&r<=8,square=(f,r)=>FILES[f]+r;
 const clone=pieces=>pieces.map(p=>({...p}));
@@ -7,20 +8,20 @@ export class RoomCampaign{
  get activeFiles(){return this.room===1?'def':FILES;}
  contains(at){const [f,r]=coords(at);return /^[a-h][1-8]$/.test(at)&&valid(f,r)&&this.activeFiles.includes(at[0]);}
  obstacleAt(at){return this.obstacles.find(p=>p.square===at);}
- editPlace(id,to){if(!this.contains(to)||this.pieceAt(to)||this.obstacleAt(to))return false;const object=['pillar','pillar-broken'].includes(id);if(!object&&!/^[wb][kqrbnp]$/.test(id))return false;this.history.push(this.snapshot());if(object)this.obstacles.push({square:to,type:id});else{if(id[1]==='k')this.pieces=this.pieces.filter(p=>!(p.type==='k'&&p.color===id[0]));this.pieces.push({square:to,color:id[0],type:id[1]});}this.result=null;this.enPassant=null;return true;}
+ editPlace(id,to){if(!this.contains(to)||this.pieceAt(to)||this.obstacleAt(to))return false;const object=['pillar','pillar-broken',...FALLEN_PILLARS].includes(id);if(!object&&!/^[wb][kqrbnp]$/.test(id))return false;this.history.push(this.snapshot());if(object)this.obstacles.push(FALLEN_PILLARS.includes(id)?{square:to,type:'pillar-broken',direction:id.slice(14)}:{square:to,type:id});else{if(id[1]==='k')this.pieces=this.pieces.filter(p=>!(p.type==='k'&&p.color===id[0]));this.pieces.push({square:to,color:id[0],type:id[1]});}this.result=null;this.enPassant=null;return true;}
  editRemove(at){if(!this.contains(at)||!this.pieceAt(at)&&!this.obstacleAt(at)||this.pieceAt(at)?.type==='k'&&this.pieceAt(at)?.color==='w')return false;this.history.push(this.snapshot());this.pieces=this.pieces.filter(p=>p.square!==at);this.obstacles=this.obstacles.filter(p=>p.square!==at);this.result=null;this.enPassant=null;if(!this.hasEnemies)this.turn='w';return true;}
  get kingSquare(){return this.pieces.find(p=>p.type==='k'&&p.color==='w')?.square;}
  get hasEnemies(){return this.pieces.some(p=>p.color==='b');}
  get check(){return this.attacked(this.kingSquare,'b');}
  attacked(at,color,pieces=this.pieces,obstacles=this.obstacles){return !!at&&pieces.some(p=>p.color===color&&attacks(p,at,pieces,obstacles));}
- previewMove(p,to,move={}){const removed=move.flags==='e'?to[0]+p.square[1]:to,crushed=move.topple?this.pieceAt(move.topple.to):null;return {pieces:this.pieces.filter(q=>q.square!==p.square&&q.square!==removed&&q.square!==move.topple?.to).concat({...p,square:to,type:move.promotion??p.type}),obstacles:move.topple?this.obstacles.map(o=>o.square===to?{square:move.topple.to,type:'pillar-broken'}:{...o}):this.obstacles,crushed};}
+ previewMove(p,to,move={}){const removed=move.flags==='e'?to[0]+p.square[1]:to,crushed=move.topple?this.pieceAt(move.topple.to):null;return {pieces:this.pieces.filter(q=>q.square!==p.square&&q.square!==removed&&q.square!==move.topple?.to).concat({...p,square:to,type:move.promotion??p.type}),obstacles:move.topple?this.obstacles.map(o=>o.square===to?{square:move.topple.to,type:'pillar-broken',direction:pillarDirection(to,move.topple.to)}:{...o}):this.obstacles,crushed};}
  pieceAt(at){return this.pieces.find(p=>p.square===at);}
  fen(){const rows=[];for(let r=8;r>=1;r--){let row='',empty=0;for(let f=0;f<8;f++){const p=this.pieceAt(square(f,r));if(p){if(empty){row+=empty;empty=0;}row+=p.color==='w'?p.type.toUpperCase():p.type;}else empty++;}if(empty)row+=empty;rows.push(row);}return rows.join('/')+` ${this.turn} - - 0 ${1+Math.floor(this.history.length/2)}`;}
  get placementSquares(){return this.needsPlacement&&this.turn==='w'&&!this.result?[...FILES].map(f=>f+'2').filter(s=>!this.pieceAt(s)&&!this.obstacleAt(s)&&this.contains(s)):[];}
  deployPawn(to){if(!this.placementSquares.includes(to))return {ok:false};this.history.push(this.snapshot());this.pieces.push({square:to,type:'p',color:'w'});this.needsPlacement=false;this.enPassant=null;this.lastMove={from:null,to,color:'w',piece:'p',flags:'drop',san:'@'+to};this.turn=this.hasEnemies?'b':'w';return {ok:true,move:this.lastMove,deployment:true};}
  legalMoves(from,{ignoreTurn=false}={}){const p=this.pieceAt(from);if(!p||!this.contains(from)||this.result||this.needsPlacement||!ignoreTurn&&p.color!==this.turn)return [];const [f,r]=coords(from),moves=[];
   const add=(x,y)=>{if(!valid(x,y)||!this.contains(square(x,y)))return;const to=square(x,y),target=this.pieceAt(to),obstacle=this.obstacleAt(to);let topple;
-   if(obstacle){if(p.type!=='r')return;const landing=square(x+Math.sign(x-f),y+Math.sign(y-r));if(!this.contains(landing)||this.obstacleAt(landing))return;topple={from:to,to:landing,type:obstacle.type};}
+   if(obstacle){if(p.type!=='r')return;const landing=square(x+Math.sign(x-f),y+Math.sign(y-r));if(!this.contains(landing)||this.obstacleAt(landing))return;topple={from:to,to:landing,type:obstacle.type,...(obstacle.direction?{previousDirection:obstacle.direction}:{})};}
    if(target?.color===p.color||target?.type==='k')return;const ep=p.type==='p'&&to===this.enPassant&&!target&&x!==f,move={from,to,color:p.color,piece:p.type,captured:ep?'p':target?.type,flags:topple?'t':ep?'e':target?'c':'n',...(topple?{topple}:{}),...(p.type==='p'&&(y===1||y===8)?{promotion:'q'}:{})},after=this.previewMove(p,to,move),king=after.pieces.find(q=>q.type==='k'&&q.color===p.color);
    if(king&&this.attacked(king.square,p.color==='w'?'b':'w',after.pieces,after.obstacles))return;if(after.crushed)move.crushed={...after.crushed};moves.push(move);
   };
