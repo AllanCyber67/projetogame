@@ -6,4 +6,4 @@ Os recortes ficam em `../pieces.js`. A aplicação centraliza cada recorte em um
 
 `pillars-reference.png` foi criada para este jogo a partir da referência visual de colunas de mármore enviada pelo usuário. `../objects.js` recorta separadamente o pilar inteiro e o quebrado, preserva sua escala relativa e aplica pixelização e contorno. A posição lógica e o bloqueio são definidos pela base, independentemente da altura do desenho.
 
-`pillars-fallen-reference.png` usa a imagem dos quatro pilares caídos enviada pelo usuário, tratada somente para retirar o fundo verde. `../objects.js` recorta cada orientação separadamente, aplica pixelização e contorno e ancora a marca do chão na casa de destino.
+`pillars-fallen-reference.png` usa a imagem dos quatro pilares caídos enviada pelo usuário, tratada somente para retirar o fundo verde. `../objects.js` recorta cada orientação separadamente, aplica pixelização e contorno e encaixa o desenho nas duas casas de destino. O comprimento visível após o contorno é igual ao do pilar inteiro em pé, mantendo a escala por pixel e a proporção original de cada recorte.

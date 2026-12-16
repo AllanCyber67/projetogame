@@ -9,4 +9,4 @@
 
 
 
-.obstacle.fallen{width:180%;height:180%}.pillar-impact{position:fixed;left:0;top:0;pointer-events:none;image-rendering:pixelated;z-index:2}
+.obstacle.fallen{left:-16.6666667%;top:0;width:133.3333333%;height:200%}.obstacle.fallen img{transform:none}.obstacle.fallen-east,.obstacle.fallen-west{left:0;top:-16.6666667%;width:200%;height:133.3333333%}.obstacle.fallen-north{top:-100%}.obstacle.fallen-west{left:-100%}.pillar-impact{position:fixed;left:0;top:0;pointer-events:none;image-rendering:pixelated;z-index:2}
