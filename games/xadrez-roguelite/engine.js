@@ -8,6 +8,7 @@ export class ChessBattle{
  constructor(mode='room'){this.reset(mode);}
  reset(mode=this.mode){this.mode=Object.hasOwn(MODES,mode)?mode:'room';this.chess=this.mode==='room'?null:new Chess(DEFAULT_POSITION);this.room=this.mode==='room'?new RoomCampaign():null;this.phase='playing';this.pending=null;this.result=null;this.events=[];this.lastMove=null;this.version=(this.version??0)+1;}
  loadCampaign(floors,floorId,roomId){this.reset('room');this.room.configureCampaign(floors,floorId,roomId);this.version++;}
+ containsSquare(at){return this.room?this.room.contains(at):/^[a-h][1-8]$/.test(at);}
  get rows(){return this.room?.rows??8;}get floorNumber(){return this.room?.floor??1;}
  get activeFiles(){return this.room?.activeFiles??'abcdefgh';}get obstacles(){return this.room?.obstacles??[];}obstacleAt(at){return this.room?.obstacleAt(at);}
  editPlace(id,to){return this.editRoom('editPlace',id,to);}editRemove(at){return this.editRoom('editRemove',at);}editRoom(method,...args){if(!this.room||!this.room[method](...args))return false;this.pending=null;this.result=null;this.phase='playing';this.events.push({edit:true});this.version++;return true;}
