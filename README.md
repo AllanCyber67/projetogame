@@ -2,6 +2,7 @@
 
 Os jogos ficam em diretórios independentes.
 
+- `games/xadrez-roguelite/` contém Xadrez Roguelite, com a batalha Campo Verde e modos de xadrez clássico.
 - `games/mansao/` contém Jojo · A mansão, com seus scripts, imagens e controles.
 - `games/novo-jogo/` contém Campo, uma cena 3D em primeira pessoa com mato alto, céu azul e sol.
 
@@ -90,3 +91,14 @@ Na raiz do repositório, execute `python3 -m http.server 8000` e abra `http://lo
 Importe `AllanCyber67/projetogame` e mantenha a raiz do repositório como diretório do projeto. A configuração em `vercel.json` publica os jogos e a página inicial.
 
 As mãos têm uma silhueta menor, preservando o contato com os aparelhos. O conjunto de mão e item acompanha a câmera com um pequeno atraso amortecido: segue a visão para baixo e mantém a orientação no horizonte quando o jogador olha para cima. Esse movimento compartilhado fica em `viewmodel-follow.js`.
+
+
+## Xadrez roguelite — Campo Verde
+
+Acesso pelo menu inicial ou por `games/xadrez-roguelite/`. O campo e as seis peças de cada cor são arte vetorial/procedural própria, inspirada nas referências. O primeiro encontro começa com rei e peão brancos contra um rei e dois peões pretos. Antes da batalha, clique ou arraste para posicionar suas duas peças nas fileiras iniciais. Ao iniciar, as pretas jogam por IA em um Web Worker. A opção **Nova partida** também oferece xadrez clássico com IA ou dois jogadores no mesmo dispositivo.
+
+Movimentos legais, capturas, bloqueios, xeque, xeque-mate, afogamento, ambos os roques, en passant e as quatro promoções usam `chess.js` 1.4.0, distribuído localmente sob BSD-2-Clause (`vendor/LICENSE.chess.js`). Material insuficiente, repetição tripla e a regra dos 50 lances encerram em empate. Não é possível deixar o próprio rei em xeque. A promoção pede uma escolha antes de passar o turno. Desfazer reverte um turno completo contra a IA, ou um lance no modo local; reiniciar cancela respostas pendentes da IA.
+
+Interface em português, com seleção por clique, arrasto, setas/Enter, histórico, contagem de peças, som opcional e layout para celular. O cenário inicial tem céu limpo. `engine.js` mantém o estado da batalha, `ai.js` escolhe lances legais, `pieces.js` desenha as peças e `field-art.js` desenha o campo. Os jogos anteriores ficam independentes.
+
+Validação: `node --test games/xadrez-roguelite/tests/*.test.mjs`. Inclui contagens perft da abertura e de Kiwipete, roque sob ataque, cravadas, en passant, promoções, empates, desfazer e IA.

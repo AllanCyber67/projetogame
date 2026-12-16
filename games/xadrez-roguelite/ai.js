@@ -1,0 +1,9 @@
+import {Chess} from './vendor/chess.js';
+const VALUE={p:100,n:320,b:335,r:500,q:900,k:0};
+function evaluation(c){let score=0,material=0;for(const p of c.board().flat().filter(Boolean))material+=VALUE[p.type];for(const p of c.board().flat().filter(Boolean)){const f=p.square.charCodeAt(0)-97,r=Number(p.square[1])-1,advance=p.color==='w'?r:7-r,center=3.5-(Math.abs(f-3.5)+Math.abs(r-3.5))/2;let v=VALUE[p.type];if(p.type==='p')v+=advance*11+center*3;if(p.type==='n'||p.type==='b')v+=center*14;if(p.type==='k')v+=material<1800?center*16:-center*8;score+=(p.color==='w'?1:-1)*v;}return score*(c.turn()==='w'?1:-1);}
+export function chooseMove(fen,{depth=3,maxNodes=18000,timeMs=220}={}){const c=new Chess(fen),start=Date.now();let nodes=0,aborted=false;const order=m=>(m.captured?VALUE[m.captured]*10-VALUE[m.piece]:0)+(m.promotion?VALUE[m.promotion]:0);
+ function search(d,alpha,beta,ply){nodes++;if(nodes>maxNodes||Date.now()-start>timeMs){aborted=true;return evaluation(c);}if(c.isCheckmate())return -100000+ply;if(c.isDraw())return 0;if(d===0)return evaluation(c);let best=-Infinity;const moves=c.moves({verbose:true}).sort((a,b)=>order(b)-order(a));for(const m of moves){c.move(m);const v=-search(d-1,-beta,-alpha,ply+1);c.undo();best=Math.max(best,v);alpha=Math.max(alpha,v);if(alpha>=beta||aborted)break;}return best;}
+ const moves=c.moves({verbose:true}).sort((a,b)=>order(b)-order(a));if(!moves.length)return null;let bestMove=moves[0],bestScore=-Infinity;
+ for(let d=1;d<=depth;d++){let candidate=bestMove,score=-Infinity;for(const m of moves){c.move(m);const v=-search(d-1,-Infinity,Infinity,1);c.undo();if(v>score){score=v;candidate=m;}if(aborted)break;}if(!aborted){bestMove=candidate;bestScore=score;}else break;if(bestScore>99900)break;}
+ return {from:bestMove.from,to:bestMove.to,...(bestMove.promotion?{promotion:bestMove.promotion}:{})};
+}
