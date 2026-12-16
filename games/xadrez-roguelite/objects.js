@@ -1,0 +1,5 @@
+import {outlinePixels} from './sprite-outline.js';
+export const OBJECT_NAMES={pillar:'Pilar inteiro','pillar-broken':'Pilar quebrado'};
+const sprites=new Map();let ready;
+export function loadObjects(){return ready??=(async()=>{const sheet=new Image();sheet.src=new URL('./assets/pillars-reference.png',import.meta.url).href;await sheet.decode();const rects={pillar:[260,40,360,940],'pillar-broken':[890,540,400,445]};for(const[id,[sx,sy,sw,sh]]of Object.entries(rects)){const c=document.createElement('canvas');c.width=48;c.height=120;const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;const scale=40/400,w=Math.round(sw*scale),h=Math.round(sh*scale);ctx.drawImage(sheet,sx,sy,sw,sh,Math.floor((48-w)/2),112-h,w,h);const pixels=ctx.getImageData(0,0,48,120);pixels.data.set(outlinePixels(pixels.data,48,120,[48,49,42]));ctx.putImageData(pixels,0,0);sprites.set(id,c.toDataURL('image/png'));}})();}
+export function objectImage(type){return `<img src="${sprites.get(type)}" alt="" draggable="false" width="48" height="120">`;}

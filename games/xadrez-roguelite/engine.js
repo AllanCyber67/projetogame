@@ -7,6 +7,8 @@ export const MODES={room:'Primeira sala',classic:'Xadrez clássico · contra IA'
 export class ChessBattle{
  constructor(mode='room'){this.reset(mode);}
  reset(mode=this.mode){this.mode=Object.hasOwn(MODES,mode)?mode:'room';this.chess=this.mode==='room'?null:new Chess(DEFAULT_POSITION);this.room=this.mode==='room'?new RoomCampaign():null;this.phase='playing';this.pending=null;this.result=null;this.events=[];this.lastMove=null;this.version=(this.version??0)+1;}
+ get activeFiles(){return this.room?.activeFiles??'abcdefgh';}get obstacles(){return this.room?.obstacles??[];}obstacleAt(at){return this.room?.obstacleAt(at);}
+ editPlace(id,to){return this.editRoom('editPlace',id,to);}editRemove(at){return this.editRoom('editRemove',at);}editRoom(method,...args){if(!this.room||!this.room[method](...args))return false;this.pending=null;this.result=null;this.phase='playing';this.events.push({edit:true});this.version++;return true;}
  get needsPlacement(){return this.room?.needsPlacement??false;}get placementSquares(){return this.phase==='playing'?this.room?.placementSquares??[]:[];}
  deployPawn(to){if(!this.room||this.phase!=='playing'||this.pending)return {ok:false};const result=this.room.deployPawn(to);if(result.ok){this.lastMove=result.move;this.events.push(result.move);this.version++;}return result;}
  get isRoom(){return !!this.room;}get roomNumber(){return this.room?.room??null;}get kingSquare(){return this.room?.kingSquare;}get turn(){return this.chess?.turn()??this.room.turn;}get fen(){return this.chess?.fen()??this.room.fen();}get isAI(){return this.mode==='classic';}get pieces(){return this.chess?this.chess.board().flat().filter(Boolean):this.room.pieces;}get check(){return this.chess?.isCheck()??this.room.check;}

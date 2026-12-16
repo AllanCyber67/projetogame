@@ -1,18 +1,18 @@
 function seeded(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
-export function paintField(canvas){canvas.width=canvas.height=1200;const c=canvas.getContext('2d'),r=seeded(842011),S=1200,edge=75,tile=131.25;
- c.fillStyle='#344e30';c.fillRect(0,0,S,S);
+export function paintField(canvas,columns=8){const width=150+columns*131.25;canvas.width=width;canvas.height=1200;const c=canvas.getContext('2d'),r=seeded(842011),S=1200,edge=75,tile=131.25;
+ c.fillStyle='#344e30';c.fillRect(0,0,width,S);
  function blade(x,y,size,tone,alpha=.6){c.strokeStyle=tone;c.globalAlpha=alpha;c.lineWidth=.8+size*.15;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+(r()-.5)*size,y-size*.55,x+(r()-.5)*size*1.2,y-size);c.stroke();c.globalAlpha=1;}
  // An irregular dirt footpath surrounds the battlefield rather than framing
  // the cells with hard graphic borders.
- c.strokeStyle='#766447';c.lineWidth=39;c.lineJoin='round';c.strokeRect(54,54,1092,1092);
- for(let i=0;i<2400;i++){const side=i%4,t=r()*1100,offset=(r()-.5)*35;const x=side===0?50+offset:side===1?1150+offset:50+t,y=side===2?50+offset:side===3?1150+offset:50+t;c.fillStyle=r()>.5?'#95805a':'#564d36';c.globalAlpha=.15+r()*.35;c.beginPath();c.ellipse(x,y,1+r()*6,1+r()*3,r()*3,0,Math.PI*2);c.fill();}c.globalAlpha=1;
- for(let row=0;row<8;row++)for(let col=0;col<8;col++){const x=edge+col*tile,y=edge+row*tile,dark=(row+col)%2===1;c.save();c.beginPath();c.rect(x,y,tile,tile);c.clip();c.fillStyle=dark?'#476940':'#a3b963';c.fillRect(x,y,tile,tile);
+ c.strokeStyle='#766447';c.lineWidth=39;c.lineJoin='round';c.strokeRect(54,54,width-108,1092);
+ for(let i=0;i<2400;i++){const side=i%4,t=r()*(i%4<2?1100:width-100),offset=(r()-.5)*35;const x=side===0?50+offset:side===1?width-50+offset:50+t,y=side===2?50+offset:side===3?1150+offset:50+t;c.fillStyle=r()>.5?'#95805a':'#564d36';c.globalAlpha=.15+r()*.35;c.beginPath();c.ellipse(x,y,1+r()*6,1+r()*3,r()*3,0,Math.PI*2);c.fill();}c.globalAlpha=1;
+ for(let row=0;row<8;row++)for(let col=0;col<columns;col++){const x=edge+col*tile,y=edge+row*tile,dark=(row+col)%2===1;c.save();c.beginPath();c.rect(x,y,tile,tile);c.clip();c.fillStyle=dark?'#476940':'#a3b963';c.fillRect(x,y,tile,tile);
   for(let i=0;i<70;i++){const px=x+r()*tile,py=y+r()*tile,rad=8+r()*29;c.fillStyle=dark?(r()>.5?'#729355':'#2d5136'):(r()>.5?'#c2cb78':'#8ea853');c.globalAlpha=.035+r()*.055;c.beginPath();c.ellipse(px,py,rad,rad*.36,r()*3,0,Math.PI*2);c.fill();}c.globalAlpha=1;
   for(let i=0;i<220;i++){const px=x+r()*tile,py=y+r()*tile;blade(px,py,3+r()*7,dark?(r()>.4?'#719353':'#335536'):(r()>.5?'#d2d790':'#839b4a'),.12+r()*.23);}
   // Tufts on alternating edges make the checkerboard feel cut from meadow.
   for(let i=0;i<26;i++){const px=x+r()*tile,py=y+tile-r()*6;for(let j=0;j<3;j++)blade(px+j*2,py,5+r()*10,dark?'#62814b':'#b8c977',.45);}
   const light=c.createLinearGradient(x,y,x+tile,y+tile);light.addColorStop(0,'#ffffff06');light.addColorStop(1,'#142a1b12');c.fillStyle=light;c.fillRect(x,y,tile,tile);c.restore();
  }
- for(let i=0;i<3000;i++){let x=r()*S,y=r()*S;if(x>66&&x<1134&&y>66&&y<1134)continue;if(x>36&&x<1164&&y>36&&y<1164&&r()<.8)continue;for(let j=0;j<3;j++)blade(x+j*2,y,6+r()*14,r()>.5?'#657b42':'#899653',.4+r()*.3);}
- const vignette=c.createRadialGradient(600,520,290,600,600,820);vignette.addColorStop(0,'#1b2b1800');vignette.addColorStop(1,'#132b236f');c.fillStyle=vignette;c.fillRect(0,0,S,S);
+ for(let i=0;i<3000;i++){let x=r()*width,y=r()*S;if(x>66&&x<width-66&&y>66&&y<1134)continue;if(x>36&&x<width-36&&y>36&&y<1164&&r()<.8)continue;for(let j=0;j<3;j++)blade(x+j*2,y,6+r()*14,r()>.5?'#657b42':'#899653',.4+r()*.3);}
+ const vignette=c.createRadialGradient(width/2,520,Math.min(width*.23,290),width/2,600,820);vignette.addColorStop(0,'#1b2b1800');vignette.addColorStop(1,'#132b236f');c.fillStyle=vignette;c.fillRect(0,0,width,S);
 }
