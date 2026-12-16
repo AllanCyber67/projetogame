@@ -26,7 +26,7 @@ test('stale dark markers outside the actual floor do not activate exterior hidin
  assert.deepEqual(sorted(roomVisibility(['a1','c3'],['h8'],[white('a1')]).visible),['a1','c3']);
 });
 test('fog is one solid green surface extending over exposed trim without covering revealed neighbors',()=>{
- assert.equal(FOG_COLOR,'#15291f');
+ assert.equal(FOG_COLOR,'#102219');
  const rects=fogRects(['a1','b1','c1'],new Set(['c1']),'abcdefgh',8);
  assert.equal(rects.length,2);
  assert.equal(rects[0].x,2);assert.equal(rects[0].width,102);
