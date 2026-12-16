@@ -1,5 +1,12 @@
-// Interior/exterior regions share floor connectivity, but never reveal across their boundary.
-export function roomVisibility(cells,darkCells,pieces){const floor=new Set(cells),dark=new Set((darkCells??[]).filter(at=>floor.has(at)));if(!dark.size)return {visible:new Set(cells),hidden:new Set(),regions:[cells]};const unseen=new Set(cells),regions=[],visible=new Set(),exterior=cells.filter(at=>!dark.has(at)),allies=new Set(pieces.filter(p=>p.color==='w').map(p=>p.square));if(exterior.length){regions.push(exterior);for(const at of exterior)unseen.delete(at);if(exterior.some(at=>allies.has(at)))for(const at of exterior)visible.add(at);}while(unseen.size){const start=unseen.values().next().value,inside=dark.has(start),queue=[start],region=[];unseen.delete(start);for(let i=0;i<queue.length;i++){const at=queue[i];region.push(at);const file='abcdefgh'.indexOf(at[0]),rank=Number(at[1]);for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const f=file+dx,r=rank+dy;if(f<0||f>7||r<1||r>8)continue;const next='abcdefgh'[f]+r;if(floor.has(next)&&unseen.has(next)&&dark.has(next)===inside){unseen.delete(next);queue.push(next);}}}regions.push(region);if(region.some(at=>allies.has(at)))for(const at of region)visible.add(at);}return {visible,hidden:new Set(cells.filter(at=>!visible.has(at))),regions};}
+// Each room has two visibility zones: all marked dark floor and all exterior floor.
+export function roomVisibility(cells,darkCells,pieces){
+ const floor=new Set(cells),dark=new Set((darkCells??[]).filter(at=>floor.has(at)));
+ if(!dark.size)return {visible:new Set(cells),hidden:new Set(),regions:[cells]};
+ const regions=[cells.filter(at=>!dark.has(at)),cells.filter(at=>dark.has(at))].filter(region=>region.length);
+ const allies=new Set(pieces.filter(p=>p.color==='w').map(p=>p.square)),visible=new Set();
+ for(const region of regions)if(region.some(at=>allies.has(at)))for(const at of region)visible.add(at);
+ return {visible,hidden:new Set(cells.filter(at=>!visible.has(at))),regions};
+}
 // A single opaque surface hides internal grid lines and the field's exposed dirt trim.
 export const FOG_COLOR='#15291f';
 export function fogRects(cells,visible,files,rows){
