@@ -10,5 +10,5 @@ export function createTestPalette({onChange}){const toggle=document.querySelecto
  function update(){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.classList.toggle('active',open||!!selected);toggle.textContent=selected?'✓':'＋';toggle.title=selected?'Concluir posicionamento':'Peças e objetos';toggle.setAttribute('aria-label',toggle.title);for(const b of panel.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===selected));onChange({selected,paused:open||!!selected});}
  function finish(){open=false;selected=null;update();}
  toggle.onclick=()=>{if(selected&&!open){finish();return;}open=!open;update();};panel.onclick=e=>{if(e.target.closest('.test-done')){finish();return;}const b=e.target.closest('[data-tool]');if(!b)return;selected=b.dataset.tool;open=false;update();};window.addEventListener('keydown',e=>{if(e.key==='Escape'&&(open||selected)){e.preventDefault();finish();}});
- return {get selected(){return selected;},get paused(){return open||!!selected;}};
+ return {finish,get selected(){return selected;},get paused(){return open||!!selected;}};
 }
