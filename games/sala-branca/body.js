@@ -1,3 +1,4 @@
+import {pieces,surface} from './room.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {smooth} from './motion.js';
 
@@ -49,44 +50,76 @@ export function createBody(scene) {
       strideX+=((dx*Math.cos(yaw)-dz*Math.sin(yaw))*scale-strideX)*.16;
       strideZ+=((dz*Math.cos(yaw)+dx*Math.sin(yaw))*scale-strideZ)*.16;
     },
-    draw(p,yaw) {
+    draw(p,yaw,pitch) {
       const c=p.climb;
       hands.visible=!!c;
+      const weight=c?Math.sin(Math.PI*c.t)**2:0;
+      this.roll=c?-c.lower*.105*weight:0;
       this.tilt=0;
       if (c) {
-        const lookDown=Math.atan2(p.eye-c.top,c.gap+.03);
-        this.tilt=Math.max(0,lookDown-.24)*smooth(c.t/.22)*(1-smooth((c.t-.62)/.38));
+        const grip=(c.hands[0].y+c.hands[1].y)/2;
+        const angle=Math.atan2(c.y+1.53-grip+.42,c.gap+.08);
+        const blend=smooth(c.t/.45)*smooth((1-c.t)/.39);
+        this.tilt=Math.max(0,pitch+angle-.15)*blend;
       }
       legs.position.set(p.x,p.y,p.z);
       legs.rotation.y=yaw;
-      if (c) {
-        hands.position.set(c.x+c.dx*c.gap,c.top,c.z+c.dz*c.gap);
-        hands.rotation.y=Math.atan2(-c.dx,-c.dz);
-      }
+      const sin=Math.sin(yaw),cos=Math.cos(yaw);
       for (const {side,foot,shin,hand,arm} of limbs) {
         const cycle=(phase+(side>0 ? .5:0))%1;
         const swing=cycle<.5;
         const step=swing?smooth(2*cycle)-.5:1.5-2*cycle;
         const lift=swing?Math.sin(2*Math.PI*cycle)*Math.hypot(strideX,strideZ):0;
-        const tuck=c?Math.sin(Math.PI*c.t)**2:0;
+        const tuck=weight;
         const lateral=step*strideX;
         const spread=lateral*side>0 ? .19:.085;
         foot.position.set(side*.112+lateral*spread,
           lift*.105+tuck*(side>0 ? .32:.13),.04+step*strideZ*.27+.055*tuck);
         foot.rotation.set(lift*.18,-side*.09-strideX*.22,0);
+        const index=side>0?1:0;
+        const lead=c && c.lower===side;
+        const plant=c?smooth((c.t-(lead ? .52:.69))/.24):0;
+        let slope=0;
+        if (c) {
+          const f=c.feet[index];
+          const x=f.x-p.x,z=f.z-p.z;
+          foot.position.x+=(x*cos-z*sin-foot.position.x)*plant;
+          foot.position.z+=(x*sin+z*cos-foot.position.z)*plant;
+          const clearance=Math.max(0,c.top-p.y)+.12;
+          foot.position.y=clearance*smooth((c.t-(lead ? .31:.47))/.2)*
+            (1-smooth((c.t-(lead ? .69:.84))/.11))+(f.y-c.top)*plant;
+          slope=f.slope*plant;
+        } else if (p.grounded) {
+          const x=p.x+cos*foot.position.x+sin*foot.position.z;
+          const z=p.z-sin*foot.position.x+cos*foot.position.z;
+          for (const q of pieces) {
+            if ((!q.stairs && !q.slope) || x<q.left || x>q.right || z<q.back || z>q.front) continue;
+            const offset=surface(q,z)-p.y;
+            if (Math.abs(offset)<.3) {
+              foot.position.y+=offset;
+              slope=q.slope;
+            }
+          }
+        }
+        foot.rotation.x+=Math.atan(slope*cos);
+        foot.rotation.z+=Math.atan(slope*sin);
         const ankle=foot.position.clone().add(new T.Vector3(0,.09,.05));
-        const knee=new T.Vector3(side*.114,.52-.17*p.bend+.2*tuck,
+        const knee=new T.Vector3(side*.114+(c?c.lower*.08*tuck:0),
+          Math.max(.52-.17*p.bend+.2*tuck,ankle.y+.19),
           .10-.14*p.bend+step*strideZ*.18);
         connect(shin,ankle,knee);
         if (!c) continue;
-        // Os dedos ficam fixos no topo durante a tração.
-        const reach=smooth((c.t-(side>0 ? .03:0))/.15);
-        const release=smooth((c.t-.58)/.24);
-        const front=c.gap-c.travel*smooth((c.t-.66)/.34);
-        hand.position.set(side*.211,.042-(1-reach)*.29+release*.27,
-          (1-reach)*.23-.025+release*.105);
-        hand.rotation.x=-(1-reach)*1.1;
-        const elbow=new T.Vector3(side*.27,p.eye-c.top-.41,front+.08);
+        // Âncoras no mundo, independentes da câmera e da outra mão.
+        const h=c.hands[index];
+        const reach=smooth((c.t-(side>0 ? .03:0))/.17);
+        const release=smooth((c.t-.62)/.20);
+        const retreat=(1-reach)*.24+release*.13;
+        hand.position.set(h.x-h.nx*retreat,h.y+.037+.16*(1-reach)+release*.26,
+          h.z-h.nz*retreat);
+        hand.rotation.set(Math.atan(h.slope*h.nz*-1)-(1-reach)*.8,
+          Math.atan2(-h.nx,-h.nz),-Math.atan(h.slope*h.nx),'YXZ');
+        const elbow=new T.Vector3(p.x+side*.28*cos+.24*sin,
+          p.eye-.33,p.z-side*.28*sin+.24*cos);
         connect(arm,hand.position,elbow);
         hand.visible=arm.visible=c.t<.82;
       }

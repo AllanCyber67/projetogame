@@ -1,3 +1,4 @@
+import {ledges} from './ledge.js';
 import {pieces, surface} from './room.js';
 
 export const tick = 1/120;
@@ -46,36 +47,26 @@ export class Player {
   jumping=false;
 
   tryGrab(fx,fz) {
-    // Só a face que o jogador encara, com apoio para as duas mãos.
-    const alongX=Math.abs(fx)>Math.abs(fz);
-    const sign=Math.sign(alongX?fx:fz);
-    const dx=alongX?sign:0, dz=alongX?0:sign;
-    for (const p of pieces) {
-      const rise=p.top-this.y;
-      if (p.shell || p.slope || rise<.12 || rise>1.55) continue;
-      const edge=alongX?(sign>0?p.left:p.right):(sign>0?p.back:p.front);
-      const gap=sign*(edge-(alongX?this.x:this.z));
-      if (gap<radius-epsilon || gap>.54) continue;
-      const lateral=alongX?this.z:this.x;
-      if (lateral<(alongX?p.back:p.left)+radius ||
-          lateral>(alongX?p.front:p.right)-radius ||
-          (alongX?p.width:p.depth)<.8) continue;
-
-      // Varre a subida vertical e todo o caminho até o apoio final.
+    for (const plan of ledges(this,fx,fz,radius)) {
+      const {end,feet}=plan;
+      const floor=Math.max(...feet.map(f=>f.y));
+      // O corpo precisa passar acima do ponto mais alto sob a base inteira.
+      const top=Math.max(...contacts(end.x,end.z).map(h=>
+        h.floor<=floor+.22 ? h.floor : -Infinity));
+      if (top<floor-epsilon || top-this.y>1.7) continue;
       if (contacts(this.x,this.z).some(h=>h.floor>this.y+epsilon &&
-          h.ceiling<p.top+standing)) continue;
-      const travel=gap+.43;
+          h.ceiling<top+standing)) continue;
       let clear=true;
-      for (let i=0;i<=32;i++) {
-        const d=travel*i/32;
-        if (contacts(this.x+dx*d,this.z+dz*d).some(h=>
-          h.floor>p.top+epsilon && h.ceiling<p.top+standing)) {
+      for (let i=0;i<=48;i++) {
+        const x=this.x+(end.x-this.x)*i/48;
+        const z=this.z+(end.z-this.z)*i/48;
+        if (contacts(x,z).some(h=>h.floor>top+epsilon && h.ceiling<top+standing)) {
           clear=false;
           break;
         }
       }
       if (!clear) continue;
-      this.climb={x:this.x,y:this.y,z:this.z,dx,dz,gap,travel,top:p.top,t:0};
+      this.climb={...plan,x:this.x,y:this.y,z:this.z,top,t:0};
       this.velocity=0;
       this.jumping=false;
       return;
@@ -88,8 +79,8 @@ export class Player {
     const lift=smooth((c.t-.14)/.52);
     const advance=smooth((c.t-.66)/.34);
     this.y=c.y+(c.top-c.y)*lift;
-    this.x=c.x+c.dx*c.travel*advance;
-    this.z=c.z+c.dz*c.travel*advance;
+    this.x=c.x+(c.end.x-c.x)*advance;
+    this.z=c.z+(c.end.z-c.z)*advance;
     this.eye=this.y+1.53-.54*Math.sin(Math.PI*c.t)**2;
     if (c.t===1) {
       this.climb=null;

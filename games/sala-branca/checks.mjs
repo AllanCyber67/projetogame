@@ -18,7 +18,7 @@ export function check() {
     }
   }
   // Aproximação pelas quatro faces da primeira passagem.
-  for (const [x,z,fx,fz] of [[0,9.2,0,-1],[0,1.8,0,1],[-3.2,6,1,0],[3.2,6,-1,0]]) {
+  for (const [x,z,fx,fz] of [[1.9,9.2,0,-1],[0,9.2,0,-1],[0,1.8,0,1],[-3.2,6,1,0],[3.2,6,-1,0]]) {
     const climber=Object.assign(new Player(),{x,z});
     const input={x:fx,z:fz,fx,fz,grab:true};
     climber.step({...input,jump:true});
@@ -32,11 +32,31 @@ export function check() {
     }
     assert(climber.grounded && climber.y===1.5 && !climber.climb,"termina sobre a laje");
   }
-  for (const [x,z,grab] of [[0,9.2,false],[0,1.2,true],[1.9,9.2,true]]) {
+  for (const [x,z,grab] of [[0,9.2,false],[0,1.2,true]]) {
     const miss=Object.assign(new Player(),{x,z});
     miss.step({jump:true});
     walk(miss,45,{z:-1,grab});
-    assert(!miss.climb,"salto simples, altura excessiva ou canto sem apoio");
+    assert(!miss.climb,"salto simples, altura excessiva");
+  }
+  // As quinas usam duas faces. O apoio inferior inverte ao trocar de lado.
+  for (const [x,z,fx,fz,lower] of [
+    [2.9,8.9,-Math.SQRT1_2,-Math.SQRT1_2,0],
+    [-10.2,5,1,0,1],[-3.8,5,-1,0,-1],
+    [3.8,5,1,0,1],[10.2,5,-1,0,-1]
+  ]) {
+    const p=Object.assign(new Player(),{x,z});
+    const input={x:fx,z:fz,fx,fz,grab:true};
+    p.step({...input,jump:true});
+    walk(p,44,input);
+    const c=p.climb;
+    assert(c,'escalada lateral ou diagonal');
+    const [left,right]=c.hands;
+    if (lower) {
+      assert(c.lower===lower && Math.sign(left.y-right.y)===lower,'lado inferior');
+      assert(Math.sign(c.feet[0].y-c.feet[1].y)===lower,'apoio dos pés');
+    } else assert(left.nx!==right.nx,'mãos em faces distintas');
+    walk(p,120,{});
+    assert(p.grounded && p.y===c.top && p.x===c.end.x && p.z===c.end.z,'apoio final');
   }
   const locked=new Player();
   walk(locked,40,{jump:true,crouch:true});

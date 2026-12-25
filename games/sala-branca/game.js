@@ -66,9 +66,9 @@ const keys=new Set();
 let crouch=false;
 let yaw=0,pitch=0,jump=false,last=0,elapsed=0;
 function draw() {
-  body.draw(player,yaw);
+  body.draw(player,yaw,pitch);
   camera.position.set(player.x,player.eye,player.z);
-  camera.rotation.set(Math.max(-1.56,pitch-body.tilt),yaw,0,'YXZ');
+  camera.rotation.set(Math.max(-1.56,pitch-body.tilt),yaw,body.roll,'YXZ');
   renderer.render(scene,camera);
 }
 function resize() {

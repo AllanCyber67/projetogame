@@ -1,0 +1,56 @@
+import {pieces,surface} from './room.js';
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+// Coordenadas de cada face: u cresce para a direita, v para dentro.
+export function ledges(player,fx,fz,radius) {
+  const candidates=[];
+  for (const p of pieces) {
+    if (p.shell) continue;
+    for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const facing=dx*fx+dz*fz;
+      if (facing<.35 || (p.stairs && !dx)) continue;
+      const depth=dx?p.width:p.depth;
+      if (depth<.8) continue;
+      const gap=(p.x-player.x)*dx+(p.front-p.depth/2-player.z)*dz-depth/2;
+      if (gap<radius-1e-6 || gap>.55) continue;
+      const lateral=(player.z-p.front+p.depth/2)*dx-(player.x-p.x)*dz;
+      const half=(dx?p.depth:p.width)/2;
+      if (Math.abs(lateral)>half+(p.stairs?0:.36)) continue;
+      const point=(u,v)=>({
+        x:player.x+dx*(gap+v)-dz*(u-lateral),
+        z:player.z+dz*(gap+v)+dx*(u-lateral)
+      });
+      const sign=Math.sign(lateral)||1;
+      const corner=!p.stairs && Math.abs(lateral)>half-.22;
+      // Na escada, distribuir os pés entre dois pisos consecutivos.
+      const center=p.stairs?sign*half:clamp(lateral,-half+.38,half-.38);
+      function support(side,hand) {
+        let u=center+side*(hand ? .21:.135),v=hand ? .045:.43;
+        let nx=dx,nz=dz;
+        if (corner && hand) {
+          const around=side===sign;
+          u=sign*(half-(around ? .045:.24));
+          if (around) {
+            v=.24;
+            nx=sign*dz;
+            nz=-sign*dx;
+          }
+        }
+        const {x,z}=point(u,v);
+        const piece=p.stairs?pieces.find(q=>q.stairs && z>=q.back && z<=q.front):p;
+        if (!piece) return null;
+        return {x,z,y:surface(piece,z),slope:piece.slope,nx,nz};
+      }
+      const hands=[support(-1,true),support(1,true)];
+      const feet=[support(-1,false),support(1,false)];
+      if (hands.some(h=>!h || h.y-player.y<.1 || h.y-player.y>1.55 ||
+        Math.hypot(h.x-player.x,h.z-player.z)>.94) || feet.includes(null)) continue;
+      const end=point(center,.43);
+      const lower=feet[0].y===feet[1].y?-sign:feet[0].y<feet[1].y?-1:1;
+      candidates.push({hands,feet,lower,end,gap,dx,dz,
+        score:gap+.4*(1-facing)+Math.abs(center-lateral)});
+    }
+  }
+  return candidates.sort((a,b)=>a.score-b.score);
+}

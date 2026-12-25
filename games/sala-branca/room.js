@@ -1,8 +1,8 @@
 // Coordenadas em metros. Cada peça vai de back a front no eixo Z.
 // A inclinação é a elevação por metro percorrido em direção a -Z.
 export const pieces = [];
-function add(x, front, width, depth, top, thickness, slope=0, shell=false) {
-  pieces.push({x, front, width, depth, top, thickness, slope, shell,
+function add(x, front, width, depth, top, thickness, slope=0, shell=false,stairs=false) {
+  pieces.push({x, front, width, depth, top, thickness, slope, shell, stairs,
     left:x-width/2, right:x+width/2, back:front-depth});
 }
 add(0,24,48,48,0,1,0,true);
@@ -14,7 +14,7 @@ for (const sign of [-1,1]) {
 
 // Duas rotas até a passarela, com espaço livre sob ambas.
 add(-7,10,4,10,0,.32,.36);
-for (let i=0;i<20;i++) add(7,10-i*.5,4,.5,(i+1)*.18,.36);
+for (let i=0;i<20;i++) add(7,10-i*.5,4,.5,(i+1)*.18,.36,0,false,true);
 add(0,0,18,3,3.6,.35);
 for (const x of [-8,8]) add(x,-1, .5,1,3.25,3.25);
 add(0,-5,4,3,4.05,.35);
