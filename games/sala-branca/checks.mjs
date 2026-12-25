@@ -17,6 +17,16 @@ export function check() {
       assert(Math.abs(p.y-(z<0?3.6:0))<.001,'altura da rota');
     }
   }
+  const locked=new Player();
+  walk(locked,40,{jump:true,crouch:true});
+  assert(locked.grounded && locked.bend===1,"sem salto ao agachar");
+  locked.step({jump:true});
+  assert(locked.grounded,"sem salto enquanto levanta");
+  walk(locked,40,{});
+  locked.step({jump:true});
+  assert(!locked.grounded,"salto em pé");
+  while (!locked.grounded) locked.step({crouch:true});
+  assert(locked.bend===0,"sem agachar durante o salto");
   const pose=new Player();
   walk(pose,18,{crouch:true});
   assert(Math.abs(pose.height-1.305)<.001 && pose.eye<1.53,"descida gradual");

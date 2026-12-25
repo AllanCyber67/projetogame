@@ -39,15 +39,15 @@ export class Player {
 
   step({x=0,z=0,run=false,crouch=false,jump=false}) {
     // A postura leva 0,30 s e pode inverter no meio do movimento.
-    if (crouch) this.bend=Math.min(1,this.bend+tick/.30);
-    else if (this.bend>0 && !contacts(this.x,this.z).some(
+    if (this.grounded && crouch) this.bend=Math.min(1,this.bend+tick/.30);
+    else if (this.grounded && this.bend>0 && !contacts(this.x,this.z).some(
       h=>h.floor>this.y+epsilon && h.ceiling<this.y+standing)) {
       this.bend=Math.max(0,this.bend-tick/.30);
     }
     const blend=this.bend*this.bend*(3-2*this.bend);
     this.height=standing+(low-standing)*blend;
 
-    if (jump && this.grounded) {
+    if (jump && this.grounded && this.bend===0) {
       this.velocity=5.5;
       this.grounded=false;
     }

@@ -100,8 +100,8 @@ addEventListener('keydown',e=>{
   if (!panel.hidden) return;
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
-  if (e.code==='Space'&&!e.repeat) jump=true;
-  if (!e.repeat && (e.code==='ControlLeft'||e.code==='ControlRight')) crouch=!crouch;
+  if (player.grounded && !crouch && player.bend===0 && e.code==='Space'&&!e.repeat) jump=true;
+  if (player.grounded && !jump && !e.repeat && (e.code==='ControlLeft'||e.code==='ControlRight')) crouch=!crouch;
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
