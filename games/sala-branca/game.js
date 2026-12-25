@@ -89,7 +89,8 @@ document.addEventListener('pointerlockchange',()=>{
   panel.hidden=document.pointerLockElement===renderer.domElement;
   button.textContent='Continuar';
   keys.clear();
-  pendingLook.length=0;
+  resetLook();
+  player.momentum=null;
   player.sprintTime=0;
   jump=false;
   last=performance.now();
@@ -101,18 +102,32 @@ function turn(dx,dy) {
   yaw-=dx*.002;
   pitch=T.MathUtils.clamp(pitch-dy*.002,-1.56,1.56);
 }
+let turnX=0,turnY=0;
+function resetLook() {
+  pendingLook.length=0;
+  turnX=turnY=0;
+}
 function applyLook(now) {
+  if (player.sprintStage!==3) return resetLook();
   while (pendingLook.length && pendingLook[0].due<=now) {
     const {dx,dy}=pendingLook.shift();
-    turn(dx,dy);
+    turnX+=dx;
+    turnY+=dy;
   }
+  // Limita o giro a 180°/s e o movimento acumulado a 12°.
+  const amount=Math.hypot(turnX,turnY);
+  if (!amount) return;
+  const step=Math.min(amount,Math.PI*tick/.002);
+  turn(turnX*step/amount,turnY*step/amount);
+  const remaining=(Math.min(amount,Math.PI/15/.002)-step)/amount;
+  turnX*=remaining;
+  turnY*=remaining;
 }
 addEventListener('mousemove',e=>{
   if (!panel.hidden) return;
   if (player.sprintStage===3) {
-    pendingLook.push({dx:e.movementX,dy:e.movementY,due:performance.now()+100});
+    pendingLook.push({dx:e.movementX,dy:e.movementY,due:performance.now()+60});
   } else {
-    applyLook(Infinity);
     turn(e.movementX,e.movementY);
   }
 });
@@ -121,7 +136,11 @@ addEventListener('keydown',e=>{
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
   if (player.grounded && !crouch && player.bend===0 && e.code==='Space'&&!e.repeat) jump=true;
-  if (player.grounded && !jump && !e.repeat && (e.code==='ControlLeft'||e.code==='ControlRight')) crouch=!crouch;
+  if (player.grounded && !player.slide && !jump && !e.repeat &&
+      (e.code==='ControlLeft'||e.code==='ControlRight')) {
+    const running=keys.has('ShiftLeft')||keys.has('ShiftRight');
+    if (!running || !player.startSlide()) crouch=!crouch;
+  }
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -133,7 +152,7 @@ function frame(now) {
   const right=keys.has('KeyD')-keys.has('KeyA');
   const back=keys.has('KeyS')-keys.has('KeyW');
   while (elapsed>=tick) {
-    applyLook(player.sprintStage===3 ? now-elapsed*1000 : Infinity);
+    applyLook(now-elapsed*1000);
     const {x,z}=player;
     player.step({
       x:right*Math.cos(yaw)+back*Math.sin(yaw),

@@ -47,6 +47,16 @@ export class Player {
   jumping=false;
   jumpStart=0;
   sprintTime=0;
+  slide=null;
+  momentum=null;
+
+  startSlide() {
+    if (!this.grounded || this.bend || this.slide || !this.momentum) return false;
+    this.slide={...this.momentum,t:0};
+    this.momentum=null;
+    this.sprintTime=0;
+    return true;
+  }
 
   get sprintStage() {
     if (!this.sprintTime) return 0;
@@ -98,9 +108,18 @@ export class Player {
   }
 
   step({x=0,z=0,run=false,crouch=false,jump=false,grab=false,fx=0,fz=-1}) {
+    this.momentum=null;
     if (this.climb) return this.pullUp();
+    const slide=this.slide;
+    if (slide) {
+      x=slide.x;
+      z=slide.z;
+      crouch=true;
+      run=false;
+      jump=false;
+    }
     // A postura leva 0,30 s e pode inverter no meio do movimento.
-    if (this.grounded && crouch) this.bend=Math.min(1,this.bend+tick/.30);
+    if (this.grounded && crouch) this.bend=Math.min(1,this.bend+tick/(slide ? .16:.30));
     else if (this.grounded && this.bend>0 && !contacts(this.x,this.z).some(
       h=>h.floor>this.y+epsilon && h.ceiling<this.y+standing)) {
       this.bend=Math.max(0,this.bend-tick/.30);
@@ -122,7 +141,8 @@ export class Player {
     const pace=6.8+1.7*smooth((time-1)/.7)+3.5*smooth((time-2.4)/.8);
     const speed=run ? 4.8+(pace-4.8)*forward : 3.4;
     const startX=this.x,startZ=this.z;
-    const distance=tick*(speed+(1.9-speed)*blend)/Math.max(1,Math.hypot(x,z));
+    const slideSpeed=slide && slide.speed+(1.9-slide.speed)*smooth(slide.t/.9);
+    const distance=tick*(slideSpeed ?? (speed+(1.9-speed)*blend))/Math.max(1,length);
     this.move('x',x*distance);
     this.move('z',z*distance);
 
@@ -147,6 +167,14 @@ export class Player {
       this.grounded=false;
       this.y=Math.min(next,roof-this.height);
       if (this.y<next) this.velocity=0;
+    }
+    const moved=Math.hypot(this.x-startX,this.z-startZ);
+    if (slide) {
+      slide.t+=tick;
+      // Dê tempo para abaixar na entrada de um vão baixo.
+      if (slide.t>=.9 || !this.grounded || (this.bend===1 && moved<epsilon)) this.slide=null;
+    } else if (run && this.grounded && !this.bend && moved>epsilon) {
+      this.momentum={x:(this.x-startX)/moved,z:(this.z-startZ)/moved,speed:moved/tick};
     }
     // Entre plataformas, a altura de saída limita a queda permitida.
     // O alcance das mãos e a folga para subir continuam em tryGrab.

@@ -12,6 +12,21 @@ export function check() {
     walk(p,120,{x,z,run:true});
     assert(Math.abs(Math.hypot(p.x,p.z-17)-4.8)<1e-6,'corrida lateral ou para trás');
   }
+  const slider=new Player();
+  assert(!slider.startSlide(),'sem rasteira parado');
+  walk(slider,132,{run:true,z:-1});
+  assert(slider.startSlide(),'rasteira na corrida');
+  walk(slider,22,{jump:true});
+  assert(slider.slide && slider.grounded && slider.height<1,'abaixa sem saltar');
+  walk(slider,100,{});
+  assert(!slider.slide && slider.z<8 && slider.z>3 && slider.height<1,'teto após deslize');
+  walk(slider,320,{z:-1});
+  assert(slider.height===1.65,'levanta ao sair do vão');
+  const wall=Object.assign(new Player(),{x:23,z:18});
+  wall.step({run:true,x:1});
+  assert(wall.startSlide(),'rasteira lateral');
+  walk(wall,40,{});
+  assert(!wall.slide && wall.x<=23.68,'parede encerra rasteira');
   const runner=Object.assign(new Player(),{x:-20});
   let previous=0;
   for (let i=0;i<400;i++) {

@@ -44,7 +44,7 @@ export function createBody(scene) {
     update(p,x,z,yaw) {
       // A passada segue o deslocamento real, inclusive ao deslizar pela parede.
       const dx=p.x-x,dz=p.z-z;
-      const distance=p.grounded?Math.hypot(dx,dz):0;
+      const distance=p.grounded && !p.slide?Math.hypot(dx,dz):0;
       const scale=distance?Math.min(1,distance*52)/distance:0;
       phase=(phase+distance/1.48)%1;
       strideX+=((dx*Math.cos(yaw)-dz*Math.sin(yaw))*scale-strideX)*.16;
@@ -71,6 +71,12 @@ export function createBody(scene) {
         foot.position.set(side*.112+lateral*spread,
           lift*.105+tuck*(side>0 ? .32:.13),.04+step*strideZ*.27+.055*tuck);
         foot.rotation.set(lift*.18,-side*.09-strideX*.22,0);
+        if (p.slide) {
+          const extend=smooth(p.slide.t/.18)*smooth((.9-p.slide.t)/.2);
+          foot.position.z-=(side>0 ? .20:.14)*extend;
+          foot.rotation.x+=.33*extend;
+          foot.position.y+=.045*extend;
+        }
         const index=side>0?1:0;
         const lead=c && c.lower===side;
         const plant=c?smooth((c.t-(lead ? .52:.69))/.24):0;
