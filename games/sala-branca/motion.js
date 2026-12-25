@@ -31,6 +31,42 @@ export class Player {
 
   stride=0;
   slideCarry=null;
+  airMotion=null;
+
+  steerInAir(vx,vz) {
+    // Referencial do mundo: virar a câmera não gira o impulso de saída.
+    const a=this.airMotion;
+    const dx=vx-a.x,dz=vz-a.z;
+    const change=Math.hypot(dx,dz);
+    const braking=Math.hypot(vx,vz)<epsilon;
+    const limit=(braking ? .45 : 2.6)*tick;
+    const fraction=Math.min(1,limit/Math.max(epsilon,change));
+    a.x+=dx*fraction;
+    a.z+=dz*fraction;
+    const scale=Math.min(1,a.maxSpeed/Math.max(epsilon,Math.hypot(a.x,a.z)));
+    a.x*=scale;
+    a.z*=scale;
+  }
+
+  tripOver(piece,vx,vz,fx,fz) {
+    if (!piece || piece.shell || piece.slope || piece.stairs || this.bend) return false;
+    const rise=piece.top-this.y;
+    const speed=Math.hypot(vx,vz);
+    if (rise<=.201 || rise>waist || speed<6) return false;
+    // A trajetória sobe primeiro junto à face. O movimento horizontal
+    // continua testando o obstáculo até os pés efetivamente o liberarem.
+    const lift=rise+.12+.014*speed;
+    const blocked=contacts(this.x,this.z).some(h=>
+      h.floor>this.y+epsilon && h.ceiling<this.y+this.height+lift);
+    this.knockDown(true,1,Math.min(1,speed/11),vx/speed,vz/speed,speed*.91,0,0,fx,fz);
+    this.impact.trip=true;
+    if (!blocked) {
+      this.velocity=Math.sqrt(2*15.5*lift);
+      this.grounded=false;
+      this.drop=0;
+    }
+    return true;
+  }
 
   move(axis,delta,assist) {
     if (!delta) return;
@@ -123,6 +159,7 @@ export class Player {
   knockDown(front,side,strength,nx,nz,force,tx,tz,fx,fz) {
     const initialLean=this.lean;
     this.sideHits=[];
+    this.airMotion=null;
     this.slide=this.slideCarry=this.resume=this.momentum=this.bounce=null;
     this.sprintTime=0;
     this.coasting=this.jumping=false;
@@ -251,6 +288,7 @@ export class Player {
     this.coasting=false;
     this.speed=0;
     this.momentum=null;
+    if (this.grounded || this.climb || this.impact) this.airMotion=null;
     if (this.climb) return this.pullUp();
     // No painel vertical, soltar W mantém o apoio e S permite descer.
     if (!this.onWall && !this.impact && !this.slide && !this.bend &&
@@ -358,6 +396,11 @@ export class Player {
         this.coasting=true;
       }
     }
+    if (this.airMotion && !slide && !this.slideCarry && !this.bounce && !hit) {
+      this.steerInAir(vx,vz);
+      vx=this.airMotion.x;
+      vz=this.airMotion.z;
+    }
     if (this.slideCarry) {
       const carry=this.slideCarry;
       carry.t+=tick;
@@ -378,7 +421,7 @@ export class Player {
       if (bounce.t>=bounce.duration) this.bounce=null;
     }
     if (hit) {
-      const impulse=(1-smooth((hit.t-.12)/.61))*hit.force;
+      const impulse=(1-smooth((hit.t-(hit.trip ? .34:.12))/.61))*hit.force;
       const drift=1-smooth(hit.t/.62);
       vx=hit.x*impulse+hit.driftX*drift;
       vz=hit.z*impulse+hit.driftZ*drift;
@@ -406,14 +449,18 @@ export class Player {
     const obstacle=w=>w && !w.stairs && !w.slope;
     const airWall=obstacle(wallX)||obstacle(wallZ);
     const tooFast=this.velocity < -fallLimit;
-    if (!hit && airborne && airWall && this.velocity<=1.2 &&
+    const legWall=Math.abs(vx)>Math.abs(vz) ? wallX || wallZ : wallZ || wallX;
+    const directLegHit=(wallX && Math.abs(vx)>4) || (wallZ && Math.abs(vz)>4);
+    const tripped=!hit && !slide && directLegHit && (!airborne || tooFast) &&
+      this.tripOver(legWall,vx,vz,fx,fz);
+    if (!tripped && !hit && airborne && airWall && this.velocity<=1.2 &&
         (this.sprintStage===3 || tooFast || Math.hypot(vx,vz)>9.5)) {
       const nx=obstacle(wallX)?-vx:0,nz=obstacle(wallZ)?-vz:0;
       const normal=Math.hypot(nx,nz);
       if (normal>5 && normal/Math.hypot(vx,vz)>.9) {
         this.knockDown(true,1,1,nx/normal,nz/normal,7,0,0,fx,fz);
       } else this.collide(vx,vz,!!nx,!!nz,fx,fz);
-    } else if (!hit && !slide && !airborne && (blockX || blockZ)) {
+    } else if (!tripped && !hit && !slide && !airborne && (blockX || blockZ)) {
       this.collide(vx,vz,blockX,blockZ,fx,fz);
     }
 
@@ -427,7 +474,7 @@ export class Player {
       if (floor<=this.y+epsilon) support=Math.max(support,floor);
     }
     const next=this.y+Math.min(0,this.velocity*tick);
-    if (next<=support || (this.grounded && this.y-support<=.201)) {
+    if ((!tripped && next<=support) || (this.grounded && this.y-support<=.201)) {
       this.jumping=false;
       this.y=support;
       this.velocity=0;
@@ -435,6 +482,17 @@ export class Player {
     } else {
       this.grounded=false;
       this.y=next;
+    }
+    if (!this.grounded && !this.impact && !slide && !this.slideCarry && !this.bounce) {
+      if (!this.airMotion) {
+        this.airMotion={x:vx,z:vz,maxSpeed:Math.max(2,Math.hypot(vx,vz))};
+      }
+      // Conserva a corrida durante a subida junto a uma borda, mas não
+      // acumula força pressionando uma parede durante a descida.
+      if (this.velocity<=0) {
+        if (blockX) this.airMotion.x=0;
+        if (blockZ) this.airMotion.z=0;
+      }
     }
     if (this.grounded || this.velocity>=0) this.drop=0;
     else this.drop+=Math.max(0,oldY-this.y);

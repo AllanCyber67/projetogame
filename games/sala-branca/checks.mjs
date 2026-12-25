@@ -128,6 +128,35 @@ export function check() {
   assert(!lip.slide && lip.slideCarry && lip.speed>3 && lip.bend<1,'transição aérea');
   walk(lip,100,{});
   assert(lip.grounded && !lip.bend && !lip.slideCarry,'termina de levantar');
+  // A mira pode girar livremente, mas o salto continua na direção inicial.
+  for (const dir of [-1,1]) {
+    const p=new Player();
+    p.step({z:-1,run:true,jump:true});
+    walk(p,60,{x:dir,fx:dir,fz:0,run:true});
+    assert(!p.grounded && p.z<13.9 && p.x*dir>0 && Math.abs(p.x)<.35,'correção lateral limitada');
+    walk(p,30,{z:1});
+    assert(p.grounded && p.z<13,'não inverte o salto no ar');
+    const x=p.x;
+    walk(p,12,{x:dir,run:true});
+    assert((p.x-x)*dir>.32,'controle normal no pouso');
+  }
+  let previousTrip=0;
+  for (const sprintTime of [0,3.2]) {
+    const p=Object.assign(new Player(),{x:15,z:12.34,sprintTime});
+    p.step({run:true,z:-1});
+    assert(p.impact?.trip && p.velocity>0,'impacto nas pernas');
+    for (let i=0;i<200;i++) {
+      const before=p.z;
+      p.step({});
+      assert(p.z<=before && (p.z>=12.32 || p.z<=9.68 || p.y>=.6-1e-6),
+        'tropeço por cima sem atravessar o bloco');
+    }
+    assert(p.impact.down && p.z<9.68 && 12.34-p.z>previousTrip,'alcance do tropeço');
+    previousTrip=12.34-p.z;
+    p.standUp();
+    walk(p,100,{});
+    assert(!p.impact && p.grounded,'levanta depois do tropeço');
+  }
   const fast=Object.assign(new Player(),{x:10.7,z:-1,sprintTime:3.2});
   fast.step({run:true,x:1,fx:1,fz:0,jump:true,grab:true});
   walk(fast,40,{run:true,x:1,fx:1,fz:0,grab:true});

@@ -149,7 +149,7 @@ function draw() {
   const pulse=(hit?.t ?? 0)*66;
   const spin=hit?.rig.rotation;
   const sideFall=hit && !hit.front ? hit.side*player.fall : 0;
-  const lookUp=hit?.front ? .72*player.fall : .14*recline;
+  const lookUp=hit?.trip ? -.84*player.fall : hit?.front ? .72*player.fall : .14*recline;
   camera.position.set(player.x,player.eye+bob,player.z);
   camera.rotation.set(
     T.MathUtils.clamp(pitch-body.tilt+lookUp+(spin?.x ?? 0)+.018*shake*Math.sin(phase)+.083*jolt*Math.sin(pulse),-1.56,1.56),
