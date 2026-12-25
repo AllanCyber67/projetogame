@@ -120,6 +120,7 @@ export class Player {
     }
   }
   jumping=false;
+  needsGrabRelease=false;
   drop=0;
   gravity=15.5;
   sprintTime=0;
@@ -440,7 +441,7 @@ export class Player {
       if (rise<this.velocity*tick) this.velocity=0;
     }
     const airborne=!this.grounded;
-    const assist=airborne && !hit && !slide && !this.bend && !this.bounce &&
+    const assist=airborne && this.jumping && !hit && !slide && !this.bend && !this.bounce &&
       this.velocity<=1.2 && this.velocity>=-fallLimit;
     const wallX=this.move('x',vx*tick,assist);
     const wallZ=this.move('z',vz*tick,assist);
@@ -518,9 +519,12 @@ export class Player {
     } else if ((run || this.coasting) && !this.impact && (this.grounded || this.jumping) && !this.bend && moved>epsilon) {
       this.momentum={stageTime:this.sprintTime || previous?.stageTime || 0,x:(this.x-startX)/moved,z:(this.z-startZ)/moved,speed:moved/tick};
     }
-    // Também aceita uma aproximação em queda sem salto prévio.
+    // Sair andando com W pressionado não equivale a pedir uma escalada.
+    // Um novo toque durante a queda ainda permite agarrar a borda.
+    if (!grab || this.grounded || this.jumping) this.needsGrabRelease=false;
+    else if (!airborne) this.needsGrabRelease=true;
     if (!this.grounded && !this.impact && !this.bounce && !this.slide && !this.bend &&
-        grab && this.velocity<=1.2 && this.velocity>=-fallLimit && x*fx+z*fz>.5) {
+        grab && !this.needsGrabRelease && this.velocity<=1.2 && this.velocity>=-fallLimit && x*fx+z*fz>.5) {
       this.tryGrab(fx,fz);
     }
     const target=this.y+this.height-.12-this.fall*1.26-.055*Math.sin(Math.PI*this.stride/.22);

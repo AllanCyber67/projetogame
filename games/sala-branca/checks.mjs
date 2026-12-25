@@ -107,12 +107,24 @@ export function check() {
   }
   // Contato com a mesma borda em diferentes alturas e velocidades.
   for (const rise of [.04,.4,.79]) {
-    const p=Object.assign(new Player(),{z:8.34,y:1.5-rise,grounded:false,
+    const p=Object.assign(new Player(),{z:8.34,y:1.5-rise,grounded:false,jumping:true,
       velocity:-3,sprintTime:3.2});
     p.step({run:true,z:-1,grab:true});
     assert(!p.impact && !p.climb && p.grounded && p.y===1.5,'apoio abaixo da cintura');
     assert(p.speed>10.79 && Boolean(p.stride)===(rise>.12),'passada sem perda de ritmo');
   }
+  for (const sprintTime of [0,1.9,3.2]) {
+    const p=Object.assign(new Player(),{z:-2.9,y:3.6,sprintTime});
+    for (let i=0;i<100;i++) {
+      p.step({run:true,z:-1,grab:true});
+      assert(!p.climb && p.y<=3.6,'correr sem pular não vence o vão');
+    }
+  }
+  const rescue=Object.assign(new Player(),{z:-2.9,y:3.6});
+  walk(rescue,30,{z:-1,grab:true,run:true});
+  rescue.step({});
+  walk(rescue,12,{z:-1,grab:true});
+  assert(rescue.climb,'novo toque em W permite resgate durante queda');
   const miss=Object.assign(new Player(),{z:8.33,y:.4,grounded:false,velocity:-9});
   miss.step({z:-1,grab:true});
   assert(!miss.climb && miss.velocity<-9,'queda rápida demais para agarrar');
