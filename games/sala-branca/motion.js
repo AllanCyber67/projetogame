@@ -12,6 +12,7 @@ function contacts(x,z) {
     if (x+radius<=p.left || x-radius>=p.right ||
         z+radius<=p.back || z-radius>=p.front) continue;
     hits.push({
+      piece:p,
       floor:surface(p,Math.max(p.back,z-radius)),
       ceiling:surface(p,Math.min(p.front,z+radius))-p.thickness
     });
@@ -32,10 +33,18 @@ export class Player {
     if (!delta) return;
     const hits=contacts(this.x+(axis==='x'?delta:0),this.z+(axis==='z'?delta:0));
     let feet=this.y;
-    for (const {floor,ceiling} of hits) {
+    for (const {floor,ceiling,piece} of hits) {
       if (ceiling>=this.y+this.height-epsilon || floor<=this.y+epsilon) continue;
-      // Só vence um espelho de degrau com apoio, nunca no ar.
-      if (!this.grounded || floor-this.y>.201) return;
+      // A rampa pode alcançar os pés antes do ápice. Só aceita a subida
+      // real da superfície neste passo, nunca a face lateral da laje.
+      const rampLanding=axis==='z' && piece.slope && delta<0 &&
+        floor-this.y<=-delta*piece.slope+epsilon;
+      // Retoma a passada ao alcançar o próximo piso de cima, se o degrau
+      // imediatamente anterior já estiver sob os pés.
+      const stairLanding=piece.stairs && axis==='z' && delta<0 &&
+        this.velocity*tick<=-delta*.36 && hits.some(h=>h.piece.stairs &&
+          h.floor<=this.y+epsilon && Math.abs(h.floor+.18-floor)<epsilon);
+      if ((!this.grounded && !rampLanding && !stairLanding) || floor-this.y>.201) return;
       feet=Math.max(feet,floor);
     }
     if (hits.some(h=>h.floor>feet+epsilon && h.ceiling<feet+this.height-epsilon)) return;
@@ -48,6 +57,7 @@ export class Player {
   jumpStart=0;
   sprintTime=0;
   slide=null;
+  tuck=0;
   momentum=null;
 
   impact=null;
@@ -145,12 +155,24 @@ export class Player {
       this.bend=Math.max(0,this.bend-tick/.30);
     }
     const blend=this.bend*this.bend*(3-2*this.bend);
-    this.height=standing+(low-standing)*blend;
+    // Mantém o corpo baixo até haver espaço para voltar ao agachamento.
+    if (slide) this.tuck=Math.min(1,this.tuck+tick/.16);
+    else if (this.tuck && !contacts(this.x,this.z).some(
+      h=>h.floor>this.y+epsilon && h.ceiling<this.y+low)) {
+      this.tuck=Math.max(0,this.tuck-tick/.18);
+    }
+    this.height=standing+(low-standing)*blend-.32*smooth(this.tuck);
 
     if (jump && this.grounded && this.bend===0) {
       this.jumpStart=this.y;
       this.jumping=true;
       this.velocity=5.5;
+      // Preserva parte do impulso vertical ganho na subida em alta velocidade.
+      const uphill=previous ? Math.max(0,-previous.z*previous.speed) : 0;
+      if (uphill>8 && contacts(this.x,this.z).some(h=>
+        (h.piece.slope || h.piece.stairs) && Math.abs(h.floor-this.y)<epsilon)) {
+        this.velocity+=(uphill-8)*.5;
+      }
       this.grounded=false;
     }
     const length=Math.hypot(x,z);
@@ -159,17 +181,26 @@ export class Player {
     if (!sprint) this.sprintTime=0;
     const time=this.sprintTime;
     const pace=6.8+1.7*smooth((time-1)/.7)+3.5*smooth((time-2.4)/.8);
-    const speed=run ? 4.8+(pace-4.8)*forward : 3.4;
+    const speed=run ? (sprint ? pace : 4.8) : 3.4;
     const startX=this.x,startZ=this.z;
     const slideSpeed=slide && slide.speed+(1.9-slide.speed)*smooth(slide.t/.9);
     const distance=tick*(slideSpeed ?? (speed+(1.9-speed)*blend))/Math.max(1,length);
     let vx=x*distance/tick,vz=z*distance/tick;
+    // Conserva o módulo da velocidade nas diagonais e suaviza a mudança
+    // de direção no terceiro estágio sem interferir na mira.
+    if (sprint && previous && time>=2.4 && previous.speed>8) {
+      const angle=Math.atan2(previous.x*vz-previous.z*vx,previous.x*vx+previous.z*vz);
+      const turn=Math.max(-6*tick,Math.min(6*tick,angle));
+      vx=speed*(previous.x*Math.cos(turn)-previous.z*Math.sin(turn));
+      vz=speed*(previous.z*Math.cos(turn)+previous.x*Math.sin(turn));
+    }
     // Freia até o ritmo solicitado, inclusive ao soltar só o Shift.
-    if (previous && !run && !crouch && !hit && !slide) {
+    if (previous && (!run || !length) && !crouch && !hit && !slide) {
       const dx=previous.x*previous.speed-vx,dz=previous.z*previous.speed-vz;
       const delta=Math.hypot(dx,dz);
       const brake=length && dx*vx+dz*vz>0 ? Math.min(19,(previous.speed-3.4)/.18) : 19;
-      const remaining=1-Math.max(6,brake)*tick/Math.max(epsilon,delta);
+      const deceleration=this.grounded ? Math.max(6,brake)-5*smooth((previous.speed-8)/4) : 2;
+      const remaining=1-deceleration*tick/Math.max(epsilon,delta);
       if (remaining>0) {
         vx+=dx*remaining;
         vz+=dz*remaining;
@@ -180,6 +211,17 @@ export class Player {
       const impulse=(1-smooth(hit.t/(hit.front ? .43:.29)))*hit.force;
       vx=hit.x*impulse;
       vz=hit.z*impulse;
+    }
+    // Na subida do salto, resolve primeiro a altura disponível sob o teto.
+    this.velocity-=15.5*tick;
+    if (this.velocity>0) {
+      let ceiling=Infinity;
+      for (const h of contacts(this.x,this.z)) {
+        if (h.floor>this.y+epsilon) ceiling=Math.min(ceiling,h.ceiling);
+      }
+      const rise=Math.min(this.velocity*tick,ceiling-this.height-this.y);
+      this.y+=rise;
+      if (rise<this.velocity*tick) this.velocity=0;
     }
     this.move('x',vx*tick);
     this.move('z',vz*tick);
@@ -200,16 +242,14 @@ export class Player {
 
     // Só acumula corrida com avanço real no chão. O salto conserva o ritmo.
     const progress=(this.x-startX)*fx+(this.z-startZ)*fz;
-    if (this.impact || progress<=epsilon) this.sprintTime=0;
+    if (this.impact || (this.grounded && progress<=epsilon)) this.sprintTime=0;
     else if (sprint && this.grounded) this.sprintTime=Math.min(3.2,time+tick);
 
-    let support=-Infinity, roof=Infinity;
-    for (const {floor,ceiling} of contacts(this.x,this.z)) {
+    let support=-Infinity;
+    for (const {floor} of contacts(this.x,this.z)) {
       if (floor<=this.y+epsilon) support=Math.max(support,floor);
-      else roof=Math.min(roof,ceiling);
     }
-    this.velocity-=15.5*tick;
-    const next=this.y+this.velocity*tick;
+    const next=this.y+Math.min(0,this.velocity*tick);
     if (next<=support || (this.grounded && this.y-support<=.201)) {
       this.jumping=false;
       this.y=support;
@@ -217,16 +257,15 @@ export class Player {
       this.grounded=true;
     } else {
       this.grounded=false;
-      this.y=Math.min(next,roof-this.height);
-      if (this.y<next) this.velocity=0;
+      this.y=next;
     }
     const moved=Math.hypot(this.x-startX,this.z-startZ);
     this.speed=moved/tick;
     if (slide) {
       slide.t+=tick;
       // Dê tempo para abaixar na entrada de um vão baixo.
-      if (slide.t>=.9 || !this.grounded || (this.bend===1 && moved<epsilon)) this.slide=null;
-    } else if ((run || this.coasting) && !this.impact && this.grounded && !this.bend && moved>epsilon) {
+      if (slide.t>=.9 || !this.grounded || (this.tuck===1 && moved<epsilon)) this.slide=null;
+    } else if ((run || this.coasting) && !this.impact && (this.grounded || this.jumping) && !this.bend && moved>epsilon) {
       this.momentum={x:(this.x-startX)/moved,z:(this.z-startZ)/moved,speed:moved/tick};
     }
     // Entre plataformas, a altura de saída limita a queda permitida.

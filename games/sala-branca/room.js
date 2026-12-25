@@ -32,4 +32,7 @@ for (const [x,z,h] of [[0,8,1.2],[-15,1,1.08]]) {
   for (const side of [-1,1]) add(x+side*1.85,z,.3,5,h,h);
 }
 for (let i=0;i<4;i++) add(15,12-i*4,3,2,.6*(i+1),.32);
+// Vão de 80 cm exclusivo para a rasteira.
+add(-11,9,3,1.5,1.1,.3);
+for (const x of [-12.35,-9.65]) add(x,9,.3,1.5,.8,.8);
 export const surface = (p,z) => p.top+p.slope*(p.front-z);

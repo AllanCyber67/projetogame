@@ -12,6 +12,38 @@ export function check() {
     walk(p,120,{x,z,run:true});
     assert(Math.abs(Math.hypot(p.x,p.z-17)-4.8)<1e-6,'corrida lateral ou para trás');
   }
+  for (const time of [.2,1.9,3.2]) {
+    for (const side of [-1,1]) {
+      const p=Object.assign(new Player(),{sprintTime:time});
+      p.step({run:true,z:-1});
+      const speed=p.speed;
+      walk(p,20,{run:true,x:side,z:-1});
+      assert(Math.abs(p.speed-speed)<1e-6 && p.x*side>0,'diagonal conserva velocidade');
+    }
+  }
+  for (const x of [-7,7]) {
+    const p=Object.assign(new Player(),{x,z:11,sprintTime:3.2});
+    for (let i=0;i<95;i++) {
+      p.step({run:true,z:-1,jump:i===24,grab:true});
+      assert(p.sprintStage===3 && !p.impact && !p.climb,'salto em subida conserva estágio');
+      if (i===40) assert(!p.grounded,'salto em subida');
+    }
+    assert(p.grounded && p.z<1.6,'retoma corrida na subida');
+  }
+  const coast=Object.assign(new Player(),{sprintTime:3.2});
+  coast.step({run:true,z:-1});
+  walk(coast,30,{run:true});
+  assert(coast.z<14.5 && coast.startSlide(),'inércia ao soltar W antes de Shift');
+  const tunnel=Object.assign(new Player(),{x:-11,z:11});
+  walk(tunnel,140,{z:-1,crouch:true});
+  assert(tunnel.z>=9.32,'agachamento não entra no vão de 80 cm');
+  const lowSlide=Object.assign(new Player(),{x:-11,z:11});
+  walk(lowSlide,10,{run:true,z:-1});
+  assert(lowSlide.startSlide(),'inicia rasteira no vão baixo');
+  walk(lowSlide,45,{});
+  assert(lowSlide.z<9 && lowSlide.height<.8 && lowSlide.eye<.8,'rasteira sob o vão');
+  walk(lowSlide,120,{});
+  assert(lowSlide.z<7.18 && lowSlide.height===1.65,'saída do vão baixo');
   const slider=new Player();
   assert(!slider.startSlide(),'sem rasteira parado');
   walk(slider,132,{run:true,z:-1});
