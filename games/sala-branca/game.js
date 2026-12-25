@@ -122,6 +122,7 @@ addEventListener('keydown',e=>{
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
   if (player.impact) return;
+  if (!e.repeat && (e.code==='ShiftLeft'||e.code==='ShiftRight')) player.resumeSlide();
   if (player.grounded && !crouch && player.bend===0 && e.code==='Space'&&!e.repeat) jump=true;
   if (player.grounded && !player.slide && !jump && !e.repeat &&
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
@@ -145,7 +146,7 @@ function frame(now) {
       z:back*Math.cos(yaw)-right*Math.sin(yaw),
       run:keys.has('ShiftLeft')||keys.has('ShiftRight'),
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
-      crouch,jump
+      crouch,jump,jumpHeld:keys.has('Space')
     });
     recline+=((player.slide ? 1:0)-recline)*.09;
     trot+=player.speed*tick*3.5;

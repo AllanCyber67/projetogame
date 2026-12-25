@@ -44,6 +44,38 @@ export function check() {
   assert(lowSlide.z<9 && lowSlide.height<.8 && lowSlide.eye<.8,'rasteira sob o vão');
   walk(lowSlide,120,{});
   assert(lowSlide.z<7.18 && lowSlide.height===1.65,'saída do vão baixo');
+  let distance=0;
+  for (const stage of [.5,2,3.2]) {
+    const p=Object.assign(new Player(),{x:-20,sprintTime:stage});
+    p.step({run:true,z:-1});
+    const start=p.z;
+    p.startSlide();
+    walk(p,180,{});
+    assert(start-p.z>distance,'rasteira mais longa com mais velocidade');
+    distance=start-p.z;
+  }
+  const exit=Object.assign(new Player(),{x:-20,sprintTime:3.2});
+  exit.step({run:true,z:-1});
+  exit.startSlide();
+  walk(exit,135,{});
+  exit.resumeSlide();
+  for (let i=0;i<50;i++) {
+    exit.step({z:-1,run:true});
+    assert(exit.speed>7,'retomada sem frear');
+  }
+  assert(exit.speed>11.99 && exit.sprintStage===3 && !exit.bend,'recupera megacorrida');
+  for (const [ticks,min,max] of [[5,.08,.15],[20,.5,.7],[40,1,1.2]]) {
+    const p=Object.assign(new Player(),{x:-20,sprintTime:3.2});
+    let peak=0,fastest=0;
+    for (let i=0;i<130;i++) {
+      p.step({run:true,z:-1,jump:i===0,jumpHeld:i<ticks});
+      peak=Math.max(peak,p.y);
+      fastest=Math.max(fastest,p.speed);
+    }
+    assert(peak>min && peak<max && p.grounded,'altura pelo tempo de pressão');
+    assert(Math.abs(fastest-(ticks===5?15:12))<.001,'impulso apenas no salto curto');
+    assert(Math.abs(p.speed-12)<.001,'impulso temporário');
+  }
   const slider=new Player();
   assert(!slider.startSlide(),'sem rasteira parado');
   walk(slider,132,{run:true,z:-1});
@@ -183,17 +215,17 @@ export function check() {
     assert(p.grounded && p.y===1.5,'pouso após agarre');
   }
   // Da última plataforma lateral até a passarela sobre o pilar.
-  for (const x of [13.5,13.6,14,14.5,14.8]) {
+  for (const x of [13.5,13.6,14,14.5,15.2,15.8]) {
     const p=Object.assign(new Player(),{x,z:-1.5,y:2.4,eye:3.93});
     for (let i=0;i<110 && !p.climb;i++) {
       p.step({x:-1,fx:-1,fz:0,run:true,jump:i===0,grab:true});
     }
-    if (x===14.8) {
+    if (x===15.8) {
       assert(!p.climb,'queda além da tolerância');
       continue;
     }
     assert(p.climb && p.y>=2.15,'agarre na passarela');
-    if (x===14.5) assert(p.y<2.4,'agarre abaixo da saída');
+    if (x===15.2) assert(p.y<2.4,'agarre abaixo da saída');
     walk(p,120,{});
     assert(p.grounded && p.y===3.6,'pouso sobre a passarela');
   }
@@ -233,7 +265,8 @@ export function check() {
   assert(q.y===.6,'pouso');
   const edge=Object.assign(new Player(),{x:0,z:-2.95,y:3.6});
   edge.step({jump:true,z:-1,run:true});
-  walk(edge,63,{z:-1,run:true});
+  walk(edge,20,{z:-1,run:true});
+  walk(edge,43,{z:-1,run:true,jumpHeld:false});
   walk(edge,60,{});
   assert(edge.y===4.05,"salto entre plataformas");
   const under=Object.assign(new Player(),{x:15,z:-1});
