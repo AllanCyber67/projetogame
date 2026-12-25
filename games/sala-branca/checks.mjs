@@ -58,6 +58,16 @@ export function check() {
     walk(p,120,{});
     assert(p.grounded && p.y===c.top && p.x===c.end.x && p.z===c.end.z,'apoio final');
   }
+  // Toque único no salto, mantendo W desde a parede ou chegando na descida.
+  for (const [z,run] of [[8.33,false],[9.9,false],[10.2,false],[12.4,true]]) {
+    const p=Object.assign(new Player(),{z});
+    for (let i=0;i<85 && !p.climb;i++) {
+      p.step({z:-1,run,jump:i===0,grab:true});
+    }
+    assert(p.climb,'agarre com W a partir de z='+z);
+    walk(p,110,{});
+    assert(p.grounded && p.y===1.5,'pouso após agarre');
+  }
   const locked=new Player();
   walk(locked,40,{jump:true,crouch:true});
   assert(locked.grounded && locked.bend===1,"sem salto ao agachar");

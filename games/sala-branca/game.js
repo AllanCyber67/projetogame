@@ -121,7 +121,7 @@ function frame(now) {
       x:right*Math.cos(yaw)+back*Math.sin(yaw),
       z:back*Math.cos(yaw)-right*Math.sin(yaw),
       run:keys.has('ShiftLeft')||keys.has('ShiftRight'),
-      grab:keys.has("Space") && keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
+      grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump
     });
     body.update(player,x,z,yaw);

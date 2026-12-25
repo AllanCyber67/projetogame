@@ -126,7 +126,7 @@ export class Player {
       this.y=Math.min(next,roof-this.height);
       if (this.y<next) this.velocity=0;
     }
-    if (grab && this.jumping && Math.abs(this.velocity)<1.2 && x*fx+z*fz>.5) {
+    if (grab && this.jumping && this.velocity<1.2 && this.velocity>=-3.7 && x*fx+z*fz>.5) {
       this.tryGrab(fx,fz);
     }
     const target=this.y+this.height-.12;
