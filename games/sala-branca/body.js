@@ -44,7 +44,7 @@ export function createBody(scene) {
     update(p,x,z,yaw) {
       // A passada segue o deslocamento real, inclusive ao deslizar pela parede.
       const dx=p.x-x,dz=p.z-z;
-      const distance=p.grounded && !p.slide?Math.hypot(dx,dz):0;
+      const distance=p.grounded && !p.slide && !p.impact?Math.hypot(dx,dz):0;
       const scale=distance?Math.min(1,distance*52)/distance:0;
       phase=(phase+distance/1.48)%1;
       strideX+=((dx*Math.cos(yaw)-dz*Math.sin(yaw))*scale-strideX)*.16;
@@ -77,6 +77,11 @@ export function createBody(scene) {
           foot.rotation.x+=.33*extend;
           foot.position.y+=.045*extend;
         }
+        if (p.fall) {
+          foot.position.z-=p.fall*(side>0 ? .75:.63);
+          foot.position.y+=.13*p.fall;
+          foot.rotation.x+=1.05*p.fall;
+        }
         const index=side>0?1:0;
         const lead=c && c.lower===side;
         const plant=c?smooth((c.t-(lead ? .52:.69))/.24):0;
@@ -107,7 +112,7 @@ export function createBody(scene) {
         const ankle=foot.position.clone().add(new T.Vector3(0,.09,.05));
         const knee=new T.Vector3(side*.114+(c?c.lower*.08*tuck:0),
           Math.max(.52-.17*p.bend+.2*tuck,ankle.y+.19),
-          .10-.14*p.bend+step*strideZ*.18);
+          .10-.14*p.bend+step*strideZ*.18-.44*p.fall);
         connect(shin,ankle,knee);
         if (!c) continue;
         // Âncoras no mundo, independentes da câmera e da outra mão.

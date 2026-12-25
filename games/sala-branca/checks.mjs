@@ -27,6 +27,33 @@ export function check() {
   assert(wall.startSlide(),'rasteira lateral');
   walk(wall,40,{});
   assert(!wall.slide && wall.x<=23.68,'parede encerra rasteira');
+  let lastStop=0;
+  for (const frames of [60,230,400]) {
+    const p=Object.assign(new Player(),{x:-20});
+    walk(p,frames,{run:true,z:-1});
+    const before=p.z;
+    walk(p,120,{});
+    assert(before-p.z>lastStop && !p.speed,'distância de frenagem proporcional');
+    lastStop=before-p.z;
+  }
+  for (const z of [0,-1]) {
+    const p=Object.assign(new Player(),{x:-20});
+    walk(p,230,{run:true,z:-1});
+    walk(p,24,{z});
+    assert(p.coasting && p.startSlide(),'rasteira depois de soltar Shift');
+  }
+  const crash=Object.assign(new Player(),{x:0,z:-23.66,sprintTime:3.2});
+  crash.step({run:true,z:-1});
+  assert(crash.impact?.front && !crash.startSlide(),'batida frontal');
+  walk(crash,50,{jump:true});
+  assert(crash.eye<.7 && crash.z>-23 && crash.grounded,'queda para trás');
+  walk(crash,130,{});
+  assert(!crash.impact && crash.eye>1.5,'recuperação');
+  const glance=Object.assign(new Player(),{x:23.67,z:17,sprintTime:3.2});
+  glance.step({run:true,x:.5,z:-.866,fx:.5,fz:-.866});
+  assert(glance.impact && !glance.impact.front,'esbarrão lateral');
+  walk(glance,55,{});
+  assert(glance.x<23.3 && !glance.impact,'afastamento da parede');
   const runner=Object.assign(new Player(),{x:-20});
   let previous=0;
   for (let i=0;i<400;i++) {

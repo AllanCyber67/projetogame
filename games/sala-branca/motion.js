@@ -50,12 +50,22 @@ export class Player {
   slide=null;
   momentum=null;
 
+  impact=null;
+  coasting=false;
+  speed=0;
+
   startSlide() {
     if (!this.grounded || this.bend || this.slide || !this.momentum) return false;
+    if (this.momentum.speed<2.2) return false;
     this.slide={...this.momentum,t:0};
     this.momentum=null;
     this.sprintTime=0;
     return true;
+  }
+
+  get fall() {
+    const hit=this.impact;
+    return hit?.front ? smooth(hit.t/.34)*smooth((hit.duration-hit.t)/.5) : 0;
   }
 
   get sprintStage() {
@@ -108,8 +118,18 @@ export class Player {
   }
 
   step({x=0,z=0,run=false,crouch=false,jump=false,grab=false,fx=0,fz=-1}) {
+    const previous=this.momentum;
+    this.coasting=false;
+    this.speed=0;
     this.momentum=null;
     if (this.climb) return this.pullUp();
+    const hit=this.impact;
+    if (hit) {
+      hit.t+=tick;
+      run=jump=grab=false;
+      x=z=0;
+      if (hit.t>=hit.duration) this.impact=null;
+    }
     const slide=this.slide;
     if (slide) {
       x=slide.x;
@@ -143,12 +163,44 @@ export class Player {
     const startX=this.x,startZ=this.z;
     const slideSpeed=slide && slide.speed+(1.9-slide.speed)*smooth(slide.t/.9);
     const distance=tick*(slideSpeed ?? (speed+(1.9-speed)*blend))/Math.max(1,length);
-    this.move('x',x*distance);
-    this.move('z',z*distance);
+    let vx=x*distance/tick,vz=z*distance/tick;
+    // Freia até o ritmo solicitado, inclusive ao soltar só o Shift.
+    if (previous && !run && !crouch && !hit && !slide) {
+      const dx=previous.x*previous.speed-vx,dz=previous.z*previous.speed-vz;
+      const delta=Math.hypot(dx,dz);
+      const brake=length && dx*vx+dz*vz>0 ? Math.min(19,(previous.speed-3.4)/.18) : 19;
+      const remaining=1-Math.max(6,brake)*tick/Math.max(epsilon,delta);
+      if (remaining>0) {
+        vx+=dx*remaining;
+        vz+=dz*remaining;
+        this.coasting=true;
+      }
+    }
+    if (hit) {
+      const impulse=(1-smooth(hit.t/(hit.front ? .43:.29)))*hit.force;
+      vx=hit.x*impulse;
+      vz=hit.z*impulse;
+    }
+    this.move('x',vx*tick);
+    this.move('z',vz*tick);
+
+    const incoming=Math.hypot(vx,vz);
+    const blockX=Math.abs(vx)>epsilon && this.x===startX;
+    const blockZ=Math.abs(vz)>epsilon && this.z===startZ;
+    if (!hit && !slide && this.grounded && incoming>=9.5 && (blockX || blockZ)) {
+      const nx=blockX ? -vx : 0,nz=blockZ ? -vz : 0;
+      const normal=Math.hypot(nx,nz);
+      const front=normal/incoming>.84;
+      this.impact={t:0,front,duration:front ? 1.05:.38,
+        x:nx/normal,z:nz/normal,force:incoming*(front ? .55:.38),
+        side:Math.sign(fx*nz-fz*nx)};
+      this.sprintTime=0;
+      this.coasting=false;
+    }
 
     // Só acumula corrida com avanço real no chão. O salto conserva o ritmo.
     const progress=(this.x-startX)*fx+(this.z-startZ)*fz;
-    if (progress<=epsilon) this.sprintTime=0;
+    if (this.impact || progress<=epsilon) this.sprintTime=0;
     else if (sprint && this.grounded) this.sprintTime=Math.min(3.2,time+tick);
 
     let support=-Infinity, roof=Infinity;
@@ -169,20 +221,21 @@ export class Player {
       if (this.y<next) this.velocity=0;
     }
     const moved=Math.hypot(this.x-startX,this.z-startZ);
+    this.speed=moved/tick;
     if (slide) {
       slide.t+=tick;
       // Dê tempo para abaixar na entrada de um vão baixo.
       if (slide.t>=.9 || !this.grounded || (this.bend===1 && moved<epsilon)) this.slide=null;
-    } else if (run && this.grounded && !this.bend && moved>epsilon) {
+    } else if ((run || this.coasting) && !this.impact && this.grounded && !this.bend && moved>epsilon) {
       this.momentum={x:(this.x-startX)/moved,z:(this.z-startZ)/moved,speed:moved/tick};
     }
     // Entre plataformas, a altura de saída limita a queda permitida.
     // O alcance das mãos e a folga para subir continuam em tryGrab.
     const canReach=this.jumpStart>0 ? this.y>=this.jumpStart-.25 : this.velocity>=-3.7;
-    if (grab && this.jumping && this.velocity<1.2 && canReach && x*fx+z*fz>.5) {
+    if (!this.impact && grab && this.jumping && this.velocity<1.2 && canReach && x*fx+z*fz>.5) {
       this.tryGrab(fx,fz);
     }
-    const target=this.y+this.height-.12;
+    const target=this.y+this.height-.12-this.fall*.98;
     this.eye=Math.min(target+.05,Math.max(this.y+.5,
       this.grounded?this.eye+(target-this.eye)*.16:target));
   }
