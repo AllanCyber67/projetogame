@@ -24,7 +24,7 @@ export function check() {
   }
   for (const x of [-7,7]) {
     const p=Object.assign(new Player(),{x,z:11,sprintTime:3.2});
-    for (let i=0;i<95;i++) {
+    for (let i=0;i<108;i++) {
       p.step({run:true,z:-1,jump:i===24,grab:true});
       assert(p.sprintStage===3 && !p.impact && !p.climb,'salto em subida conserva estágio');
       if (i===40) assert(!p.grounded,'salto em subida');
@@ -34,7 +34,7 @@ export function check() {
   const coast=Object.assign(new Player(),{sprintTime:3.2});
   coast.step({run:true,z:-1});
   walk(coast,30,{run:true});
-  assert(coast.z<14.5 && coast.startSlide(),'inércia ao soltar W antes de Shift');
+  assert(coast.z<14.9 && coast.startSlide(),'inércia ao soltar W antes de Shift');
   const tunnel=Object.assign(new Player(),{x:-11,z:11});
   walk(tunnel,140,{z:-1,crouch:true});
   assert(tunnel.z>=9.32,'agachamento não entra no vão de 80 cm');
@@ -69,7 +69,7 @@ export function check() {
       exit.step({z:-1,run:true});
       assert(!exit.slide && exit.speed>=before-1e-6,'retomada sem frear');
     }
-    assert(exit.speed>11.99 && exit.sprintStage===3 && !exit.bend,'recupera megacorrida');
+    assert(exit.speed>10.79 && exit.sprintStage===3 && !exit.bend,'recupera megacorrida');
   }
   const fixed=new Player();
   fixed.step({jump:true});
@@ -105,9 +105,32 @@ export function check() {
     walk(p,24,{z});
     assert(p.coasting && p.startSlide(),'rasteira depois de soltar Shift');
   }
-  const fast=Object.assign(new Player(),{z:11,sprintTime:3.2});
-  fast.step({run:true,z:-1,jump:true,grab:true});
-  walk(fast,40,{run:true,z:-1,grab:true});
+  // Contato com a mesma borda em diferentes alturas e velocidades.
+  for (const rise of [.04,.4,.79]) {
+    const p=Object.assign(new Player(),{z:8.34,y:1.5-rise,grounded:false,
+      velocity:-3,sprintTime:3.2});
+    p.step({run:true,z:-1,grab:true});
+    assert(!p.impact && !p.climb && p.grounded && p.y===1.5,'apoio abaixo da cintura');
+    assert(p.speed>10.79 && Boolean(p.stride)===(rise>.12),'passada sem perda de ritmo');
+  }
+  const miss=Object.assign(new Player(),{z:8.33,y:.4,grounded:false,velocity:-9});
+  miss.step({z:-1,grab:true});
+  assert(!miss.climb && miss.velocity<-9,'queda rápida demais para agarrar');
+  const strike=Object.assign(new Player(),{z:8.33,y:.4,grounded:false,velocity:-4,sprintTime:3.2});
+  strike.step({z:-1,grab:true,run:true});
+  assert(strike.impact?.front && !strike.climb,'impacto em queda sem salto');
+  const lip=Object.assign(new Player(),{x:15,z:-1.8,y:2.4,eye:3.93});
+  lip.step({z:-1,run:true});
+  lip.startSlide();
+  walk(lip,20,{});
+  assert(!lip.grounded && lip.slide && lip.speed>5,'rasteira conserva impulso no ar');
+  walk(lip,20,{});
+  assert(!lip.slide && lip.slideCarry && lip.speed>3 && lip.bend<1,'transição aérea');
+  walk(lip,100,{});
+  assert(lip.grounded && !lip.bend && !lip.slideCarry,'termina de levantar');
+  const fast=Object.assign(new Player(),{x:10.7,z:-1,sprintTime:3.2});
+  fast.step({run:true,x:1,fx:1,fz:0,jump:true,grab:true});
+  walk(fast,40,{run:true,x:1,fx:1,fz:0,grab:true});
   assert(fast.impact?.front && !fast.climb,'megacorrida bate na borda');
   fast.standUp();
   walk(fast,230,{});
@@ -186,6 +209,39 @@ export function check() {
   high.standUp();
   walk(high,110,{});
   assert(!high.impact && high.grounded,'levanta após queda longa');
+  const gallery=Object.assign(new Player(),{x:-3.25,z:-9,y:45,eye:46.53});
+  function travel(x,z,target,crouch=false) {
+    for (let i=0;i<600;i++) {
+      if (gallery.x*x+gallery.z*z>=target-.02) return;
+      gallery.step({x,z,fx:x,fz:z,grab:true,crouch});
+    }
+    throw Error('passagem bloqueada na galeria');
+  }
+  function climbBlock(x,z) {
+    const y=gallery.y;
+    for (let i=0;i<220;i++) {
+      gallery.step({x,z,fx:x,fz:z,jump:i===0,grab:true});
+      if (gallery.y>y+1.99 && gallery.grounded) return;
+    }
+    throw Error('bloco inacessível');
+  }
+  for (let i=0;i<4;i++) { travel(0,1,-8+i*3); climbBlock(0,1); }
+  travel(0,1,13.5);
+  for (let i=0;i<4;i++) { travel(1,0,-1.75+i*3); climbBlock(1,0); }
+  travel(1,0,13);
+  travel(0,-1,-5.9,true);
+  walk(gallery,40,{});
+  for (let i=0;i<4;i++) { travel(0,-1,-5.9+i*3); climbBlock(0,-1); }
+  travel(0,-1,10);
+  assert(gallery.y===69,'saída dos blocos');
+  walk(gallery,160,{z:-1,grab:true});
+  const height=gallery.y;
+  walk(gallery,20,{});
+  assert(gallery.onWall && gallery.y===height,'pausa nas barras');
+  walk(gallery,20,{z:1});
+  assert(gallery.y<height,'desce nas barras');
+  travel(0,-1,15);
+  assert(gallery.y===73 && gallery.grounded,'topo da galeria');
   const crash=Object.assign(new Player(),{x:0,z:-23.66,sprintTime:3.2});
   crash.step({run:true,z:-1});
   assert(crash.impact?.front && !crash.startSlide(),'batida frontal');
@@ -206,9 +262,9 @@ export function check() {
     const input={x:sign*.6,z:-.8,fx:sign*.6,fz:-.8,run:true};
     walk(p,24,input);
     assert(p.bounce && !p.impact && p.sprintStage===3,'mantém a corrida após raspar');
-    assert(Math.abs(p.x)<23 && Math.abs(17-p.z-1.92)<1e-6,'preserva velocidade tangencial');
+    assert(Math.abs(p.x)<23 && Math.abs(17-p.z-1.728)<1e-6,'preserva velocidade tangencial');
     walk(p,62,input);
-    assert(!p.impact && !p.bounce && p.z<10,'recupera controle sem cair');
+    assert(!p.impact && !p.bounce && p.z<11,'recupera controle sem cair');
   }
   // Corredor real entre a passagem central e a escada.
   const chain=Object.assign(new Player(),{x:2.33,z:7.8,sprintTime:3.2});
@@ -253,7 +309,7 @@ export function check() {
     previous=speed;
     if (i===60 || i===220 || i===399) {
       const stage=i===60?1:i===220?2:3;
-      assert(runner.sprintStage===stage && Math.abs(speed-[0,6.8,8.5,12][stage])<1e-6,'estágio');
+      assert(runner.sprintStage===stage && Math.abs(speed-[0,6.8,8.5,10.8][stage])<1e-6,'estágio');
     }
   }
   walk(runner,240,{z:-1,run:true});
@@ -270,10 +326,9 @@ export function check() {
   }
   // Aproximação pelas quatro faces da primeira passagem.
   for (const [x,z,fx,fz] of [[1.9,9.2,0,-1],[0,9.2,0,-1],[0,1.8,0,1],[-3.2,6,1,0],[3.2,6,-1,0]]) {
-    const climber=Object.assign(new Player(),{x,z});
+    const climber=Object.assign(new Player(),{x:x+.77*fx,z:z+.77*fz,y:.42,grounded:false,velocity:-2});
     const input={x:fx,z:fz,fx,fz,grab:true};
-    climber.step({...input,jump:true});
-    walk(climber,44,input);
+    climber.step(input);
     assert(climber.climb && !climber.grounded,"agarra a borda");
     for (let i=0;i<110;i++) {
       const before={...climber};
@@ -297,8 +352,13 @@ export function check() {
   ]) {
     const p=Object.assign(new Player(),{x,z});
     const input={x:fx,z:fz,fx,fz,grab:true};
-    p.step({...input,jump:true});
-    walk(p,44,input);
+    if (!lower) {
+      Object.assign(p,{x:2.37,z:8.37,y:.45,grounded:false,velocity:-2});
+      p.step(input);
+    } else {
+      p.step({...input,jump:true});
+      walk(p,44,input);
+    }
     const c=p.climb;
     assert(c,'escalada lateral ou diagonal');
     const [left,right]=c.hands;
@@ -312,24 +372,24 @@ export function check() {
   // Toque único no salto, mantendo W desde a parede ou chegando na descida.
   for (const [z,run] of [[8.33,false],[9.9,false],[10.2,false],[12.4,true]]) {
     const p=Object.assign(new Player(),{z});
-    for (let i=0;i<85 && !p.climb;i++) {
+    for (let i=0;i<85 && !p.climb && p.y<1.5;i++) {
       p.step({z:-1,run,jump:i===0,grab:true});
     }
-    assert(p.climb,'agarre com W a partir de z='+z);
+    assert(p.climb || p.y===1.5,'apoio com W a partir de z='+z);
     walk(p,110,{});
     assert(p.grounded && p.y===1.5,'pouso após agarre');
   }
   // Da última plataforma lateral até a passarela sobre o pilar.
   for (const x of [13.5,13.6,14,14.5,14.8]) {
     const p=Object.assign(new Player(),{x,z:-1.5,y:2.4,eye:3.93});
-    for (let i=0;i<110 && !p.climb;i++) {
+    for (let i=0;i<110 && !p.climb && p.y<3.6;i++) {
       p.step({x:-1,fx:-1,fz:0,run:true,jump:i===0,grab:true});
     }
     if (x===14.8) {
       assert(!p.climb,'queda além da tolerância');
       continue;
     }
-    assert(p.climb && p.y>=2.15,'agarre na passarela');
+    assert((p.climb || p.grounded) && p.y>=2.15,'agarre na passarela');
     if (x===14.5) assert(p.y<2.4,'agarre abaixo da saída');
     walk(p,120,{});
     assert(p.grounded && p.y===3.6,'pouso sobre a passarela');

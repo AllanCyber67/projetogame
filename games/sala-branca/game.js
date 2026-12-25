@@ -1,3 +1,4 @@
+import {gallery} from "./gallery.js";
 import {createWind} from './wind.js';
 import {createBody} from "./body.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
@@ -15,11 +16,11 @@ renderer.shadowMap.needsUpdate=true;
 document.body.append(renderer.domElement);
 scene.add(new T.HemisphereLight(0xf6faff,0xd8e0ef,2.22));
 const light=new T.DirectionalLight(0xfff9ed,1.12);
-light.position.set(31,76,22);
-light.target.position.y=24;
+light.position.set(31,96,22);
+light.target.position.y=36;
 scene.add(light.target);
 light.castShadow=true;
-Object.assign(light.shadow.camera,{left:-36,right:36,top:45,bottom:-45,far:130});
+Object.assign(light.shadow.camera,{left:-36,right:36,top:54,bottom:-54,far:145});
 light.shadow.mapSize.set(2048,2048);
 light.shadow.normalBias=.018;
 scene.add(light);
@@ -43,9 +44,17 @@ grid.material.opacity=.4;
 scene.add(grid);
 
 // Faixas de luz embutidas e juntas das paredes.
+const strips=[];
 function strip(x,y,z,w,h,d,color) {
-  const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color}));
-  mesh.position.set(x,y,z);
+  strips.push({x,y,z,w,h,d,color});
+}
+function buildStrips() {
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),strips.length);
+  const matrix=new T.Matrix4();
+  strips.forEach(({x,y,z,w,h,d,color},i)=>{
+    mesh.setMatrixAt(i,matrix.makeScale(w,h,d).setPosition(x,y,z));
+    mesh.setColorAt(i,new T.Color(color));
+  });
   scene.add(mesh);
 }
 for (let n=-20;n<=20;n+=4) {
@@ -114,6 +123,12 @@ for (const p of landings) {
   scene.add(marking);
 }
 
+gallery(scene,strip);
+arrow(-3.25,45,-8.1,Math.PI);
+arrow(-3.25,53,13.5,-Math.PI/2);
+arrow(13,61,13.5,0);
+arrow(13,69,-11.5,0);
+buildStrips();
 const wind=createWind();
 const player=new Player();
 let recline=0,trot=0,bob=0;
@@ -171,7 +186,7 @@ addEventListener('blur',()=>document.exitPointerLock());
 addEventListener('mousemove',e=>{
   if (!panel.hidden) return;
   // Resposta imediata, com sensibilidade menor conforme a corrida acelera.
-  const sensitivity=.002*(player.impact ? .58:1)*(1-.38*smooth((player.sprintTime-2.4)/.8));
+  const sensitivity=.002*(player.impact ? .58:1)*(1-.2*smooth((player.sprintTime-2.4)/.8));
   yaw-=e.movementX*sensitivity;
   pitch=T.MathUtils.clamp(pitch-e.movementY*sensitivity,-1.56,1.56);
 });

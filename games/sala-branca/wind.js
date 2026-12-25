@@ -27,7 +27,7 @@ export function createWind() {
     source.start();
   }
   function update(speed,dt) {
-    const target=Math.min(1,Math.max(0,(speed-10)/2));
+    const target=Math.min(1,Math.max(0,(speed-9.5)/1.3));
     if (!target && !level) return;
     level+=(target-level)*(1-Math.exp(-dt*10));
     if (!target && level<.005) level=0;

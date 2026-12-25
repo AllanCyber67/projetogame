@@ -1,4 +1,4 @@
-import {pieces,surface} from './room.js';
+import {pieces,surface,wall} from './room.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {smooth} from './motion.js';
 
@@ -52,7 +52,7 @@ export function createBody(scene) {
     },
     draw(p,yaw,pitch) {
       const c=p.climb;
-      hands.visible=!!c;
+      hands.visible=!!c || p.onWall;
       const weight=c?Math.sin(Math.PI*c.t)**2:0;
       // Inclinação discreta com velocidade zero nas duas pontas da escalada.
       this.roll=c ? -c.lower*T.MathUtils.degToRad(2)*weight : 0;
@@ -71,6 +71,12 @@ export function createBody(scene) {
         foot.position.set(side*.112+lateral*spread,
           lift*.105+tuck*(side>0 ? .32:.13),.04+step*strideZ*.27+.055*tuck);
         foot.rotation.set(lift*.18,-side*.09-strideX*.22,0);
+        if (p.stride) {
+          const stepUp=Math.sin(Math.PI*p.stride/.22);
+          foot.position.y+=stepUp*(side>0 ? .16:.06);
+          foot.position.z+=stepUp*side*.08;
+          foot.rotation.x+=stepUp*.18;
+        }
         if (p.slide) {
           const extend=smooth(p.slide.t/.18)*smooth((p.slide.duration-p.slide.t)/.2);
           foot.position.z-=(side>0 ? .20:.14)*extend;
@@ -121,6 +127,24 @@ export function createBody(scene) {
           foot.rotation.y+=weight*Math.atan2(Math.sin(angle),Math.cos(angle));
         }
         connect(shin,ankle,knee);
+        if (p.onWall) {
+          // Cada apoio fica fixo por meia passada, depois sobe ao próximo.
+          const progress=(p.y-wall.top+4)/.4;
+          const rung=offset=>{
+            const t=progress+offset;
+            return wall.top-4+.4*(Math.floor(t)+smooth(2*(t%1)-1)-offset);
+          };
+          hand.visible=arm.visible=true;
+          hand.position.set(p.x+side*.26,Math.min(wall.top,rung(index*.5)+1.2+.2*index)+.04,wall.front+.07);
+          hand.rotation.set(0,0,0);
+          connect(arm,hand.position,new T.Vector3(p.x+side*.31,p.eye-.4,p.z+.11));
+          const toLocal=v=>v.applyAxisAngle(up,-yaw);
+          foot.position.copy(toLocal(new T.Vector3(side*.17,rung((1-index)*.5)+.2*(1-index)-p.y,
+            wall.front+.17-p.z)));
+          foot.rotation.set(0,-yaw,0);
+          connect(shin,foot.position,toLocal(new T.Vector3(side*.18,.43,0)));
+          continue;
+        }
         if (!c) continue;
         // Âncoras no mundo, independentes da câmera e da outra mão.
         const h=c.hands[index];

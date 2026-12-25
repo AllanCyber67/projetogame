@@ -1,6 +1,6 @@
 // Coordenadas em metros. Cada peça vai de back a front no eixo Z.
 // A inclinação é a elevação por metro percorrido em direção a -Z.
-export const ceiling=51;
+export const ceiling=76;
 export const pieces = [];
 function add(x, front, width, depth, top, thickness, slope=0, shell=false,stairs=false) {
   pieces.push({x, front, width, depth, top, thickness, slope, shell, stairs,
@@ -81,5 +81,38 @@ deck(-6,-19.5,8.5,2,45);
 deck(-3.25,-14.5,3,8,45);
 deck(-3.25,-9,4,3,45);
 landings.push(pieces.at(-1));
+
+// Galeria superior. Os módulos são sólidos e têm faces livres para as mãos.
+export const modules=[], tunnels=[], planters=[];
+function block(x,z,w,d,y,thickness) {
+  add(x,z+d/2,w,d,y,thickness);
+  return pieces.at(-1);
+}
+function tunnel(x,z,y,clearance,length,span=length) {
+  block(x,z,4,span,y,.35);
+  for (const side of [-1,1]) block(x+side*1.88,z,.24,length,y+clearance,clearance);
+  block(x,z,4,length,y+clearance+.24,.24);
+  tunnels.push({x,z,y,clearance,length});
+}
+for (let i=0;i<4;i++) {
+  const shift=i%2 ? .43:-.43;
+  modules.push(block(-3.25+shift,-6+i*3,3,3,47+i*2,2));
+  modules.push(block(.25+i*3,13.5+shift,3,3,55+i*2,2));
+  modules.push(block(13+shift,4-i*3,3,3,63+i*2,2));
+}
+tunnel(-3.25,8,53,2.65,7);
+block(-3.25,13.5,4,4,53,.35);
+block(13,13.5,4.5,4,61,.35);
+tunnel(13,8.5,61,1.32,3,6);
+export const wall=block(13,-15.5,4,4,73,4);
+landings.push(wall);
+landings.push(block(13,-10,7,7,69,.4));
+
+// Vasos fora das linhas de salto. A folhagem é flexível e decorativa.
+for (const [x,z,y] of [[-4.55,14.85,53],[14.55,14.85,61],[10.4,-12.6,69],
+  [10.4,-7.4,69],[-4,11,0],[4,11,0],[19,8,0],[-16,12,0],[3.4,-18.5,4.55]]) {
+  block(x,z,1,1,y+.66,.66);
+  planters.push({x,z,y});
+}
 
 export const surface = (p,z) => p.top+p.slope*(p.front-z);

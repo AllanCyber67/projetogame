@@ -1,8 +1,9 @@
 import {Ragdoll} from './ragdoll.js';
 import {ledges} from './ledge.js';
-import {pieces, surface} from './room.js';
+import {pieces, surface, wall} from './room.js';
 
 export const tick = 1/120;
+const waist=.82, fallLimit=7.5;
 const radius=.32, standing=1.65, low=.96, epsilon=1e-7;
 
 // Volume de contato de base quadrada. Calcula os extremos da laje
@@ -28,10 +29,13 @@ export class Player {
   x=0; z=17; y=0; height=standing; eye=1.53;
   grounded=true; velocity=0; bend=0;
 
-  move(axis,delta) {
+  stride=0;
+  slideCarry=null;
+
+  move(axis,delta,assist) {
     if (!delta) return;
     const hits=contacts(this.x+(axis==='x'?delta:0),this.z+(axis==='z'?delta:0));
-    let feet=this.y;
+    let feet=this.y,stepUp=false;
     for (const {floor,ceiling,piece} of hits) {
       if (ceiling>=this.y+this.height-epsilon || floor<=this.y+epsilon) continue;
       // A rampa pode alcançar os pés antes do ápice. Só aceita a subida
@@ -43,17 +47,43 @@ export class Player {
       const stairLanding=piece.stairs && axis==='z' && delta<0 &&
         this.velocity*tick<=-delta*.36 && hits.some(h=>h.piece.stairs &&
           h.floor<=this.y+epsilon && Math.abs(h.floor+.18-floor)<epsilon);
-      if ((!this.grounded && !rampLanding && !stairLanding) || floor-this.y>.201) return piece;
+      if (assist && !piece.stairs && !piece.shell && !piece.slope && floor-this.y<=waist) {
+        stepUp=true;
+      } else if ((!this.grounded && !rampLanding && !stairLanding) || floor-this.y>.201) return piece;
       feet=Math.max(feet,floor);
     }
     if (hits.some(h=>h.floor>feet+epsilon && h.ceiling<feet+this.height-epsilon)) return;
+    if (stepUp) {
+      // Exige espaço para a cabeça em ambos os lados da borda.
+      if (contacts(this.x,this.z).some(h=>h.floor>this.y+epsilon && h.ceiling<feet+this.height)) {
+        return hits.find(h=>h.floor===feet)?.piece;
+      }
+      if (feet-this.y>.12) this.stride=.22;
+      this.velocity=0;
+      this.grounded=true;
+      this.jumping=false;
+    }
     this[axis]+=delta;
     this.y=feet;
   }
 
   climb=null;
+  onWall=false;
+
+  climbWall(direction) {
+    this.y=Math.max(wall.top-4,Math.min(wall.top-1.2,this.y+direction*1.6*tick));
+    this.eye=this.y+1.53;
+    this.sprintTime=this.velocity=this.drop=0;
+    this.grounded=this.jumping=false;
+    if (direction>0 && this.y>=wall.top-1.2) {
+      this.tryGrab(0,-1);
+      if (this.climb) this.onWall=false;
+    } else if (direction<0 && this.y<=wall.top-4) {
+      this.onWall=false;
+      this.grounded=true;
+    }
+  }
   jumping=false;
-  jumpStart=0;
   drop=0;
   gravity=15.5;
   sprintTime=0;
@@ -93,7 +123,7 @@ export class Player {
   knockDown(front,side,strength,nx,nz,force,tx,tz,fx,fz) {
     const initialLean=this.lean;
     this.sideHits=[];
-    this.resume=this.momentum=this.bounce=null;
+    this.slide=this.slideCarry=this.resume=this.momentum=this.bounce=null;
     this.sprintTime=0;
     this.coasting=this.jumping=false;
     this.impact={front,side,strength,x:nx,z:nz,force,driftX:tx,driftZ:tz,
@@ -171,7 +201,7 @@ export class Player {
       // O corpo precisa passar acima do ponto mais alto sob a base inteira.
       const top=Math.max(...contacts(end.x,end.z).map(h=>
         h.floor<=floor+.22 ? h.floor : -Infinity));
-      if (top<floor-epsilon || top-this.y>1.7) continue;
+      if (top-this.y<=waist || top<floor-epsilon || top-this.y>1.7) continue;
       if (contacts(this.x,this.z).some(h=>h.floor>this.y+epsilon &&
           h.ceiling<top+standing)) continue;
       let clear=true;
@@ -191,6 +221,7 @@ export class Player {
       this.sprintTime=0;
       this.bounce=null;
       this.drop=0;
+      this.slideCarry=null;
       this.climb={...plan,x:this.x,y:this.y,z:this.z,top,t:0};
       this.velocity=0;
       this.jumping=false;
@@ -215,11 +246,23 @@ export class Player {
 
   step({x=0,z=0,run=false,crouch=false,jump=false,grab=false,fx=0,fz=-1}) {
     this.clock+=tick;
+    this.stride=Math.max(0,this.stride-tick);
     const previous=this.momentum,previousSpeed=this.speed,oldY=this.y;
     this.coasting=false;
     this.speed=0;
     this.momentum=null;
     if (this.climb) return this.pullUp();
+    // No painel vertical, soltar W mantém o apoio e S permite descer.
+    if (!this.onWall && !this.impact && !this.slide && !this.bend &&
+        this.grounded && !jump && grab && fz<-.65 && z<0 &&
+        Math.abs(this.y-(wall.top-4))<epsilon && Math.abs(this.x-wall.x)<1.08 &&
+        this.z>=wall.front+radius-epsilon && this.z<wall.front+.45 && this.sprintStage<3) {
+      this.onWall=true;
+    }
+    if (this.onWall) {
+      const input=x*fx+z*fz;
+      return this.climbWall(Math.abs(input)>.5 ? Math.sign(input):0);
+    }
     const hit=this.impact;
     if (hit) {
       hit.t+=tick;
@@ -228,7 +271,7 @@ export class Player {
       if (hit.rising) hit.rising+=tick;
       if (!this.grounded) hit.airTime+=tick;
     }
-    if (this.slide?.resume && !contacts(this.x,this.z).some(
+    if (this.grounded && this.slide?.resume && !contacts(this.x,this.z).some(
       h=>h.floor>this.y+epsilon && h.ceiling<this.y+standing)) {
       this.resume={...this.slide,from:previousSpeed,t:0};
       this.slide=null;
@@ -253,7 +296,7 @@ export class Player {
     }
     // A postura leva 0,30 s e pode inverter no meio do movimento.
     if (this.grounded && crouch) this.bend=Math.min(1,this.bend+tick/(slide ? .16:.30));
-    else if (this.grounded && this.bend>0 && !contacts(this.x,this.z).some(
+    else if ((this.grounded || this.slideCarry) && this.bend>0 && !contacts(this.x,this.z).some(
       h=>h.floor>this.y+epsilon && h.ceiling<this.y+standing)) {
       this.bend=Math.max(0,this.bend-tick/.30);
     }
@@ -267,7 +310,6 @@ export class Player {
     this.height=standing+(low-standing)*blend-.32*smooth(this.tuck);
 
     if (jump && this.grounded && this.bend===0) {
-      this.jumpStart=this.y;
       this.jumping=true;
       this.velocity=5.5;
       // Conserva o impulso da subida rápida, independente do tempo de tecla.
@@ -283,7 +325,7 @@ export class Player {
     const sprint=run && forward>.5 && (!this.bend || this.resume);
     if (!sprint) this.sprintTime=0;
     const time=this.sprintTime;
-    const pace=6.8+1.7*smooth((time-1)/.7)+3.5*smooth((time-2.4)/.8);
+    const pace=6.8+1.7*smooth((time-1)/.7)+2.3*smooth((time-2.4)/.8);
     const speed=run ? (sprint ? pace : 4.8) : 3.4;
     const startX=this.x,startZ=this.z;
     let travelSpeed=speed+(1.9-speed)*blend;
@@ -299,7 +341,7 @@ export class Player {
     // de direção no terceiro estágio sem interferir na mira.
     if (sprint && previous && time>=2.4 && previous.speed>8) {
       const angle=Math.atan2(previous.x*vz-previous.z*vx,previous.x*vx+previous.z*vz);
-      const turn=Math.max(-6*tick,Math.min(6*tick,angle));
+      const turn=Math.max(-10*tick,Math.min(10*tick,angle));
       vx=speed*(previous.x*Math.cos(turn)-previous.z*Math.sin(turn));
       vz=speed*(previous.z*Math.cos(turn)+previous.x*Math.sin(turn));
     }
@@ -315,6 +357,14 @@ export class Player {
         vz+=dz*remaining;
         this.coasting=true;
       }
+    }
+    if (this.slideCarry) {
+      const carry=this.slideCarry;
+      carry.t+=tick;
+      const weight=1-smooth(carry.t/.38);
+      vx+=(carry.vx-vx)*weight;
+      vz+=(carry.vz-vz)*weight;
+      if (carry.t>=.38 || hit) this.slideCarry=null;
     }
     const bounce=this.bounce;
     if (bounce) {
@@ -346,17 +396,24 @@ export class Player {
       this.y+=rise;
       if (rise<this.velocity*tick) this.velocity=0;
     }
-    const wallX=this.move('x',vx*tick);
-    const wallZ=this.move('z',vz*tick);
-
+    const airborne=!this.grounded;
+    const assist=airborne && !hit && !slide && !this.bend && !this.bounce &&
+      this.velocity<=1.2 && this.velocity>=-fallLimit;
+    const wallX=this.move('x',vx*tick,assist);
+    const wallZ=this.move('z',vz*tick,assist);
     const blockX=Math.abs(vx)>epsilon && this.x===startX;
     const blockZ=Math.abs(vz)>epsilon && this.z===startZ;
     const obstacle=w=>w && !w.stairs && !w.slope;
-    if (!hit && this.jumping && this.sprintStage===3 && (obstacle(wallX)||obstacle(wallZ))) {
+    const airWall=obstacle(wallX)||obstacle(wallZ);
+    const tooFast=this.velocity < -fallLimit;
+    if (!hit && airborne && airWall && this.velocity<=1.2 &&
+        (this.sprintStage===3 || tooFast || Math.hypot(vx,vz)>9.5)) {
       const nx=obstacle(wallX)?-vx:0,nz=obstacle(wallZ)?-vz:0;
       const normal=Math.hypot(nx,nz);
-      if (normal>5) this.knockDown(true,1,1,nx/normal,nz/normal,7,0,0,fx,fz);
-    } else if (!hit && !slide && this.grounded && (blockX || blockZ)) {
+      if (normal>5 && normal/Math.hypot(vx,vz)>.9) {
+        this.knockDown(true,1,1,nx/normal,nz/normal,7,0,0,fx,fz);
+      } else this.collide(vx,vz,!!nx,!!nz,fx,fz);
+    } else if (!hit && !slide && !airborne && (blockX || blockZ)) {
       this.collide(vx,vz,blockX,blockZ,fx,fz);
     }
 
@@ -391,22 +448,26 @@ export class Player {
     }
     const moved=Math.hypot(this.x-startX,this.z-startZ);
     this.speed=moved/tick;
-    if (slide) {
+    if (slide && !this.impact) {
       slide.t+=tick;
+      slide.air=this.grounded ? 0:(slide.air || 0)+tick;
+      if (slide.air>=.22 || (slide.air && slide.t>=slide.duration)) {
+        this.slideCarry={vx,vz,t:0};
+        this.slide=null;
+      }
       // Dê tempo para abaixar na entrada de um vão baixo.
-      if (slide.t>=slide.duration || !this.grounded || (this.tuck===1 && moved<epsilon)) this.slide=null;
+      if (slide.t>=slide.duration || (this.tuck===1 && moved<epsilon)) this.slide=null;
     } else if ((run || this.coasting) && !this.impact && (this.grounded || this.jumping) && !this.bend && moved>epsilon) {
       this.momentum={stageTime:this.sprintTime || previous?.stageTime || 0,x:(this.x-startX)/moved,z:(this.z-startZ)/moved,speed:moved/tick};
     }
-    // Entre plataformas, a altura de saída limita a queda permitida.
-    // O alcance das mãos e a folga para subir continuam em tryGrab.
-    const canReach=this.jumpStart>0 ? this.y>=this.jumpStart-.25 : this.velocity>=-3.7;
-    if (!this.impact && grab && this.jumping && this.velocity<1.2 && canReach && x*fx+z*fz>.5) {
+    // Também aceita uma aproximação em queda sem salto prévio.
+    if (!this.grounded && !this.impact && !this.bounce && !this.slide && !this.bend &&
+        grab && this.velocity<=1.2 && this.velocity>=-fallLimit && x*fx+z*fz>.5) {
       this.tryGrab(fx,fz);
     }
-    const target=this.y+this.height-.12-this.fall*1.26;
+    const target=this.y+this.height-.12-this.fall*1.26-.055*Math.sin(Math.PI*this.stride/.22);
     this.eye=Math.min(target+.05,Math.max(this.y+.24,
-      this.grounded?this.eye+(target-this.eye)*.16:target));
+      this.grounded?this.eye+(target-this.eye)*(this.stride ? .105:.16):target));
     if (hit) {
       hit.still=this.grounded && hit.t>.78 && moved<epsilon ? hit.still+tick : 0;
       hit.rig.update(this,tick);
