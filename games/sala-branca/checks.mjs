@@ -17,6 +17,27 @@ export function check() {
       assert(Math.abs(p.y-(z<0?3.6:0))<.001,'altura da rota');
     }
   }
+  // Aproximação pelas quatro faces da primeira passagem.
+  for (const [x,z,fx,fz] of [[0,9.2,0,-1],[0,1.8,0,1],[-3.2,6,1,0],[3.2,6,-1,0]]) {
+    const climber=Object.assign(new Player(),{x,z});
+    const input={x:fx,z:fz,fx,fz,grab:true};
+    climber.step({...input,jump:true});
+    walk(climber,44,input);
+    assert(climber.climb && !climber.grounded,"agarra a borda");
+    for (let i=0;i<110;i++) {
+      const before={...climber};
+      climber.step({});
+      assert(Math.hypot(climber.x-before.x,climber.y-before.y,climber.z-before.z)<.05,
+        "escalada sem teleporte");
+    }
+    assert(climber.grounded && climber.y===1.5 && !climber.climb,"termina sobre a laje");
+  }
+  for (const [x,z,grab] of [[0,9.2,false],[0,1.2,true],[1.9,9.2,true]]) {
+    const miss=Object.assign(new Player(),{x,z});
+    miss.step({jump:true});
+    walk(miss,45,{z:-1,grab});
+    assert(!miss.climb,"salto simples, altura excessiva ou canto sem apoio");
+  }
   const locked=new Player();
   walk(locked,40,{jump:true,crouch:true});
   assert(locked.grounded && locked.bend===1,"sem salto ao agachar");

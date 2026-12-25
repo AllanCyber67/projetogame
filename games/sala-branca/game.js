@@ -1,3 +1,4 @@
+import {createBody} from "./body.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {pieces} from './room.js';
 import {Player,tick} from './motion.js';
@@ -59,13 +60,15 @@ for (const s of [-23.97,23.97]) {
 }
 
 const player=new Player();
+const body=createBody(scene);
 const panel=document.querySelector('main'), button=document.querySelector('button');
 const keys=new Set();
 let crouch=false;
 let yaw=0,pitch=0,jump=false,last=0,elapsed=0;
 function draw() {
+  body.draw(player,yaw);
   camera.position.set(player.x,player.eye,player.z);
-  camera.rotation.set(pitch,yaw,0,'YXZ');
+  camera.rotation.set(Math.max(-1.56,pitch-body.tilt),yaw,0,'YXZ');
   renderer.render(scene,camera);
 }
 function resize() {
@@ -113,12 +116,15 @@ function frame(now) {
   const right=keys.has('KeyD')-keys.has('KeyA');
   const back=keys.has('KeyS')-keys.has('KeyW');
   while (elapsed>=tick) {
+    const {x,z}=player;
     player.step({
       x:right*Math.cos(yaw)+back*Math.sin(yaw),
       z:back*Math.cos(yaw)-right*Math.sin(yaw),
       run:keys.has('ShiftLeft')||keys.has('ShiftRight'),
+      grab:keys.has("Space") && keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump
     });
+    body.update(player,x,z,yaw);
     jump=false;
     elapsed-=tick;
   }
