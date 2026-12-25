@@ -3,7 +3,7 @@ import {ledges} from './ledge.js';
 import {pieces, surface, wall} from './room.js';
 
 export const tick = 1/120;
-const waist=.82, fallLimit=7.5;
+const footAssist=.45, waist=.82, fallLimit=7.5;
 const radius=.32, standing=1.65, low=.96, epsilon=1e-7;
 
 // Volume de contato de base quadrada. Calcula os extremos da laje
@@ -83,7 +83,7 @@ export class Player {
       const stairLanding=piece.stairs && axis==='z' && delta<0 &&
         this.velocity*tick<=-delta*.36 && hits.some(h=>h.piece.stairs &&
           h.floor<=this.y+epsilon && Math.abs(h.floor+.18-floor)<epsilon);
-      if (assist && !piece.stairs && !piece.shell && !piece.slope && floor-this.y<=waist) {
+      if (assist && !piece.stairs && !piece.shell && !piece.slope && floor-this.y<=footAssist) {
         stepUp=true;
       } else if ((!this.grounded && !rampLanding && !stairLanding) || floor-this.y>.201) return piece;
       feet=Math.max(feet,floor);

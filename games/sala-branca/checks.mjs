@@ -106,13 +106,16 @@ export function check() {
     assert(p.coasting && p.startSlide(),'rasteira depois de soltar Shift');
   }
   // Contato com a mesma borda em diferentes alturas e velocidades.
-  for (const rise of [.04,.4,.79]) {
+  for (const rise of [.04,.4,.45]) {
     const p=Object.assign(new Player(),{z:8.34,y:1.5-rise,grounded:false,
       velocity:-3,sprintTime:3.2});
     p.step({run:true,z:-1,grab:true});
     assert(!p.impact && !p.climb && p.grounded && p.y===1.5,'apoio abaixo da cintura');
     assert(p.speed>10.79 && Boolean(p.stride)===(rise>.12),'passada sem perda de ritmo');
   }
+  const aboveLimit=Object.assign(new Player(),{z:8.34,y:1.04,grounded:false,velocity:-3});
+  aboveLimit.step({z:-1,grab:true});
+  assert(!aboveLimit.grounded && aboveLimit.y<1.04,"sem ajuste acima de 45 cm");
   const miss=Object.assign(new Player(),{z:8.33,y:.4,grounded:false,velocity:-9});
   miss.step({z:-1,grab:true});
   assert(!miss.climb && miss.velocity<-9,'queda rápida demais para agarrar');
