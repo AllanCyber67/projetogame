@@ -45,6 +45,7 @@ export class Player {
 
   climb=null;
   jumping=false;
+  jumpStart=0;
 
   tryGrab(fx,fz) {
     for (const plan of ledges(this,fx,fz,radius)) {
@@ -100,6 +101,7 @@ export class Player {
     this.height=standing+(low-standing)*blend;
 
     if (jump && this.grounded && this.bend===0) {
+      this.jumpStart=this.y;
       this.jumping=true;
       this.velocity=5.5;
       this.grounded=false;
@@ -126,7 +128,10 @@ export class Player {
       this.y=Math.min(next,roof-this.height);
       if (this.y<next) this.velocity=0;
     }
-    if (grab && this.jumping && this.velocity<1.2 && this.velocity>=-3.7 && x*fx+z*fz>.5) {
+    // Entre plataformas, a altura de saída limita a queda permitida.
+    // O alcance das mãos e a folga para subir continuam em tryGrab.
+    const canReach=this.jumpStart>0 ? this.y>=this.jumpStart-.25 : this.velocity>=-3.7;
+    if (grab && this.jumping && this.velocity<1.2 && canReach && x*fx+z*fz>.5) {
       this.tryGrab(fx,fz);
     }
     const target=this.y+this.height-.12;

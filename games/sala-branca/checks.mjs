@@ -68,6 +68,21 @@ export function check() {
     walk(p,110,{});
     assert(p.grounded && p.y===1.5,'pouso após agarre');
   }
+  // Da última plataforma lateral até a passarela sobre o pilar.
+  for (const x of [13.5,13.6,14,14.5,14.8]) {
+    const p=Object.assign(new Player(),{x,z:-1.5,y:2.4,eye:3.93});
+    for (let i=0;i<110 && !p.climb;i++) {
+      p.step({x:-1,fx:-1,fz:0,run:true,jump:i===0,grab:true});
+    }
+    if (x===14.8) {
+      assert(!p.climb,'queda além da tolerância');
+      continue;
+    }
+    assert(p.climb && p.y>=2.15,'agarre na passarela');
+    if (x===14.5) assert(p.y<2.4,'agarre abaixo da saída');
+    walk(p,120,{});
+    assert(p.grounded && p.y===3.6,'pouso sobre a passarela');
+  }
   const locked=new Player();
   walk(locked,40,{jump:true,crouch:true});
   assert(locked.grounded && locked.bend===1,"sem salto ao agachar");
