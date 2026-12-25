@@ -42,6 +42,9 @@ export function check() {
   assert(lowSlide.startSlide(),'inicia rasteira no vão baixo');
   walk(lowSlide,45,{});
   assert(lowSlide.z<9 && lowSlide.height<.8 && lowSlide.eye<.8,'rasteira sob o vão');
+  lowSlide.resumeSlide();
+  lowSlide.step({run:true,z:-1});
+  assert(lowSlide.slide && lowSlide.height<.8,"Shift respeita teto baixo");
   walk(lowSlide,120,{});
   assert(lowSlide.z<7.18 && lowSlide.height===1.65,'saída do vão baixo');
   let distance=0;
@@ -54,16 +57,19 @@ export function check() {
     assert(start-p.z>distance,'rasteira mais longa com mais velocidade');
     distance=start-p.z;
   }
-  const exit=Object.assign(new Player(),{x:-19,sprintTime:3.2});
-  exit.step({run:true,z:-1});
-  exit.startSlide();
-  walk(exit,135,{});
-  exit.resumeSlide();
-  for (let i=0;i<50;i++) {
-    exit.step({z:-1,run:true});
-    assert(exit.speed>7,'retomada sem frear');
+  for (const frames of [0,8,70,135]) {
+    const exit=Object.assign(new Player(),{x:-19,sprintTime:3.2});
+    exit.step({run:true,z:-1});
+    exit.startSlide();
+    walk(exit,frames,{});
+    const before=exit.speed;
+    exit.resumeSlide();
+    for (let i=0;i<50;i++) {
+      exit.step({z:-1,run:true});
+      assert(!exit.slide && exit.speed>=before-1e-6,'retomada sem frear');
+    }
+    assert(exit.speed>11.99 && exit.sprintStage===3 && !exit.bend,'recupera megacorrida');
   }
-  assert(exit.speed>11.99 && exit.sprintStage===3 && !exit.bend,'recupera megacorrida');
   const fixed=new Player();
   fixed.step({jump:true});
   walk(fixed,41,{});

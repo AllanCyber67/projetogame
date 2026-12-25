@@ -89,9 +89,7 @@ export class Player {
   }
 
   resumeSlide() {
-    const s=this.slide;
-    if (!s || s.duration-s.t>.32) return;
-    s.resume=true;
+    if (this.slide) this.slide.resume=true;
   }
 
   knockDown(front,side,strength,nx,nz,force,tx,tz,fx,fz) {
