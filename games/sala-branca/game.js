@@ -89,15 +89,32 @@ document.addEventListener('pointerlockchange',()=>{
   panel.hidden=document.pointerLockElement===renderer.domElement;
   button.textContent='Continuar';
   keys.clear();
+  pendingLook.length=0;
+  player.sprintTime=0;
   jump=false;
   last=performance.now();
   elapsed=0;
 });
 addEventListener('blur',()=>document.exitPointerLock());
+const pendingLook=[];
+function turn(dx,dy) {
+  yaw-=dx*.002;
+  pitch=T.MathUtils.clamp(pitch-dy*.002,-1.56,1.56);
+}
+function applyLook(now) {
+  while (pendingLook.length && pendingLook[0].due<=now) {
+    const {dx,dy}=pendingLook.shift();
+    turn(dx,dy);
+  }
+}
 addEventListener('mousemove',e=>{
   if (!panel.hidden) return;
-  yaw-=e.movementX*.002;
-  pitch=T.MathUtils.clamp(pitch-e.movementY*.002,-1.56,1.56);
+  if (player.sprintStage===3) {
+    pendingLook.push({dx:e.movementX,dy:e.movementY,due:performance.now()+100});
+  } else {
+    applyLook(Infinity);
+    turn(e.movementX,e.movementY);
+  }
 });
 addEventListener('keydown',e=>{
   if (!panel.hidden) return;
@@ -116,6 +133,7 @@ function frame(now) {
   const right=keys.has('KeyD')-keys.has('KeyA');
   const back=keys.has('KeyS')-keys.has('KeyW');
   while (elapsed>=tick) {
+    applyLook(player.sprintStage===3 ? now-elapsed*1000 : Infinity);
     const {x,z}=player;
     player.step({
       x:right*Math.cos(yaw)+back*Math.sin(yaw),

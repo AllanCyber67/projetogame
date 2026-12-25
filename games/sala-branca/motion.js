@@ -46,6 +46,13 @@ export class Player {
   climb=null;
   jumping=false;
   jumpStart=0;
+  sprintTime=0;
+
+  get sprintStage() {
+    if (!this.sprintTime) return 0;
+    if (this.sprintTime<1) return 1;
+    return this.sprintTime<2.4 ? 2 : 3;
+  }
 
   tryGrab(fx,fz) {
     for (const plan of ledges(this,fx,fz,radius)) {
@@ -67,6 +74,7 @@ export class Player {
         }
       }
       if (!clear) continue;
+      this.sprintTime=0;
       this.climb={...plan,x:this.x,y:this.y,z:this.z,top,t:0};
       this.velocity=0;
       this.jumping=false;
@@ -106,10 +114,22 @@ export class Player {
       this.velocity=5.5;
       this.grounded=false;
     }
-    const speed=run?6.8:3.4;
+    const length=Math.hypot(x,z);
+    const forward=length ? Math.max(0,(x*fx+z*fz)/length) : 0;
+    const sprint=run && forward>.5 && !this.bend;
+    if (!sprint) this.sprintTime=0;
+    const time=this.sprintTime;
+    const pace=6.8+1.7*smooth((time-1)/.7)+3.5*smooth((time-2.4)/.8);
+    const speed=run ? 4.8+(pace-4.8)*forward : 3.4;
+    const startX=this.x,startZ=this.z;
     const distance=tick*(speed+(1.9-speed)*blend)/Math.max(1,Math.hypot(x,z));
     this.move('x',x*distance);
     this.move('z',z*distance);
+
+    // Só acumula corrida com avanço real no chão. O salto conserva o ritmo.
+    const progress=(this.x-startX)*fx+(this.z-startZ)*fz;
+    if (progress<=epsilon) this.sprintTime=0;
+    else if (sprint && this.grounded) this.sprintTime=Math.min(3.2,time+tick);
 
     let support=-Infinity, roof=Infinity;
     for (const {floor,ceiling} of contacts(this.x,this.z)) {

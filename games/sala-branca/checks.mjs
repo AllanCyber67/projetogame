@@ -7,10 +7,30 @@ export function check() {
   function walk(p,n,input) {
     for(let i=0;i<n;i++) p.step(input);
   }
+  for (const [x,z] of [[1,0],[-1,0],[0,1]]) {
+    const p=new Player();
+    walk(p,120,{x,z,run:true});
+    assert(Math.abs(Math.hypot(p.x,p.z-17)-4.8)<1e-6,'corrida lateral ou para trás');
+  }
+  const runner=Object.assign(new Player(),{x:-20});
+  let previous=0;
+  for (let i=0;i<400;i++) {
+    const before=runner.z;
+    runner.step({z:-1,run:true});
+    const speed=(before-runner.z)*120;
+    assert(speed>=previous-1e-6 && speed-previous<=(i===0?6.81:.06),'aceleração gradual');
+    previous=speed;
+    if (i===60 || i===220 || i===399) {
+      const stage=i===60?1:i===220?2:3;
+      assert(runner.sprintStage===stage && Math.abs(speed-[0,6.8,8.5,12][stage])<1e-6,'estágio');
+    }
+  }
+  walk(runner,240,{z:-1,run:true});
+  assert(runner.z>=-23.68 && !runner.sprintStage,'parede interrompe corrida');
   for(const x of [-7,7]) {
     const p=Object.assign(new Player(),{x,z:11});
     for(const z of [-1,1]) {
-      for(let i=0;i<215;i++) {
+      for(let i=0;i<(z<0?215:330);i++) {
         p.step({z,run:true});
         assert(p.grounded,'perdeu apoio');
       }
