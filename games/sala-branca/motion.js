@@ -1,3 +1,4 @@
+import {Ragdoll} from './ragdoll.js';
 import {ledges} from './ledge.js';
 import {pieces, surface} from './room.js';
 
@@ -44,7 +45,7 @@ export class Player {
       const stairLanding=piece.stairs && axis==='z' && delta<0 &&
         this.velocity*tick<=-delta*.36 && hits.some(h=>h.piece.stairs &&
           h.floor<=this.y+epsilon && Math.abs(h.floor+.18-floor)<epsilon);
-      if ((!this.grounded && !rampLanding && !stairLanding) || floor-this.y>.201) return;
+      if ((!this.grounded && !rampLanding && !stairLanding) || floor-this.y>.201) return piece;
       feet=Math.max(feet,floor);
     }
     if (hits.some(h=>h.floor>feet+epsilon && h.ceiling<feet+this.height-epsilon)) return;
@@ -91,9 +92,28 @@ export class Player {
     s.resume=true;
   }
 
+  knockDown(front,side,strength,nx,nz,force,tx,tz,fx,fz) {
+    const initialLean=this.lean;
+    this.sideHits=[];
+    this.resume=this.momentum=this.bounce=null;
+    this.sprintTime=0;
+    this.coasting=this.jumping=false;
+    this.impact={front,side,strength,x:nx,z:nz,force,driftX:tx,driftZ:tz,
+      initialLean,t:0,still:0,down:false,rising:0,airTime:0,
+      rig:new Ragdoll(this,fx,fz)};
+  }
+
+  standUp() {
+    const h=this.impact;
+    if (!h?.down || h.rising || !this.grounded) return;
+    h.rising=tick;
+  }
+
   get fall() {
     const hit=this.impact;
-    return hit ? smooth(hit.t/.34)*smooth((hit.duration-hit.t)/.5) : 0;
+    if (!hit) return 0;
+    const collapse=Math.max(smooth((hit.t-.22)/.49),smooth(hit.airTime/.38));
+    return collapse*(1-smooth(hit.rising/.72));
   }
 
   get sprintStage() {
@@ -135,14 +155,8 @@ export class Player {
       this.sideHits.push(this.clock);
     }
     if (front || this.sideHits.length>=3) {
-      this.sideHits=[];
-      this.resume=null;
-      this.impact={t:0,front,side,strength,initialLean:this.lean,duration:front ? 1.05:1.2,
-        x:nx,z:nz,force:normal*(front ? .55:.38),
-        driftX:front ? 0:tx,driftZ:front ? 0:tz};
-      this.bounce=null;
-      this.sprintTime=0;
-      this.coasting=false;
+      this.knockDown(front,side,strength,nx,nz,normal*(front ? .68:.57),
+        front ? 0:tx,front ? 0:tz,fx,fz);
       return;
     }
     // Limite de restituição: o produto com a direção de entrada fica positivo.
@@ -172,6 +186,10 @@ export class Player {
         }
       }
       if (!clear) continue;
+      if (this.sprintStage===3) {
+        this.knockDown(true,1,1,-plan.dx,-plan.dz,7,0,0,fx,fz);
+        return;
+      }
       this.sprintTime=0;
       this.bounce=null;
       this.climb={...plan,x:this.x,y:this.y,z:this.z,top,t:0};
@@ -208,7 +226,8 @@ export class Player {
       hit.t+=tick;
       run=jump=grab=false;
       x=z=0;
-      if (hit.t>=hit.duration) this.impact=null;
+      if (hit.rising) hit.rising+=tick;
+      if (!this.grounded) hit.airTime+=tick;
     }
     if (this.slide?.resume && !contacts(this.x,this.z).some(
       h=>h.floor>this.y+epsilon && h.ceiling<this.y+standing)) {
@@ -310,8 +329,8 @@ export class Player {
       if (bounce.t>=bounce.duration) this.bounce=null;
     }
     if (hit) {
-      const impulse=(1-smooth(hit.t/(hit.front ? .43:.29)))*hit.force;
-      const drift=1-smooth(hit.t/.42);
+      const impulse=(1-smooth((hit.t-.12)/.61))*hit.force;
+      const drift=1-smooth(hit.t/.62);
       vx=hit.x*impulse+hit.driftX*drift;
       vz=hit.z*impulse+hit.driftZ*drift;
     }
@@ -326,12 +345,17 @@ export class Player {
       this.y+=rise;
       if (rise<this.velocity*tick) this.velocity=0;
     }
-    this.move('x',vx*tick);
-    this.move('z',vz*tick);
+    const wallX=this.move('x',vx*tick);
+    const wallZ=this.move('z',vz*tick);
 
     const blockX=Math.abs(vx)>epsilon && this.x===startX;
     const blockZ=Math.abs(vz)>epsilon && this.z===startZ;
-    if (!hit && !slide && this.grounded && (blockX || blockZ)) {
+    const obstacle=w=>w && !w.stairs && !w.slope;
+    if (!hit && this.jumping && this.sprintStage===3 && (obstacle(wallX)||obstacle(wallZ))) {
+      const nx=obstacle(wallX)?-vx:0,nz=obstacle(wallZ)?-vz:0;
+      const normal=Math.hypot(nx,nz);
+      if (normal>5) this.knockDown(true,1,1,nx/normal,nz/normal,7,0,0,fx,fz);
+    } else if (!hit && !slide && this.grounded && (blockX || blockZ)) {
       this.collide(vx,vz,blockX,blockZ,fx,fz);
     }
 
@@ -354,6 +378,10 @@ export class Player {
       this.grounded=false;
       this.y=next;
     }
+    if (!this.grounded && !this.jumping && this.bounce && !this.impact) {
+      const b=this.bounce;
+      this.knockDown(false,b.side,b.strength,b.nx,b.nz,0,b.vx,b.vz,fx,fz);
+    }
     const moved=Math.hypot(this.x-startX,this.z-startZ);
     this.speed=moved/tick;
     if (slide) {
@@ -369,8 +397,14 @@ export class Player {
     if (!this.impact && grab && this.jumping && this.velocity<1.2 && canReach && x*fx+z*fz>.5) {
       this.tryGrab(fx,fz);
     }
-    const target=this.y+this.height-.12-this.fall*.98;
-    this.eye=Math.min(target+.05,Math.max(this.y+.5,
+    const target=this.y+this.height-.12-this.fall*1.26;
+    this.eye=Math.min(target+.05,Math.max(this.y+.24,
       this.grounded?this.eye+(target-this.eye)*.16:target));
+    if (hit) {
+      hit.still=this.grounded && hit.t>.78 && moved<epsilon ? hit.still+tick : 0;
+      hit.rig.update(this,tick);
+      if (hit.still>.38) hit.down=true;
+      if (hit.rising>=.72) this.impact=null;
+    }
   }
 }

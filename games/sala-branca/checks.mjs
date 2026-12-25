@@ -98,11 +98,33 @@ export function check() {
     walk(p,24,{z});
     assert(p.coasting && p.startSlide(),'rasteira depois de soltar Shift');
   }
+  const fast=Object.assign(new Player(),{z:11,sprintTime:3.2});
+  fast.step({run:true,z:-1,jump:true,grab:true});
+  walk(fast,40,{run:true,z:-1,grab:true});
+  assert(fast.impact?.front && !fast.climb,'megacorrida bate na borda');
+  fast.standUp();
+  walk(fast,230,{});
+  assert(fast.impact.down && !fast.impact.rising,'Espaço no ar não levanta depois');
+  const drop=Object.assign(new Player(),{x:15,z:-1,y:2.4,eye:3.93});
+  drop.collide(-6,-9,true,false,0,-1);
+  walk(drop,54,{});
+  assert(!drop.grounded && drop.impact.rig.airborne,'ricochete para fora da plataforma');
+  walk(drop,240,{});
+  assert(drop.impact.down && drop.y===0 && drop.eye<.4,'queda até o chão inferior');
+  for (const joint of drop.impact.rig.joints) {
+    assert(Number.isFinite(joint.pos.length()) && joint.pos.y>=0,'articulação acima do chão');
+  }
+  drop.standUp();
+  walk(drop,100,{});
+  assert(!drop.impact && drop.grounded && drop.eye>1.5,'levanta sem pular');
   const crash=Object.assign(new Player(),{x:0,z:-23.66,sprintTime:3.2});
   crash.step({run:true,z:-1});
   assert(crash.impact?.front && !crash.startSlide(),'batida frontal');
-  walk(crash,50,{jump:true});
-  assert(crash.eye<.7 && crash.z>-23 && crash.grounded,'queda para trás');
+  walk(crash,105,{jump:true});
+  assert(crash.eye<.7 && crash.z>-21 && crash.grounded,'queda para trás');
+  walk(crash,300,{z:-1,jump:true});
+  assert(crash.impact.down && crash.eye<.4,'permanece no chão');
+  crash.standUp();
   walk(crash,130,{});
   assert(!crash.impact && crash.eye>1.5,'recuperação');
   const glance=Object.assign(new Player(),{x:23.67,z:17,sprintTime:3.2});
@@ -137,8 +159,9 @@ export function check() {
     sideHit(sign);
     assert(p.impact?.side===sign && !p.impact.front,'terceiro contato derruba para longe');
     const start=p.x;
-    walk(p,50,{});
+    walk(p,170,{});
     assert(p.fall>.95 && p.eye<.7 && (p.x-start)*sign>0,'queda lateral');
+    p.standUp();
     walk(p,120,{});
     assert(!p.impact && p.eye>1.5,'recuperação lateral');
     sideHit(sign);

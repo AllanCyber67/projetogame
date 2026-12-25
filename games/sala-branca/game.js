@@ -78,13 +78,14 @@ function draw() {
   const jolt=hit ? hit.strength*(hit.front ? 1:.28)*smooth(hit.t/.035)*
     (1-smooth(hit.t/.52)) : 0;
   const pulse=(hit?.t ?? 0)*66;
+  const spin=hit?.rig.rotation;
   const sideFall=hit && !hit.front ? hit.side*player.fall : 0;
   const lookUp=hit?.front ? .72*player.fall : .14*recline;
   camera.position.set(player.x,player.eye+bob,player.z);
   camera.rotation.set(
-    T.MathUtils.clamp(pitch-body.tilt+lookUp+.018*shake*Math.sin(phase)+.083*jolt*Math.sin(pulse),-1.56,1.56),
-    yaw-.09*lean+.014*shake*Math.sin(phase*1.37)+.052*jolt*Math.sin(pulse*.73),
-    body.roll-.23*lean+.03*shake*Math.sin(phase*.81)-1.12*sideFall+.065*jolt*Math.sin(pulse*1.23),'YXZ');
+    T.MathUtils.clamp(pitch-body.tilt+lookUp+(spin?.x ?? 0)+.018*shake*Math.sin(phase)+.083*jolt*Math.sin(pulse),-1.56,1.56),
+    yaw+(spin?.y ?? 0)-.09*lean+.014*shake*Math.sin(phase*1.37)+.052*jolt*Math.sin(pulse*.73),
+    body.roll+(spin?.z ?? 0)-.23*lean+.03*shake*Math.sin(phase*.81)-1.12*sideFall+.065*jolt*Math.sin(pulse*1.23),'YXZ');
   renderer.render(scene,camera);
 }
 function resize() {
@@ -116,7 +117,7 @@ addEventListener('blur',()=>document.exitPointerLock());
 addEventListener('mousemove',e=>{
   if (!panel.hidden) return;
   // Resposta imediata, com sensibilidade menor conforme a corrida acelera.
-  const sensitivity=.002*(1-.38*smooth((player.sprintTime-2.4)/.8));
+  const sensitivity=.002*(player.impact ? .58:1)*(1-.38*smooth((player.sprintTime-2.4)/.8));
   yaw-=e.movementX*sensitivity;
   pitch=T.MathUtils.clamp(pitch-e.movementY*sensitivity,-1.56,1.56);
 });
@@ -124,7 +125,10 @@ addEventListener('keydown',e=>{
   if (!panel.hidden) return;
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
-  if (player.impact) return;
+  if (player.impact) {
+    if (e.code==='Space' && !e.repeat) player.standUp();
+    return;
+  }
   if (!e.repeat && (e.code==='ShiftLeft'||e.code==='ShiftRight')) player.resumeSlide();
   if (player.grounded && !crouch && player.bend===0 && e.code==='Space'&&!e.repeat) jump=true;
   if (player.grounded && !player.slide && !jump && !e.repeat &&
