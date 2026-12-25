@@ -61,6 +61,7 @@ for (const s of [-23.97,23.97]) {
 const player=new Player();
 const panel=document.querySelector('main'), button=document.querySelector('button');
 const keys=new Set();
+let crouch=false;
 let yaw=0,pitch=0,jump=false,last=0,elapsed=0;
 function draw() {
   camera.position.set(player.x,player.eye,player.z);
@@ -100,6 +101,7 @@ addEventListener('keydown',e=>{
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
   if (e.code==='Space'&&!e.repeat) jump=true;
+  if (!e.repeat && (e.code==='ControlLeft'||e.code==='ControlRight')) crouch=!crouch;
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -115,7 +117,7 @@ function frame(now) {
       x:right*Math.cos(yaw)+back*Math.sin(yaw),
       z:back*Math.cos(yaw)-right*Math.sin(yaw),
       run:keys.has('ShiftLeft')||keys.has('ShiftRight'),
-      crouch:keys.has('ControlLeft')||keys.has('ControlRight'),jump
+      crouch,jump
     });
     jump=false;
     elapsed-=tick;

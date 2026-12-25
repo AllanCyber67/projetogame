@@ -20,7 +20,7 @@ function contacts(x,z) {
 
 export class Player {
   x=0; z=17; y=0; height=standing; eye=1.53;
-  grounded=true; velocity=0;
+  grounded=true; velocity=0; bend=0;
 
   move(axis,delta) {
     if (!delta) return;
@@ -38,15 +38,21 @@ export class Player {
   }
 
   step({x=0,z=0,run=false,crouch=false,jump=false}) {
-    if (crouch) this.height=low;
-    else if (this.height===low && !contacts(this.x,this.z).some(
-      h=>h.floor>this.y+epsilon && h.ceiling<this.y+standing)) this.height=standing;
+    // A postura leva 0,30 s e pode inverter no meio do movimento.
+    if (crouch) this.bend=Math.min(1,this.bend+tick/.30);
+    else if (this.bend>0 && !contacts(this.x,this.z).some(
+      h=>h.floor>this.y+epsilon && h.ceiling<this.y+standing)) {
+      this.bend=Math.max(0,this.bend-tick/.30);
+    }
+    const blend=this.bend*this.bend*(3-2*this.bend);
+    this.height=standing+(low-standing)*blend;
 
     if (jump && this.grounded) {
       this.velocity=5.5;
       this.grounded=false;
     }
-    const distance=tick*(this.height===low?1.9:run?6.8:3.4)/Math.max(1,Math.hypot(x,z));
+    const speed=run?6.8:3.4;
+    const distance=tick*(speed+(1.9-speed)*blend)/Math.max(1,Math.hypot(x,z));
     this.move('x',x*distance);
     this.move('z',z*distance);
 

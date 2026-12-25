@@ -17,6 +17,12 @@ export function check() {
       assert(Math.abs(p.y-(z<0?3.6:0))<.001,'altura da rota');
     }
   }
+  const pose=new Player();
+  walk(pose,18,{crouch:true});
+  assert(Math.abs(pose.height-1.305)<.001 && pose.eye<1.53,"descida gradual");
+  walk(pose,20,{crouch:true});
+  walk(pose,18,{});
+  assert(Math.abs(pose.height-1.305)<.001,"subida gradual");
   const p=new Player();
   walk(p,200,{z:-1,run:true});
   assert(p.z>=8.32 && p.z<8.4,'entrada');
