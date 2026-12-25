@@ -54,14 +54,9 @@ export function createBody(scene) {
       const c=p.climb;
       hands.visible=!!c;
       const weight=c?Math.sin(Math.PI*c.t)**2:0;
-      this.roll=c?-c.lower*.105*weight:0;
-      this.tilt=0;
-      if (c) {
-        const grip=(c.hands[0].y+c.hands[1].y)/2;
-        const angle=Math.atan2(c.y+1.53-grip+.42,c.gap+.08);
-        const blend=smooth(c.t/.45)*smooth((1-c.t)/.39);
-        this.tilt=Math.max(0,pitch+angle-.15)*blend;
-      }
+      // Inclinação discreta com velocidade zero nas duas pontas da escalada.
+      this.roll=c ? -c.lower*T.MathUtils.degToRad(2)*weight : 0;
+      this.tilt=T.MathUtils.degToRad(8)*weight*smooth(1+pitch/.6);
       legs.position.set(p.x,p.y,p.z);
       legs.rotation.y=yaw;
       const sin=Math.sin(yaw),cos=Math.cos(yaw);
