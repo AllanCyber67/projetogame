@@ -69,7 +69,7 @@ export class Ragdoll {
       v.subVectors(j.pos,j.prev).multiplyScalar(p.grounded ? .83:.98);
       j.prev.copy(j.pos);
       j.pos.add(v);
-      j.pos.y-=15.5*dt*dt;
+      j.pos.y-=p.gravity*dt*dt;
       if (j===this.hip) j.pos.lerp(target,.14);
     }
     for (let i=0;i<5;i++) {
@@ -91,7 +91,7 @@ export class Ragdoll {
       this.airborne=true;
       this.dropSpeed=Math.max(this.dropSpeed,-p.velocity);
     } else if (this.airborne) {
-      this.spin.addScaledVector(new Vector3(-.8,random()*.5,random()),Math.min(10,this.dropSpeed));
+      this.spin.addScaledVector(new Vector3(-.8,random()*.5,random()),Math.min(14,this.dropSpeed));
       this.airborne=false;
       this.dropSpeed=0;
     }

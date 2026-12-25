@@ -1,7 +1,7 @@
 import {createWind} from './wind.js';
 import {createBody} from "./body.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces} from './room.js';
+import {pieces,landings} from './room.js';
 import {Player,tick,smooth} from './motion.js';
 
 const scene=new T.Scene();
@@ -58,6 +58,27 @@ for (const s of [-23.97,23.97]) {
   strip(s,.12,0,.02,.24,48,0x7e90a7);
   strip(0,10,s,48,.25,.02,0xffffff);
   strip(s,10,0,.02,.25,48,0xffffff);
+}
+
+// Faixa azul indica a extremidade livre de cada patamar.
+for (const p of landings) {
+  const z=p.front-p.depth/2;
+  strip(p.right-.14,p.top+.004,z,.15,.006,p.depth,0x296db0);
+  const label=document.createElement('canvas');
+  label.width=512;
+  label.height=192;
+  const ctx=label.getContext('2d');
+  ctx.font='bold 124px system-ui';
+  ctx.textAlign='center';
+  ctx.fillStyle='#23588b';
+  ctx.fillText(p.top.toLocaleString('pt-BR')+' m',256,141);
+  const map=new T.CanvasTexture(label);
+  map.colorSpace=T.SRGBColorSpace;
+  const marking=new T.Mesh(new T.PlaneGeometry(2.4,.9),
+    new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+  marking.rotation.set(-Math.PI/2,-Math.PI/2,0,'YXZ');
+  marking.position.set(p.right-1.1,p.top+.01,z);
+  scene.add(marking);
 }
 
 const wind=createWind();

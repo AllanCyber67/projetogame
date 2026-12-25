@@ -56,6 +56,8 @@ export class Player {
   climb=null;
   jumping=false;
   jumpStart=0;
+  drop=0;
+  gravity=15.5;
   sprintTime=0;
   slide=null;
   resume=null;
@@ -192,6 +194,7 @@ export class Player {
       }
       this.sprintTime=0;
       this.bounce=null;
+      this.drop=0;
       this.climb={...plan,x:this.x,y:this.y,z:this.z,top,t:0};
       this.velocity=0;
       this.jumping=false;
@@ -216,7 +219,7 @@ export class Player {
 
   step({x=0,z=0,run=false,crouch=false,jump=false,grab=false,fx=0,fz=-1}) {
     this.clock+=tick;
-    const previous=this.momentum,previousSpeed=this.speed;
+    const previous=this.momentum,previousSpeed=this.speed,oldY=this.y;
     this.coasting=false;
     this.speed=0;
     this.momentum=null;
@@ -335,7 +338,9 @@ export class Player {
       vz=hit.z*impulse+hit.driftZ*drift;
     }
     // Na subida do salto, resolve primeiro a altura disponível sob o teto.
-    this.velocity-=15.5*tick;
+    // Quedas longas ganham aceleração sem alterar o arco do salto normal.
+    this.gravity=15.5+12.5*smooth((this.drop-1.25)/4);
+    this.velocity-=this.gravity*tick;
     if (this.velocity>0) {
       let ceiling=Infinity;
       for (const h of contacts(this.x,this.z)) {
@@ -377,6 +382,12 @@ export class Player {
     } else {
       this.grounded=false;
       this.y=next;
+    }
+    if (this.grounded || this.velocity>=0) this.drop=0;
+    else this.drop+=Math.max(0,oldY-this.y);
+    if (this.drop>3 && !this.impact) {
+      const side=Math.sign(fx*vz-fz*vx) || (Math.random()<.5 ? -1:1);
+      this.knockDown(false,side,1,-fz*side,fx*side,0,vx,vz,fx,fz);
     }
     if (!this.grounded && !this.jumping && this.bounce && !this.impact) {
       const b=this.bounce;

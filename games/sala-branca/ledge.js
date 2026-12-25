@@ -38,7 +38,7 @@ export function ledges(player,fx,fz,radius) {
           }
         }
         const {x,z}=point(u,v);
-        const piece=p.stairs?pieces.find(q=>q.stairs && z>=q.back && z<=q.front):p;
+        const piece=p.stairs?pieces.find(q=>q.stairs && x>=q.left && x<=q.right && z>=q.back && z<=q.front):p;
         if (!piece) return null;
         return {x,z,y:surface(piece,z),slope:piece.slope,nx,nz};
       }

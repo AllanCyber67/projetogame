@@ -35,4 +35,16 @@ for (let i=0;i<4;i++) add(15,12-i*4,3,2,.6*(i+1),.32);
 // Vão de 80 cm exclusivo para a rasteira.
 add(-11,9,3,1.5,1.1,.3);
 for (const x of [-12.35,-9.65]) add(x,9,.3,1.5,.8,.8);
+// Escada de queda na parede esquerda. Cada lance tem 25 degraus.
+export const landings=[];
+for (let flight=0;flight<2;flight++) {
+  const start=13-15.5*flight;
+  const top=(flight+1)*4.5;
+  for (let i=0;i<25;i++) {
+    add(-21.5,start-i*.5,3.5,.5,flight*4.5+(i+1)*.18,.36,0,false,true);
+  }
+  const width=flight ? 13:11.25;
+  add(-23.25+width/2,start-12.5,width,3,top,.35);
+  landings.push(pieces.at(-1));
+}
 export const surface = (p,z) => p.top+p.slope*(p.front-z);

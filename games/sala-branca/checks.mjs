@@ -46,7 +46,7 @@ export function check() {
   assert(lowSlide.z<7.18 && lowSlide.height===1.65,'saída do vão baixo');
   let distance=0;
   for (const stage of [.5,2,3.2]) {
-    const p=Object.assign(new Player(),{x:-20,sprintTime:stage});
+    const p=Object.assign(new Player(),{x:-19,sprintTime:stage});
     p.step({run:true,z:-1});
     const start=p.z;
     p.startSlide();
@@ -54,7 +54,7 @@ export function check() {
     assert(start-p.z>distance,'rasteira mais longa com mais velocidade');
     distance=start-p.z;
   }
-  const exit=Object.assign(new Player(),{x:-20,sprintTime:3.2});
+  const exit=Object.assign(new Player(),{x:-19,sprintTime:3.2});
   exit.step({run:true,z:-1});
   exit.startSlide();
   walk(exit,135,{});
@@ -85,7 +85,7 @@ export function check() {
   assert(!wall.slide && wall.x<=23.68,'parede encerra rasteira');
   let lastStop=0;
   for (const frames of [60,230,400]) {
-    const p=Object.assign(new Player(),{x:-20});
+    const p=Object.assign(new Player(),{x:-19});
     walk(p,frames,{run:true,z:-1});
     const before=p.z;
     walk(p,120,{});
@@ -93,7 +93,7 @@ export function check() {
     lastStop=before-p.z;
   }
   for (const z of [0,-1]) {
-    const p=Object.assign(new Player(),{x:-20});
+    const p=Object.assign(new Player(),{x:-19});
     walk(p,230,{run:true,z:-1});
     walk(p,24,{z});
     assert(p.coasting && p.startSlide(),'rasteira depois de soltar Shift');
@@ -117,6 +117,30 @@ export function check() {
   drop.standUp();
   walk(drop,100,{});
   assert(!drop.impact && drop.grounded && drop.eye>1.5,'levanta sem pular');
+  // Percurso novo completo, sem reposicionar o jogador entre os lances.
+  const stairs=Object.assign(new Player(),{x:-21.5,z:14});
+  for (const z of [-1,1]) {
+    for (let i=0;i<1080;i++) {
+      stairs.step({z});
+      assert(stairs.grounded && !stairs.impact,'apoio na escada longa');
+    }
+    assert(Math.abs(stairs.y-(z<0?9:0))<.001,'altura do percurso longo');
+  }
+  for (const [y,x,z] of [[4.5,-12.5,-1],[9,-10.75,-16.5]]) {
+    const p=Object.assign(new Player(),{y,x,z,eye:y+1.53});
+    let speed=0;
+    for (let i=0;i<250;i++) {
+      p.step({x:i<50?1:0,fx:1,fz:0});
+      if (!p.grounded) {
+        assert(-p.velocity>speed,'queda acelera continuamente');
+        speed=-p.velocity;
+      }
+    }
+    assert(speed>(y===9?19:12) && p.y===0 && p.impact?.down,'queda livre do patamar');
+    p.standUp();
+    walk(p,110,{});
+    assert(!p.impact && p.grounded,'levanta após queda longa');
+  }
   const crash=Object.assign(new Player(),{x:0,z:-23.66,sprintTime:3.2});
   crash.step({run:true,z:-1});
   assert(crash.impact?.front && !crash.startSlide(),'batida frontal');
@@ -174,7 +198,7 @@ export function check() {
   assert(corner.bounce && !corner.impact,'quina exposta');
   walk(corner,20,{run:true,z:-1});
   assert(corner.x>2.32,'desvia para fora da quina');
-  const runner=Object.assign(new Player(),{x:-20});
+  const runner=Object.assign(new Player(),{x:-19});
   let previous=0;
   for (let i=0;i<400;i++) {
     const before=runner.z;
