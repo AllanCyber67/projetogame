@@ -58,14 +58,13 @@ export class Player {
   sprintTime=0;
   slide=null;
   resume=null;
-  jumpTime=0;
-  released=false;
-  boost=0;
   tuck=0;
   momentum=null;
 
   impact=null;
   bounce=null;
+  clock=0;
+  sideHits=[];
   coasting=false;
   speed=0;
 
@@ -75,7 +74,6 @@ export class Player {
     this.bounce=null;
     const fast=smooth((this.momentum.speed-6.8)/5.2);
     this.slide={...this.momentum,t:0,duration:.9+.45*fast};
-    this.boost=0;
     this.momentum=null;
     this.sprintTime=0;
     return true;
@@ -113,18 +111,33 @@ export class Player {
     const nz=blockZ ? -vz/normal : 0;
     const tx=vx+nx*normal,tz=vz+nz*normal;
     const tangent=Math.hypot(tx,tz);
-    const front=normal/speed>.91;
+    // Procura apoio nas duas extremidades do contato. Uma só extremidade
+    // bloqueada indica quina exposta, inclusive em peças contíguas.
+    const edge=radius+.002;
+    const blocked=offset=>{
+      const x=this.x+(blockX ? vx*tick-Math.sign(nx)*edge : offset);
+      const z=this.z+(blockZ ? vz*tick-Math.sign(nz)*edge : offset);
+      return pieces.some(p=>x>=p.left && x<=p.right && z>=p.back && z<=p.front &&
+        surface(p,z)>this.y+.201 && surface(p,z)-p.thickness<this.y+this.height);
+    };
+    const left=blocked(-.24),right=blocked(.24);
+    const corner=(blockX && blockZ) || !left || !right;
+    const incidence=normal/speed;
+    const front=!corner && incidence>.91;
     const last=this.bounce;
     const plane=this.x*nx+this.z*nz;
     const same=last && last.nx===nx && last.nz===nz && Math.abs(last.plane-plane)<.15;
-    const second=last && !same && normal>=2 && speed>=6;
-    if (same || (!second && speed<8)) return;
-
-    // A câmera acompanha o lado do impacto mesmo se o jogador virar a mira.
+    if (same || speed<(last ? 6:8)) return;
     const side=Math.sign(fx*nz-fz*nx) || Math.sign(vx*nz-vz*nx) || 1;
-    if (front || second) {
+    const strength=Math.min(1,speed/12)*(.18+.82*incidence**2)*(corner ? .65:1);
+    this.sideHits=this.sideHits.filter(time=>this.clock-time<2);
+    if (!front && normal>=2 && this.clock-(this.sideHits.at(-1) ?? -1)>.12) {
+      this.sideHits.push(this.clock);
+    }
+    if (front || this.sideHits.length>=3) {
+      this.sideHits=[];
       this.resume=null;
-      this.impact={t:0,front,side,initialLean:this.lean,duration:front ? 1.05:1.2,
+      this.impact={t:0,front,side,strength,initialLean:this.lean,duration:front ? 1.05:1.2,
         x:nx,z:nz,force:normal*(front ? .55:.38),
         driftX:front ? 0:tx,driftZ:front ? 0:tz};
       this.bounce=null;
@@ -134,8 +147,9 @@ export class Player {
     }
     // Limite de restituição: o produto com a direção de entrada fica positivo.
     const push=Math.min(.76*normal,.9*tangent*tangent/normal);
+    const escape=corner && tangent<2 ? (Number(left)-Number(right))*speed*.48 : 0;
     this.bounce={t:0,nx,nz,plane,side,duration:.68,
-      vx:tx+nx*push,vz:tz+nz*push,strength:Math.min(1,normal/7)};
+      vx:tx+nx*push+(blockZ ? escape:0),vz:tz+nz*push+(blockX ? escape:0),strength};
   }
 
   tryGrab(fx,fz) {
@@ -182,7 +196,8 @@ export class Player {
     }
   }
 
-  step({x=0,z=0,run=false,crouch=false,jump=false,jumpHeld=true,grab=false,fx=0,fz=-1}) {
+  step({x=0,z=0,run=false,crouch=false,jump=false,grab=false,fx=0,fz=-1}) {
+    this.clock+=tick;
     const previous=this.momentum,previousSpeed=this.speed;
     this.coasting=false;
     this.speed=0;
@@ -236,40 +251,21 @@ export class Player {
     if (jump && this.grounded && this.bend===0) {
       this.jumpStart=this.y;
       this.jumping=true;
-      this.slopeSpeed=0;
-      this.jumpTime=0;
-      this.released=false;
-      // Preserva parte do impulso vertical ganho na subida em alta velocidade.
+      this.velocity=5.5;
+      // Conserva o impulso da subida rápida, independente do tempo de tecla.
       const uphill=previous ? Math.max(0,-previous.z*previous.speed) : 0;
       if (uphill>8 && contacts(this.x,this.z).some(h=>
         (h.piece.slope || h.piece.stairs) && Math.abs(h.floor-this.y)<epsilon)) {
-        this.slopeSpeed=.46*uphill;
+        this.velocity+=(uphill-8)*.5;
       }
       this.grounded=false;
-      this.velocity=1.95+this.slopeSpeed;
-    }
-    // O salto começa na pressão. Soltar encerra o impulso vertical uma só vez.
-    if (this.jumping && !this.released) {
-      if (!jumpHeld || this.jumpTime>=.3) {
-        this.released=true;
-        if (this.jumpTime<=.075 && !jumpHeld) {
-          if (run && x*fx+z*fz>.5) this.boost=.68;
-        } else if (this.jumpTime<.3) {
-          this.velocity=Math.min(this.velocity,this.slopeSpeed+1.1+2.6*smooth((this.jumpTime-.075)/.225));
-        }
-      } else {
-        if (Math.abs(this.jumpTime-.075)<epsilon) this.velocity+=3.65-.75*this.slopeSpeed;
-        if (this.jumpTime>=.075 && this.jumpTime<.22) this.velocity+=9*tick;
-        this.jumpTime+=tick;
-      }
     }
     const length=Math.hypot(x,z);
     const forward=length ? Math.max(0,(x*fx+z*fz)/length) : 0;
     const sprint=run && forward>.5 && (!this.bend || this.resume);
-    this.boost=sprint ? Math.max(0,this.boost-tick) : 0;
     if (!sprint) this.sprintTime=0;
     const time=this.sprintTime;
-    const pace=6.8+1.7*smooth((time-1)/.7)+3.5*smooth((time-2.4)/.8)+3*smooth(this.boost/.45);
+    const pace=6.8+1.7*smooth((time-1)/.7)+3.5*smooth((time-2.4)/.8);
     const speed=run ? (sprint ? pace : 4.8) : 3.4;
     const startX=this.x,startZ=this.z;
     let travelSpeed=speed+(1.9-speed)*blend;
@@ -328,7 +324,7 @@ export class Player {
       }
       const rise=Math.min(this.velocity*tick,ceiling-this.height-this.y);
       this.y+=rise;
-      if (rise<this.velocity*tick) { this.velocity=0; this.released=true; }
+      if (rise<this.velocity*tick) this.velocity=0;
     }
     this.move('x',vx*tick);
     this.move('z',vz*tick);
@@ -370,7 +366,7 @@ export class Player {
     // Entre plataformas, a altura de saída limita a queda permitida.
     // O alcance das mãos e a folga para subir continuam em tryGrab.
     const canReach=this.jumpStart>0 ? this.y>=this.jumpStart-.25 : this.velocity>=-3.7;
-    if (!this.impact && grab && this.jumping && (this.released || this.jumpTime>.075) && this.velocity<1.2 && canReach && x*fx+z*fz>.5) {
+    if (!this.impact && grab && this.jumping && this.velocity<1.2 && canReach && x*fx+z*fz>.5) {
       this.tryGrab(fx,fz);
     }
     const target=this.y+this.height-.12-this.fall*.98;

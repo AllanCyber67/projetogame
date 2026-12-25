@@ -64,18 +64,10 @@ export function check() {
     assert(exit.speed>7,'retomada sem frear');
   }
   assert(exit.speed>11.99 && exit.sprintStage===3 && !exit.bend,'recupera megacorrida');
-  for (const [ticks,min,max] of [[5,.08,.15],[20,.5,.7],[40,1,1.2]]) {
-    const p=Object.assign(new Player(),{x:-20,sprintTime:3.2});
-    let peak=0,fastest=0;
-    for (let i=0;i<130;i++) {
-      p.step({run:true,z:-1,jump:i===0,jumpHeld:i<ticks});
-      peak=Math.max(peak,p.y);
-      fastest=Math.max(fastest,p.speed);
-    }
-    assert(peak>min && peak<max && p.grounded,'altura pelo tempo de pressão');
-    assert(Math.abs(fastest-(ticks===5?15:12))<.001,'impulso apenas no salto curto');
-    assert(Math.abs(p.speed-12)<.001,'impulso temporário');
-  }
+  const fixed=new Player();
+  fixed.step({jump:true});
+  walk(fixed,41,{});
+  assert(fixed.y>.94 && fixed.y<.98,'altura do salto fixo');
   const slider=new Player();
   assert(!slider.startSlide(),'sem rasteira parado');
   walk(slider,132,{run:true,z:-1});
@@ -133,11 +125,32 @@ export function check() {
   walk(chain,24,angle);
   assert(chain.bounce && !chain.impact && chain.x>3,'primeiro ricochete');
   walk(chain,26,angle);
-  assert(chain.impact && !chain.impact.front && !chain.bounce,'segunda batida lateral');
-  walk(chain,46,{});
-  assert(chain.fall>.95 && chain.eye<.7 && chain.x<4.68,'queda lateral com colisão');
-  walk(chain,120,{});
-  assert(!chain.impact && chain.eye>1.5,'recuperação lateral');
+  assert(chain.bounce && !chain.impact && chain.sideHits.length===2,'segunda batida lateral');
+  for (const sign of [-1,1]) {
+    const p=new Player();
+    const sideHit=direction=>p.collide(-direction*6,-9,true,false,0,-1);
+    sideHit(sign);
+    walk(p,30,{});
+    sideHit(-sign);
+    walk(p,30,{});
+    assert(!p.impact,'dois contatos não derrubam');
+    sideHit(sign);
+    assert(p.impact?.side===sign && !p.impact.front,'terceiro contato derruba para longe');
+    const start=p.x;
+    walk(p,50,{});
+    assert(p.fall>.95 && p.eye<.7 && (p.x-start)*sign>0,'queda lateral');
+    walk(p,120,{});
+    assert(!p.impact && p.eye>1.5,'recuperação lateral');
+    sideHit(sign);
+    walk(p,250,{});
+    sideHit(-sign);
+    assert(!p.impact && p.sideHits.length===1,'expiração dos contatos');
+  }
+  const corner=Object.assign(new Player(),{x:2.1,z:8.33,sprintTime:3.2});
+  corner.step({run:true,z:-1});
+  assert(corner.bounce && !corner.impact,'quina exposta');
+  walk(corner,20,{run:true,z:-1});
+  assert(corner.x>2.32,'desvia para fora da quina');
   const runner=Object.assign(new Player(),{x:-20});
   let previous=0;
   for (let i=0;i<400;i++) {
@@ -215,17 +228,17 @@ export function check() {
     assert(p.grounded && p.y===1.5,'pouso após agarre');
   }
   // Da última plataforma lateral até a passarela sobre o pilar.
-  for (const x of [13.5,13.6,14,14.5,15.2,15.8]) {
+  for (const x of [13.5,13.6,14,14.5,14.8]) {
     const p=Object.assign(new Player(),{x,z:-1.5,y:2.4,eye:3.93});
     for (let i=0;i<110 && !p.climb;i++) {
       p.step({x:-1,fx:-1,fz:0,run:true,jump:i===0,grab:true});
     }
-    if (x===15.8) {
+    if (x===14.8) {
       assert(!p.climb,'queda além da tolerância');
       continue;
     }
     assert(p.climb && p.y>=2.15,'agarre na passarela');
-    if (x===15.2) assert(p.y<2.4,'agarre abaixo da saída');
+    if (x===14.5) assert(p.y<2.4,'agarre abaixo da saída');
     walk(p,120,{});
     assert(p.grounded && p.y===3.6,'pouso sobre a passarela');
   }
@@ -265,8 +278,7 @@ export function check() {
   assert(q.y===.6,'pouso');
   const edge=Object.assign(new Player(),{x:0,z:-2.95,y:3.6});
   edge.step({jump:true,z:-1,run:true});
-  walk(edge,20,{z:-1,run:true});
-  walk(edge,43,{z:-1,run:true,jumpHeld:false});
+  walk(edge,63,{z:-1,run:true});
   walk(edge,60,{});
   assert(edge.y===4.05,"salto entre plataformas");
   const under=Object.assign(new Player(),{x:15,z:-1});

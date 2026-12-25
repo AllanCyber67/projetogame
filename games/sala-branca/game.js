@@ -75,13 +75,16 @@ function draw() {
   const lean=player.lean;
   const shake=bounce ? lean*(1-smooth(bounce.t/.43)) : 0;
   const phase=(bounce?.t ?? 0)*58;
+  const jolt=hit ? hit.strength*(hit.front ? 1:.28)*smooth(hit.t/.035)*
+    (1-smooth(hit.t/.52)) : 0;
+  const pulse=(hit?.t ?? 0)*66;
   const sideFall=hit && !hit.front ? hit.side*player.fall : 0;
   const lookUp=hit?.front ? .72*player.fall : .14*recline;
   camera.position.set(player.x,player.eye+bob,player.z);
   camera.rotation.set(
-    T.MathUtils.clamp(pitch-body.tilt+lookUp+.026*shake*Math.sin(phase),-1.56,1.56),
-    yaw-.09*lean+.022*shake*Math.sin(phase*1.37),
-    body.roll-.27*lean+.045*shake*Math.sin(phase*.81)+1.12*sideFall,'YXZ');
+    T.MathUtils.clamp(pitch-body.tilt+lookUp+.018*shake*Math.sin(phase)+.083*jolt*Math.sin(pulse),-1.56,1.56),
+    yaw-.09*lean+.014*shake*Math.sin(phase*1.37)+.052*jolt*Math.sin(pulse*.73),
+    body.roll-.23*lean+.03*shake*Math.sin(phase*.81)-1.12*sideFall+.065*jolt*Math.sin(pulse*1.23),'YXZ');
   renderer.render(scene,camera);
 }
 function resize() {
@@ -146,7 +149,7 @@ function frame(now) {
       z:back*Math.cos(yaw)-right*Math.sin(yaw),
       run:keys.has('ShiftLeft')||keys.has('ShiftRight'),
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
-      crouch,jump,jumpHeld:keys.has('Space')
+      crouch,jump
     });
     recline+=((player.slide ? 1:0)-recline)*.09;
     trot+=player.speed*tick*3.5;
