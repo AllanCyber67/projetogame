@@ -1,7 +1,7 @@
 import {createWind} from './wind.js';
 import {createBody} from "./body.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,landings} from './room.js';
+import {pieces,landings,ceiling,highRoute} from './room.js';
 import {Player,tick,smooth} from './motion.js';
 
 const scene=new T.Scene();
@@ -15,9 +15,11 @@ renderer.shadowMap.needsUpdate=true;
 document.body.append(renderer.domElement);
 scene.add(new T.HemisphereLight(0xf6faff,0xd8e0ef,2.22));
 const light=new T.DirectionalLight(0xfff9ed,1.12);
-light.position.set(14,30,10);
+light.position.set(31,76,22);
+light.target.position.y=24;
+scene.add(light.target);
 light.castShadow=true;
-Object.assign(light.shadow.camera,{left:-34,right:34,top:34,bottom:-34,far:80});
+Object.assign(light.shadow.camera,{left:-36,right:36,top:45,bottom:-45,far:130});
 light.shadow.mapSize.set(2048,2048);
 light.shadow.normalBias=.018;
 scene.add(light);
@@ -47,19 +49,50 @@ function strip(x,y,z,w,h,d,color) {
   scene.add(mesh);
 }
 for (let n=-20;n<=20;n+=4) {
-  strip(n,11.99,0,.55,.02,44,0xffffff);
+  strip(n,ceiling-.01,0,.55,.02,44,0xffffff);
   for (const s of [-23.99,23.99]) {
-    strip(n,6,s,.025,12,.02,0xaab7c7);
-    strip(s,6,n,.02,12,.025,0xaab7c7);
+    strip(n,ceiling/2,s,.025,ceiling,.02,0xaab7c7);
+    strip(s,ceiling/2,n,.02,ceiling,.025,0xaab7c7);
   }
 }
 for (const s of [-23.97,23.97]) {
   strip(0,.12,s,48,.24,.02,0x7e90a7);
   strip(s,.12,0,.02,.24,48,0x7e90a7);
-  strip(0,10,s,48,.25,.02,0xffffff);
-  strip(s,10,0,.02,.25,48,0xffffff);
+  for (let y=10;y<ceiling;y+=12) {
+    strip(0,y,s,48,.25,.02,0xffffff);
+    strip(s,y,0,.02,.25,48,0xffffff);
+  }
 }
 
+// Bordas coloridas ajudam a distinguir os níveis ao olhar para baixo.
+for (const p of highRoute) {
+  if (p.slope) continue;
+  const color=p.top<21 ? 0x238394 : p.top<33 ? 0x455dc1 : 0xce6829;
+  for (const z of [p.front,p.back]) strip(p.x,p.top-.06,z,p.width,.10,.012,color);
+  for (const x of [p.left,p.right]) strip(x,p.top-.06,p.front-p.depth/2,.012,.10,p.depth,color);
+}
+// Setas rentes ao piso indicam as mudanças de direção.
+function arrow(x,y,z,angle) {
+  const shape=new T.Shape();
+  shape.moveTo(0,-.46);
+  shape.lineTo(.46,.32);
+  shape.lineTo(0,.08);
+  shape.lineTo(-.46,.32);
+  shape.closePath();
+  const mesh=new T.Mesh(new T.ShapeGeometry(shape),
+    new T.MeshBasicMaterial({color:0x23659a,side:T.DoubleSide}));
+  mesh.position.set(x,y+.008,z);
+  mesh.rotation.set(Math.PI/2,angle,0,'YXZ');
+  scene.add(mesh);
+}
+for (const base of [9,21,33]) {
+  arrow(9,base+1.92,-16.5,Math.PI);
+  arrow(9,base+6.96,.5,Math.PI/2);
+  arrow(-11.75,base+6.96,.5,0);
+}
+arrow(-11.75,45,-16.5,0);
+arrow(-11.75,45,-19.5,-Math.PI/2);
+arrow(-3.25,45,-19.5,Math.PI);
 // Faixa azul indica a extremidade livre de cada patamar.
 for (const p of landings) {
   const z=p.front-p.depth/2;

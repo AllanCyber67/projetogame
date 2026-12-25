@@ -12,11 +12,9 @@ function contacts(x,z) {
   for (const p of pieces) {
     if (x+radius<=p.left || x-radius>=p.right ||
         z+radius<=p.back || z-radius>=p.front) continue;
-    hits.push({
-      piece:p,
-      floor:surface(p,Math.max(p.back,z-radius)),
-      ceiling:surface(p,Math.min(p.front,z+radius))-p.thickness
-    });
+    const a=surface(p,Math.max(p.back,z-radius));
+    const b=surface(p,Math.min(p.front,z+radius));
+    hits.push({piece:p,floor:Math.max(a,b),ceiling:Math.min(a,b)-p.thickness});
   }
   return hits;
 }
@@ -38,7 +36,7 @@ export class Player {
       if (ceiling>=this.y+this.height-epsilon || floor<=this.y+epsilon) continue;
       // A rampa pode alcançar os pés antes do ápice. Só aceita a subida
       // real da superfície neste passo, nunca a face lateral da laje.
-      const rampLanding=axis==='z' && piece.slope && delta<0 &&
+      const rampLanding=axis==='z' && delta*piece.slope<0 &&
         floor-this.y<=-delta*piece.slope+epsilon;
       // Retoma a passada ao alcançar o próximo piso de cima, se o degrau
       // imediatamente anterior já estiver sob os pés.
@@ -383,7 +381,7 @@ export class Player {
     }
     if (this.grounded || this.velocity>=0) this.drop=0;
     else this.drop+=Math.max(0,oldY-this.y);
-    if (this.drop>3 && !this.impact) {
+    if (this.drop>12 && !this.impact) {
       const side=Math.sign(fx*vz-fz*vx) || (Math.random()<.5 ? -1:1);
       this.knockDown(false,side,1,-fz*side,fx*side,0,vx,vz,fx,fz);
     }

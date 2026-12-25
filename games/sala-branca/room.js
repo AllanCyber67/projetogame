@@ -1,15 +1,16 @@
 // Coordenadas em metros. Cada peça vai de back a front no eixo Z.
 // A inclinação é a elevação por metro percorrido em direção a -Z.
+export const ceiling=51;
 export const pieces = [];
 function add(x, front, width, depth, top, thickness, slope=0, shell=false,stairs=false) {
   pieces.push({x, front, width, depth, top, thickness, slope, shell, stairs,
     left:x-width/2, right:x+width/2, back:front-depth});
 }
 add(0,24,48,48,0,1,0,true);
-add(0,24,48,48,13,1,0,true);
+add(0,24,48,48,ceiling+1,1,0,true);
 for (const sign of [-1,1]) {
-  add(sign*24.5,24,1,48,12,12,0,true);
-  add(0,sign*24.5+.5,48,1,12,12,0,true);
+  add(sign*24.5,24,1,48,ceiling,ceiling,0,true);
+  add(0,sign*24.5+.5,48,1,ceiling,ceiling,0,true);
 }
 
 // Duas rotas até a passarela, com espaço livre sob ambas.
@@ -47,4 +48,38 @@ for (let flight=0;flight<2;flight++) {
   add(-23.25+width/2,start-12.5,width,3,top,.35);
   landings.push(pieces.at(-1));
 }
+// Três voltas de 12 m. A faixa central fica livre para a queda do topo.
+export const highRoute=[];
+function deck(x,z,w,d,y,slope=0) {
+  add(x,z+d/2,w,d,y,.32,slope);
+  highRoute.push(pieces.at(-1));
+}
+for (let level=0;level<3;level++) {
+  const base=9+12*level;
+  const width=3-level*.4;
+  // Saltos para leste. A última volta exige agarrar a borda mais alta.
+  for (let i=0;i<4;i++) {
+    const rise=level===2 ? [.24,.48,1.68,1.92][i] : (i+1)*.48;
+    const offset=i===3 ? 0 : (i%2 ? 1:-1)*level*.35;
+    deck(-6.75+5.25*i,-16.5+offset,i===3?3:width,i===3?3:width,base+rise);
+  }
+  deck(9,-8,width,14,base+6.96,-.36);
+  deck(9,.5,3,3,base+6.96);
+  // Passarelas para oeste, com vãos maiores a cada volta.
+  const span=17.75, gap=1.3+.45*level, length=(span-2*gap)/3;
+  for (let i=0;i<3;i++) {
+    deck(7.5-length/2-i*(length+gap),.5,length,1.85-.35*level,base+6.96);
+  }
+  deck(-11.75,.5,3,3,base+6.96);
+  deck(-11.75,-8,width,14,base+6.96,.36);
+  deck(-11.75,-16.5,3,3,base+12);
+  if (level<2) landings.push(pieces.at(-1));
+}
+// Mirante de 45 m, com saída sobre o piso livre entre os dois percursos.
+deck(-11.75,-19.5,3,3,45);
+deck(-6,-19.5,8.5,2,45);
+deck(-3.25,-14.5,3,8,45);
+deck(-3.25,-9,4,3,45);
+landings.push(pieces.at(-1));
+
 export const surface = (p,z) => p.top+p.slope*(p.front-z);

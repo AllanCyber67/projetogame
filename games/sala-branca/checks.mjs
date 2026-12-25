@@ -1,3 +1,4 @@
+import {highRoute} from './room.js';
 import {Player} from './motion.js';
 
 export function check() {
@@ -142,11 +143,49 @@ export function check() {
         speed=-p.velocity;
       }
     }
-    assert(speed>(y===9?19:12) && p.y===0 && p.impact?.down,'queda livre do patamar');
-    p.standUp();
-    walk(p,110,{});
-    assert(!p.impact && p.grounded,'levanta após queda longa');
+    assert(speed>(y===9?19:12) && p.y===0 && !p.impact,'queda segura do patamar');
   }
+  // Percorre as três voltas sem reposicionar o jogador durante os saltos.
+  const high=Object.assign(new Player(),{x:-11.75,z:-16.5,y:9,eye:10.53});
+  function cross(axis,target) {
+    const dir=Math.sign(target-high[axis]);
+    for (let i=0;i<800 && dir*(target-high[axis])>.015;i++) high.step({[axis]:dir});
+    assert(Math.abs(high[axis]-target)<.05 && high.grounded,'travessia até '+target);
+  }
+  function leap(dir) {
+    for (let i=0;i<250;i++) {
+      high.step({x:dir,fx:dir,fz:0,grab:true,jump:i===0});
+      if (high.grounded) return;
+    }
+    throw Error('salto sem pouso');
+  }
+  for (let level=0;level<3;level++) {
+    const route=highRoute.slice(12*level);
+    for (let i=0;i<4;i++) {
+      cross('x',(i?route[i-1].right:-10.25)+.12);
+      leap(1);
+      assert(Math.abs(high.y-route[i].top)<.01,'salto para leste');
+    }
+    cross('x',9);
+    cross('z',.5);
+    for (let i=6;i<8;i++) {
+      cross('x',route[i].left-.08);
+      leap(-1);
+      assert(Math.abs(high.y-route[i].top)<.01,'passarela estreita');
+    }
+    cross('x',-11.75);
+    cross('z',-16.5);
+    assert(high.y===21+12*level,'fim da volta');
+  }
+  cross('z',-19.5);
+  cross('x',-3.25);
+  cross('z',-9);
+  walk(high,100,{x:1,fx:1,fz:0});
+  walk(high,440,{});
+  assert(high.y===0 && high.impact?.down,'queda de 45 m');
+  high.standUp();
+  walk(high,110,{});
+  assert(!high.impact && high.grounded,'levanta após queda longa');
   const crash=Object.assign(new Player(),{x:0,z:-23.66,sprintTime:3.2});
   crash.step({run:true,z:-1});
   assert(crash.impact?.front && !crash.startSlide(),'batida frontal');
