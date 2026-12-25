@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sala Branca</title>
+<style>
+body{margin:0;background:#edf1f5;color:#172737;font:16px system-ui}
+canvas{display:block}
+main{position:fixed;left:6%;top:50%;transform:translateY(-50%);background:#fffffff2;
+padding:clamp(20px,4vw,48px);box-shadow:0 16px 64px #21395126;border-radius:18px;width:min(310px,75vw)}
+h1{font-size:40px;letter-spacing:-2px;margin:0 0 24px}
+div{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid #dae2ea}
+b{font-weight:600}
+button{font:600 16px system-ui;color:white;background:#1854cc;border:0;border-radius:9px;width:100%;padding:16px;margin-top:20px;cursor:pointer}
+button:hover{background:#123990}
+main[hidden]+i{position:fixed;inset:0;margin:auto;width:5px;height:5px;border:1px solid white;background:#10253a;border-radius:50%}
+</style>
+<main>
+<h1>Sala Branca</h1>
+<div>Olhar<b>Mouse</b></div>
+<div>Andar<b>W A S D</b></div>
+<div>Correr<b>Shift</b></div>
+<div>Pular<b>Espaço</b></div>
+<div>Agachar<b>Ctrl</b></div>
+<div>Pausar e liberar cursor<b>Esc</b></div>
+<button disabled>Carregando…</button>
+</main><i></i>
+<script type="module" src="./game.js"></script>
+</html>
