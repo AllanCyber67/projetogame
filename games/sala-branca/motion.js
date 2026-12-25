@@ -61,27 +61,68 @@ export class Player {
   momentum=null;
 
   impact=null;
+  bounce=null;
   coasting=false;
   speed=0;
 
   startSlide() {
     if (!this.grounded || this.bend || this.slide || !this.momentum) return false;
     if (this.momentum.speed<2.2) return false;
+    this.bounce=null;
     this.slide={...this.momentum,t:0};
     this.momentum=null;
     this.sprintTime=0;
     return true;
   }
 
+  get lean() {
+    const b=this.bounce;
+    if (b) return b.side*b.strength*smooth(b.t/.065)*smooth((b.duration-b.t)/.55);
+    return this.impact ? this.impact.initialLean*(1-smooth(this.impact.t/.24)) : 0;
+  }
+
   get fall() {
     const hit=this.impact;
-    return hit?.front ? smooth(hit.t/.34)*smooth((hit.duration-hit.t)/.5) : 0;
+    return hit ? smooth(hit.t/.34)*smooth((hit.duration-hit.t)/.5) : 0;
   }
 
   get sprintStage() {
     if (!this.sprintTime) return 0;
     if (this.sprintTime<1) return 1;
     return this.sprintTime<2.4 ? 2 : 3;
+  }
+
+  // Separa o movimento paralelo à parede do componente que entrou nela.
+  collide(vx,vz,blockX,blockZ,fx,fz) {
+    const speed=Math.hypot(vx,vz);
+    const normal=Math.hypot(blockX?vx:0,blockZ?vz:0);
+    if (normal<.6) return;
+    const nx=blockX ? -vx/normal : 0;
+    const nz=blockZ ? -vz/normal : 0;
+    const tx=vx+nx*normal,tz=vz+nz*normal;
+    const tangent=Math.hypot(tx,tz);
+    const front=normal/speed>.91;
+    const last=this.bounce;
+    const plane=this.x*nx+this.z*nz;
+    const same=last && last.nx===nx && last.nz===nz && Math.abs(last.plane-plane)<.15;
+    const second=last && !same && normal>=2 && speed>=6;
+    if (same || (!second && speed<8)) return;
+
+    // A câmera acompanha o lado do impacto mesmo se o jogador virar a mira.
+    const side=Math.sign(fx*nz-fz*nx) || Math.sign(vx*nz-vz*nx) || 1;
+    if (front || second) {
+      this.impact={t:0,front,side,initialLean:this.lean,duration:front ? 1.05:1.2,
+        x:nx,z:nz,force:normal*(front ? .55:.38),
+        driftX:front ? 0:tx,driftZ:front ? 0:tz};
+      this.bounce=null;
+      this.sprintTime=0;
+      this.coasting=false;
+      return;
+    }
+    // Limite de restituição: o produto com a direção de entrada fica positivo.
+    const push=Math.min(.76*normal,.9*tangent*tangent/normal);
+    this.bounce={t:0,nx,nz,plane,side,duration:.68,
+      vx:tx+nx*push,vz:tz+nz*push,strength:Math.min(1,normal/7)};
   }
 
   tryGrab(fx,fz) {
@@ -105,6 +146,7 @@ export class Player {
       }
       if (!clear) continue;
       this.sprintTime=0;
+      this.bounce=null;
       this.climb={...plan,x:this.x,y:this.y,z:this.z,top,t:0};
       this.velocity=0;
       this.jumping=false;
@@ -207,10 +249,22 @@ export class Player {
         this.coasting=true;
       }
     }
+    const bounce=this.bounce;
+    if (bounce) {
+      bounce.t+=tick;
+      // Recupera o controle aos poucos. Soltar a corrida continua freando.
+      const steer=smooth((bounce.t-.28)/.36);
+      const carry=1-smooth(bounce.t/.68);
+      const weight=run && length ? 1-steer : carry;
+      vx+=(bounce.vx-vx)*weight;
+      vz+=(bounce.vz-vz)*weight;
+      if (bounce.t>=bounce.duration) this.bounce=null;
+    }
     if (hit) {
       const impulse=(1-smooth(hit.t/(hit.front ? .43:.29)))*hit.force;
-      vx=hit.x*impulse;
-      vz=hit.z*impulse;
+      const drift=1-smooth(hit.t/.42);
+      vx=hit.x*impulse+hit.driftX*drift;
+      vz=hit.z*impulse+hit.driftZ*drift;
     }
     // Na subida do salto, resolve primeiro a altura disponível sob o teto.
     this.velocity-=15.5*tick;
@@ -226,23 +280,15 @@ export class Player {
     this.move('x',vx*tick);
     this.move('z',vz*tick);
 
-    const incoming=Math.hypot(vx,vz);
     const blockX=Math.abs(vx)>epsilon && this.x===startX;
     const blockZ=Math.abs(vz)>epsilon && this.z===startZ;
-    if (!hit && !slide && this.grounded && incoming>=9.5 && (blockX || blockZ)) {
-      const nx=blockX ? -vx : 0,nz=blockZ ? -vz : 0;
-      const normal=Math.hypot(nx,nz);
-      const front=normal/incoming>.84;
-      this.impact={t:0,front,duration:front ? 1.05:.38,
-        x:nx/normal,z:nz/normal,force:incoming*(front ? .55:.38),
-        side:Math.sign(fx*nz-fz*nx)};
-      this.sprintTime=0;
-      this.coasting=false;
+    if (!hit && !slide && this.grounded && (blockX || blockZ)) {
+      this.collide(vx,vz,blockX,blockZ,fx,fz);
     }
 
     // Só acumula corrida com avanço real no chão. O salto conserva o ritmo.
     const progress=(this.x-startX)*fx+(this.z-startZ)*fz;
-    if (this.impact || (this.grounded && progress<=epsilon)) this.sprintTime=0;
+    if (this.impact || (this.grounded && !this.bounce && progress<=epsilon)) this.sprintTime=0;
     else if (sprint && this.grounded) this.sprintTime=Math.min(3.2,time+tick);
 
     let support=-Infinity;

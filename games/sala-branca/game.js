@@ -71,12 +71,17 @@ let yaw=0,pitch=0,jump=false,last=0,elapsed=0;
 function draw() {
   body.draw(player,yaw,pitch);
   const hit=player.impact;
-  const recoil=hit ? smooth(hit.t/(hit.front ? .32:.09))*smooth((hit.duration-hit.t)/(hit.front ? .52:.29)) : 0;
-  const lean=hit && !hit.front ? hit.side*recoil : 0;
-  const lookUp=hit?.front ? .72*recoil : .14*recline;
+  const bounce=player.bounce;
+  const lean=player.lean;
+  const shake=bounce ? lean*(1-smooth(bounce.t/.43)) : 0;
+  const phase=(bounce?.t ?? 0)*58;
+  const sideFall=hit && !hit.front ? hit.side*player.fall : 0;
+  const lookUp=hit?.front ? .72*player.fall : .14*recline;
   camera.position.set(player.x,player.eye+bob,player.z);
-  camera.rotation.set(T.MathUtils.clamp(pitch-body.tilt+lookUp,-1.56,1.56),
-    yaw-.095*lean,body.roll-.14*lean,'YXZ');
+  camera.rotation.set(
+    T.MathUtils.clamp(pitch-body.tilt+lookUp+.026*shake*Math.sin(phase),-1.56,1.56),
+    yaw-.09*lean+.022*shake*Math.sin(phase*1.37),
+    body.roll-.27*lean+.045*shake*Math.sin(phase*.81)+1.12*sideFall,'YXZ');
   renderer.render(scene,camera);
 }
 function resize() {

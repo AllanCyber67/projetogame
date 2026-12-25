@@ -78,7 +78,11 @@ export function createBody(scene) {
           foot.position.y+=.045*extend;
         }
         if (p.fall) {
-          foot.position.z-=p.fall*(side>0 ? .75:.63);
+          if (p.impact.front) foot.position.z-=p.fall*(side>0 ? .75:.63);
+          else {
+            foot.position.x+=p.impact.side*.35*p.fall;
+            foot.position.z-=p.fall*(side>0 ? .46:.33);
+          }
           foot.position.y+=.13*p.fall;
           foot.rotation.x+=1.05*p.fall;
         }
@@ -113,6 +117,11 @@ export function createBody(scene) {
         const knee=new T.Vector3(side*.114+(c?c.lower*.08*tuck:0),
           Math.max(.52-.17*p.bend+.2*tuck,ankle.y+.19),
           .10-.14*p.bend+step*strideZ*.18-.44*p.fall);
+        if (p.fall && !p.impact.front) {
+          knee.x+=p.impact.side*.19*p.fall;
+          knee.y-=.18*p.fall;
+          knee.z+=.15*p.fall;
+        }
         connect(shin,ankle,knee);
         if (!c) continue;
         // Âncoras no mundo, independentes da câmera e da outra mão.

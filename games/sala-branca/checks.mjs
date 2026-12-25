@@ -83,9 +83,29 @@ export function check() {
   assert(!crash.impact && crash.eye>1.5,'recuperação');
   const glance=Object.assign(new Player(),{x:23.67,z:17,sprintTime:3.2});
   glance.step({run:true,x:.5,z:-.866,fx:.5,fz:-.866});
-  assert(glance.impact && !glance.impact.front,'esbarrão lateral');
+  assert(glance.bounce && !glance.impact,'esbarrão lateral');
   walk(glance,55,{});
   assert(glance.x<23.3 && !glance.impact,'afastamento da parede');
+  for (const sign of [-1,1]) {
+    const p=Object.assign(new Player(),{x:sign*23.67,z:17,sprintTime:3.2});
+    const input={x:sign*.6,z:-.8,fx:sign*.6,fz:-.8,run:true};
+    walk(p,24,input);
+    assert(p.bounce && !p.impact && p.sprintStage===3,'mantém a corrida após raspar');
+    assert(Math.abs(p.x)<23 && Math.abs(17-p.z-1.92)<1e-6,'preserva velocidade tangencial');
+    walk(p,62,input);
+    assert(!p.impact && !p.bounce && p.z<10,'recupera controle sem cair');
+  }
+  // Corredor real entre a passagem central e a escada.
+  const chain=Object.assign(new Player(),{x:2.33,z:7.8,sprintTime:3.2});
+  const angle={x:-.707,z:-.707,fx:-.707,fz:-.707,run:true};
+  walk(chain,24,angle);
+  assert(chain.bounce && !chain.impact && chain.x>3,'primeiro ricochete');
+  walk(chain,26,angle);
+  assert(chain.impact && !chain.impact.front && !chain.bounce,'segunda batida lateral');
+  walk(chain,46,{});
+  assert(chain.fall>.95 && chain.eye<.7 && chain.x<4.68,'queda lateral com colisão');
+  walk(chain,120,{});
+  assert(!chain.impact && chain.eye>1.5,'recuperação lateral');
   const runner=Object.assign(new Player(),{x:-20});
   let previous=0;
   for (let i=0;i<400;i++) {
