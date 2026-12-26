@@ -85,9 +85,9 @@ export function barPhysics() {
   for(const [i,kind] of ['goblet',null,'whiteWine',null,'glass'].entries()) {
     if(kind) add(kind,boothTable.x-.52,boothTable.height,booths.centers[i]);
   }
-  const stock=[['redWine','whiteWine','gin','bottle'],['soda','gin','whiteWine','redWine']];
+  const stock=[['redWine','whiteWine','gin','bottle'],['soda','gin','whiteWine','redWine'],['gin','redWine','bottle','whiteWine']];
   barShelves.levels.forEach((y,row)=>{
-    stock[row].forEach((kind,j)=>add(kind,barShelves.x,y,barShelves.z+[-1.21,-.9,.68,1.04][j]));
+    stock[row].forEach((kind,j)=>add(kind,barShelves.x,y,barShelves.z+[-5,-3.2,1.7,4.3][j]+[0,1,-.63][row]));
   });
   function step(player,x,z,dt) {
     if(hull.halfExtents.y!==player.height/2) {

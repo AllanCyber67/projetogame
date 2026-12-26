@@ -308,6 +308,8 @@ for(const z of booths.centers) {
   for(const s of [-1,1]) display(x+s*.66,z,.17,.17,height-.084,height-.084);
 }
 
-// Prateleiras atrás do balcão, com espaço livre entre os dois níveis.
-export const barShelves={x:-10.62,z:desk.z,width:3.6,levels:[1.22,2.03]};
+// Prateleiras atrás do balcão, com espaço livre entre os níveis.
+export const barShelves={x:-10.62,z:-79.5,width:12,levels:[1.22,2.03,2.84]};
 for(const level of barShelves.levels) display(barShelves.x,barShelves.z,.49,barShelves.width,level,.07);
+export const coolers={x:-10.32,centers:[-87.02,-88.64]};
+for(const z of coolers.centers) display(coolers.x,z,1.08,1.52,2.68,2.68);

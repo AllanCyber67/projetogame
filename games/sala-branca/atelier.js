@@ -4,7 +4,7 @@ import {nurseryPlants} from "./plants.js";
 import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {atelier,salons,alcoves,utilityBay,reception,receptionHeight,booths,boothTable,barShelves} from './room.js';
+import {atelier,salons,alcoves,utilityBay,reception,receptionHeight,booths,boothTable,barShelves,coolers} from './room.js';
 
 const ink=0x183330, brass=0xc28a49, ivory=0xffefcf, clay=0xcc4822, walnut=0x623325;
 const tau=2*Math.PI;
@@ -761,18 +761,21 @@ function receptionLights(scene,desk) {
   ceiling.material=new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffdfaa,emissiveIntensity:.46});
   const lampX=(-11+desk.x-.5)/2;
   const shelves=mount(scene,barShelves.x,0,barShelves.z);
+  const supports=[-5.6,-2.8,0,2.8,5.6];
   for(const y of barShelves.levels) {
     slab(shelves,walnut,.47,.07,barShelves.width,.05,0,y-.035,0);
     box(shelves,brass,.012,.019,barShelves.width-.1,.25,y-.032,0);
-    for(const side of [-1,1]) box(shelves,brass,.42,.034,.034,0,y-.087,side*1.42);
+    for(const z of supports) box(shelves,brass,.42,.034,.034,0,y-.087,z);
   }
-  for(const side of [-1,1]) box(shelves,brass,.04,1.56,.04,-.195,1.56,side*1.42);
-  for(const offset of [-7,0,7]) {
-    const lampY=4.55+offset*.13;
+  for(const z of supports) box(shelves,brass,.04,2.32,.04,-.195,1.99,z);
+  batchBoxes(shelves);
+  drinksCoolers(scene);
+  for(const offset of [-7,-3.5,0,3.5,7]) {
+    const lampY=5.94+offset*.13;
     const lamp=mount(scene,lampX,lampY,desk.z+offset);
     lamp.scale.set(.84,1.05,.84);
     pendant(lamp,2,(receptionHeight-lampY)/1.05);
-    const glow=new T.PointLight(0xffd18a,17,8.5,2);
+    const glow=new T.PointLight(0xffd18a,13,9,2);
     glow.position.set(lampX,lampY-.37,desk.z+offset);
     scene.add(glow);
   }
@@ -800,5 +803,59 @@ function boothSettings(scene,shadow) {
     const top=table.clone();
     top.position.set(x,0,z);
     scene.add(top);
+  }
+}
+
+function drinksCoolers(scene) {
+  const unit=group(scene);
+  const white=0xd1dbd6,frame=0x263231;
+  const lit=(color,...size)=>{
+    const m=box(unit,color,...size);
+    m.material=new T.MeshBasicMaterial({color});
+  };
+  // Nicho com iluminação interna, visto através da porta.
+  box(unit,frame,1.51,2.67,.12,0,1.34,-.47);
+  lit(0x809b9b,1.36,2.04,.026,0,1.38,-.397);
+  for(const s of [-1,1]) {
+    box(unit,frame,.115,2.65,.94,s*.694,1.34,.053);
+    box(unit,steel,.068,2.15,.064,s*.66,1.37,.515);
+    lit(0xe1f8ef,.022,1.98,.024,s*.617,1.36,.397);
+  }
+  box(unit,frame,1.5,.34,1.04,0,.18,0);
+  box(unit,frame,1.5,.24,1.04,0,2.55,0);
+  lit(0xcadad2,1.34,.106,.012,0,2.55,.528);
+  for(let k=0;k<6;k++) box(unit,steel,1.02,.012,.024,-.094,.081+k*.035,.527);
+  lit(0x9ee3d6,.11,.048,.01,.562,.17,.533);
+  for(const y of [.34,2.399]) box(unit,steel,1.38,.062,.061,0,y,.515);
+  for(const y of [.91,1.65]) box(unit,steel,.043,.04,.135,.59,y,.58);
+  box(unit,white,.046,.81,.045,.59,1.28,.651);
+  const glass=box(unit,white,1.26,2.01,.018,0,1.37,.49);
+  glass.material=new T.MeshBasicMaterial({color:0xa5e3ee,transparent:true,opacity:.14,depthWrite:false});
+  const drinks=[];
+  for(let row=0;row<4;row++) {
+    const y=.37+row*.507;
+    box(unit,white,1.26,.025,.78,0,y,0);
+    lit(0xaec2bf,1.25,.034,.029,0,y,.393);
+    for(let j=0;j<6;j++) drinks.push({x:(j-2.5)*.19,y:y+.013,row,j});
+  }
+  const colors=[0x365b3e,0x994721,0x246365,0x665028];
+  function bottles(profile,labels) {
+    const geometry=new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),16);
+    const m=new T.InstancedMesh(geometry,new T.MeshBasicMaterial(),drinks.length);
+    drinks.forEach(({x,y,row,j},i)=>{
+      m.setMatrixAt(i,new T.Matrix4().makeTranslation(x,y,.19));
+      m.setColorAt(i,new T.Color(labels?(j<3?0xe3cba2:0xbdd5cd):colors[(row+(j<3?0:1))%4]));
+    });
+    unit.add(m);
+  }
+  bottles([[.066,0],[.066,.232],[.031,.289],[.026,.38],[0,.38]],false);
+  bottles([[.067,.064],[.067,.164]],true);
+  bottles([[.03,.353],[.03,.38],[0,.38]],true);
+  batchBoxes(unit);
+  for(const z of coolers.centers){
+    const cooler=unit.clone();
+    cooler.position.set(coolers.x,0,z);
+    cooler.rotation.y=Math.PI/2;
+    scene.add(cooler);
   }
 }
