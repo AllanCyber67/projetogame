@@ -8,7 +8,7 @@ import {gallery} from "./gallery.js";
 import {createWind} from './wind.js';
 import {createBody} from "./body.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,landings,ceiling,highRoute} from './room.js';
+import {pieces,landings,ceiling,highRoute,missionHall} from './room.js';
 import {Player,tick,smooth} from './motion.js';
 
 const scene=new T.Scene();
@@ -59,6 +59,9 @@ lobby.add(grid);
 const tiles=[];
 for(let x=-3;x<=3;x+=2) tiles.push(x,0,-30,x,0,-70.5);
 for(let z=-30;z>=-70;z-=2) tiles.push(-3,0,z,3,0,z);
+const {front,back,half}=missionHall;
+for(let x=-3;x<=3;x+=2) tiles.push(x,0,front,x,0,back);
+for(let z=front-1;z>back;z-=2) tiles.push(-half,0,z,half,0,z);
 const tileGeometry=new T.BufferGeometry();
 tileGeometry.setAttribute("position",new T.Float32BufferAttribute(tiles,3));
 const floorLines=grid.material.clone();
@@ -179,7 +182,8 @@ function draw(dt=0) {
   const inCorridor=player.z < -29;
   lobby.visible=!inCorridor;
   missionSet.visible=inCorridor;
-  const inside=T.MathUtils.smoothstep(-player.z,69.4,71.2);
+  const inside=T.MathUtils.smoothstep(-player.z,69.4,71.2)*
+    T.MathUtils.smoothstep(player.z,front-1.6,front+.4);
   ambient.intensity=2.22-1.76*inside;
   light.intensity=1.12-.99*inside;
   ambient.color.setHex(inCorridor ? 0xfff8ea : 0xf6faff);

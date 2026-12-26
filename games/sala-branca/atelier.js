@@ -712,7 +712,8 @@ function receptionFinishes(scene) {
   }
   for(const [z,width] of barShelves.sides) panel(-11,z,Math.PI,width,0,true);
   panel(-11,barShelves.z,Math.PI,barShelves.opening,barShelves.top,true);
-  panel(0,-92.5,Math.PI/2,21.76);
+  for(const s of [-1,1]) panel(s*6.165,-92.5,Math.PI/2,9.43);
+  panel(0,-92.5,Math.PI/2,2.9,2.79);
   panel(0,-70.5,-Math.PI/2,2.9,2.79);
   batchBoxes(lining);
 }

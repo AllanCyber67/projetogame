@@ -199,7 +199,18 @@ export const receptionHeight=8.5;
 const rh=receptionHeight;
 panel(0,-81.5,22,1,22,-.5);
 panel(0,-81.5,22,.4,22,rh+.2);
-panel(0,-92.7,22,rh,.4,rh/2);
+// Corredor das missões, com um metro de batente na saída da recepção.
+export const missionHall={half:3.6,front:-92.5,back:-133.5};
+const {half,front,back}=missionHall;
+const length=front-back;
+panel(0,(front+back)/2,2*half,1,length,-.5);
+panel(0,(front+back)/2,2*half,.4,length,h+.2);
+panel(0,back-.2,2*half,h,.4,h/2);
+for(const s of [-1,1]) {
+  panel(s*(half+.2),(front-1+back)/2,.4,h,length-1,h/2);
+  panel(s*6.16,front-.5,9.68,rh,1,rh/2);
+}
+panel(0,front-.5,2.64,rh-2.65,1,(rh+2.65)/2);
 for(const s of [-1,1]) {
   panel(s*3.2,-49.75,.4,h,39.5,h/2);
   panel(s*7,end,8,rh,1,rh/2);
@@ -207,7 +218,7 @@ for(const s of [-1,1]) {
   panel(s*2.16,end,1.68,2.65,1,1.325);
 }
 panel(0,end,6,rh-2.65,1,(rh+2.65)/2);
-passages.push({x:0,z:end-.5,campaign:true});
+passages.push({x:0,z:end-.5,campaign:true},{x:0,z:front-1,campaign:true});
 
 // Ateliê do lobby. Os tampos usam faixas estreitas para acompanhar a curva.
 export const atelier=[-13.5,-16.3,-19.1,-21.9];
@@ -276,7 +287,8 @@ for(const s of [-1,1]) {
   if(s>0) display(10.94,desk.z,.12,22,rh,rh);
   display(s*6.165,-70.56,9.43,.12,rh,rh);
 }
-display(0,-92.44,21.76,.12,rh,rh);
+for(const s of [-1,1]) display(s*6.165,-92.44,9.43,.12,rh,rh);
+display(0,-92.44,2.9,.12,rh,rh-2.79);
 display(0,-70.56,2.9,.12,rh,rh-2.79);
 
 // Banquetas corridas. Cada faixa acompanha o arco até a parede direita.
