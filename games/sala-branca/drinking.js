@@ -101,7 +101,7 @@ export function drinking(scene,camera,targets,discard) {
     const intensity=smooth(volume,5.4,5.8)*smooth(strength,.25,.65);
     cycle=intensity ? (cycle+dt)%12 : 0;
     extreme=intensity*smooth(cycle,0,1.5)*(1-smooth(cycle,2.5,4));
-    const s=Math.min(1.2,strength*(.22+.78*extreme)+shock),wave=Math.sin(clock*1.8);
+    const s=Math.min(1.2,strength*(.85+.15*extreme)+shock),wave=Math.sin(clock*1.8);
     camera.rotation.z+=s*.117*Math.sin(clock*1.4);
     camera.rotation.x+=s*.045*Math.sin(clock*2.1);
     camera.fov=baseFov+s*10*wave+shock*8;
@@ -185,7 +185,9 @@ export function drinking(scene,camera,targets,discard) {
     return extreme && body.kind ? 1+extreme*.47*Math.sin(clock*2.2+body.id*2.4) : 1;
   }
   function world(renderer,scene) {
-    render(renderer,scene,camera,extreme,clock);
+    // Linhas só no centro da onda, com dez segundos sem sobreposição.
+    const bandsPulse=smooth(cycle,1,1.8)*(1-smooth(cycle,2.2,3));
+    render(renderer,scene,camera,extreme,clock,bandsPulse);
   }
   return {focus,update,draw,start,walk,size,world,get active(){return time>0;}};
 }
