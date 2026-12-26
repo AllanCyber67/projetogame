@@ -687,23 +687,27 @@ function receptionFinishes(scene) {
   rug.material=new T.MeshStandardMaterial({map:rug.material.map,roughness:1});
   const lining=group(scene);
   const tones=[0x996849,0xb18058,0xa77551,0xa16d4b];
-  function panel(x,z,angle,width,bottom=0) {
+  const darkTones=[0x522c20,0x633829,0x5b3224,0x572f22];
+  function panel(x,z,angle,width,bottom=0,dark=false) {
+    const palette=dark?darkTones:tones;
     const wall=mount(lining,x,bottom,z);
     wall.rotation.y=angle;
     const height=receptionHeight-bottom, count=Math.round(width/.2);
     const pitch=width/count, trim=.17;
-    box(wall,0x483023,.04,height,width,-.023,height/2,0);
+    box(wall,dark?0x20120d:0x483023,.04,height,width,-.023,height/2,0);
     for(let k=0;k<count;k++) {
       const at=(k+.5)*pitch-width/2;
-      box(wall,tones[(k*7+Math.floor(k/3))%4],.08,height-2*trim,pitch-.036,-.08,height/2,at);
-      box(wall,0xc29671,.012,height-2*trim,.009,-.117,height/2,at+pitch/2-.022);
+      box(wall,palette[(k*7+Math.floor(k/3))%4],.08,height-2*trim,pitch-.036,-.08,height/2,at);
+      box(wall,dark?0x86563b:0xc29671,.012,height-2*trim,.009,-.117,height/2,at+pitch/2-.022);
     }
-    for(const y of [trim/2,height-trim/2]) box(wall,0x60402c,.126,trim,width,-.064,y,0);
+    for(const y of [trim/2,height-trim/2]) box(wall,dark?0x422317:0x60402c,.126,trim,width,-.064,y,0);
   }
   for(const s of [-1,1]) {
     if(s>0) panel(11,-81.5,0,22);
     panel(s*6.165,-70.5,-Math.PI/2,9.43);
   }
+  for(const [z,width] of barShelves.sides) panel(-11,z,Math.PI,width,0,true);
+  panel(-11,barShelves.z,Math.PI,barShelves.opening,barShelves.top,true);
   panel(0,-92.5,Math.PI/2,21.76);
   panel(0,-70.5,-Math.PI/2,2.9,2.79);
   batchBoxes(lining);
@@ -862,22 +866,6 @@ function brickwork(c,w,h) {
   }
 }
 
-function walnutWall(wall,material) {
-  const {opening,top,z,sides}=barShelves;
-  function section(x,width,bottom) {
-    const height=receptionHeight-bottom;
-    const face=new T.Mesh(new T.PlaneGeometry(width,height),material);
-    face.position.set(x,bottom+height/2,-.01);
-    wall.add(face);
-  }
-  for(const [center,width] of sides) {
-    section(z-center,width,0);
-    box(wall,walnut,width,.18,.06,z-center,.09,.005);
-  }
-  section(0,opening,top);
-  box(wall,walnut,22,.18,.06,z-reception.desk.z,receptionHeight-.09,.005);
-}
-
 function recessedBar(scene) {
   const {z,levels,opening,top}=barShelves;
   const bay=mount(scene,-10.88,0,z);
@@ -894,7 +882,6 @@ function recessedBar(scene) {
   const geo=new T.ExtrudeGeometry(frame,{depth:.74,bevelEnabled:false,curveSegments:64});
   geo.translate(0,0,-.75);
   const wood=new T.MeshStandardMaterial({color:walnut});
-  walnutWall(bay,wood);
   bay.add(new T.Mesh(geo,wood));
   const outline=openingPath.getSpacedPoints(320).slice(0,-1).map(v=>new T.Vector3(v.x,v.y,0));
   const curve=new T.CatmullRomCurve3(outline,true);
