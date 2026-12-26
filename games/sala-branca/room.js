@@ -191,12 +191,17 @@ lift.rails.push(panel(lift.x,11.68,1.12,1.62,.44,.92,graphite));
 export const campaignX=-9, corridorHeight=6;
 const h=corridorHeight;
 const end=-70;
-panel(0,-51.25,6,1,42.5,-.5);
-panel(0,-51.25,6,.4,42.5,h+.2);
+panel(0,-50.25,6,1,40.5,-.5);
+panel(0,-50.25,6,.4,40.5,h+.2);
 panel(0,-29.8,6,h,.4,h/2);
-panel(0,-72.7,6,h,.4,h/2);
+// Sala vazia de 22 m por 22 m depois do batente.
+panel(0,-81.5,22,1,22,-.5);
+panel(0,-81.5,22,.4,22,h+.2);
+panel(0,-92.7,22,h,.4,h/2);
 for(const s of [-1,1]) {
-  panel(s*3.2,-51.25,.4,h,42.5,h/2);
+  panel(s*3.2,-49.75,.4,h,39.5,h/2);
+  panel(s*7,end,8,h,1,h/2);
+  panel(s*11.2,-81.5,.4,h,22,h/2);
   panel(s*2.16,end,1.68,2.65,1,1.325);
 }
 panel(0,end,6,h-2.65,1,(h+2.65)/2);

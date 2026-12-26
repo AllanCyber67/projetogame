@@ -572,7 +572,7 @@ function ventilation(p,branches=[[.99,.224,3.39],[1.59,.122,2.71]]) {
       collar.rotation.x=Math.PI/2;
       disc(collar,joint,r+.064,0,.055);
       disc(collar,steel,r+.043,.055,.036);
-      const supports=span>4 ? [2,6,10,14,18] : [.78,end-.16];
+      const supports=span>4 ? [2,6,10,14].filter(x=>x<end-.12) : [.78,end-.16];
       for(const x of supports) {
         const band=mount(p,s*x,y,z);
         band.rotation.z=Math.PI/2;
@@ -636,9 +636,9 @@ function utilityCollection(scene) {
 export function corridorUtilities(scene,height) {
   const fixtures=group(scene);
   for(const side of [-1,1]) {
-    const wall=mount(fixtures,side*3,height-4.2,-50);
+    const wall=mount(fixtures,side*3,height-4.2,-45);
     wall.rotation.y=-side*Math.PI/2;
-    ventilation(wall,[[.42,.224,19],[.84,.122,18.36]]);
+    ventilation(wall,[[.42,.224,14],[.84,.122,13.36]]);
   }
   linearGrille(mount(fixtures,0,0,-67.8));
   batchBoxes(fixtures);
