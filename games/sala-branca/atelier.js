@@ -706,7 +706,6 @@ function receptionFinishes(scene) {
   }
   panel(0,-92.5,Math.PI/2,21.76);
   panel(0,-70.5,-Math.PI/2,2.9,2.79);
-  brickWall(lining);
   batchBoxes(lining);
 }
 
@@ -863,35 +862,12 @@ function brickwork(c,w,h) {
   }
 }
 
-function brickWall(parent) {
+function walnutWall(wall,material) {
   const {opening,top,z,sides}=barShelves;
-  const wall=mount(parent,-10.88,0,z);
-  wall.rotation.y=Math.PI/2;
-  // Uma textura contínua, com as fiadas alinhadas às do fundo do nicho.
-  const canvas=document.createElement('canvas');
-  const scale=960/opening;
-  canvas.width=Math.ceil(22*scale);
-  canvas.height=Math.ceil(receptionHeight*scale);
-  const c=canvas.getContext('2d');
-  const ox=(sides[1][1]*scale)%52;
-  const oy=((receptionHeight-top)*scale)%36;
-  c.translate(ox-52,oy-36);
-  brickwork(c,canvas.width+52,canvas.height+36);
-  const map=new T.CanvasTexture(canvas);
-  map.colorSpace=T.SRGBColorSpace;
-  map.anisotropy=4;
-  const material=new T.MeshStandardMaterial({map,roughness:1,emissiveMap:map,
-    emissive:0xffdcc4,emissiveIntensity:.26});
   function section(x,width,bottom) {
     const height=receptionHeight-bottom;
-    const geo=new T.PlaneGeometry(width,height);
-    const uv=geo.attributes.uv;
-    for(let i=0;i<uv.count;i++) {
-      uv.setXY(i,(x+sides[1][1]+opening/2+(uv.getX(i)-.5)*width)/22,
-        (bottom+uv.getY(i)*height)/receptionHeight);
-    }
-    const face=new T.Mesh(geo,material);
-    face.position.set(x,bottom+height/2,0);
+    const face=new T.Mesh(new T.PlaneGeometry(width,height),material);
+    face.position.set(x,bottom+height/2,-.01);
     wall.add(face);
   }
   for(const [center,width] of sides) {
@@ -917,7 +893,9 @@ function recessedBar(scene) {
   frame.holes.push(openingPath);
   const geo=new T.ExtrudeGeometry(frame,{depth:.74,bevelEnabled:false,curveSegments:64});
   geo.translate(0,0,-.75);
-  bay.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:walnut})));
+  const wood=new T.MeshStandardMaterial({color:walnut});
+  walnutWall(bay,wood);
+  bay.add(new T.Mesh(geo,wood));
   const outline=openingPath.getSpacedPoints(320).slice(0,-1).map(v=>new T.Vector3(v.x,v.y,0));
   const curve=new T.CatmullRomCurve3(outline,true);
   const border=new T.Mesh(new T.TubeGeometry(curve,320,.025,8,true),
