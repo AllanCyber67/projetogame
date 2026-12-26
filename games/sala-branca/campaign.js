@@ -40,6 +40,7 @@ function portal(scene,x,z,label) {
 }
 
 export function campaign(scene,strip,player,camera,teleport) {
+  lockedDoor(scene);
   const door=portal(scene,campaignX,24,'CAMPANHA');
   for(let z=-32;z>-70;z-=4) {
     strip(0,3.98,z,4,.04,.25,0xffffff);
@@ -58,4 +59,26 @@ export function campaign(scene,strip,player,camera,teleport) {
     return true;
   }
   return {press};
+}
+// A parede de entrada permanece sólida atrás das folhas trancadas.
+function lockedDoor(scene) {
+  const frame=group(scene);
+  frame.position.z=-30;
+  const white=0xffffff;
+  box(frame,0x8896a4,2.68,2.65,.02,0,1.325,-.015);
+  box(frame,white,2.9,.13,.15,0,2.705,-.075);
+  for(const s of [-1,1]) {
+    box(frame,white,.13,2.64,.15,s*1.385,1.32,-.075);
+    const leaf=box(frame,white,1.3,2.61,.065,s*.66,1.325,-.06);
+    box(leaf,0xe4ebf2,1.27,.33,.018,0,-1.1,-.046);
+    box(leaf,0xe4ebf2,.23,.52,.017,-s*.42,-.18,-.046);
+    box(leaf,0x9daebd,.18,.036,.028,-s*.42,-.18,-.065);
+  }
+  box(frame,steel,.23,.26,.025,0,1.58,-.115);
+  const red=0xff5448;
+  box(frame,red,.112,.083,.012,0,1.56,-.135);
+  const loop=new T.Mesh(new T.TorusGeometry(.038,.009,8,24,Math.PI),
+    new T.MeshBasicMaterial({color:red}));
+  loop.position.set(0,1.602,-.135);
+  frame.add(loop);
 }
