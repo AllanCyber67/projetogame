@@ -683,17 +683,28 @@ function receptionFinishes(scene) {
   });
   rug.rotation.x=-Math.PI/2;
   rug.material=new T.MeshStandardMaterial({map:rug.material.map,roughness:1});
-  const wall=mount(scene,11,0,-81.5);
-  wall.scale.y=receptionHeight/6;
-  box(wall,0x483023,.04,6,22,-.023,3,0);
+  const lining=group(scene);
   const tones=[0x996849,0xb18058,0xa77551,0xa16d4b];
-  for(let k=0;k<110;k++) {
-    const z=-10.9+k*.2;
-    box(wall,tones[(k*7+Math.floor(k/3))%4],.08,5.76,.164,-.08,3,z);
-    box(wall,0xc29671,.012,5.76,.009,-.117,3,z+.078);
+  function panel(x,z,angle,width,bottom=0) {
+    const wall=mount(lining,x,bottom,z);
+    wall.rotation.y=angle;
+    const height=receptionHeight-bottom, count=Math.round(width/.2);
+    const pitch=width/count, trim=.17;
+    box(wall,0x483023,.04,height,width,-.023,height/2,0);
+    for(let k=0;k<count;k++) {
+      const at=(k+.5)*pitch-width/2;
+      box(wall,tones[(k*7+Math.floor(k/3))%4],.08,height-2*trim,pitch-.036,-.08,height/2,at);
+      box(wall,0xc29671,.012,height-2*trim,.009,-.117,height/2,at+pitch/2-.022);
+    }
+    for(const y of [trim/2,height-trim/2]) box(wall,0x60402c,.126,trim,width,-.064,y,0);
   }
-  for(const y of [.062,5.94]) box(wall,0x60402c,.126,.12,22,-.064,y,0);
-  batchBoxes(wall);
+  for(const s of [-1,1]) {
+    panel(s*11,-81.5,s>0?0:Math.PI,22);
+    panel(s*6.165,-70.5,-Math.PI/2,9.43);
+  }
+  panel(0,-92.5,Math.PI/2,21.76);
+  panel(0,-70.5,-Math.PI/2,2.9,2.79);
+  batchBoxes(lining);
 }
 
 function receptionFurniture(scene,shadow) {

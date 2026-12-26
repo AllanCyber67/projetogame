@@ -274,7 +274,12 @@ export const reception={
 const desk=reception.desk;
 display(desk.x,desk.z,1,desk.length,1.12,1.12);
 display(desk.x-.666,desk.z,.48,desk.length,.8085,.067);
-display(10.94,desk.z,.12,22,rh,rh);
+for(const s of [-1,1]) {
+  display(s*10.94,desk.z,.12,22,rh,rh);
+  display(s*6.165,-70.56,9.43,.12,rh,rh);
+}
+display(0,-92.44,21.76,.12,rh,rh);
+display(0,-70.56,2.9,.12,rh,rh-2.79);
 export const cafe={radius:.74,height:1.23,spacing:1.21,seat:.91,diameter:.65};
 for(const {x,z} of reception.tables) {
   display(x,z,.36,.36,cafe.height-.08,cafe.height-.08);
