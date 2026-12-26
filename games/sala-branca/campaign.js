@@ -1,3 +1,4 @@
+import {corridorUtilities} from "./atelier.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
 import {campaignX,corridorHeight} from './room.js';
@@ -41,6 +42,7 @@ function portal(scene,x,z,label) {
 
 export function campaign(scene,strip,player,camera,teleport) {
   lockedDoor(scene);
+  corridorUtilities(scene,corridorHeight);
   const door=portal(scene,campaignX,24,'CAMPANHA');
   for(let z=-32;z>-70;z-=4) {
     strip(0,corridorHeight-.02,z,4,.04,.25,0xffedc5);

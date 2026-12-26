@@ -551,10 +551,10 @@ function ceilingLamp(p) {
   }
 }
 
-function ventilation(p) {
+function ventilation(p,branches=[[.99,.224,3.39],[1.59,.122,2.71]]) {
   // Dois ramais com curvas de raio constante e juntas de inspeção.
-  for(const [z,r,span] of [[.99,.224,3.39],[1.59,.122,2.71]]) {
-    const y=3.73, bend=.46;
+  for(const [z,r,span] of branches) {
+    const y=3.73, bend=Math.min(.46,z-.09);
     const path=new T.CurvePath();
     const v=(x,d)=>new T.Vector3(x,y,d);
     const line=(a,b)=>path.add(new T.LineCurve3(a,b));
@@ -564,7 +564,7 @@ function ventilation(p) {
     line(v(-end,z),v(end,z));
     path.add(new T.CubicBezierCurve3(v(end,z),v(end+k,z),v(span,z-bend+k),v(span,z-bend)));
     line(v(span,z-bend),v(span,0));
-    const pipe=new T.Mesh(new T.TubeGeometry(path,144,r,32,false),
+    const pipe=new T.Mesh(new T.TubeGeometry(path,Math.max(144,Math.ceil(span*36)),r,32,false),
       new T.MeshStandardMaterial({color:r>.2?0xb2b1aa:0xdfded6,roughness:.47,metalness:.23}));
     p.add(pipe);
     for(const s of [-1,1]) {
@@ -572,7 +572,8 @@ function ventilation(p) {
       collar.rotation.x=Math.PI/2;
       disc(collar,joint,r+.064,0,.055);
       disc(collar,steel,r+.043,.055,.036);
-      for(const x of [.78,end-.16]) {
+      const supports=span>4 ? [2,6,10,14,18] : [.78,end-.16];
+      for(const x of supports) {
         const band=mount(p,s*x,y,z);
         band.rotation.z=Math.PI/2;
         disc(band,joint,r+.011,-.051,.102);
@@ -630,4 +631,15 @@ function utilityCollection(scene) {
     label(mount(bay,top?(b?-1:1):a,0,0),id+'   '+name,1.59,top?2.96:.85,.06);
   }
   batchBoxes(bay);
+}
+
+export function corridorUtilities(scene,height) {
+  const fixtures=group(scene);
+  for(const side of [-1,1]) {
+    const wall=mount(fixtures,side*3,height-4.2,-50);
+    wall.rotation.y=-side*Math.PI/2;
+    ventilation(wall,[[.42,.224,19],[.84,.122,18.36]]);
+  }
+  linearGrille(mount(fixtures,0,0,-67.8));
+  batchBoxes(fixtures);
 }
