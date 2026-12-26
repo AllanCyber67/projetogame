@@ -148,7 +148,7 @@ for (const p of landings) {
   lobby.add(marking);
 }
 
-gallery(lobby,strip);
+gallery(lobby,missionSet,strip);
 showroom(lobby,missionSet);
 arrow(-3.25,45,-8.1,Math.PI);
 arrow(-3.25,53,13.5,-Math.PI/2);

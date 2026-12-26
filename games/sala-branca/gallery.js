@@ -1,7 +1,7 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {modules,tunnels,planters,wall} from './room.js';
 
-export function gallery(scene,strip) {
+export function gallery(lobby,missionSet,strip) {
   const graphite=0x50606a,ice=0xc0f5ef;
   for (const p of modules) {
     const z=p.front-p.depth/2;
@@ -32,10 +32,16 @@ export function gallery(scene,strip) {
     strip(wall.x,y-.045,wall.front+.035,2.7,.09,.07,graphite);
     strip(wall.x,y-.021,wall.front+.072,2.5,.036,.012,ice);
   }
+  foliage(lobby,planters.filter(p=>p.z>=-29),strip,graphite);
+  foliage(missionSet,planters.filter(p=>p.z< -29),strip,graphite);
+}
+
+function foliage(scene,pots,strip,graphite) {
+  if(!pots.length) return;
   // Folhas lanceoladas, com nervura central e arcos de tamanhos variados.
   const colors=[0x235849,0x367a60,0x649873,0x89aa70];
   const positions=[],tints=[];
-  for (const {x,y,z} of planters) {
+  for (const {x,y,z} of pots) {
     strip(x,y+.66,z,.9,.02,.9,0x344442);
     strip(x,y+.53,z,1.01,.06,1.01,graphite);
     for (let i=0;i<24;i++) {
