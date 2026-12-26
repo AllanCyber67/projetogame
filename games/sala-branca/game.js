@@ -1,3 +1,4 @@
+import {createElevator} from "./elevator.js";
 import {createWing} from "./wing.js";
 import {createWeapon} from './weapon.js';
 import {gallery} from "./gallery.js";
@@ -136,6 +137,7 @@ arrow(13,69,-11.5,0);
 buildStrips();
 const wind=createWind();
 const player=new Player();
+const elevator=createElevator(scene,solids,camera,player,wind.burst);
 const wing=createWing(scene,camera,solids,player,wind.burst);
 const weapon=createWeapon(scene,camera,solids,player,wind.burst,wing);
 let recline=0,bob=0;
@@ -166,6 +168,7 @@ function draw(dt=0) {
     weapon.update(dt,yaw,pitch);
     weapon.focus();
     wing.focus();
+    elevator.focus();
   }
   renderer.render(scene,camera);
   if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
@@ -228,7 +231,7 @@ addEventListener('keydown',e=>{
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
     if (!player.startSlide()) crouch=!crouch;
   }
-  if(!e.repeat && !(e.code==="KeyE" && wing.press())) weapon.key(e.code);
+  if(!e.repeat && !(e.code==="KeyE" && (elevator.press()||wing.press()))) weapon.key(e.code);
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -250,6 +253,7 @@ function frame(now) {
       crouch,jump
     });
     wing.push(player,tick);
+    elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;
     bob+=((player.coasting && !player.slide && player.grounded ? .026*Math.sin(2*body.phase):0)-bob)*.2;
     body.update(player,x,z,yaw);
@@ -265,6 +269,6 @@ addEventListener('contextmenu',e=>{if(panel.hidden) e.preventDefault();});
 addEventListener('mousedown',e=>{
   if(!panel.hidden) return;
   if(e.button===2) weapon.aim(true);
-  if(e.button===0 && !wing.press()) weapon.fire();
+  if(e.button===0 && !elevator.press() && !wing.press()) weapon.fire();
 });
 addEventListener('mouseup',e=>{if(e.button===2) weapon.aim(false);});

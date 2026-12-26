@@ -1,7 +1,8 @@
+import {liftDrive} from './elevator.js';
 import {pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
-import {highRoute,gates} from './room.js';
+import {highRoute,gates,lift} from './room.js';
 import {Player} from './motion.js';
 
 export function check() {
@@ -583,4 +584,29 @@ for(const direction of [-1,1]) {
   p.z=direction*3;
   advance(360);
   if(Math.abs(leaf.angle)>.002) throw Error('porta não voltou à posição inicial');
+}
+
+{
+  const drive=liftDrive();
+  const p=Object.assign(new Player(),{x:lift.x,z:13.6,y:lift.floor.top});
+  function travel(n,z=0) {
+    for(let i=0;i<n;i++) {
+      p.step({z});
+      drive.step(p,1/120);
+    }
+  }
+  travel(5);
+  if(!drive.request(lift.height,p)) throw Error('partida bloqueada');
+  travel(150,1);
+  if(p.z>14.56 || drive.request(.11,p)) throw Error('barra ou trava de viagem');
+  travel(450);
+  travel(70,1);
+  if(p.y!==lift.height || p.z<15.4) throw Error('saída na passarela');
+  if(!drive.request(.11,p)) throw Error('chamada de descida');
+  Object.assign(p,{z:13,y:0});
+  travel(600);
+  if(lift.floor.top<p.height+lift.floor.thickness) throw Error('esmagamento');
+  travel(150,1);
+  travel(600);
+  if(lift.floor.top!==.11) throw Error('retorno ao térreo');
 }
