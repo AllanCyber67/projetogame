@@ -206,7 +206,40 @@ const {half,front,back}=missionHall;
 const length=front-back;
 panel(0,(front+back)/2,2*half,1,length,-.5);
 panel(0,(front+back)/2,2*half,.4,length,h+.2);
-panel(0,back-.2,2*half,h,.4,h/2);
+// Distâncias medidas a partir da saída do corredor das missões.
+export const tutorial={
+  start:back, width:10, height:8, length:64,
+  gaps:[[7,9],[15,17.5]],
+  slides:[[29,30.3],[37,39]],
+  climbs:[[49,1.55],[56,3.45]]
+};
+function trainingRooms({start,width,height,length,gaps,slides,climbs}) {
+  const mid=start-length/2;
+  panel(0,mid,width,.4,length,height+.2);
+  for(const side of [-1,1]) panel(side*(width/2+.2),mid,.4,height+4,length,height/2-2);
+  panel(0,start-length-.2,width,height,.4,height/2);
+  for(const d of [0,22,44]) {
+    for(const side of [-1,1]) panel(side*3.7,start-d-.3,2.6,height,.6,height/2);
+    panel(0,start-d-.3,4.8,height-3.6,.6,(height+3.6)/2);
+  }
+  let from=0;
+  for(const [a,b] of gaps) {
+    panel(0,start-(from+a)/2,width,4,a-from,-2);
+    panel(0,start-(a+b)/2,width,.3,b-a,-4.15,0x293e50);
+    from=b;
+  }
+  panel(0,start-(from+length)/2,width,4,length-from,-2);
+  for(const [a,b] of slides) {
+    const clearance=.83;
+    panel(0,start-(a+b)/2,width,height-clearance,b-a,(height+clearance)/2);
+  }
+  let base=0;
+  for(const [d,top] of climbs) {
+    add(0,start-d,width,length-d,top,top-base);
+    base=top;
+  }
+}
+trainingRooms(tutorial);
 for(const s of [-1,1]) {
   panel(s*(half+.2),(front-1+back)/2,.4,h,length-1,h/2);
   panel(s*6.16,front-.5,9.68,rh,1,rh/2);

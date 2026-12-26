@@ -8,7 +8,7 @@ import {gallery} from "./gallery.js";
 import {createWind} from './wind.js';
 import {createBody} from "./body.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,landings,ceiling,highRoute,missionHall} from './room.js';
+import {pieces,landings,ceiling,highRoute,missionHall,tutorial} from './room.js';
 import {Player,tick,smooth} from './motion.js';
 
 const scene=new T.Scene();
@@ -170,12 +170,13 @@ const panel=document.querySelector('main'), button=document.querySelector('butto
 const keys=new Set();
 let crouch=false;
 let yaw=0,pitch=-.18,jump=false,last=0,elapsed=0;
-const mission=campaign(missionSet,lobby,strip,player,camera,(x,z)=>{
+function reposition(x,z) {
   Object.assign(player,new Player(),{x,z});
   yaw=0; pitch=-.04; bob=recline=0;
   crouch=jump=false;
   weapon.aim(false);
-});
+}
+const mission=campaign(missionSet,lobby,strip,player,camera,reposition);
 buildStrips(lobby,strips.filter(p=>p.z>=-29));
 buildStrips(missionSet,strips.filter(p=>p.z< -29));
 function draw(dt=0) {
@@ -297,6 +298,10 @@ function frame(now) {
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump
     });
+    if(player.z<tutorial.start && player.y< -2.6) {
+      const gap=tutorial.gaps.find(([a,b])=>tutorial.start-player.z>=a && tutorial.start-player.z<=b);
+      if(gap) reposition(0,tutorial.start-gap[0]+4);
+    }
     wing.push(player,tick);
     bar.step(x,z,tick);
     elevator.step(tick);

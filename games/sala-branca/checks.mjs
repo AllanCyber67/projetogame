@@ -3,7 +3,7 @@ import {liftDrive} from './elevator.js';
 import {pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
-import {highRoute,gates,lift} from './room.js';
+import {highRoute,gates,lift,tutorial} from './room.js';
 import {Player} from './motion.js';
 
 export function check() {
@@ -645,4 +645,35 @@ for(const kind of ['glass','goblet','bottle','redWine','whiteWine','gin','soda']
   if(sim.items.has(item)||sim.shards.length!==12) throw Error('Falha ao quebrar vidro');
   for(let j=0;j<300;j++) sim.step(p,p.x,p.z,1/120);
   if(sim.shards.length) throw Error('Cacos não foram removidos');
+}
+
+// Percurso da campanha com os mesmos comandos disponíveis ao jogador.
+{
+  const p=Object.assign(new Player(),{z:tutorial.start-2});
+  const distance=()=>tutorial.start-p.z;
+  let run=false;
+  function advance(target) {
+    for(let i=0;i<600 && distance()<target;i++) p.step({z:-1,grab:true,run});
+    if(distance()<target || p.y<0) throw Error('Tutorial interrompido em '+target);
+  }
+  for(const [start,end] of tutorial.gaps) {
+    advance(start-.22);
+    p.step({z:-1,grab:true,jump:true});
+    advance(end+.6);
+  }
+  advance(23);
+  run=true;
+  for(const [start,end] of tutorial.slides) {
+    advance(start-2.25);
+    if(!p.startSlide()) throw Error('Sem impulso para deslizar');
+    advance(end+.4);
+  }
+  run=false;
+  for(const [start,height] of tutorial.climbs) {
+    advance(start-.85);
+    p.step({z:-1,grab:true,jump:true});
+    advance(start+1);
+    if(Math.abs(p.y-height)>.01) throw Error('Escalada incompleta');
+  }
+  advance(tutorial.length-1);
 }
