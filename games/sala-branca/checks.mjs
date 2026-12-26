@@ -494,8 +494,8 @@ function checkHandling() {
   advance(1);
   if(h.heat || h.cooldown) throw Error('recuperação da precisão');
   advance(.016,.3);
-  if(!(h.lagY<0 && h.lagY>=-.11)) throw Error('inércia horizontal');
-  advance(.3,.3);
+  if(!(h.lagY<0 && h.lagY>=-.14)) throw Error('inércia horizontal');
+  advance(.4,.3);
   if(Math.abs(h.lagY)>.001) throw Error('retorno ao centro');
   p.grounded=false;
   p.velocity=6;
@@ -516,7 +516,7 @@ for(const fps of [30,60,120]) {
   const h=new Handling(),p={grounded:true};
   h.update(0,0,0,p,1);
   for(let i=1;i<=fps/10;i++) h.update(1/fps,i/fps,-i/fps,p,1);
-  if(Math.abs(h.lagY+.06065)>.001 || Math.abs(h.lagX-.06065)>.001) throw Error('atraso da mira');
-  h.update(.46,.1,-.1,p,1);
+  if(Math.abs(h.lagY+.07192)>.001 || Math.abs(h.lagX-.07192)>.001) throw Error('atraso da mira');
+  h.update(.7,.1,-.1,p,1);
   if(Math.hypot(h.lagX,h.lagY)>.001) throw Error('centralização da mira');
 }

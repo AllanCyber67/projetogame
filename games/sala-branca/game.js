@@ -139,6 +139,7 @@ let recline=0,bob=0;
 const body=createBody(scene);
 const panel=document.querySelector('main'), button=document.querySelector('button');
 const keys=new Set();
+const aimedTurn=new T.Vector2();
 let crouch=false;
 let yaw=0,pitch=-.18,jump=false,last=0,elapsed=0;
 function draw(dt=0) {
@@ -184,6 +185,7 @@ document.addEventListener('pointerlockchange',()=>{
   panel.hidden=document.pointerLockElement===renderer.domElement;
   button.textContent='Continuar';
   keys.clear();
+  aimedTurn.set(0,0);
   weapon.aim(false);
   if (!panel.hidden) wind.stop();
   player.momentum=null;
@@ -197,6 +199,11 @@ addEventListener('mousemove',e=>{
   if (!panel.hidden) return;
   // Resposta imediata, com sensibilidade menor conforme a corrida acelera.
   const sensitivity=.002*(player.impact ? .58:1)*(1-.2*smooth((player.sprintTime-2.4)/.8));
+  if(weapon.aiming) {
+    aimedTurn.x+=e.movementX*sensitivity;
+    aimedTurn.y+=e.movementY*sensitivity;
+    return;
+  }
   yaw-=e.movementX*sensitivity;
   pitch=T.MathUtils.clamp(pitch-e.movementY*sensitivity,-1.56,1.56);
 });
@@ -222,6 +229,11 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!panel.hidden) return;
   const dt=Math.min(.25,Math.max(0,(now-last)/1000));
+  // Limite conjunto de 140 graus/s. Descarte o excesso para não girar após parar.
+  aimedTurn.clampLength(0,T.MathUtils.degToRad(140)*dt);
+  yaw-=aimedTurn.x;
+  pitch=T.MathUtils.clamp(pitch-aimedTurn.y,-1.56,1.56);
+  aimedTurn.set(0,0);
   elapsed+=dt;
   last=now;
   const right=keys.has('KeyD')-keys.has('KeyA');

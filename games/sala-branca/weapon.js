@@ -362,5 +362,8 @@ export function createWeapon(scene,camera,solids,player,burst) {
     renderer.render(view,lens);
     renderer.autoClear=true;
   }
-  return {key,update,fire,draw,focus:select,aim(value){aim=value;}};
+  return {key,update,fire,draw,focus:select,
+    get aiming(){return armed && aim && !action && !busy();},
+    aim(value){aim=value;}
+  };
 }
