@@ -18,7 +18,8 @@ renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;
 renderer.shadowMap.needsUpdate=true;
 document.body.append(renderer.domElement);
-scene.add(new T.HemisphereLight(0xf6faff,0xd8e0ef,2.22));
+const ambient=new T.HemisphereLight(0xf6faff,0xd8e0ef,2.22);
+scene.add(ambient);
 const light=new T.DirectionalLight(0xfff9ed,1.12);
 light.position.set(31,96,22);
 light.target.position.y=36;
@@ -167,6 +168,9 @@ const mission=campaign(scene,strip,player,camera,(x,z)=>{
 });
 buildStrips();
 function draw(dt=0) {
+  const inCorridor=player.z < -29;
+  ambient.color.setHex(inCorridor ? 0xfff8ea : 0xf6faff);
+  ambient.groundColor.setHex(inCorridor ? 0xe8e5de : 0xd8e0ef);
   body.draw(player,yaw,pitch);
   const hit=player.impact;
   const bounce=player.bounce;

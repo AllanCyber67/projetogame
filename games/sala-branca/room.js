@@ -188,15 +188,16 @@ panel(11.9,.5,2.8,.3,3,lift.height-.15,0x9baab5);
 lift.rails.push(panel(lift.x,11.68,1.12,1.62,.44,.92,graphite));
 
 // Campanha isolada ao norte do lobby.
-export const campaignX=-9;
+export const campaignX=-9, corridorHeight=6;
+const h=corridorHeight;
 const end=-70;
 panel(0,-51.25,6,1,42.5,-.5);
-panel(0,-51.25,6,.4,42.5,4.2);
-panel(0,-29.8,6,4,.4,2);
-panel(0,-72.7,6,4,.4,2);
+panel(0,-51.25,6,.4,42.5,h+.2);
+panel(0,-29.8,6,h,.4,h/2);
+panel(0,-72.7,6,h,.4,h/2);
 for(const s of [-1,1]) {
-  panel(s*3.2,-51.25,.4,4,42.5,2);
+  panel(s*3.2,-51.25,.4,h,42.5,h/2);
   panel(s*2.16,end,1.68,2.65,1,1.325);
 }
-panel(0,end,6,1.35,1,3.325);
+panel(0,end,6,h-2.65,1,(h+2.65)/2);
 passages.push({x:0,z:end-.5,campaign:true});

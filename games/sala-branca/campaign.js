@@ -1,6 +1,6 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {campaignX} from './room.js';
+import {campaignX,corridorHeight} from './room.js';
 
 const steel=0x344555, amber=0xe99831;
 function sign(parent,text,x,y,z,width) {
@@ -43,8 +43,8 @@ export function campaign(scene,strip,player,camera,teleport) {
   lockedDoor(scene);
   const door=portal(scene,campaignX,24,'CAMPANHA');
   for(let z=-32;z>-70;z-=4) {
-    strip(0,3.98,z,4,.04,.25,0xffffff);
-    for(const s of [-1,1]) strip(s*2.994,2,z,.012,4,.018,0xc3cddd);
+    strip(0,corridorHeight-.02,z,4,.04,.25,0xffedc5);
+    for(const s of [-1,1]) strip(s*2.994,corridorHeight/2,z,.012,corridorHeight,.018,0xc3cddd);
   }
   const dir=new T.Vector3();
   function press() {
