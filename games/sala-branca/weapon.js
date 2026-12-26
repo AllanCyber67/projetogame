@@ -225,7 +225,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
     }
     const t=action?Math.min(1,time/duration):0;
     const envelope=(a,b)=>ease(t,a,b)*ease(1-t,a,b);
-    const inspect=envelope(0,.18),out=envelope(.16,.31),show=envelope(.29,.43);
+    const inspect=envelope(0,.18),out=envelope(.16,.31);
     if(t===1) action='';
 
     const approach=(v,target)=>T.MathUtils.lerp(v,+target,1-Math.exp(-16*dt));
@@ -256,7 +256,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
     const sway=motion*weight*Math.sin(phase-.24);
     const bounce=motion*weight*Math.cos(2*phase-.48);
     const side=gait.lateral*weight*steps;
-    const service=reload?new V(.155,-.06,-.49):new V(.135,.057,-.46);
+    const service=reload?new V(.155,-.06,-.49):new V(Math.min(.31,camera.aspect*.175),.045,-.48);
     grip.position.copy(rest(1)).lerp(new V(.084,-.109,-.456),lift)
       .lerp(new V(.003,-.056,-.385),ads).lerp(service,inspect);
     grip.position.x+=lift*(sway*(.008+.014*pace)-side*.022);
@@ -264,10 +264,10 @@ export function createWeapon(scene,camera,solids,player,burst) {
     grip.position.z+=kick*.054+lift*pace*.012*bounce;
     grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads+kick*.29-.22*pace*lift*(1-inspect)
         +bounce*.023*lift+inspect*(reload?.23:.07),
-      (.135-.116*ads+.027*sway+.06*side)*lift+inspect*(reload?.7:.47),
-      (-.075*(1-ads)-.09*side+sway*(.026+.058*pace))*lift+inspect*(reload?-.54:.32));
+      (.135-.116*ads+.027*sway+.06*side)*lift+inspect*(reload?.7:.85),
+      (-.075*(1-ads)-.09*side+sway*(.026+.058*pace))*lift+inspect*(reload?-.54:-.08));
     const freedom=lift*(1-inspect)*(1-.68*ads);
-    const drag=lift*(1-inspect)*(1-.24*ads);
+    const drag=lift*(1-inspect)*(1-.08*ads);
     grip.position.x+=freedom*.045*glide-drag*.29*lagY;
     grip.position.y+=freedom*(-.028*glide+.024*air)+drag*.24*lagX;
     grip.position.z+=freedom*(.028*glide+.014*air);
@@ -289,16 +289,17 @@ export function createWeapon(scene,camera,solids,player,burst) {
     spark.scale.set(.19,.19,1).multiplyScalar(1-ease(flashTime,.015,.065));
     mag.fill(rounds);
     const m=mag.root;
-    m.position.set(0,-.098-.165*out,.018+.03*out).applyQuaternion(grip.quaternion).add(grip.position);
+    // Q mantém o topo dentro da empunhadura e segue o eixo do encaixe.
+    const pull=(reload?.165:.106)*out;
+    m.position.set(0,-.098-pull,.018+.161*pull).applyQuaternion(grip.quaternion).add(grip.position);
     // Na troca, a mão busca o novo carregador abaixo do campo de visão.
     const pocket=reload?ease(t,.23,.41)*(1-ease(t,.53,.73)):0;
-    m.position.lerp(new V(-.09,0,-.32),reload?0:show);
     m.position.lerp(new V(-.085,-.45,-.31),pocket);
     m.rotation.set(-.16,0,0);
-    m.quaternion.premultiply(grip.quaternion).slerp(new T.Quaternion().setFromEuler(new T.Euler(.04,-1.52,.16)),reload?0:show);
+    m.quaternion.premultiply(grip.quaternion);
     left.position.copy(rest(-1)).lerp(new V(-.006,-.019,-.012).applyQuaternion(grip.quaternion).add(grip.position),lift)
       .lerp(m.position,inspect);
-    left.position.y+=.004*inspect;
+    left.position.y+=(reload?.004:-.009)*inspect;
     left.quaternion.copy(grip.quaternion);
     left.rotateX(-.62*pump);
     left.rotateX(.32*lift);

@@ -516,7 +516,7 @@ for(const fps of [30,60,120]) {
   const h=new Handling(),p={grounded:true};
   h.update(0,0,0,p,1);
   for(let i=1;i<=fps/10;i++) h.update(1/fps,i/fps,-i/fps,p,1);
-  if(Math.abs(h.lagY+.05)>.001 || Math.abs(h.lagX-.05)>.001) throw Error('atraso da mira');
-  h.update(.35,.1,-.1,p,1);
+  if(Math.abs(h.lagY+.06065)>.001 || Math.abs(h.lagX-.06065)>.001) throw Error('atraso da mira');
+  h.update(.46,.1,-.1,p,1);
   if(Math.hypot(h.lagX,h.lagY)>.001) throw Error('centralização da mira');
 }

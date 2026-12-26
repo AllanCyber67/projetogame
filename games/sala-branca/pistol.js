@@ -41,7 +41,7 @@ export function magazine(parent) {
   const rounds=[];
   for(let i=0;i<capacity;i++) {
     const row=group(root);
-    row.position.y=.056-i*.014;
+    row.position.y=.041-i*.0125;
     for (const x of [-.014,.014]) {
       shaft(row,0xe7ae4e,.006,.025,x,0,.004);
       round(row,0xc97442,.011,.011,.016,x,0,-.01);

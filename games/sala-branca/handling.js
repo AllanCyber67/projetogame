@@ -27,7 +27,7 @@ export class Handling {
 
   update(dt,yaw,pitch,player,ads) {
     // Integra a rotação ao longo do quadro para preservar o atraso em FPS baixo.
-    const interval=dt*(22-6*ads);
+    const interval=dt*(18-7*ads);
     const decay=Math.exp(-interval);
     const gain=interval ? -Math.expm1(-interval)/interval : 1;
     this.lagX=clamp(this.lagX*decay+((this.pitch??pitch)-pitch)*gain,.085);
