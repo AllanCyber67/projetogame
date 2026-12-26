@@ -233,3 +233,11 @@ for(const {z,r,y} of salons) {
     display(x,seat+side*.32,.74,.13,1.04,.56);
   }
 }
+
+// Mostruário de corredor junto à parede norte do lobby.
+export const alcoves=[-16.5,-11.5,-6.5];
+display(alcoves[0],-23.6,2.54,.61,.49,.21);
+display(alcoves[0],-23.83,2.46,.19,.85,.36);
+for(const side of [-1,1]) display(alcoves[0]+side*.97,-23.6,.11,.48,.28,.28);
+display(alcoves[1],-23.71,2.7,.46,.9,.32);
+for(const side of [-1,1]) display(alcoves[2]+side*1.39,-23.55,.56,.56,side<0 ? .7:1.95,side<0 ? .7:1.95);

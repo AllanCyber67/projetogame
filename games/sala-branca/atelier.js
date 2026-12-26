@@ -1,7 +1,7 @@
 import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {atelier,salons} from './room.js';
+import {atelier,salons,alcoves} from './room.js';
 
 const ink=0x183330, brass=0xc28a49, ivory=0xffefcf, clay=0xcc4822, walnut=0x623325;
 const tau=2*Math.PI;
@@ -22,7 +22,7 @@ function label(parent,text,w,y,z) {
   surface(parent,w,w*.095,y,z,(c,h)=>{
     c.fillStyle='#162e2c'; c.fillRect(0,0,960,h);
     c.font='bold 47px sans-serif'; c.textAlign='center';
-    c.fillStyle='#ffe4af'; c.fillText(text,480,62);
+    c.fillStyle='#ffe4af'; c.fillText(text,480,62,902);
   });
 }
 
@@ -157,6 +157,7 @@ export function showroom(scene) {
   }));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.006;
   salons.forEach((layout,i)=>salon(scene,layout,i,shadow));
+  neutralGallery(scene,shadow);
   atelier.forEach((x,i)=>{
     const bay=group(scene);
     box(scene,brass,2.79,.045,.11,x,4.15,23.92);
@@ -380,4 +381,154 @@ function batchBoxes(root) {
     });
     root.add(batch);
   }
+}
+
+// Coleção de corredor. As posições locais partem da face da parede.
+const bone=0xeee7db, pewter=0x666763, oak=0xb29370, linen=0xbab3a6;
+function slab(p,color,w,h,d,r,x,y,z) {
+  const path=new T.Shape();
+  const a=w/2,b=d/2;
+  path.moveTo(-a+r,-b);
+  path.lineTo(a-r,-b);path.quadraticCurveTo(a,-b,a,-b+r);
+  path.lineTo(a,b-r);path.quadraticCurveTo(a,b,a-r,b);
+  path.lineTo(-a+r,b);path.quadraticCurveTo(-a,b,-a,b-r);
+  path.lineTo(-a,-b+r);path.quadraticCurveTo(-a,-b,-a+r,-b);
+  const edge=Math.min(.014,h*.2);
+  const geo=new T.ExtrudeGeometry(path,{depth:h-edge*2,bevelSize:edge,bevelThickness:edge,bevelSegments:4,curveSegments:8});
+  geo.rotateX(-Math.PI/2);geo.translate(0,edge-h/2,0);
+  const m=new T.Mesh(geo,new T.MeshStandardMaterial({color,roughness:.64}));
+  p.add(m);m.position.set(x,y,z);
+  return m;
+}
+function benchSeat(p) {
+  for(const s of [-1,1]) {
+    slab(p,pewter,.1,.29,.46,.035,s*.97,.145,.4);
+    slab(p,oak,.08,.51,.06,.022,s*.97,.575,.14);
+  }
+  slab(p,oak,2.52,.074,.59,.15,0,.317,.4);
+  slab(p,pewter,2.44,.025,.52,.14,0,.365,.4);
+  for(let i=-5;i<=5;i++) {
+    slab(p,linen,.19,.11,.55,.072,i*.22,.433,.407);
+    slab(p,bone,.19,.11,.345,.071,i*.22,.682,.183).rotation.x=-1.7;
+  }
+}
+function mist(p) {
+  box(p,oak,2.51,1.35,.065,0,1.89,.08);
+  box(p,bone,2.46,1.3,.02,0,1.89,.12);
+  surface(p,2.27,1.11,1.89,.134,(c,h)=>{
+    c.fillStyle='#e7e3d9';c.fillRect(0,0,960,h);
+    c.fillStyle='#faf8ee';c.beginPath();c.arc(621,147,85,0,tau);c.fill();
+    ['#d2cec2','#b2b2a9','#89918e','#646e6c','#404b4b'].forEach((color,i)=>{
+      c.fillStyle=color;c.beginPath();c.moveTo(0,h);
+      for(let x=0;x<=960;x++) {
+        const t=x*.009+i*4;
+        c.lineTo(x,210+i*51+60*Math.sin(t)+12*Math.sin(4*t)+5*Math.cos(11*t)+2*Math.sin(38*t));
+      }
+      c.lineTo(960,h);c.fill();
+    });
+  });
+}
+function opal(p,y,r,h) {
+  const profile=Array.from({length:25},(_,k)=>{
+    const a=k*Math.PI/24;
+    return [r*Math.sin(a),y-r*Math.cos(a)+(k>12?h:0)];
+  });
+  turn(p,0xfff5dc,profile,true);
+}
+function sconce(p) {
+  slab(p,pewter,.19,.06,.78,.09,0,0,.083).rotation.x=Math.PI/2;
+  const stem=mount(p,0,0,.19);
+  opal(stem,-.25,.086,.5);
+  for(const s of [-1,1]) disc(stem,oak,.095,s*.329-.03,.06);
+}
+function clockFace(p) {
+  const frame=mount(p,0,1.99,.072);
+  frame.rotation.x=Math.PI/2;
+  disc(frame,pewter,.593,0,.072);
+  disc(frame,oak,.558,.072,.018);
+  surface(p,1.084,1.084,1.99,.166,c=>{
+    c.translate(480,480);c.fillStyle='#f2efe5';c.beginPath();c.arc(0,0,480,0,tau);c.fill();
+    c.fillStyle='#414641';
+    for(let i=0;i<60;i++) {
+      if(i%5) c.fillRect(-3,-444,6,20);
+      else c.fillRect(-10,-444,20,74);
+      c.rotate(tau/60);
+    }
+    for(const [angle,width,length] of [[-.96,27,244],[1.04,15,345],[3.45,5,376]]) {
+      c.save();c.rotate(angle);if(width===5)c.fillStyle='#a28463';
+      c.fillRect(-width/2,-length,width,length+55);c.restore();
+    }
+    c.beginPath();c.arc(0,0,19,0,tau);c.fill();
+  }).material.transparent=true;
+}
+function consoleShelf(p) {
+  slab(p,pewter,2.63,.28,.39,.16,0,.731,.257);
+  slab(p,bone,2.69,.054,.445,.19,0,.873,.275);
+  for(const s of [-1,1]) {
+    for(let k=0;k<27;k++) box(p,oak,.038,.229,.035,s*(.04+k*.043),.728,.458);
+    slab(p,pewter,.23,.019,.055,.009,s*.21,.737,.495);
+  }
+  for(let i=0;i<3;i++) {
+    const book=mount(p,-.85,.93+i*.06,.267);
+    book.rotation.y=i*.09;
+    box(book,[linen,pewter,bone][i],.38,.058,.239,0,0,0);
+    box(book,oak,.081,.009,.004,0,0,.121);
+  }
+  turn(mount(p,.74,.9,.29),linen,[[.073,0],[.12,.046],[.14,.14],[.128,.23],[.061,.32],[.045,.36],[.045,.47],[.036,.47],[.036,.37]]);
+  turn(mount(p,1.017,.9,.27),pewter,[[.056,0],[.095,.05],[.1,.119],[.075,.166],[.039,.18],[.039,.217],[.031,.217],[.031,.18]]);
+}
+function relief(p) {
+  for(let i=-1;i<=1;i++) {
+    const f=mount(p,i*.74,1.74,.09);
+    box(f,oak,.683,1.76,.062,0,0,0);
+    box(f,bone,.65,1.72,.024,0,0,.042);
+    for(let n=-5;n<=5;n++) {
+      const points=[];
+      for(let k=0;k<=32;k++) {
+        const t=k/32;
+        points.push(new T.Vector3(n*.035+.116*Math.sin(t*tau+i*1.7+n*.09),1.54*(t-.5),.056));
+      }
+      const geo=new T.TubeGeometry(new T.CatmullRomCurve3(points),40,.012,8,false);
+      f.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:i?0xccc4b3:0xb5ada2})));
+    }
+  }
+}
+function reedPot(p) {
+  turn(p,bone,[[.205,0],[.246,.06],[.273,.61],[.27,.68],[.244,.68],[.24,.61]]);
+  disc(p,pewter,.247,.624,.012);
+  for(let i=0;i<22;i++) {
+    const leaf=mount(p,0,.625,0);
+    leaf.rotation.y=i*2.4;
+    const h=.34+.32*Math.sin(i*9)**2;
+    oval(leaf,[0x657364,0x455548,0x919581][i%3],.123,h*.8,0,.041,h,.063).rotation.z=-.12-i*.022;
+  }
+}
+function beacon(p) {
+  disc(p,pewter,.269,0,.049);
+  disc(p,oak,.196,.049,.026);
+  disc(p,pewter,.026,.075,1.09);
+  disc(p,oak,.099,1.12,.08);
+  opal(p,1.35,.154,.446);
+  for(let k=0;k<4;k++) disc(p,linen,.156,1.49+k*.048,.009);
+}
+function neutralGallery(scene,shadow) {
+  const groups=[
+    [['N01','Banco',benchSeat],['N02','Serra',mist],['N03','Arandela',p=>{for(const s of [-1,1])sconce(mount(p,s*1.68,1.87,0));}]],
+    [['N04','Aparador',consoleShelf],['N05','Relógio',clockFace]],
+    [['N06','Relevo',relief],['N07','Folhagem',p=>reedPot(mount(p,-1.39,0,.45))],['N08','Coluna',p=>beacon(mount(p,1.39,0,.45))]]
+  ];
+  alcoves.forEach((x,i)=>{
+    const bay=mount(scene,x,0,-24);
+    box(bay,0xfaf9f6,4.98,3.42,.04,0,1.71,.025);
+    for(const [id,,build] of groups[i]) {
+      const item=group(bay);item.name=id;build(item);
+    }
+    label(bay,groups[i].map(([id,name])=>id+' '+name).join('    /    '),3.16,3.02,.052);
+    for(const s of [-1,1]) {
+      const m=shadow.clone();m.scale.set(i===2 ? .63:1.29,.58,1);
+      if(i===1) { m.material=m.material.clone();m.material.opacity=.28; }
+      m.position.set(s*(i===2?1.39:.65),.007,.42);bay.add(m);
+    }
+    batchBoxes(bay);
+  });
 }
