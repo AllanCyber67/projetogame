@@ -268,8 +268,6 @@ nursery.forEach((x,i)=>{
 // Sala 2. O balcão separa a faixa esquerda de parede a parede.
 export const reception={
   desk:{x:-5.4,z:-81.5,length:22},
-  tables:[{x:6.9,z:-75.4},{x:5.3,z:-81.5},{x:7,z:-87.6}],
-  seats:[{dx:1,dz:0},{dx:-1,dz:0},{dx:0,dz:1},{dx:0,dz:-1}]
 };
 const desk=reception.desk;
 display(desk.x,desk.z,1,desk.length,1.12,1.12);
@@ -280,16 +278,25 @@ for(const s of [-1,1]) {
 }
 display(0,-92.44,21.76,.12,rh,rh);
 display(0,-70.56,2.9,.12,rh,rh-2.79);
-export const cafe={radius:.74,height:1.23,spacing:1.21,seat:.91,diameter:.65};
-for(const {x,z} of reception.tables) {
-  display(x,z,.36,.36,cafe.height-.08,cafe.height-.08);
-  for(let j=-3;j<=3;j++) {
-    const offset=j*cafe.radius/3.5;
-    display(x,z+offset,2*Math.sqrt(cafe.radius**2-offset**2),cafe.radius/3.5,cafe.height,.08);
-  }
-  for(const {dx,dz} of reception.seats) {
-    const sx=x+dx*cafe.spacing,sz=z+dz*cafe.spacing;
-    display(sx,sz,.43,.43,cafe.seat-.16,cafe.seat-.16);
-    display(sx,sz,cafe.diameter,cafe.diameter,cafe.seat,.16);
+
+// Banquetas corridas. Cada faixa acompanha o arco até a parede direita.
+export const booths={start:6.25,wall:10.86,radius:1.18,half:2.17,centers:[]};
+for(let i=-2;i<=2;i++) {
+  const {start,wall,radius,half}=booths;
+  const z=desk.z+2*half*i;
+  booths.centers.push(z);
+  for(const [depth,top] of [[.88,.52],[.23,1.22]]) {
+    const length=wall-radius-start;
+    for(const s of [-1,1]) {
+      display(start+length/2,z+s*(half-depth/2),length,depth,top,top);
+      const step=radius/10;
+      for(let j=0;j<10;j++) {
+        const u=(j+.5)*step;
+        const outer=Math.sqrt(radius**2-u*u);
+        const inner=Math.sqrt(Math.max(0,(radius-depth)**2-u*u));
+        display(wall-radius+u,z+s*(half-radius+(outer+inner)/2),step,outer-inner,top,top);
+      }
+    }
+    display(wall-depth/2,z,depth,2*(half-radius),top,top);
   }
 }

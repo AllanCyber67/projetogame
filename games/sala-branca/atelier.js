@@ -1,8 +1,9 @@
+import {buildBooths} from "./booths.js";
 import {nurseryPlants} from "./plants.js";
 import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {atelier,salons,alcoves,utilityBay,reception,receptionHeight,cafe} from './room.js';
+import {atelier,salons,alcoves,utilityBay,reception,receptionHeight} from './room.js';
 
 const ink=0x183330, brass=0xc28a49, ivory=0xffefcf, clay=0xcc4822, walnut=0x623325;
 const tau=2*Math.PI;
@@ -709,7 +710,7 @@ function receptionFinishes(scene) {
 
 function receptionFurniture(scene,shadow) {
   receptionFinishes(scene);
-  const {desk,tables,seats}=reception;
+  const {desk}=reception;
   const counter=mount(scene,desk.x,0,desk.z);
   shadow=shadow.clone();
   shadow.material=shadow.material.clone();
@@ -732,32 +733,7 @@ function receptionFurniture(scene,shadow) {
   slab(counter,oak,length,.067,.48,.04,0,.775,-.666);
   batchBoxes(counter);
   receptionLights(scene,desk);
-  const stool=new T.Group();
-  const {radius:r,height:h,spacing}=cafe;
-  const width=cafe.diameter/.864;
-  stool.scale.set(width,cafe.seat/.76,width);
-  // Banqueta giratória com apoio circular para os pés.
-  turn(stool,walnut,[[.315,.012],[.32,.038],[.29,.062],[.115,.108],[.078,.18],[.078,.48],[.12,.555],[.32,.603]]);
-  disc(stool,brass,.082,.2,.042);
-  const hoop=new T.Mesh(new T.TorusGeometry(.282,.018,10,48),new T.MeshStandardMaterial({color:brass,metalness:.38}));
-  hoop.rotation.x=Math.PI/2;hoop.position.y=.22;stool.add(hoop);
-  for(const a of [0,Math.PI/2])box(stool,brass,.56,.023,.024,0,.22,0).rotation.y=a;
-  disc(stool,walnut,.404,.584,.042);
-  disc(stool,brass,.408,.626,.012);
-  turn(stool,0x286059,[[.38,.638],[.418,.65],[.43,.682],[.43,.705],[.415,.735],[.365,.752],[0,.76]]);
-  disc(stool,ink,.432,.697,.008);
-  for(const {x,z} of tables) {
-    const base=mount(scene,x,0,z);
-    shade(base,0,0,1.3,1.3);
-    turn(base,pewter,[[.4,.012],[.4,.045],[.36,.069],[.19,.095],[.116,.157],[.085,.25],[.085,h-.23],[.14,h-.14],[.34,h-.08]]);
-    disc(base,oak,r-.009,h-.08,.033);
-    turn(base,bone,[[r-.015,h-.047],[r,h-.032],[r,h-.012],[r-.013,h],[0,h]]);
-    for(const {dx,dz} of seats) {
-      const place=mount(base,dx*spacing,0,dz*spacing);
-      shade(place,0,0,.68,.68);
-      place.add(stool.clone());
-    }
-  }
+  buildBooths(scene);
 }
 
 function receptionLights(scene,desk) {
