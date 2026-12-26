@@ -74,11 +74,4 @@ function lockedDoor(scene) {
     box(leaf,0xe4ebf2,.23,.52,.017,-s*.42,-.18,-.046);
     box(leaf,0x9daebd,.18,.036,.028,-s*.42,-.18,-.065);
   }
-  box(frame,steel,.23,.26,.025,0,1.58,-.115);
-  const red=0xff5448;
-  box(frame,red,.112,.083,.012,0,1.56,-.135);
-  const loop=new T.Mesh(new T.TorusGeometry(.038,.009,8,24,Math.PI),
-    new T.MeshBasicMaterial({color:red}));
-  loop.position.set(0,1.602,-.135);
-  frame.add(loop);
 }
