@@ -241,3 +241,7 @@ display(alcoves[0],-23.83,2.46,.19,.85,.36);
 for(const side of [-1,1]) display(alcoves[0]+side*.97,-23.6,.11,.48,.28,.28);
 display(alcoves[1],-23.71,2.7,.46,.9,.32);
 for(const side of [-1,1]) display(alcoves[2]+side*1.39,-23.55,.56,.56,side<0 ? .7:1.95,side<0 ? .7:1.95);
+
+// Cobertura do mostruário técnico. As grelhas usam o próprio piso do lobby.
+export const utilityBay={x:0,z:-24,height:4.2};
+display(utilityBay.x,utilityBay.z+1.9,7.96,3.8,utilityBay.height+.14,.14);

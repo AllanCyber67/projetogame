@@ -1,7 +1,7 @@
 import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {atelier,salons,alcoves} from './room.js';
+import {atelier,salons,alcoves,utilityBay} from './room.js';
 
 const ink=0x183330, brass=0xc28a49, ivory=0xffefcf, clay=0xcc4822, walnut=0x623325;
 const tau=2*Math.PI;
@@ -158,6 +158,7 @@ export function showroom(scene) {
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.006;
   salons.forEach((layout,i)=>salon(scene,layout,i,shadow));
   neutralGallery(scene,shadow);
+  utilityCollection(scene);
   atelier.forEach((x,i)=>{
     const bay=group(scene);
     box(scene,brass,2.79,.045,.11,x,4.15,23.92);
@@ -531,4 +532,102 @@ function neutralGallery(scene,shadow) {
     }
     batchBoxes(bay);
   });
+}
+
+const steel=0x999d9c, joint=0x505657, recess=0x242b2d;
+function ceilingLamp(p) {
+  disc(p,pewter,.18,-.06,.06);
+  disc(p,oak,.133,-.086,.028);
+  disc(p,steel,.027,-.52,.44);
+  turn(p,bone,[[.065,-.41],[.19,-.48],[.48,-.54],[.59,-.612],[.59,-.64],[.34,-.64]]);
+  disc(p,oak,.561,-.66,.022);
+  turn(p,bone,[[.43,-.66],[.49,-.73],[.49,-.76],[.37,-.76]]);
+  turn(p,ivory,[[.397,-.75],[.38,-.82],[.31,-.874],[.16,-.91],[0,-.918]],true);
+  disc(p,pewter,.089,-.927,.023);
+  for(let k=0;k<3;k++) {
+    const arm=group(p);
+    arm.rotation.y=k*tau/3;
+    box(arm,pewter,.017,.148,.022,.454,-.693,0);
+  }
+}
+
+function ventilation(p) {
+  // Dois ramais com curvas de raio constante e juntas de inspeção.
+  for(const [z,r,span] of [[.99,.224,3.39],[1.59,.122,2.71]]) {
+    const y=3.73, bend=.46;
+    const path=new T.CurvePath();
+    const v=(x,d)=>new T.Vector3(x,y,d);
+    const line=(a,b)=>path.add(new T.LineCurve3(a,b));
+    const end=span-bend, k=bend*.552285;
+    line(v(-span,0),v(-span,z-bend));
+    path.add(new T.CubicBezierCurve3(v(-span,z-bend),v(-span,z-bend+k),v(-end-k,z),v(-end,z)));
+    line(v(-end,z),v(end,z));
+    path.add(new T.CubicBezierCurve3(v(end,z),v(end+k,z),v(span,z-bend+k),v(span,z-bend)));
+    line(v(span,z-bend),v(span,0));
+    const pipe=new T.Mesh(new T.TubeGeometry(path,144,r,32,false),
+      new T.MeshStandardMaterial({color:r>.2?0xb2b1aa:0xdfded6,roughness:.47,metalness:.23}));
+    p.add(pipe);
+    for(const s of [-1,1]) {
+      const collar=mount(p,s*span,y,.04);
+      collar.rotation.x=Math.PI/2;
+      disc(collar,joint,r+.064,0,.055);
+      disc(collar,steel,r+.043,.055,.036);
+      for(const x of [.78,end-.16]) {
+        const band=mount(p,s*x,y,z);
+        band.rotation.z=Math.PI/2;
+        disc(band,joint,r+.011,-.051,.102);
+        disc(band,steel,r+.022,-.036,.072);
+        box(p,pewter,.04,.47,.035,s*x,y+.235,z);
+        box(p,pewter,.15,.03,.13,s*x,4.185,z);
+      }
+    }
+  }
+}
+function linearGrille(p) {
+  slab(p,joint,2.14,.005,.51,.045,0,.006,0);
+  slab(p,steel,2.11,.004,.48,.038,0,.01,0);
+  box(p,recess,1.98,.002,.375,0,.013,0);
+  for(let i=-24;i<=24;i++) box(p,steel,.018,.004,.376,i*.04,.016,0);
+  for(const s of [-1,1]) {
+    box(p,pewter,1.981,.002,.012,0,.019,s*.12);
+    for(const t of [-1,1]) box(p,joint,.021,.002,.021,s*1.017,.014,t*.181);
+  }
+}
+function roundGrille(p) {
+  disc(p,joint,.478,.004,.004);
+  disc(p,steel,.464,.008,.004);
+  disc(p,recess,.411,.012,.002);
+  for(let i=1;i<=9;i++) {
+    const r=i*.043;
+    turn(p,steel,[[r-.009,.014],[r-.009,.019],[r+.009,.019],[r+.009,.014]]);
+  }
+  for(let k=0;k<4;k++) box(p,pewter,.82,.003,.017,0,.02,0).rotation.y=k*Math.PI/4;
+  disc(p,steel,.079,.021,.003);
+  disc(p,joint,.033,.024,.001);
+}
+function utilityCollection(scene) {
+  const {x,z,height}=utilityBay;
+  const bay=mount(scene,x,0,z);
+  box(bay,0xfaf9f6,7.96,height,.04,0,height/2,.025);
+  box(bay,bone,7.96,.14,3.8,0,height+.07,1.9);
+  box(bay,pewter,7.96,.034,.032,0,height+.02,3.8);
+  const exhibits=[
+    ['N09','Ópala',ceilingLamp,0,height,2.63],
+    ['N10','Dutos',ventilation,0,0,0],
+    ['N11','Linear',linearGrille,-2.26,0,2.36],
+    ['N12','Radial',roundGrille,0,0,2.36],
+    ['N13','Veneziana',p=>{
+      p.rotation.x=Math.PI/2;
+      linearGrille(p);
+      for(let i=-4;i<=4;i++) box(p,linen,1.99,.016,.031,0,.041,i*.041).rotation.x=.54;
+    },2.26,1.52,.051]
+  ];
+  for(const [id,name,build,a,b,c] of exhibits) {
+    const item=mount(bay,a,b,c);
+    item.name=id;
+    build(item);
+    const top=b===height||id==='N10';
+    label(mount(bay,top?(b?-1:1):a,0,0),id+'   '+name,1.59,top?2.96:.85,.06);
+  }
+  batchBoxes(bay);
 }
