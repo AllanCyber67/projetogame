@@ -245,8 +245,8 @@ export function createWeapon(scene,camera,solids,player,burst) {
       const edge=pace*ease(-side*turn,.05,.55)*(1-down);
       const reach=side*swing;
       const rise=side*Math.sin(phase-.42)*gait.forward;
-      return new V(side*(.22+.13*edge+pace*(.065-.012*reach))+gait.lateral*.035*Math.sin(phase),
-        -.59+.54*down+edge*.34+pace*(.073*reach+.028*rise),
+      return new V(side*(.22+.13*edge+pace*(.065-.052*reach))+gait.lateral*.035*Math.sin(phase),
+        -.59+.54*down+edge*.34+pace*(.099*reach+.04*rise-.036*Math.cos(2*phase-.85)),
         -.43-.09*down-reach*(.042+.095*pace));
     }
 
@@ -277,14 +277,14 @@ export function createWeapon(scene,camera,solids,player,burst) {
     const bounce=motion*weight*Math.cos(2*phase-.48);
     const side=gait.lateral*weight*steps;
     const service=reload?new V(.155,-.06,-.49):new V(Math.min(.31,camera.aspect*.175),.045,-.48);
-    grip.position.copy(rest(1)).lerp(new V(.084,-.109,-.456),lift)
+    grip.position.copy(rest(1)).lerp(new V(-.022,-.14,-.49),lift)
       .lerp(new V(.003,-.056,-.385),ads).lerp(service,inspect);
     grip.position.x+=lift*(sway*(.008+.014*pace)-side*.022);
-    grip.position.y+=lift*(bounce*(.005+.009*pace)-.045*pace*(1-inspect)*(1-ads))+kick*.032;
+    grip.position.y+=lift*(bounce*(.005+.009*pace)-.008*pace*(1-inspect)*(1-ads))+kick*.032;
     grip.position.z+=kick*.054+lift*pace*.012*bounce;
-    grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads+kick*.29-.22*pace*lift*(1-inspect)*(1-ads)
+    grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads-.19*lift*(1-ads)*(1-inspect)+kick*.29-.045*pace*lift*(1-inspect)*(1-ads)
         +bounce*.023*lift+inspect*(reload?.23:.07),
-      (.135-.116*ads+.027*sway+.06*side)*lift+inspect*(reload?.7:.85),
+      (.135-.116*ads-.39*(1-ads)*(1-inspect)+.027*sway+.06*side)*lift+inspect*(reload?.7:.85),
       (-.075*(1-ads)-.09*side+sway*(.026+.058*pace))*lift+inspect*(reload?-.54:-.08));
     const freedom=lift*(1-inspect)*(1-.68*ads);
     const drag=lift*(1-inspect)*(1-.08*ads);
@@ -296,10 +296,17 @@ export function createWeapon(scene,camera,solids,player,burst) {
     grip.rotation.z+=-freedom*.36*glide-drag*.46*lagY+kick*twist;
     // Inclina a empunhadura em torno da linha de mira, preservando a ponta.
     const carrySide=pace*lift*(1-inspect);
-    const roll=carrySide*(.56-.1*ads);
+    const roll=lift*(1-inspect)*(.68-.47*ads);
     grip.rotation.z+=roll;
-    grip.position.x+=.052*Math.sin(roll)+carrySide*(1-ads)*.045;
+    grip.position.x+=.052*Math.sin(roll)*ads;
     grip.position.y+=.052*(1-Math.cos(roll));
+    // O peso passa de um braço ao outro e o corpo sobe duas vezes por ciclo.
+    const swingWidth=carrySide*(.051-.013*ads);
+    const push=carrySide*Math.cos(2*phase-.85);
+    grip.position.x+=swingWidth*Math.sin(phase-.53);
+    grip.position.y-=push*(.033-.004*ads);
+    grip.position.z+=push*.012;
+    grip.rotation.x-=push*.042;
     const drift=shake*(.54*Math.sin(phase-.6)+shock.x);
     const rise=shake*(.27*Math.cos(2*phase-.4)+shock.y);
     grip.position.x+=.026*drift;
