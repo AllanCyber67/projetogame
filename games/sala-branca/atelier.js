@@ -701,11 +701,13 @@ function receptionFinishes(scene) {
     for(const y of [trim/2,height-trim/2]) box(wall,0x60402c,.126,trim,width,-.064,y,0);
   }
   for(const s of [-1,1]) {
-    panel(s*11,-81.5,s>0?0:Math.PI,22);
+    if(s>0) panel(11,-81.5,0,22);
     panel(s*6.165,-70.5,-Math.PI/2,9.43);
   }
   panel(0,-92.5,Math.PI/2,21.76);
   panel(0,-70.5,-Math.PI/2,2.9,2.79);
+  for(const [z,width] of barShelves.sides) panel(-11,z,Math.PI,width);
+  panel(-11,barShelves.z,Math.PI,barShelves.opening,barShelves.top);
   batchBoxes(lining);
 }
 
@@ -760,15 +762,7 @@ function receptionLights(scene,desk) {
   map.repeat.set(.8,.8);
   ceiling.material=new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffdfaa,emissiveIntensity:.46});
   const lampX=(-11+desk.x-.5)/2;
-  const shelves=mount(scene,barShelves.x,0,barShelves.z);
-  const supports=[-5.6,-2.8,0,2.8,5.6];
-  for(const y of barShelves.levels) {
-    slab(shelves,walnut,.47,.07,barShelves.width,.05,0,y-.035,0);
-    box(shelves,brass,.012,.019,barShelves.width-.1,.25,y-.032,0);
-    for(const z of supports) box(shelves,brass,.42,.034,.034,0,y-.087,z);
-  }
-  for(const z of supports) box(shelves,brass,.04,2.32,.04,-.195,1.99,z);
-  batchBoxes(shelves);
+  recessedBar(scene);
   drinksCoolers(scene);
   for(const offset of [-7,-3.5,0,3.5,7]) {
     const lampY=5.94+offset*.13;
@@ -858,4 +852,51 @@ function drinksCoolers(scene) {
     cooler.rotation.y=Math.PI/2;
     scene.add(cooler);
   }
+}
+
+function recessedBar(scene) {
+  const {z,levels,opening,top}=barShelves;
+  const bay=mount(scene,-10.88,0,z);
+  bay.rotation.y=Math.PI/2;
+  // Moldura de madeira com intradorso curvo e acabamento de latão.
+  const frame=new T.Shape();
+  frame.moveTo(-6.2,0);frame.lineTo(6.2,0);frame.lineTo(6.2,top);
+  frame.lineTo(-6.2,top);frame.closePath();
+  const openingPath=new T.Path();
+  openingPath.moveTo(-6,1.21);openingPath.lineTo(-6,3.57);
+  openingPath.bezierCurveTo(-6,5.02,6,5.02,6,3.57);
+  openingPath.lineTo(6,1.21);openingPath.closePath();
+  frame.holes.push(openingPath);
+  const geo=new T.ExtrudeGeometry(frame,{depth:.74,bevelEnabled:false,curveSegments:64});
+  geo.translate(0,0,-.75);
+  bay.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:walnut})));
+  const outline=openingPath.getSpacedPoints(320).slice(0,-1).map(v=>new T.Vector3(v.x,v.y,0));
+  const curve=new T.CatmullRomCurve3(outline,true);
+  const border=new T.Mesh(new T.TubeGeometry(curve,320,.025,8,true),
+    new T.MeshStandardMaterial({color:brass}));
+  bay.add(border);
+  const back=surface(bay,opening,top,top/2,-.754,(c,h)=>{
+    c.fillStyle='#412519';c.fillRect(0,0,960,h);
+    for(let j=0;j<22;j++) for(let i=-1;i<20;i++){
+      c.fillStyle=['#78442b','#673724','#805038','#6e402b'][(j*7+i*i+j*i)%4];
+      c.fillRect(i*52+(j%2)*26,j*18,50.6,16.7);
+    }
+    for(const level of [...levels,3.78]){
+      const y=h*(1-level/top);
+      const light=c.createLinearGradient(0,y,0,y+68);
+      light.addColorStop(0,'#ffcb6cce');
+      light.addColorStop(.37,'#f69e3655');
+      light.addColorStop(1,'#ffab3400');
+      c.fillStyle=light;c.fillRect(0,y,960,68);
+    }
+  });
+  back.material.color.setHex(0xffe6c5);
+  for(const y of levels){
+    box(bay,walnut,12.12,.09,.77,0,y-.045,-.365);
+    box(bay,brass,12.1,.012,.012,0,y-.042,.025);
+    if(y>levels[0]) box(bay,bone,11.98,.016,.046,0,y-.1,-.18).material=new T.MeshBasicMaterial({color:0xffce79});
+  }
+  for(const s of [-1,1]) box(bay,walnut,.085,1.53,.72,2*s,1.985,-.38);
+  for(let k=0;k<80;k++)box(bay,oak,.119,.95,.04,-5.925+.15*k,.616,.005);
+  batchBoxes(bay);
 }

@@ -203,7 +203,7 @@ panel(0,-92.7,22,rh,.4,rh/2);
 for(const s of [-1,1]) {
   panel(s*3.2,-49.75,.4,h,39.5,h/2);
   panel(s*7,end,8,rh,1,rh/2);
-  panel(s*11.2,-81.5,.4,rh,22,rh/2);
+  if(s>0) panel(11.2,-81.5,.4,rh,22,rh/2);
   panel(s*2.16,end,1.68,2.65,1,1.325);
 }
 panel(0,end,6,rh-2.65,1,(rh+2.65)/2);
@@ -273,7 +273,7 @@ const desk=reception.desk;
 display(desk.x,desk.z,1,desk.length,1.12,1.12);
 display(desk.x-.666,desk.z,.48,desk.length,.8085,.067);
 for(const s of [-1,1]) {
-  display(s*10.94,desk.z,.12,22,rh,rh);
+  if(s>0) display(10.94,desk.z,.12,22,rh,rh);
   display(s*6.165,-70.56,9.43,.12,rh,rh);
 }
 display(0,-92.44,21.76,.12,rh,rh);
@@ -308,8 +308,19 @@ for(const z of booths.centers) {
   for(const s of [-1,1]) display(x+s*.66,z,.17,.17,height-.084,height-.084);
 }
 
-// Prateleiras atrás do balcão, com espaço livre entre os níveis.
-export const barShelves={x:-10.62,z:-79.5,width:12,levels:[1.22,2.03,2.84]};
-for(const level of barShelves.levels) display(barShelves.x,barShelves.z,.49,barShelves.width,level,.07);
-export const coolers={x:-10.32,centers:[-87.02,-88.64]};
+// Vão real na parede oeste. A face do ripado fica em x=-10.88.
+export const barShelves={x:-11.25,z:-79.5,width:12,levels:[1.22,2.03,2.84],
+  sides:[[-89.1,6.8],[-71.9,2.8]],opening:12.4,top:4.9};
+for(const [z,width] of barShelves.sides) {
+  panel(-11.2,z,.4,rh,width,rh/2);
+  display(-10.94,z,.12,width,rh,rh);
+}
+const {z,opening,top,levels}=barShelves;
+panel(-11.2,z,.4,rh-top,opening,(rh+top)/2);
+panel(-11.85,z,.4,top,opening,top/2,0x41261e);
+display(-11.26,z,.76,opening,levels[0],levels[0]);
+for(const s of [-1,1]) display(-11.26,z+s*6.1,.76,.2,top,top);
+for(const level of levels.slice(1)) display(-11.26,z,.76,12,level,.09);
+for(const s of [-1,1]) display(-11.26,z+s*2,.76,.085,levels[2],levels[2]-levels[0]);
+export const coolers={x:-10.32,centers:[-87.02,-88.64,-90.26]};
 for(const z of coolers.centers) display(coolers.x,z,1.08,1.52,2.68,2.68);
