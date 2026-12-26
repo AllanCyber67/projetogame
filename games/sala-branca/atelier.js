@@ -647,7 +647,55 @@ export function corridorUtilities(scene,height) {
   batchBoxes(fixtures);
 }
 
+function receptionFinishes(scene) {
+  // Tapete contínuo em escala real, com campo de leques e cercadura dupla.
+  const rug=surface(scene,22,22,.004,-81.5,c=>{
+    c.fillStyle='#902029';
+    c.fillRect(0,0,960,960);
+    c.lineWidth=1;
+    for(let j=-1;j<=34;j++) for(let i=-1;i<=20;i++) {
+      const x=i*48+(j%2)*24,y=j*28;
+      c.fillStyle=j%2?'#96242a':'#8a1c26';
+      c.beginPath();c.moveTo(x,y+20);c.arc(x,y+20,32,-2.42,-.72);c.closePath();c.fill();
+      c.strokeStyle='#aa3833';
+      for(let k=-3;k<=3;k++) {
+        c.beginPath();c.moveTo(x,y+18);c.lineTo(x+30*Math.sin(k*.26),y+20-30*Math.cos(k*.26));c.stroke();
+      }
+      c.beginPath();c.arc(x,y+20,32,-2.42,-.72);c.stroke();
+    }
+    for(const [inset,width,color] of [[23,28,'#561522'],[8,2,'#dfa35e'],[14,1,'#c18a54'],[33,1,'#c18a54'],[39,3,'#dfa35e'],[46,1,'#d18050']]){
+      c.strokeStyle=color;c.lineWidth=width;c.strokeRect(inset,inset,960-inset*2,960-inset*2);
+    }
+    for(let s=0;s<4;s++){
+      for(let n=0;n<38;n++){
+        c.save();c.translate(24+n*24,24);c.rotate(Math.PI/4);
+        c.strokeStyle='#c78750';c.strokeRect(-5,-5,10,10);
+        c.fillStyle='#cc7346';c.fillRect(-2,-2,4,4);c.restore();
+      }
+      c.translate(960,0);c.rotate(Math.PI/2);
+    }
+    const pixels=c.getImageData(0,0,960,960);
+    for(let n=0;n<pixels.data.length;n+=4){
+      const tone=7*Math.sin(n*13.73)+4*Math.cos(n*.021);
+      for(let j=0;j<3;j++) pixels.data[n+j]+=tone;
+    }
+    c.putImageData(pixels,0,0);
+  });
+  rug.rotation.x=-Math.PI/2;
+  const wall=mount(scene,11,0,-81.5);
+  box(wall,0x483023,.04,6,22,-.023,3,0);
+  const tones=[0x996849,0xb18058,0xa77551,0xa16d4b];
+  for(let k=0;k<110;k++) {
+    const z=-10.9+k*.2;
+    box(wall,tones[(k*7+Math.floor(k/3))%4],.08,5.76,.164,-.08,3,z);
+    box(wall,0xc29671,.012,5.76,.009,-.117,3,z+.078);
+  }
+  for(const y of [.062,5.94]) box(wall,0x60402c,.126,.12,22,-.064,y,0);
+  batchBoxes(wall);
+}
+
 function receptionFurniture(scene,shadow) {
+  receptionFinishes(scene);
   const {desk,tables,seats}=reception;
   const counter=mount(scene,desk.x,0,desk.z);
   function shade(parent,x,z,w,d) {
@@ -656,20 +704,16 @@ function receptionFurniture(scene,shadow) {
     m.scale.set(w,d,1);
     parent.add(m);
   }
-  // Tampos arredondados com junta entre os módulos.
-  for(const side of [false,true]) {
-    const run=side?mount(counter,2.2,0,-1.795):group(counter);
-    if(side) run.rotation.y=Math.PI/2;
-    const length=side?2.49:5.4;
-    slab(run,pewter,length-.28,.13,.76,.22,0,.075,0);
-    slab(run,bone,length-.12,.88,.89,.24,0,.57,0);
-    slab(run,oak,length-.06,.045,.93,.25,0,1.015,0);
-    slab(run,bone,length,.09,1,.26,0,1.075,0);
-    for(let i=0;i<length-.65;i+=.077)
-      box(run,oak,.044,.64,.04,i-length/2+.33,.462,.448);
-    for(let x=.5;x<length;x+=1) shade(run,x-length/2,0,1.23,1.04);
-  }
-  slab(counter,oak,3.8,.067,.48,.07,-.24,.775,-.666);
+  counter.rotation.y=Math.PI/2;
+  const {length}=desk;
+  slab(counter,pewter,length,.13,.76,.04,0,.075,0);
+  slab(counter,bone,length,.88,.89,.04,0,.57,0);
+  slab(counter,oak,length,.045,.93,.04,0,1.015,0);
+  slab(counter,bone,length,.09,1,.04,0,1.075,0);
+  for(let x=-length/2+.05;x<length/2;x+=.077)
+    box(counter,oak,.044,.64,.04,x,.462,.448);
+  for(let x=.5;x<length;x+=1) shade(counter,x-length/2,0,1.23,1.04);
+  slab(counter,oak,length,.067,.48,.04,0,.775,-.666);
   batchBoxes(counter);
   for(const {x,z} of tables) {
     const base=mount(scene,x,0,z);

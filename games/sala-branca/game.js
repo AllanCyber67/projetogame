@@ -56,8 +56,6 @@ scene.add(grid);
 const tiles=[];
 for(let x=-3;x<=3;x+=2) tiles.push(x,0,-30,x,0,-70.5);
 for(let z=-30;z>=-70;z-=2) tiles.push(-3,0,z,3,0,z);
-for(let x=-11;x<=11;x+=2) tiles.push(x,0,-70.5,x,0,-92.5);
-for(let z=-72;z>=-92;z-=2) tiles.push(-11,0,z,11,0,z);
 const tileGeometry=new T.BufferGeometry();
 tileGeometry.setAttribute("position",new T.Float32BufferAttribute(tiles,3));
 const floorLines=grid.material.clone();
