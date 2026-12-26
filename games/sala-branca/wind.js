@@ -7,7 +7,7 @@ export function createWind() {
   const lines=Array.from({length:54},()=>({
     angle:Math.random()*Math.PI*2,phase:Math.random(),speed:1.6+Math.random()*1.4
   }));
-  let audio,noise,gain,level=0,phase=0;
+  let audio,noise,level=0,phase=0;
   function start() {
     if (!window.AudioContext) return;
     if (audio) return audio.resume();
@@ -15,23 +15,12 @@ export function createWind() {
     noise=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate);
     const samples=noise.getChannelData(0);
     for (let i=0;i<samples.length;i++) samples[i]=2*Math.random()-1;
-    const source=audio.createBufferSource();
-    source.buffer=noise;
-    source.loop=true;
-    const filter=audio.createBiquadFilter();
-    filter.type='lowpass';
-    filter.frequency.value=850;
-    gain=audio.createGain();
-    gain.gain.value=0;
-    source.connect(filter).connect(gain).connect(audio.destination);
-    source.start();
   }
   function update(speed,dt) {
     const target=Math.min(1,Math.max(0,(speed-9.5)/1.3));
     if (!target && !level) return;
     level+=(target-level)*(1-Math.exp(-dt*10));
     if (!target && level<.005) level=0;
-    if (gain) gain.gain.setTargetAtTime(.20*level,audio.currentTime,.055);
     if (canvas.width!==innerWidth || canvas.height!==innerHeight) {
       canvas.width=innerWidth;
       canvas.height=innerHeight;
@@ -53,7 +42,6 @@ export function createWind() {
   }
   function stop() {
     level=0;
-    if (gain) gain.gain.setTargetAtTime(0,audio.currentTime,.02);
     ctx.clearRect(0,0,canvas.width,canvas.height);
   }
   function burst(shot=false) {
