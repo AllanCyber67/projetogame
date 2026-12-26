@@ -135,7 +135,7 @@ buildStrips();
 const wind=createWind();
 const player=new Player();
 const weapon=createWeapon(scene,camera,solids,player,wind.burst);
-let recline=0,trot=0,bob=0;
+let recline=0,bob=0;
 const body=createBody(scene);
 const panel=document.querySelector('main'), button=document.querySelector('button');
 const keys=new Set();
@@ -161,7 +161,7 @@ function draw(dt=0) {
     body.roll+(spin?.z ?? 0)-.23*lean+.03*shake*Math.sin(phase*.81)-1.12*sideFall+.065*jolt*Math.sin(pulse*1.23),'YXZ');
   if(panel.hidden) weapon.focus();
   renderer.render(scene,camera);
-  if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,trot,keys.has('KeyD')-keys.has('KeyA'),keys.has('ShiftLeft')||keys.has('ShiftRight'));
+  if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('ShiftLeft')||keys.has('ShiftRight'));
 }
 function resize() {
   renderer.setSize(innerWidth,innerHeight);
@@ -233,8 +233,7 @@ function frame(now) {
       crouch,jump
     });
     recline+=((player.slide ? 1:0)-recline)*.09;
-    trot+=player.speed*tick*3.5;
-    bob+=((player.coasting && player.grounded ? .026*Math.sin(trot):0)-bob)*.2;
+    bob+=((player.coasting && player.grounded ? .026*Math.sin(2*body.phase):0)-bob)*.2;
     body.update(player,x,z,yaw);
     jump=false;
     elapsed-=tick;

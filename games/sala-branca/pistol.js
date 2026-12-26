@@ -123,6 +123,7 @@ export function glove(parent,side) {
   pad(palm,fabric,.038,.074,.073,side*.009,0,.012);
   for(let i=0;i<4;i++) {
     const finger=group(root);
+    if(!i) root.userData.indexFinger=finger;
     finger.position.set(side*(.04-i*.002),-.061-i*.021,.004+i*.004);
     finger.rotation.x=-.09+i*.065;
     const length=side===1&&!i?.079:.052-i*.003;

@@ -53,7 +53,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
   spark.scale.z=2;
   flash.add(spark);
   let armed=false,aim=false,rounds=0,selected=null;
-  let action='',time=0,lift=0,ads=0,recoil=0,strafe=0,pace=0,turn=0,lastYaw=null;
+  let action='',time=0,lift=0,ads=0,recoil=0,turn=0,lastYaw=null;
   const spare=[];
   const busy=()=>player.impact||player.climb||player.onWall;
   const dropped=items[0],falling=[];
@@ -163,7 +163,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
     scene.add(mark);
     marks.push(mark);
   }
-  function draw(renderer,dt,yaw,pitch,phase,lateral,running) {
+  function draw(renderer,dt,yaw,pitch,gait,running) {
     gravity(dt);
     turn=T.MathUtils.clamp(turn*Math.exp(-4*dt)+yaw-(lastYaw??yaw),-1,1);
     lastYaw=yaw;
@@ -199,30 +199,40 @@ export function createWeapon(scene,camera,solids,player,burst) {
     const approach=(v,target)=>T.MathUtils.lerp(v,+target,1-Math.exp(-16*dt));
     lift=approach(lift,armed);
     const sprint=player.sprintStage>0||(running&&player.speed>3.5)||player.speed>5;
-    pace=approach(pace,sprint);
-    strafe=approach(strafe,lateral);
+    const {phase,run:pace,motion}=gait;
     ads=approach(ads,armed&&aim&&!action&&!sprint);
-    const down=ease(-pitch,.24,1.32),run=ease(player.speed,4,8);
-    const swing=Math.sin(phase)*run;
+    const down=ease(-pitch,.24,1.32);
+    // O pulso acompanha a perna oposta com um pequeno atraso.
+    const swing=-Math.cos(phase-.18)*gait.forward;
     function rest(side) {
-      const edge=run*ease(-side*turn,.05,.55)*(1-down);
-      return new V(side*(.22+.13*edge),-.59+.54*down+edge*(.37+side*swing*.06),
-        -.43-.09*down-side*swing*.065);
+      const edge=pace*ease(-side*turn,.05,.55)*(1-down);
+      const reach=side*swing;
+      const rise=side*Math.sin(phase-.42)*gait.forward;
+      return new V(side*(.22+.13*edge-.038*reach*pace)+gait.lateral*.035*Math.sin(phase),
+        -.59+.54*down+edge*.34+pace*(.073*reach+.028*rise),
+        -.43-.09*down-reach*(.042+.095*pace));
     }
     const kick=Math.sin(Math.PI*recoil/.18);
-    const stride=ease(player.speed,0,3.4)*(player.grounded?1:0)*(1-inspect)*(1-.8*ads);
-    const sway=stride*Math.sin(phase*.55),bounce=stride*Math.cos(phase*1.1);
-    const side=strafe*stride;
+    const weight=(1-inspect)*(1-.8*ads);
+    const sway=motion*weight*Math.sin(phase-.24);
+    const bounce=motion*weight*Math.cos(2*phase-.48);
+    const side=gait.lateral*weight;
     const service=reload?new V(.155,-.06,-.49):new V(.135,.057,-.46);
     grip.position.copy(rest(1)).lerp(new V(.084,-.109,-.456),lift)
       .lerp(new V(.003,-.056,-.385),ads).lerp(service,inspect);
-    grip.position.x+=lift*(sway*(.012+.031*pace)-side*.022);
-    grip.position.y+=lift*(bounce*(.008+.019*pace)-.045*pace*(1-inspect))+kick*.02;
-    grip.position.z+=kick*.032;
+    grip.position.x+=lift*(sway*(.008+.014*pace)-side*.022);
+    grip.position.y+=lift*(bounce*(.005+.009*pace)-.045*pace*(1-inspect))+kick*.02;
+    grip.position.z+=kick*.032+lift*pace*.012*bounce;
     grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads+kick*.19-.22*pace*lift*(1-inspect)
         +bounce*.023*lift+inspect*(reload?.23:.07),
-      (.135-.116*ads+.06*sway+.08*side)*lift+inspect*(reload?.7:.47),
-      (-.075*(1-ads)-.15*side+sway*(.04+.16*pace))*lift+inspect*(reload?-.54:.32));
+      (.135-.116*ads+.027*sway+.06*side)*lift+inspect*(reload?.7:.47),
+      (-.075*(1-ads)-.09*side+sway*(.026+.058*pace))*lift+inspect*(reload?-.54:.32));
+    const pump=pace*swing*(1-lift);
+    right.userData.indexFinger.scale.z=.65+.35*lift;
+    right.userData.indexFinger.rotation.x=-.09-.23*(1-lift);
+    left.userData.indexFinger.rotation.x=-.09-.23*(1-lift);
+    grip.rotation.x+=pump*.31;
+    grip.rotation.z-=pump*.14;
     gun.root.visible=mag.root.visible=armed;
     gun.slide.position.z=kick*.032;
     flash.visible=recoil>.126;
@@ -241,6 +251,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
       .lerp(m.position,inspect);
     left.position.y+=.004*inspect;
     left.quaternion.copy(grip.quaternion);
+    left.rotateX(-.62*pump);
     left.rotateX(.32*lift);
     left.rotateY(.32*lift);
     left.rotateZ(-.25*lift);

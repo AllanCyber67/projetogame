@@ -1,6 +1,6 @@
 import {pieces,surface,wall} from './room.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {smooth} from './motion.js';
+import {smooth,tick} from './motion.js';
 
 const up=new T.Vector3(0,1,0);
 function group(parent) {
@@ -27,6 +27,9 @@ export function createBody(scene) {
   const navy=0x243347, sole=0x111924, trim=0x6599bd;
   const limbs=[-1,1].map(side=>{
     const foot=group(legs), hand=group(hands);
+    const thigh=new T.Mesh(new T.CylinderGeometry(.95,.73,2,16),new T.MeshStandardMaterial({color:navy}));
+    thigh.scale.set(.093,1,.10);
+    legs.add(thigh);
     part(foot,sole,.145,.062,.29,0,.032,0);
     part(foot,navy,.14,.115,.276,0,.077,0);
     part(foot,trim,.128,.026,.045,0,.124,-.065);
@@ -34,21 +37,31 @@ export function createBody(scene) {
     part(hand,trim,.092,.02,.065,0,.034,0);
     for(let i=0;i<4;i++) part(hand,sole,.032,.048,.105,(i-1.5)*.029,-.01,-.078);
     part(hand,sole,.051,.054,.095,-side*.057,-.012,-.019);
-    return {side,foot,hand,shin:part(legs,navy,.115,1,.12),
+    return {side,foot,hand,thigh,shin:part(legs,navy,.115,1,.12),
       arm:part(hands,navy,.102,1,.102)};
   });
 
-  let phase=0,strideX=0,strideZ=0;
+  let phase=0,strideX=0,strideZ=0,run=0;
   return {
     tilt:0,
+    get phase() { return phase; },
+    get run() { return run; },
+    get lateral() { return strideX; },
+    get forward() { return -strideZ; },
+    get motion() { return Math.hypot(strideX,strideZ); },
     update(p,x,z,yaw) {
       // A passada segue o deslocamento real, inclusive ao deslizar pela parede.
       const dx=p.x-x,dz=p.z-z;
       const distance=p.grounded && !p.slide && !p.impact?Math.hypot(dx,dz):0;
-      const scale=distance?Math.min(1,distance*52)/distance:0;
-      phase=(phase+distance/1.48)%1;
-      strideX+=((dx*Math.cos(yaw)-dz*Math.sin(yaw))*scale-strideX)*.16;
-      strideZ+=((dz*Math.cos(yaw)+dx*Math.sin(yaw))*scale-strideZ)*.16;
+      const speed=distance/tick;
+      // O comprimento da passada cresce com a velocidade, limitando a cadência.
+      const cadence=Math.min(speed/1.65,1.15+.105*speed,2.35);
+      phase=(phase+cadence*tick*2*Math.PI)%(2*Math.PI);
+      const blend=1-Math.exp(-13*tick);
+      run+=(smooth((speed-3.4)/3.4)-run)*blend;
+      const scale=distance?Math.min(1,speed/2.6)/distance:0;
+      strideX+=((dx*Math.cos(yaw)-dz*Math.sin(yaw))*scale-strideX)*blend;
+      strideZ+=((dz*Math.cos(yaw)+dx*Math.sin(yaw))*scale-strideZ)*blend;
     },
     draw(p,yaw,pitch) {
       const c=p.climb;
@@ -60,17 +73,21 @@ export function createBody(scene) {
       legs.position.set(p.x,p.y,p.z);
       legs.rotation.y=yaw;
       const sin=Math.sin(yaw),cos=Math.cos(yaw);
-      for (const {side,foot,shin,hand,arm} of limbs) {
-        const cycle=(phase+(side>0 ? .5:0))%1;
-        const swing=cycle<.5;
-        const step=swing?smooth(2*cycle)-.5:1.5-2*cycle;
-        const lift=swing?Math.sin(2*Math.PI*cycle)*Math.hypot(strideX,strideZ):0;
+      for (const {side,foot,shin,thigh,hand,arm} of limbs) {
+        const cycle=phase+(side>0?Math.PI:0);
+        const step=-Math.cos(cycle);
+        const swing=Math.max(0,Math.sin(cycle));
+        const lift=swing*swing*this.motion;
         const tuck=weight;
         const lateral=step*strideX;
-        const spread=lateral*side>0 ? .19:.085;
-        foot.position.set(side*.112+lateral*spread,
-          lift*.105+tuck*(side>0 ? .32:.13),.04+step*strideZ*.27+.055*tuck);
-        foot.rotation.set(lift*.18,-side*.09-strideX*.22,0);
+        const spread=lateral*side>0 ? .14:.047;
+        // Calcanhar sobe primeiro, joelho avança antes da aterrissagem.
+        const heel=lift*(1-.42*step);
+        const drive=lift*(1+.45*step);
+        foot.position.set(side*.117+lateral*spread,
+          heel*(.098+.135*run)+tuck*(side>0 ? .32:.13),
+          .04+step*strideZ*(.145+.13*run)+.055*tuck);
+        foot.rotation.set(heel*strideZ*(.24+.53*run)+drive*.12,-side*.09-strideX*.22,0);
         if (p.stride) {
           const stepUp=Math.sin(Math.PI*p.stride/.22);
           foot.position.y+=stepUp*(side>0 ? .16:.06);
@@ -111,9 +128,9 @@ export function createBody(scene) {
         foot.rotation.x+=Math.atan(slope*cos);
         foot.rotation.z+=Math.atan(slope*sin);
         const ankle=foot.position.clone().add(new T.Vector3(0,.09,.05));
-        const knee=new T.Vector3(side*.114+(c?c.lower*.08*tuck:0),
-          Math.max(.52-.17*p.bend+.2*tuck,ankle.y+.19),
-          .10-.14*p.bend+step*strideZ*.18);
+        const knee=new T.Vector3(side*.114+lateral*.071+(c?c.lower*.08*tuck:0),
+          Math.max(.52-.17*p.bend+.2*tuck+drive*(.065+.105*run),ankle.y+.19),
+          .10-.14*p.bend+step*strideZ*(.098+.055*run)-drive*(.09+.16*run));
         if (p.impact) {
           const rig=p.impact.rig;
           const leg=rig.legs[index];
@@ -127,6 +144,8 @@ export function createBody(scene) {
           foot.rotation.y+=weight*Math.atan2(Math.sin(angle),Math.cos(angle));
         }
         connect(shin,ankle,knee);
+        thigh.visible=!p.impact && !c && !p.onWall && !p.slide;
+        if(thigh.visible) connect(thigh,knee,new T.Vector3(side*.116,.86-.31*p.bend,.21));
         if (p.onWall) {
           // Cada apoio fica fixo por meia passada, depois sobe ao próximo.
           const progress=(p.y-wall.top+4)/.4;
