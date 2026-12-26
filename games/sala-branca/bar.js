@@ -1,3 +1,4 @@
+import {whisky} from './whisky.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {barPhysics} from './bar-physics.js';
 
@@ -72,6 +73,8 @@ export function createBar(scene,player,camera,solids,lamps) {
       lathe(amber,[[0,.14],[.046,.14],[.072,.172],[.069,.196],[0,.196]]);
     }
   }
+  const glasses=targets.filter(t=>t.bodies[0]?.kind==='glass');
+  const drink=whisky(scene,camera,glasses);
   const chips=batch(sim.shards,new T.TetrahedronGeometry(.031),edge,48);
   chips.count=0;
   const matrix=new T.Matrix4(),rotation=new T.Quaternion(),scale=new T.Vector3(1,1,1);
@@ -86,9 +89,12 @@ export function createBar(scene,player,camera,solids,lamps) {
       mesh.boundingSphere=null;
     }
   }
-  function breakItem(body) {
+  function detach(body) {
     const bodies=targets.find(t=>t.bodies.includes(body)).bodies;
     bodies.splice(bodies.indexOf(body),1);
+  }
+  function breakItem(body) {
+    detach(body);
     sim.shatter(body);
   }
   function step(x,z,dt) {
@@ -97,7 +103,7 @@ export function createBar(scene,player,camera,solids,lamps) {
     for(const b of sim.broken)breakItem(b);
   }
   const center=new T.Vector2(),hand=new T.Raycaster();
-  function interact(ray,limit,shot) {
+  function interact(ray,limit,shot,probe=false) {
     if(player.z>-69) return false;
     let selected;
     for(const {mesh,bodies} of targets) {
@@ -106,6 +112,14 @@ export function createBar(scene,player,camera,solids,lamps) {
         limit=hit.distance;
         selected=bodies[hit.instanceId];
       }
+    }
+    if(probe) return selected?.kind==='glass' ? selected : null;
+    if(!shot && selected?.kind==='glass') {
+      detach(selected);
+      sim.remove(selected);
+      sync();
+      drink.start();
+      return true;
     }
     let target;
     if(shot) for(const lamp of lamps) {
@@ -129,12 +143,14 @@ export function createBar(scene,player,camera,solids,lamps) {
     sync();
     return true;
   }
-  function press() {
-    if(player.z>-69) return false;
+  function reach(probe) {
+    if(player.z>-69 || drink.active || player.impact || player.climb || player.onWall) return false;
     camera.updateMatrixWorld();
     hand.setFromCamera(center,camera);
-    return interact(hand,Math.min(1.85,hand.intersectObjects(solids,false)[0]?.distance??Infinity),false);
+    if(probe && !glasses[0].bodies.some(({position})=>
+      camera.position.distanceToSquared(position)<4 && hand.ray.distanceSqToPoint(position)<.014)) return false;
+    return interact(hand,Math.min(1.85,hand.intersectObjects(solids,false)[0]?.distance??Infinity),false,probe);
   }
   sync();
-  return {step,press,sync,hit:(ray,distance)=>interact(ray,distance,true)};
+  return {step,drink,sync,press:()=>reach(false),focus:()=>drink.focus(reach(true)),hit:(ray,distance)=>interact(ray,distance,true)};
 }

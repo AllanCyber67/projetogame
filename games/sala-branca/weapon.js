@@ -73,7 +73,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   const shock=new T.Vector3(),speed=new T.Vector3();
   const sightOffset=new T.Vector2();
   let handling=new Handling();
-  const busy=()=>player.impact||player.climb||player.onWall;
+  const busy=()=>bar.drink.active||player.impact||player.climb||player.onWall;
   const dropped=items[0],falling=[];
   const downRay=new T.Raycaster(),vertical=new V(0,-1,0);
   function toss(root,isGun) {

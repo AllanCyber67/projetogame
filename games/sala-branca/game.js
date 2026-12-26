@@ -203,11 +203,14 @@ function draw(dt=0) {
     body.roll+(spin?.z ?? 0)-.23*lean+.03*shake*Math.sin(phase*.81)-1.12*sideFall+.065*jolt*Math.sin(pulse*1.23),'YXZ');
   if(panel.hidden) {
     weapon.update(dt,yaw,pitch);
+    bar.drink.update(dt,renderer.domElement);
+    bar.focus();
     weapon.focus();
     wing.focus();
     elevator.focus();
   }
   renderer.render(scene,camera);
+  if(panel.hidden) bar.drink.draw(renderer);
   if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
 }
 function resize() {
