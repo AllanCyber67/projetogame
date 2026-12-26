@@ -1,3 +1,4 @@
+import {campaign} from "./campaign.js";
 import {createElevator} from "./elevator.js";
 import {createWing} from "./wing.js";
 import {createWeapon} from './weapon.js';
@@ -134,7 +135,6 @@ arrow(-3.25,45,-8.1,Math.PI);
 arrow(-3.25,53,13.5,-Math.PI/2);
 arrow(13,61,13.5,0);
 arrow(13,69,-11.5,0);
-buildStrips();
 const wind=createWind();
 const player=new Player();
 const elevator=createElevator(scene,solids,camera,player,wind.burst);
@@ -146,6 +146,13 @@ const panel=document.querySelector('main'), button=document.querySelector('butto
 const keys=new Set();
 let crouch=false;
 let yaw=0,pitch=-.18,jump=false,last=0,elapsed=0;
+const mission=campaign(scene,solids,strip,player,camera,(x,z)=>{
+  Object.assign(player,new Player(),{x,z});
+  yaw=0; pitch=-.04; bob=recline=0;
+  crouch=jump=false;
+  weapon.aim(false);
+});
+buildStrips();
 function draw(dt=0) {
   body.draw(player,yaw,pitch);
   const hit=player.impact;
@@ -231,7 +238,7 @@ addEventListener('keydown',e=>{
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
     if (!player.startSlide()) crouch=!crouch;
   }
-  if(!e.repeat && !(e.code==="KeyE" && (elevator.press()||wing.press()))) weapon.key(e.code);
+  if(!e.repeat && !(e.code==="KeyE" && (mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -253,6 +260,7 @@ function frame(now) {
       crouch,jump
     });
     wing.push(player,tick);
+    mission.step(tick);
     elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;
     bob+=((player.coasting && !player.slide && player.grounded ? .026*Math.sin(2*body.phase):0)-bob)*.2;
@@ -269,6 +277,6 @@ addEventListener('contextmenu',e=>{if(panel.hidden) e.preventDefault();});
 addEventListener('mousedown',e=>{
   if(!panel.hidden) return;
   if(e.button===2) weapon.aim(true);
-  if(e.button===0 && !elevator.press() && !wing.press()) weapon.fire();
+  if(e.button===0 && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
 });
 addEventListener('mouseup',e=>{if(e.button===2) weapon.aim(false);});
