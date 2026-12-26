@@ -278,8 +278,14 @@ nursery.forEach((x,i)=>{
 
 // Sala 2. O balcão separa a faixa esquerda de parede a parede.
 export const reception={
+  pots:[],
   desk:{x:-5.4,z:-81.5,length:22},
 };
+for(const z of [-71.15,-91.85]) for(const side of [-1,1]) {
+  const x=side*2.1;
+  reception.pots.push({x,z});
+  display(x,z,.52,.52,.68,.68);
+}
 const desk=reception.desk;
 display(desk.x,desk.z,1,desk.length,1.12,1.12);
 display(desk.x-.666,desk.z,.48,desk.length,.8085,.067);

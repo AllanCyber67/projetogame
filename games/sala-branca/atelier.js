@@ -731,6 +731,14 @@ function receptionFurniture(scene,shadow) {
     m.scale.set(w,d,1);
     parent.add(m);
   }
+  const pot=new T.Group();
+  reedPot(pot);
+  for(const {x,z} of reception.pots) {
+    const planter=mount(scene,x,.005,z);
+    planter.rotation.y=Math.sign(x)*.6;
+    planter.add(pot.clone());
+    shade(scene,x,z,.65,.65);
+  }
   counter.rotation.y=Math.PI/2;
   const {length}=desk;
   slab(counter,pewter,length,.13,.76,.04,0,.075,0);
