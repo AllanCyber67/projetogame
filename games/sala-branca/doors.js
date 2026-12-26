@@ -88,20 +88,21 @@ export function pushLeaf(leaf,player,dt) {
 
 export function swingDoors(scene,solids) {
   const leaves=[];
+  const white=0xffffff;
   passages.forEach(({x,z},i)=>{
     const color=i?0x536f73:0x9c7053;
     for(const s of [-1,1]) {
-      box(scene,ink,.13,2.74,1.09,x+1.385*s,1.37,z+.5);
+      box(scene,white,.135,2.64,1.09,x+1.3825*s,1.32,z+.5);
       const pivot=group(scene);
       pivot.position.set(x+s*1.32,0,z+.5);
-      const door=box(pivot,color,1.308,2.61,.075,-s*.66,1.325,0);
+      const door=box(pivot,white,1.308,2.61,.075,-s*.66,1.325,0);
       door.userData.door=true;
       solids.push(door);
       for(const face of [-1,1]) {
-        box(door,slate,1.27,.33,.018,0,-1.1,face*.046);
-        box(door,pale,.23,.52,.017,s*.42,-.18,face*.046);
-        box(door,ink,.18,.036,.028,s*.42,-.18,face*.065);
-        box(door,ink,1.1,.026,.016,0,.53,face*.045);
+        box(door,white,1.27,.33,.018,0,-1.1,face*.046);
+        box(door,white,.23,.52,.017,s*.42,-.18,face*.046);
+        box(door,white,.18,.036,.028,s*.42,-.18,face*.065);
+        box(door,white,1.1,.026,.016,0,.53,face*.045);
       }
       leaves.push({pivot,x:pivot.position.x,z:z+.5,side:s,angle:0,speed:0});
       box(scene,slate,.15,.25,14,s*11.91,.13,z+8);
@@ -111,7 +112,8 @@ export function swingDoors(scene,solids) {
         box(scene,0xffffff,8,.08,.34,s*6,5.8,z+2+n*3.5);
       }
     }
-    box(scene,ink,2.9,.13,1.09,x,2.715,z+.5);
+    // A travessa termina abaixo da parede e encosta no topo dos batentes.
+    box(scene,white,2.9,.15,1.09,x,2.715,z+.5);
   });
   return (player,dt)=>{
     for(const leaf of leaves) {
