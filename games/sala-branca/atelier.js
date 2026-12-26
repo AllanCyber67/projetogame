@@ -1,5 +1,6 @@
+import {gardenWave} from "./garden-wave.js";
 import {buildBooths} from "./booths.js";
-import {nurseryPlants,verticalGarden} from "./plants.js";
+import {nurseryPlants} from "./plants.js";
 import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
@@ -146,7 +147,7 @@ export function lamp(p,i) {
   }
 }
 
-export function showroom(scene) {
+export function showroom(scene,missionSet) {
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=128;
   const ctx=canvas.getContext("2d");
@@ -158,7 +159,7 @@ export function showroom(scene) {
     map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false
   }));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.006;
-  receptionFurniture(scene,shadow);
+  receptionFurniture(missionSet,shadow);
   salons.forEach((layout,i)=>salon(scene,layout,i,shadow));
   neutralGallery(scene,shadow);
   nurseryPlants(scene,{mount,label,shadow,turn,disc});
@@ -772,13 +773,7 @@ function receptionLights(scene,desk) {
 
 // Uma mesa e um jardim no eixo de cada sofá.
 function boothSettings(scene,shadow) {
-  const garden=new T.Group();
-  verticalGarden(garden,mount,oak);
-  const diffuser=box(garden,bone,2.42,2.88,.04,0,2.08,.079);
-  diffuser.material=new T.MeshBasicMaterial({color:0xffce7e});
-  const glow=new T.PointLight(0xffd083,2.25,3.65,2);
-  glow.position.set(0,1.91,1.13);
-  garden.add(glow);
+  gardenWave(scene);
 
   const table=new T.Group();
   const {x,width,depth,height}=boothTable;
@@ -795,10 +790,6 @@ function boothSettings(scene,shadow) {
     disc(foot,brass,.085,.171,.024);
   }
   for(const z of booths.centers) {
-    const panel=garden.clone();
-    panel.rotation.y=-Math.PI/2;
-    panel.position.set(booths.wall,.94,z);
-    scene.add(panel);
     const top=table.clone();
     top.position.set(x,0,z);
     scene.add(top);

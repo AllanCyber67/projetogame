@@ -64,8 +64,8 @@ function sentinel(scene,x,z,index) {
   return {vx:0,vz:0,root,eye,muzzle,beam,shadow,x,z,index,hp:2,delay:1.6+index*.47,flash:0,lock:null};
 }
 
-export function createWing(scene,camera,solids,player,burst) {
-  const push=swingDoors(scene,solids);
+export function createWing(scene,camera,solids,player,burst,missionSet) {
+  const push=swingDoors(scene,solids,missionSet);
   const entries=gates.map((gate,i)=>gateway(scene,solids,gate,i));
   const bots=entries.flatMap(({z},i)=>[[0],[-6,6],[-8,0,8]][i].map((x,j)=>
     sentinel(scene,x,z+22-j*.4,j)));

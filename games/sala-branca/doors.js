@@ -86,10 +86,11 @@ export function pushLeaf(leaf,player,dt) {
   if(Math.abs(next)>1.57) leaf.speed=0;
 }
 
-export function swingDoors(scene,solids) {
+export function swingDoors(lobby,solids,missionSet) {
   const leaves=[];
   const white=0xffffff;
   passages.forEach(({x,z,campaign},i)=>{
+    const scene=campaign?missionSet:lobby;
     const color=i?0x536f73:0x9c7053;
     for(const s of [-1,1]) {
       box(scene,white,.135,2.64,1.09,x+1.3825*s,1.32,z+.5);

@@ -11,6 +11,8 @@ import {pieces,landings,ceiling,highRoute} from './room.js';
 import {Player,tick,smooth} from './motion.js';
 
 const scene=new T.Scene();
+const lobby=new T.Group(), missionSet=new T.Group();
+scene.add(lobby,missionSet);
 const camera=new T.PerspectiveCamera(72,1,.045,145);
 const renderer=new T.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
@@ -43,7 +45,7 @@ for (const p of pieces) {
   if(p.display) mesh.visible=false;
   mesh.receiveShadow=true;
   if (!p.shell) mesh.add(new T.LineSegments(new T.EdgesGeometry(geometry),line));
-  scene.add(mesh);
+  (p.front < -29 ? missionSet : lobby).add(mesh);
   solids.push(mesh);
 }
 const gridColor=0x9aa9bc;
@@ -51,7 +53,7 @@ const grid=new T.GridHelper(48,24,gridColor,gridColor);
 grid.position.y=.002;
 grid.material.transparent=true;
 grid.material.opacity=.4;
-scene.add(grid);
+lobby.add(grid);
 // Mesma malha de 2 m do lobby, recortada na largura do corredor.
 const tiles=[];
 for(let x=-3;x<=3;x+=2) tiles.push(x,0,-30,x,0,-70.5);
@@ -63,21 +65,21 @@ floorLines.vertexColors=false;
 floorLines.color.set(gridColor);
 const corridorGrid=new T.LineSegments(tileGeometry,floorLines);
 corridorGrid.position.y=grid.position.y;
-scene.add(corridorGrid);
+missionSet.add(corridorGrid);
 
 // Faixas de luz embutidas e juntas das paredes.
 const strips=[];
 function strip(x,y,z,w,h,d,color) {
   strips.push({x,y,z,w,h,d,color});
 }
-function buildStrips() {
+function buildStrips(parent,strips) {
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),strips.length);
   const matrix=new T.Matrix4();
   strips.forEach(({x,y,z,w,h,d,color},i)=>{
     mesh.setMatrixAt(i,matrix.makeScale(w,h,d).setPosition(x,y,z));
     mesh.setColorAt(i,new T.Color(color));
   });
-  scene.add(mesh);
+  parent.add(mesh);
 }
 for (let n=-20;n<=20;n+=4) {
   strip(n,ceiling-.01,0,.55,.02,44,0xffffff);
@@ -115,7 +117,7 @@ function arrow(x,y,z,angle) {
     new T.MeshBasicMaterial({color:0x23659a,side:T.DoubleSide}));
   mesh.position.set(x,y+.008,z);
   mesh.rotation.set(Math.PI/2,angle,0,'YXZ');
-  scene.add(mesh);
+  lobby.add(mesh);
 }
 for (const base of [9,21,33]) {
   arrow(9,base+1.92,-16.5,Math.PI);
@@ -143,35 +145,38 @@ for (const p of landings) {
     new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
   marking.rotation.set(-Math.PI/2,-Math.PI/2,0,'YXZ');
   marking.position.set(p.right-1.1,p.top+.01,z);
-  scene.add(marking);
+  lobby.add(marking);
 }
 
-gallery(scene,strip);
-showroom(scene);
+gallery(lobby,strip);
+showroom(lobby,missionSet);
 arrow(-3.25,45,-8.1,Math.PI);
 arrow(-3.25,53,13.5,-Math.PI/2);
 arrow(13,61,13.5,0);
 arrow(13,69,-11.5,0);
 const wind=createWind();
 const player=new Player();
-const elevator=createElevator(scene,solids,camera,player,wind.burst);
-const wing=createWing(scene,camera,solids,player,wind.burst);
-const weapon=createWeapon(scene,camera,solids,player,wind.burst,wing);
+const elevator=createElevator(lobby,solids,camera,player,wind.burst);
+const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
+const weapon=createWeapon(scene,camera,solids,player,wind.burst,wing,lobby);
 let recline=0,bob=0;
 const body=createBody(scene);
 const panel=document.querySelector('main'), button=document.querySelector('button');
 const keys=new Set();
 let crouch=false;
 let yaw=0,pitch=-.18,jump=false,last=0,elapsed=0;
-const mission=campaign(scene,strip,player,camera,(x,z)=>{
+const mission=campaign(missionSet,lobby,strip,player,camera,(x,z)=>{
   Object.assign(player,new Player(),{x,z});
   yaw=0; pitch=-.04; bob=recline=0;
   crouch=jump=false;
   weapon.aim(false);
 });
-buildStrips();
+buildStrips(lobby,strips.filter(p=>p.z>=-29));
+buildStrips(missionSet,strips.filter(p=>p.z< -29));
 function draw(dt=0) {
   const inCorridor=player.z < -29;
+  lobby.visible=!inCorridor;
+  missionSet.visible=inCorridor;
   const inside=T.MathUtils.smoothstep(-player.z,69.4,71.2);
   ambient.intensity=2.22-1.76*inside;
   light.intensity=1.12-.99*inside;

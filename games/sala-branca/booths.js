@@ -17,9 +17,9 @@ function along(t,inset,y) {
 
 function upholstery(parent,color,profile,{flutes=false,metal=false}={}) {
   const positions=[],indices=[],colors=[];
-  const count=profile.length, steps=flutes?384:128;
+  const count=profile.length, steps=flutes?192:64;
   for(let i=0;i<=steps;i++) {
-    const seam=flutes?Math.cos(i*Math.PI/8)**12:0;
+    const seam=flutes?Math.cos(i*Math.PI/4)**12:0;
     for(let j=0;j<count;j++) {
       const [u,y]=profile[j];
       const inset=u-(u>.13 ? .023*seam:0);

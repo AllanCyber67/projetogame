@@ -162,7 +162,7 @@ export function nurseryPlants(scene,{mount,label,shadow,turn,disc}) {
   });
 }
 
-export function verticalGarden(parent,mount,wood) {
+function verticalGarden(parent,mount,wood) {
   box(parent,wood,2.34,2.8,.25,0,2.08,.135);
   box(parent,0x233a2b,2.23,2.69,.084,0,2.08,.296);
   grow(mount(parent,0,.7,.34),2);

@@ -40,10 +40,10 @@ function portal(scene,x,z,label) {
   return {x,z};
 }
 
-export function campaign(scene,strip,player,camera,teleport) {
+export function campaign(scene,lobby,strip,player,camera,teleport) {
   lockedDoor(scene);
   corridorUtilities(scene,corridorHeight);
-  const door=portal(scene,campaignX,24,'CAMPANHA');
+  const door=portal(lobby,campaignX,24,'CAMPANHA');
   for(let z=-32;z>-70;z-=4) {
     strip(0,corridorHeight-.02,z,4,.04,.25,0xffedc5);
     for(const s of [-1,1]) strip(s*2.994,corridorHeight/2,z,.012,corridorHeight,.018,0xc3cddd);

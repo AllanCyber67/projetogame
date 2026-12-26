@@ -306,5 +306,4 @@ for(const z of booths.centers) {
   const {x,width,depth,height}=boothTable;
   display(x,z,width,depth,height,.084);
   for(const s of [-1,1]) display(x+s*.66,z,.17,.17,height-.084,height-.084);
-  display(booths.wall-.17,z,.34,2.34,4.42,2.8);
 }

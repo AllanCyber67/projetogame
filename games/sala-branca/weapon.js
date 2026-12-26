@@ -35,8 +35,8 @@ function workbench(scene) {
   return items;
 }
 
-export function createWeapon(scene,camera,solids,player,burst,wing) {
-  const items=workbench(scene),dot=document.querySelector('i');
+export function createWeapon(scene,camera,solids,player,burst,wing,lobby) {
+  const items=workbench(lobby),dot=document.querySelector('i');
   const ray=new T.Raycaster(),center=new T.Vector2(),marks=[];
   const markGeometry=new T.CircleGeometry(.026,12);
   const markMaterial=new T.MeshBasicMaterial({color:0x27303a});
@@ -139,7 +139,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing) {
       select();
       if(!selected) return;
       burst();
-      scene.remove(selected.root);
+      selected.root.removeFromParent();
       items.splice(items.indexOf(selected),1);
       if(selected.gun) {
         armed=true;
