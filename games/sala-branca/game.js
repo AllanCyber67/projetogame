@@ -150,7 +150,7 @@ for (const p of landings) {
 }
 
 gallery(lobby,missionSet,strip);
-showroom(lobby,missionSet);
+const lamps=showroom(lobby,missionSet);
 arrow(-3.25,45,-8.1,Math.PI);
 arrow(-3.25,53,13.5,-Math.PI/2);
 arrow(13,61,13.5,0);
@@ -159,7 +159,7 @@ const wind=createWind();
 const player=new Player();
 const elevator=createElevator(lobby,solids,camera,player,wind.burst);
 const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
-const bar=createBar(missionSet,player,camera,solids);
+const bar=createBar(missionSet,player,camera,solids,lamps);
 const weapon=createWeapon(scene,camera,solids,player,wind.burst,wing,lobby,bar);
 let recline=0,bob=0;
 const body=createBody(scene);

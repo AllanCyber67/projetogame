@@ -19,7 +19,7 @@ function labelMap({paper,ink,name,type}) {
   return map;
 }
 
-export function createBar(scene,player,camera,solids) {
+export function createBar(scene,player,camera,solids,lamps) {
   const sim=barPhysics(),batches=[],targets=[];
   const mat=(color,metalness=.15)=>new T.MeshStandardMaterial({color,metalness,roughness:.33});
   const brass=mat(0xd6a263,.54),steel=mat(0x343032,.38),red=mat(0xb72b24);
@@ -106,6 +106,22 @@ export function createBar(scene,player,camera,solids) {
         limit=hit.distance;
         selected=bodies[hit.instanceId];
       }
+    }
+    let target;
+    if(shot) for(const lamp of lamps) {
+      if(!lamp.shade.visible) continue;
+      const hit=ray.intersectObject(lamp.shade,true)[0];
+      if(hit && hit.distance<limit) {
+        limit=hit.distance;
+        target=lamp;
+      }
+    }
+    if(target) {
+      target.shade.visible=false;
+      target.glow.intensity=0;
+      sim.scatter(target.shade.getWorldPosition(new T.Vector3()));
+      sync();
+      return true;
     }
     if(!selected) return false;
     if(shot && selected.kind!=='stool') breakItem(selected);

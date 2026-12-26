@@ -20,12 +20,15 @@ export function barPhysics() {
   const chip=box(.034,.018,.044);
   function shatter(body) {
     remove(body);
+    scatter(body.position);
+  }
+  function scatter(position) {
     for(let i=0;i<12;i++){
       if(shards.length>=48) world.removeBody(shards.shift());
       const a=i*2.4;
       const shard=new C.Body({mass:.005,shape:chip,collisionFilterGroup:2,collisionFilterMask:1});
-      shard.position.copy(body.position);
-      shard.position.y=Math.max(.036,body.position.y+(i%4)*.026);
+      shard.position.copy(position);
+      shard.position.y=Math.max(.036,position.y+(i%4)*.026);
       shard.position.x+=Math.sin(a)*.048;
       shard.position.z+=Math.cos(a)*.048;
       shard.velocity.set(Math.sin(a)*1.7,.8+Math.random()*1.9,Math.cos(a)*1.7);
@@ -111,5 +114,5 @@ export function barPhysics() {
     body.wakeUp();
     body.applyImpulse(new V(direction.x*power,.05*power,direction.z*power),new V(0,body.base*.82,0));
   }
-  return {items,broken,step,remove,push,shards,shatter};
+  return {items,broken,step,remove,push,shards,shatter,scatter};
 }

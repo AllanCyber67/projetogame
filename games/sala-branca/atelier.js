@@ -159,7 +159,7 @@ export function showroom(scene,missionSet) {
     map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false
   }));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.006;
-  receptionFurniture(missionSet,shadow);
+  const lamps=receptionFurniture(missionSet,shadow);
   salons.forEach((layout,i)=>salon(scene,layout,i,shadow));
   neutralGallery(scene,shadow);
   nurseryPlants(scene,{mount,label,shadow,turn,disc});
@@ -179,6 +179,7 @@ export function showroom(scene,missionSet) {
     const top=group(base);top.position.y=.8;
     lamp(top,i);
   });
+  return lamps;
 }
 
 const paintings=new T.TextureLoader().load(new URL('./renaissance.png',import.meta.url).href);
@@ -253,6 +254,8 @@ function rug(p,i) {
 function pendant(p,i,drop=1.28) {
   disc(p,ink,.13,drop-.05,.05);
   disc(p,brass,.014,.05,drop-.1);
+  const shade=group(p);
+  p=shade;
   if(i===0) {
     for(let j=0;j<3;j++) {
       const r=.52-j*.1,y=.08-j*.112;
@@ -269,6 +272,7 @@ function pendant(p,i,drop=1.28) {
     for(const [y,r] of [[-.26,.345],[-.11,.487],[.1,.497],[.26,.33]]) disc(p,walnut,r,y,.013);
   }
   turn(p,ivory,[[0,-.26],[.13,-.22],[.17,-.12],[.16,0],[0,.1]],true);
+  return shade;
 }
 
 function radio(p,i) {
@@ -737,9 +741,10 @@ function receptionFurniture(scene,shadow) {
   for(let x=.5;x<length;x+=1) shade(counter,x-length/2,0,1.23,1.04);
   slab(counter,oak,length,.067,.48,.04,0,.775,-.666);
   batchBoxes(counter);
-  receptionLights(scene,desk);
+  const lamps=receptionLights(scene,desk);
   buildBooths(scene);
   boothSettings(scene,shadow);
+  return lamps;
 }
 
 function receptionLights(scene,desk) {
@@ -763,6 +768,7 @@ function receptionLights(scene,desk) {
   map.wrapS=map.wrapT=T.RepeatWrapping;
   map.repeat.set(.8,.8);
   ceiling.material=new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffdfaa,emissiveIntensity:.46});
+  const lamps=[];
   const lampX=(-11+desk.x-.5)/2;
   recessedBar(scene);
   drinksCoolers(scene);
@@ -770,11 +776,13 @@ function receptionLights(scene,desk) {
     const lampY=5.94+offset*.13;
     const lamp=mount(scene,lampX,lampY,desk.z+offset);
     lamp.scale.set(.84,1.05,.84);
-    pendant(lamp,2,(receptionHeight-lampY)/1.05);
+    const shade=pendant(lamp,2,(receptionHeight-lampY)/1.05);
     const glow=new T.PointLight(0xffd18a,13,9,2);
     glow.position.set(lampX,lampY-.37,desk.z+offset);
     scene.add(glow);
+    lamps.push({shade,glow});
   }
+  return lamps;
 }
 
 // Uma mesa e um jardim no eixo de cada sofá.
