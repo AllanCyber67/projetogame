@@ -213,3 +213,23 @@ atelier.forEach((x,i)=>{
   const height=[.65,.72,.66,.51][i];
   display(x,22,i===3 ? .57:.4,.4,.8+height,height);
 });
+
+export const salons=[
+  {z:-6.8,r:.8,y:.76},
+  {z:-12.8,r:1.08,y:.84},
+  {z:-18.8,r:1.32,y:.64}
+];
+for(const {z,r,y} of salons) {
+  const x=-21.3;
+  display(-21.65,z,4.7,5.94,4.55,.14);
+  for(let j=-4;j<=4;j++) {
+    const offset=j*r/4.5;
+    display(x,z+offset,2*Math.sqrt(r*r-offset*offset),r/4.5,y,.09);
+  }
+  display(x,z,.52,.52,y-.09,y-.09);
+  for(const side of [-1,1]) {
+    const seat=z+side*(r+.56);
+    display(x,seat,.76,.76,.48,.48);
+    display(x,seat+side*.32,.74,.13,1.04,.56);
+  }
+}
