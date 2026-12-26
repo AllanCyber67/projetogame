@@ -172,6 +172,9 @@ const mission=campaign(scene,strip,player,camera,(x,z)=>{
 buildStrips();
 function draw(dt=0) {
   const inCorridor=player.z < -29;
+  const inside=T.MathUtils.smoothstep(-player.z,69.4,71.2);
+  ambient.intensity=2.22-1.76*inside;
+  light.intensity=1.12-.99*inside;
   ambient.color.setHex(inCorridor ? 0xfff8ea : 0xf6faff);
   ambient.groundColor.setHex(inCorridor ? 0xe8e5de : 0xd8e0ef);
   body.draw(player,yaw,pitch);

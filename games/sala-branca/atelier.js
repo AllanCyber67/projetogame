@@ -2,7 +2,7 @@ import {nurseryPlants} from "./plants.js";
 import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {atelier,salons,alcoves,utilityBay,reception} from './room.js';
+import {atelier,salons,alcoves,utilityBay,reception,cafe} from './room.js';
 
 const ink=0x183330, brass=0xc28a49, ivory=0xffefcf, clay=0xcc4822, walnut=0x623325;
 const tau=2*Math.PI;
@@ -682,6 +682,7 @@ function receptionFinishes(scene) {
     c.putImageData(pixels,0,0);
   });
   rug.rotation.x=-Math.PI/2;
+  rug.material=new T.MeshStandardMaterial({map:rug.material.map,roughness:1});
   const wall=mount(scene,11,0,-81.5);
   box(wall,0x483023,.04,6,22,-.023,3,0);
   const tones=[0x996849,0xb18058,0xa77551,0xa16d4b];
@@ -698,6 +699,9 @@ function receptionFurniture(scene,shadow) {
   receptionFinishes(scene);
   const {desk,tables,seats}=reception;
   const counter=mount(scene,desk.x,0,desk.z);
+  shadow=shadow.clone();
+  shadow.material=shadow.material.clone();
+  shadow.material.color.setHex(0x100705);
   function shade(parent,x,z,w,d) {
     const m=shadow.clone();
     m.position.set(x,.006,z);
@@ -715,17 +719,60 @@ function receptionFurniture(scene,shadow) {
   for(let x=.5;x<length;x+=1) shade(counter,x-length/2,0,1.23,1.04);
   slab(counter,oak,length,.067,.48,.04,0,.775,-.666);
   batchBoxes(counter);
+  receptionLights(scene,desk);
+  const stool=new T.Group();
+  const {radius:r,height:h,spacing,seat}=cafe;
+  // Banqueta giratória com apoio circular para os pés.
+  turn(stool,walnut,[[.315,.012],[.32,.038],[.29,.062],[.115,.108],[.078,.18],[.078,.48],[.12,.555],[.32,.603]]);
+  disc(stool,brass,.082,.2,.042);
+  const hoop=new T.Mesh(new T.TorusGeometry(.282,.018,10,48),new T.MeshStandardMaterial({color:brass,metalness:.38}));
+  hoop.rotation.x=Math.PI/2;hoop.position.y=.22;stool.add(hoop);
+  for(const a of [0,Math.PI/2])box(stool,brass,.56,.023,.024,0,.22,0).rotation.y=a;
+  disc(stool,walnut,.404,.584,.042);
+  disc(stool,brass,.408,.626,.012);
+  turn(stool,0x286059,[[.38,.638],[.418,.65],[.43,.682],[.43,.705],[.415,.735],[.365,.752],[0,seat]]);
+  disc(stool,ink,.432,.697,.008);
   for(const {x,z} of tables) {
     const base=mount(scene,x,0,z);
     shade(base,0,0,1.3,1.3);
-    turn(base,pewter,[[.44,.012],[.44,.045],[.39,.069],[.19,.095],[.116,.157],[.085,.25],[.085,.55],[.14,.64],[.34,.7]]);
-    disc(base,oak,.831,.7,.033);
-    turn(base,bone,[[.825,.733],[.84,.748],[.84,.768],[.827,.78],[0,.78]]);
+    turn(base,pewter,[[.4,.012],[.4,.045],[.36,.069],[.19,.095],[.116,.157],[.085,.25],[.085,h-.23],[.14,h-.14],[.34,h-.08]]);
+    disc(base,oak,r-.009,h-.08,.033);
+    turn(base,bone,[[r-.015,h-.047],[r,h-.032],[r,h-.012],[r-.013,h],[0,h]]);
     for(const {dx,dz} of seats) {
-      const seat=mount(base,dx*1.33,0,dz*1.33);
-      seat.rotation.y=Math.atan2(-dx,-dz);
-      shade(seat,0,0,.8,.78);
-      chair(seat,1);
+      const place=mount(base,dx*spacing,0,dz*spacing);
+      shade(place,0,0,.85,.85);
+      place.add(stool.clone());
     }
+  }
+}
+
+function receptionLights(scene,desk) {
+  const ceiling=surface(scene,22,22,5.992,desk.z,c=>{
+    c.fillStyle='#402820';c.fillRect(0,0,960,960);
+    for(let row=-1;row<=16;row++) for(let col=-1;col<=8;col++){
+      c.save();
+      c.translate(col*128+(row%2)*64,row*64);
+      c.rotate(Math.PI/4);
+      c.fillStyle=(row+col)%2?'#513125':'#48291f';
+      c.fillRect(-42,-42,84,84);
+      c.strokeStyle='#281a16';c.lineWidth=3;c.strokeRect(-44,-44,88,88);
+      c.shadowColor='#ffc76a';c.shadowBlur=14;
+      c.strokeStyle='#916434';c.lineWidth=1.6;c.strokeRect(-39,-39,78,78);
+      c.fillStyle='#d8a656';c.fillRect(-3,-3,6,6);
+      c.restore();
+    }
+  });
+  ceiling.rotation.x=Math.PI/2;
+  const map=ceiling.material.map;
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.repeat.set(.8,.8);
+  ceiling.material=new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffdfaa,emissiveIntensity:.46});
+  for(const offset of [-7,0,7]) {
+    const lamp=mount(scene,desk.x,4.08,desk.z+offset);
+    lamp.scale.setScalar(1.5);
+    pendant(lamp,2);
+    const glow=new T.PointLight(0xffd18a,23,7.5,2);
+    glow.position.set(desk.x,3.55,desk.z+offset);
+    scene.add(glow);
   }
 }

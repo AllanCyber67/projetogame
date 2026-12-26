@@ -49,7 +49,6 @@ export function campaign(scene,strip,player,camera,teleport) {
     for(const s of [-1,1]) strip(s*2.994,corridorHeight/2,z,.012,corridorHeight,.018,0xc3cddd);
   }
   for(let z=-72;z>=-92;z-=4) {
-    for(const x of [-7,0,7]) strip(x,corridorHeight-.02,z,4,.04,.25,0xffedc5);
     for(const s of [-1,1]) strip(s*10.994,corridorHeight/2,z,.012,corridorHeight,.018,0xc3cddd);
   }
   const dir=new T.Vector3();
