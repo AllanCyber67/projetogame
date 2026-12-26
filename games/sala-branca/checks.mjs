@@ -486,7 +486,8 @@ function checkHandling() {
   const h=new Handling(),p={grounded:true,velocity:0};
   const advance=(dt,yaw=0)=>h.update(dt,yaw,0,p,0);
   if(h.shoot(1)!==0 || !h.cooldown) throw Error('primeiro disparo');
-  advance(.2);
+  advance(.11);
+  if(h.cooldown) throw Error("cadência");
   const second=h.shoot(1);
   advance(.2);
   if(!(second>0 && h.shoot(1)>second)) throw Error('dispersão progressiva');

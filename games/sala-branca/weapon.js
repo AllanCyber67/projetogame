@@ -44,8 +44,9 @@ export function createWeapon(scene,camera,solids,player,burst) {
   const light=new T.DirectionalLight(0xfff6e6,2);
   light.position.set(-3,5,2);
   view.add(light,new T.HemisphereLight(0xeaf6ff,0x909cb5,2));
-  const grip=group(view),gun=pistol(grip),mag=magazine(view);
-  const right=glove(grip,1),left=glove(view,-1);
+  const rig=group(view);
+  const grip=group(rig),gun=pistol(grip),mag=magazine(rig);
+  const right=glove(grip,1),left=glove(rig,-1);
   const arms=[sleeve(view),sleeve(view)];
   const flash=new T.PointLight(0xffad42,0,.9);
   flash.position.set(0,.02,-.25);
@@ -188,7 +189,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
     camera.rotation.y+=kick*twist*.24;
     camera.rotation.z+=kick*twist*.36;
   }
-  function draw(renderer,dt,yaw,pitch,gait,running) {
+  function draw(renderer,dt,yaw,pitch,gait,running,holdingQ) {
     gravity(dt);
     turn=T.MathUtils.clamp(turn*Math.exp(-4*dt)+yaw-(lastYaw??yaw),-1,1);
     lastYaw=yaw;
@@ -199,7 +200,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
     }
 
     // Retirar, girar para conferir a janela lateral e encaixar de volta.
-    const reload=action==='KeyR',duration=reload?1.65:2.65;
+    const reload=action==='KeyR',duration=reload?1.65:1.6;
     if(reload&&time<duration*.42&&time+dt>=duration*.42) {
       const i=spare.indexOf(Math.max(...spare));
       if(!rounds) {
@@ -210,11 +211,17 @@ export function createWeapon(scene,camera,solids,player,burst) {
         rounds=spare.splice(i,1)[0];
       } else [rounds,spare[i]]=[spare[i],rounds];
     }
-    if(action) {
+    if(reload) {
       for(const point of [.19,.85]) {
         if(time<duration*point && time+dt>=duration*point) burst();
       }
       time+=dt;
+    } else if(action==='KeyQ') {
+      // A mesma curva em sentido inverso permite soltar Q no meio do gesto.
+      const next=holdingQ?Math.min(duration*.45,time+dt):Math.max(0,time-dt*1.25);
+      if((time<duration*.19)!==(next<duration*.19)) burst();
+      time=next;
+      if(!holdingQ && !time) action='';
     }
     const t=action?Math.min(1,time/duration):0;
     const envelope=(a,b)=>ease(t,a,b)*ease(1-t,a,b);
@@ -241,6 +248,10 @@ export function createWeapon(scene,camera,solids,player,burst) {
         -.43-.09*down-reach*(.042+.095*pace));
     }
 
+    // Movimento comum às duas mãos para manter o encaixe durante a corrida.
+    const carry=inspect*pace*motion;
+    rig.position.set(.017*carry*Math.sin(phase-.26),.012*carry*Math.cos(2*phase-.5),0);
+    rig.rotation.set(.014*carry*Math.cos(2*phase),0,.055*carry*Math.sin(phase-.4));
     const weight=(1-inspect)*(1-.8*ads);
     const sway=motion*weight*Math.sin(phase-.24);
     const bounce=motion*weight*Math.cos(2*phase-.48);

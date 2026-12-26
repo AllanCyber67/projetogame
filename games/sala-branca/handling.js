@@ -14,7 +14,7 @@ export class Handling {
   twist=0;
   velocity=0;
 
-  get cooldown() { return this.age<.18; }
+  get cooldown() { return this.age<.10; }
 
   shoot(ads) {
     // A dispersão usa o acúmulo anterior para preservar o primeiro tiro.
