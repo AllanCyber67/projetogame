@@ -38,7 +38,8 @@ export function drinking(scene,camera,targets,discard) {
   const hand=glove(cup,1),arm=sleeve(view);
   const elbow=new T.Vector3(.36,-.45,.06);
   const render=mirage();
-  let extreme=0;
+  // A potência rege o equilíbrio. O volume recente libera as ondas visuais.
+  let volume=0,sinceSip=0,cycle=0,extreme=0;
   const baseFov=camera.fov;
   let time=0,dose=0,strength=0,clock=0,shock=0,pulse=0,kind;
   let throwing=false,duration=0;
@@ -73,6 +74,10 @@ export function drinking(scene,camera,targets,discard) {
       time+=dt;
       if(previous<1.05 && time>=1.05) {
         dose=Math.min(4,dose+potency[kind]);
+        if(potency[kind]) {
+          volume=Math.min(7,volume+(drinks[kind] ? 1 : .4));
+          sinceSip=0;
+        }
         throwing=dose>=2.5;
         pulse=Math.min(1,pulse+potency[kind]);
       }
@@ -89,8 +94,14 @@ export function drinking(scene,camera,targets,discard) {
     shock+=(pulse-shock)*(1-Math.exp(-dt*14));
     pulse*=Math.exp(-dt*1.65);
     if(!dose && strength<.001) strength=shock=pulse=0;
-    extreme=smooth(strength,.60,.93);
-    const s=Math.min(1.2,strength+shock),wave=Math.sin(clock*1.8);
+    sinceSip+=dt;
+    if(sinceSip>30) volume=Math.max(0,volume-dt/18);
+    if(!strength) volume=0;
+    // Uma onda de quatro segundos seguida por oito de descanso.
+    const intensity=smooth(volume,5.4,5.8)*smooth(strength,.25,.65);
+    cycle=intensity ? (cycle+dt)%12 : 0;
+    extreme=intensity*smooth(cycle,0,1.5)*(1-smooth(cycle,2.5,4));
+    const s=Math.min(1.2,strength*(.22+.78*extreme)+shock),wave=Math.sin(clock*1.8);
     camera.rotation.z+=s*.117*Math.sin(clock*1.4);
     camera.rotation.x+=s*.045*Math.sin(clock*2.1);
     camera.fov=baseFov+s*10*wave+shock*8;
@@ -110,14 +121,14 @@ export function drinking(scene,camera,targets,discard) {
       return {x,z};
     }
     // Passos involuntários separados por pausas, sempre para frente ou de lado.
-    if(!x && !z && !stumble && extreme>0 && !player.onWall) {
+    if(!x && !z && !stumble && s>.6 && !player.onWall) {
       idle-=dt;
       if(idle<=0) {
         stepLength=.75+Math.random()*.95;
         idle=stepLength+.35+Math.random()*1.2;
         heading=(Math.random()-.5)*Math.PI;
       }
-      const pace=.24*extreme*Math.sin(Math.PI*Math.min(1,idle/stepLength));
+      const pace=.24*smooth(s,.6,.93)*Math.sin(Math.PI*Math.min(1,idle/stepLength));
       return {x:pace*Math.sin(heading),z:-pace*Math.cos(heading),idle:true};
     }
     idle=0;
