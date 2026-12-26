@@ -277,14 +277,14 @@ export function createWeapon(scene,camera,solids,player,burst) {
     const bounce=motion*weight*Math.cos(2*phase-.48);
     const side=gait.lateral*weight*steps;
     const service=reload?new V(.155,-.06,-.49):new V(Math.min(.31,camera.aspect*.175),.045,-.48);
-    grip.position.copy(rest(1)).lerp(new V(-.022,-.108,-.49),lift)
+    grip.position.copy(rest(1)).lerp(new V(.003,-.108,-.49),lift)
       .lerp(new V(.003,-.056,-.385),ads).lerp(service,inspect);
     grip.position.x+=lift*(sway*(.008+.014*pace)-side*.022);
     grip.position.y+=lift*(bounce*(.005+.009*pace)-.008*pace*(1-inspect)*(1-ads))+kick*.032;
     grip.position.z+=kick*.054+lift*pace*.012*bounce;
-    grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads-.085*lift*(1-ads)*(1-inspect)+kick*.29-.045*pace*lift*(1-inspect)*(1-ads)
+    grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads+.06*lift*(1-ads)*(1-inspect)+kick*.29-.045*pace*lift*(1-inspect)*(1-ads)
         +bounce*.023*lift+inspect*(reload?.23:.07),
-      (.135-.116*ads-.39*(1-ads)*(1-inspect)+.027*sway+.06*side)*lift+inspect*(reload?.7:.85),
+      (.135-.116*ads-.22*(1-ads)*(1-inspect)+.027*sway+.06*side)*lift+inspect*(reload?.7:.85),
       (-.075*(1-ads)-.09*side+sway*(.026+.058*pace))*lift+inspect*(reload?-.54:-.08));
     const freedom=lift*(1-inspect)*(1-.68*ads);
     const drag=lift*(1-inspect)*(1-.08*ads);
