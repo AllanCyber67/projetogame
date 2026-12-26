@@ -69,7 +69,8 @@ export function createWeapon(scene,camera,solids,player,burst) {
   let armed=false,aim=false,rounds=0,selected=null;
   let action='',time=0,lift=0,ads=0,turn=0,lastYaw=null;
   const spare=[];
-  let swayPhase=0,amplitude=0;
+  let amplitude=0,lastFoot=0;
+  const shock=new T.Vector3(),speed=new T.Vector3();
   const sightOffset=new T.Vector2();
   let handling=new Handling();
   const busy=()=>player.impact||player.climb||player.onWall;
@@ -253,10 +254,23 @@ export function createWeapon(scene,camera,solids,player,burst) {
     const carry=inspect*pace*motion;
     rig.position.set(.017*carry*Math.sin(phase-.26),.012*carry*Math.cos(2*phase-.5),0);
     rig.rotation.set(.014*carry*Math.cos(2*phase),0,.055*carry*Math.sin(phase-.4));
-    // A mira acompanha a transferência de peso em um arco lento.
+    // O impacto varia a cada apoio, sem sorteios a cada quadro.
     const target=motion*Math.sqrt(pace)*(.62+.38*ease(player.speed,6.8,10.8));
     amplitude+=(target-amplitude)*(1-Math.exp(-9*dt));
-    swayPhase=(swayPhase+dt*amplitude*(5.8+1.6*amplitude))%(2*Math.PI);
+    const foot=phase<Math.PI?1:-1;
+    if(foot!==lastFoot && lastFoot && pace>.1 && player.grounded) {
+      speed.x+=foot*(7+Math.random()*18);
+      speed.y-=13+Math.random()*24;
+      speed.z+=foot*(6+Math.random()*22);
+    }
+    lastFoot=foot;
+    // Mola amortecida com um breve retorno depois de cada pisada.
+    const decay=Math.exp(-13*dt),cos=Math.cos(27*dt),sin=Math.sin(27*dt);
+    for(const axis of ['x','y','z']) {
+      const x=shock[axis],v=speed[axis];
+      shock[axis]=decay*(x*cos+(v+13*x)*sin/27);
+      speed[axis]=decay*(v*cos-(898*x+13*v)*sin/27);
+    }
     const shake=ads*amplitude*(1-inspect);
     const weight=(1-inspect)*(1-.55*ads)*(1-.85*ads*pace);
     const sway=motion*weight*Math.sin(phase-.24);
@@ -280,13 +294,13 @@ export function createWeapon(scene,camera,solids,player,burst) {
     grip.rotation.x+=drag*lagX+freedom*(.16*air+.054*glide);
     grip.rotation.y+=drag*lagY+freedom*.092*glide+kick*twist;
     grip.rotation.z+=-freedom*.36*glide-drag*.46*lagY+kick*twist;
-    const drift=shake*Math.sin(swayPhase);
-    const rise=shake*Math.cos(swayPhase*2-.32);
+    const drift=shake*(.54*Math.sin(phase-.6)+shock.x);
+    const rise=shake*(.27*Math.cos(2*phase-.4)+shock.y);
     grip.position.x+=.026*drift;
     grip.position.y+=.009*rise;
     grip.rotation.x+=.033*rise;
     grip.rotation.y-=.055*drift;
-    grip.rotation.z+=.095*shake*Math.sin(swayPhase-.38);
+    grip.rotation.z+=.09*shake*(.48*Math.sin(phase-.85)+shock.z);
     const pump=pace*swing*(1-lift);
     right.userData.indexFinger.scale.z=.65+.35*lift;
     right.userData.indexFinger.rotation.x=-.09-.23*(1-lift);
