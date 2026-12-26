@@ -1,3 +1,4 @@
+import {nurseryPlants} from "./plants.js";
 import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
@@ -158,6 +159,7 @@ export function showroom(scene) {
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.006;
   salons.forEach((layout,i)=>salon(scene,layout,i,shadow));
   neutralGallery(scene,shadow);
+  nurseryPlants(scene,{mount,label,shadow,turn,disc});
   utilityCollection(scene);
   atelier.forEach((x,i)=>{
     const bay=group(scene);

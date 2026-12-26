@@ -250,3 +250,15 @@ for(const side of [-1,1]) display(alcoves[2]+side*1.39,-23.55,.56,.56,side<0 ? .
 // Cobertura do mostruário técnico. As grelhas usam o próprio piso do lobby.
 export const utilityBay={x:0,z:-24,height:4.2};
 display(utilityBay.x,utilityBay.z+1.9,7.96,3.8,utilityBay.height+.14,.14);
+
+// Viveiro do ateliê. Apenas os suportes rígidos têm colisão.
+export const nursery=[5.65,8.85,12.05,15.25,18.45,21.65];
+nursery.forEach((x,i)=>{
+  if(i<2) display(x,-22.72,.89,.89,.78,.78);
+  if(i===2) display(x,-23.83,2.34,.34,3.48,2.8);
+  if(i===3) display(x,-23.67,2.1,.61,.62,.62);
+  if(i>=4) {
+    display(x,-23,3.18,2,4.65,.13);
+    display(x,-22.9,.76,.76,3.49,.46);
+  }
+});
