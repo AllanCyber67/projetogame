@@ -1,3 +1,4 @@
+import {createWing} from "./wing.js";
 import {createWeapon} from './weapon.js';
 import {gallery} from "./gallery.js";
 import {createWind} from './wind.js';
@@ -32,7 +33,7 @@ for (const p of pieces) {
   const geometry=new T.BoxGeometry(p.width,p.thickness,p.depth);
   geometry.applyMatrix4(new T.Matrix4().makeShear(0,0,0,0,0,-p.slope));
   const color=p.shell && p.top===0?0xcbd3dd:0xffffff;
-  const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color}));
+  const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color:p.color??color}));
   mesh.position.set(p.x,p.top-p.thickness/2+p.depth*p.slope/2,p.front-p.depth/2);
   mesh.castShadow=!p.shell;
   mesh.receiveShadow=true;
@@ -63,12 +64,13 @@ function buildStrips() {
 for (let n=-20;n<=20;n+=4) {
   strip(n,ceiling-.01,0,.55,.02,44,0xffffff);
   for (const s of [-23.99,23.99]) {
-    strip(n,ceiling/2,s,.025,ceiling,.02,0xaab7c7);
+    if(s<0 || n!==0) strip(n,ceiling/2,s,.025,ceiling,.02,0xaab7c7);
     strip(s,ceiling/2,n,.02,ceiling,.025,0xaab7c7);
   }
 }
 for (const s of [-23.97,23.97]) {
-  strip(0,.12,s,48,.24,.02,0x7e90a7);
+  if(s<0) strip(0,.12,s,48,.24,.02,0x7e90a7);
+  else for(const side of [-1,1]) strip(side*12.8,.12,s,22.4,.24,.02,0x7e90a7);
   strip(s,.12,0,.02,.24,48,0x7e90a7);
   for (let y=10;y<ceiling;y+=12) {
     strip(0,y,s,48,.25,.02,0xffffff);
@@ -134,7 +136,8 @@ arrow(13,69,-11.5,0);
 buildStrips();
 const wind=createWind();
 const player=new Player();
-const weapon=createWeapon(scene,camera,solids,player,wind.burst);
+const wing=createWing(scene,camera,solids,player,wind.burst);
+const weapon=createWeapon(scene,camera,solids,player,wind.burst,wing);
 let recline=0,bob=0;
 const body=createBody(scene);
 const panel=document.querySelector('main'), button=document.querySelector('button');
@@ -162,6 +165,7 @@ function draw(dt=0) {
   if(panel.hidden) {
     weapon.update(dt,yaw,pitch);
     weapon.focus();
+    wing.focus();
   }
   renderer.render(scene,camera);
   if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
@@ -214,7 +218,7 @@ addEventListener('keydown',e=>{
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
     if (!player.startSlide()) crouch=!crouch;
   }
-  if(!e.repeat) weapon.key(e.code);
+  if(!e.repeat && !(e.code==="KeyE" && wing.press())) weapon.key(e.code);
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -241,6 +245,7 @@ function frame(now) {
     jump=false;
     elapsed-=tick;
   }
+  wing.update(dt,yaw);
   wind.update(player.impact ? 0:player.speed,dt);
   draw(dt);
 }
@@ -249,6 +254,6 @@ addEventListener('contextmenu',e=>{if(panel.hidden) e.preventDefault();});
 addEventListener('mousedown',e=>{
   if(!panel.hidden) return;
   if(e.button===2) weapon.aim(true);
-  if(e.button===0) weapon.fire();
+  if(e.button===0 && !wing.press()) weapon.fire();
 });
 addEventListener('mouseup',e=>{if(e.button===2) weapon.aim(false);});

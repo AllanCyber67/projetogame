@@ -10,7 +10,7 @@ add(0,24,48,48,0,1,0,true);
 add(0,24,48,48,ceiling+1,1,0,true);
 for (const sign of [-1,1]) {
   add(sign*24.5,24,1,48,ceiling,ceiling,0,true);
-  add(0,sign*24.5+.5,48,1,ceiling,ceiling,0,true);
+  if(sign<0) add(0,-24,48,1,ceiling,ceiling,0,true);
 }
 
 // Duas rotas até a passarela, com espaço livre sob ambas.
@@ -121,3 +121,33 @@ export const surface = (p,z) => p.top+p.slope*(p.front-z);
 export const bench={x:-1.85,z:14.7,y:.94};
 block(bench.x,bench.z,1.8,.82,bench.y,.105);
 for (const side of [-1,1]) block(bench.x+side*.76,bench.z,.09,.69,.835,.835);
+
+// Ala de treino atrás da bancada. As folhas são as próprias peças de colisão.
+export const gates=[];
+function panel(x,z,w,h,d,y,color) {
+  const p=block(x,z,w,d,y+h/2,h);
+  p.shell=true;
+  p.color=color;
+  return p;
+}
+const metal=0x394657;
+panel(0,24.5,48,ceiling-3.4,1,(ceiling+3.4)/2);
+for(const s of [-1,1]) panel(s*12.8,24.5,22.4,3.4,1,1.7);
+panel(0,42.5,14,1,37,-.5,0xbac6ce);
+panel(0,42.5,14,.4,37,5.2,0x8495a4);
+panel(0,60.5,14,5,1,2.5);
+for(const s of [-1,1]) panel(s*7.25,42,.5,5,36,2.5);
+for(let i=0;i<3;i++) {
+  const z=24+i*12;
+  if(i) {
+    for(const s of [-1,1]) panel(s*4.3,z+.5,5.4,3.4,1,1.7);
+    panel(0,z+.5,14,1.6,1,4.2);
+  }
+  const leaves=[-1,1].map(s=>panel(s*.8,z+.18,1.6,3.4,.36,1.7,metal));
+  const covers=[
+    [[-3,5,2,1.7],[3,7,2,1.7]],
+    [[0,5,3,1.4],[-4,8,1.4,2.4],[4,8,1.4,2.4]],
+    [[-2.6,4,2,1.6],[2.6,4,2,1.6],[0,7,1.8,1.1]]
+  ][i].map(([x,d,w,h])=>block(x,z+d,w,1.2,h,h));
+  gates.push({z,leaves,covers});
+}

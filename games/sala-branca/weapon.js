@@ -35,7 +35,7 @@ function workbench(scene) {
   return items;
 }
 
-export function createWeapon(scene,camera,solids,player,burst) {
+export function createWeapon(scene,camera,solids,player,burst,wing) {
   const items=workbench(scene),dot=document.querySelector('i');
   const ray=new T.Raycaster(),center=new T.Vector2(),marks=[];
   const markGeometry=new T.CircleGeometry(.026,12);
@@ -176,6 +176,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
     camera.updateMatrixWorld();
     ray.setFromCamera(new T.Vector2(Math.cos(angle)*spread/camera.aspect,Math.sin(angle)*spread).add(sightOffset),camera);
     const hit=ray.intersectObjects(solids,false)[0];
+    if(wing.hit(ray,hit?.distance??Infinity) || hit?.object.userData.door) return;
     if(!hit) return;
     const mark=marks.length<32?new T.Mesh(markGeometry,markMaterial):marks.shift();
     const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);

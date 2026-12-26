@@ -1,5 +1,5 @@
 import {Handling} from "./handling.js";
-import {highRoute} from './room.js';
+import {highRoute,gates} from './room.js';
 import {Player} from './motion.js';
 
 export function check() {
@@ -519,4 +519,18 @@ for(const fps of [30,60,120]) {
   if(Math.abs(h.lagY+.05596)>.001 || Math.abs(h.lagX-.05596)>.001) throw Error('atraso da mira');
   h.update(.38,.1,-.1,p,1);
   if(Math.hypot(h.lagX,h.lagY)>.001) throw Error('centralização da mira');
+}
+
+for(const {z} of gates) {
+  const p=new Player();
+  p.z=z-2;
+  for(let i=0;i<120;i++) p.step({z:1});
+  if(Math.abs(p.z-(z-.32))>.045) throw Error('porta fechada '+z);
+  for(const side of [-1,1]) {
+    const q=new Player();
+    q.z=z+2;
+    q.x=side*5;
+    for(let i=0;i<120;i++) q.step({x:side});
+    if(Math.abs(q.x-side*6.68)>.045) throw Error('parede da ala '+z);
+  }
 }
