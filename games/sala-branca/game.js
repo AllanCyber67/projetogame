@@ -301,8 +301,10 @@ function frame(now) {
     bar.step(x,z,tick);
     elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;
-    bob+=((player.coasting && !player.slide && player.grounded ? .026*Math.sin(2*body.phase):0)-bob)*.2;
     body.update(player,x,z,yaw);
+    // Uma oscilação por apoio, com a mesma transição suave das passadas.
+    const amplitude=.029*body.run;
+    bob+=(amplitude*Math.sin(2*body.phase)-bob)*(1-Math.exp(-32*tick));
     jump=false;
     elapsed-=tick;
   }
