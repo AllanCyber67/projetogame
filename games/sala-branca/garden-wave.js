@@ -47,7 +47,7 @@ export function gardenWave(scene) {
   ctx.strokeStyle='#ffdb88';ctx.lineWidth=.054;
   ctx.stroke();ctx.stroke();
   const light=new T.Mesh(new T.PlaneGeometry(22,8.5),new T.MeshBasicMaterial({
-    map:new T.CanvasTexture(halo),transparent:true,depthWrite:false,blending:T.AdditiveBlending
+    map:new T.CanvasTexture(halo),transparent:true,opacity:.28,depthWrite:false,blending:T.AdditiveBlending
   }));
   light.position.set(0,4.25,.035);wall.add(light);
 
@@ -59,8 +59,8 @@ export function gardenWave(scene) {
     const a=rand()*2*PI,dx=cos(a),dy=sin(a);
     const len=(.18+.23*rand())*Math.min(1,r*2),w=len*(.19+.17*rand());
     const c=palette[Math.floor(rand()*palette.length)].clone();
-    c.lerp(gold,.17*Math.abs(t)**5);
-    const k=.52+.48*rand();
+    c.lerp(gold,.05*Math.abs(t)**5);
+    const k=.36+.35*rand();
     const b=vertex(x,y,z,c,.34*k);
     vertex(x+dx*len*.46-dy*w,y+dy*len*.46+dx*w,z+.074,c,k);
     vertex(x+dx*len*.46,y+dy*len*.46,z+.12,c,1.36*k);
