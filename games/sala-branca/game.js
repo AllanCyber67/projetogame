@@ -229,8 +229,8 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!panel.hidden) return;
   const dt=Math.min(.25,Math.max(0,(now-last)/1000));
-  // Limite conjunto de 140 graus/s. Descarte o excesso para não girar após parar.
-  aimedTurn.clampLength(0,T.MathUtils.degToRad(140)*dt);
+  // Limite conjunto de 220 graus/s. Descarte o excesso para não girar após parar.
+  aimedTurn.clampLength(0,T.MathUtils.degToRad(220)*dt);
   yaw-=aimedTurn.x;
   pitch=T.MathUtils.clamp(pitch-aimedTurn.y,-1.56,1.56);
   aimedTurn.set(0,0);
