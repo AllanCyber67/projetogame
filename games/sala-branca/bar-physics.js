@@ -78,13 +78,28 @@ export function barPhysics() {
     world.addBody(body);
     items.add(body);
     body.sleep();
+    return body;
   }
   const {desk}=reception;
-  for(let i=-2;i<=2;i++) add('stool',desk.x+1.22,0,desk.z+i*3.65);
+  for(const i of [-2,0,1]) add('stool',desk.x+1.22,0,desk.z+i*3.65);
+  function toppled(kind,x,z,angle) {
+    const stool=kind==='stool';
+    const body=add(kind,x,0,z);
+    body.position.y=stool ? .28 : drinks[kind].r+.005;
+    body.quaternion.setFromEuler(0,angle,stool ? 1.51:Math.PI/2,'YZX');
+    body.aabbNeedsUpdate=true;
+    body.wakeUp();
+  }
+  toppled('stool',-3.46,-85.45,.8);
+  toppled('stool',-3.15,-74.52,2.63);
   for(const [kind,offset,x] of [
     ['bottle',.17,.06],['glass',.42,.336],['redWine',-5,.03],
     ['goblet',-4.68,.3],['soda',6.8,.13],['glass',7.12,.27]
   ]) add(kind,desk.x+x,1.12,desk.z+offset);
+  toppled('redWine',-2.65,-75.17,-.4);
+  toppled('bottle',-3.21,-80.44,1.1);
+  toppled('gin',-2.28,-84.94,2.3);
+  toppled('whiteWine',-3.79,-86.12,-1.3);
   for(const [i,kind] of ['goblet',null,'whiteWine',null,'glass'].entries()) {
     if(kind) add(kind,boothTable.x-.52,boothTable.height,booths.centers[i]);
   }

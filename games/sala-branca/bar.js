@@ -21,6 +21,7 @@ function labelMap({paper,ink,name,type}) {
 }
 
 export function createBar(scene,player,camera,solids,lamps) {
+  const flicker=barDamage(scene,lamps);
   const sim=barPhysics(),batches=[],targets=[];
   const mat=(color,metalness=.15)=>new T.MeshStandardMaterial({color,metalness,roughness:.33});
   const brass=mat(0xd6a263,.54),steel=mat(0x343032,.38),red=mat(0xb72b24);
@@ -127,6 +128,7 @@ export function createBar(scene,player,camera,solids,lamps) {
   }
   function step(x,z,dt) {
     if(player.z>-69) return;
+    if(player.z>=-94) flicker(dt);
     sim.step(player,x,z,dt);
     for(const b of sim.broken)breakItem(b);
   }
@@ -182,4 +184,63 @@ export function createBar(scene,player,camera,solids,lamps) {
   }
   sync();
   return {step,drink,sync,press:()=>reach(false),focus:()=>drink.focus(reach(true)),hit:(ray,distance)=>interact(ray,distance,true)};
+}
+
+// Os fragmentos antigos permanecem no tapete sem ocupar o conjunto de cacos físicos.
+function barDamage(scene,lamps) {
+  const piles=[[-2.78,-74.92],[-3.38,-80.23],[-2.45,-85.4],[-4.18,-86.27]];
+  const glass=new T.InstancedMesh(new T.TetrahedronGeometry(1),
+    new T.MeshStandardMaterial({roughness:.16,transparent:true,opacity:.72,emissive:0x302c23}),piles.length*29);
+  const piece=new T.Object3D();
+  const colors=[0xe4f9ff,0x80b9a1,0xffd293,0xfafafa];
+  for(let i=0;i<glass.count;i++) {
+    const [x,z]=piles[Math.floor(i/29)];
+    const angle=i*2.4,r=.05+1.08*((i%29)/29)**1.6;
+    piece.position.set(x+r*Math.cos(angle),.015,z+r*Math.sin(angle));
+    piece.rotation.y=angle*4;
+    piece.scale.set(.039+.035*Math.cos(i*5),.014,.064+.053*Math.sin(i*7));
+    piece.updateMatrix();
+    glass.setMatrixAt(i,piece.matrix);
+    glass.setColorAt(i,new T.Color(colors[i%4]));
+  }
+  scene.add(glass);
+  const ember=new T.MeshBasicMaterial({color:0xffcd73,blending:T.AdditiveBlending,depthWrite:false});
+  const streak=new T.BoxGeometry(.016,.016,1);
+  function faulty({shade,glow},delay) {
+    const bulbs=shade.children.filter(m=>m.material?.emissiveIntensity && m.material.emissive.getHex());
+    const power=glow.intensity;
+    const sparks=new T.InstancedMesh(streak,ember,18);
+    sparks.position.copy(glow.position);
+    sparks.visible=false;
+    sparks.frustumCulled=false;
+    scene.add(sparks);
+    let age=-delay;
+    return dt=>{
+      if(!shade.visible) {
+        sparks.visible=false;
+        return;
+      }
+      age+=dt;
+      if(age<0) return;
+      const dim=age<.16 || (age>.27 && age<.59);
+      const level=dim ? .04:1;
+      glow.intensity=power*level;
+      for(const m of bulbs) m.material.emissiveIntensity=.69*level;
+      sparks.visible=age<.84;
+      if(sparks.visible) {
+        for(let i=0;i<sparks.count;i++) {
+          const t=age-(i%3)*.135;
+          const vx=Math.cos(i*2.4)*1.9,vz=Math.sin(i*2.4)*1.9,vy=.8-i*.13;
+          piece.position.set(vx*t,vy*t-4.9*t*t,vz*t);
+          piece.lookAt(vx*t+vx,piece.position.y+vy-9.8*t,vz*t+vz);
+          piece.scale.set(1,1,t>0 ? Math.max(0,.62-t)*.28:0);
+          piece.updateMatrix();
+          sparks.setMatrixAt(i,piece.matrix);
+        }
+        sparks.instanceMatrix.needsUpdate=true;
+      } else age=-3-Math.random()*5;
+    };
+  }
+  const left=faulty(lamps[1],.8),right=faulty(lamps[4],3.2);
+  return dt=>{left(dt);right(dt);};
 }
