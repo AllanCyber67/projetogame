@@ -189,7 +189,7 @@ lift.rails.push(panel(lift.x,11.68,1.12,1.62,.44,.92,graphite));
 // Campanha isolada ao norte do lobby.
 export const campaignX=-9;
 const end=-70;
-panel(0,-51.25,6,1,42.5,-.5,0xffffff);
+panel(0,-51.25,6,1,42.5,-.5);
 panel(0,-51.25,6,.4,42.5,4.2);
 panel(0,-29.8,6,4,.4,2);
 panel(0,-72.7,6,4,.4,2);

@@ -43,11 +43,24 @@ for (const p of pieces) {
   scene.add(mesh);
   solids.push(mesh);
 }
-const grid=new T.GridHelper(48,24,0x9aa9bc,0x9aa9bc);
+const gridColor=0x9aa9bc;
+const grid=new T.GridHelper(48,24,gridColor,gridColor);
 grid.position.y=.002;
 grid.material.transparent=true;
 grid.material.opacity=.4;
 scene.add(grid);
+// Mesma malha de 2 m do lobby, recortada na largura do corredor.
+const tiles=[];
+for(let x=-3;x<=3;x+=2) tiles.push(x,0,-30,x,0,-72.5);
+for(let z=-30;z>=-72;z-=2) tiles.push(-3,0,z,3,0,z);
+const tileGeometry=new T.BufferGeometry();
+tileGeometry.setAttribute("position",new T.Float32BufferAttribute(tiles,3));
+const floorLines=grid.material.clone();
+floorLines.vertexColors=false;
+floorLines.color.set(gridColor);
+const corridorGrid=new T.LineSegments(tileGeometry,floorLines);
+corridorGrid.position.y=grid.position.y;
+scene.add(corridorGrid);
 
 // Faixas de luz embutidas e juntas das paredes.
 const strips=[];
