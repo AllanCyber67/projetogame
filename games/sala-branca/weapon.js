@@ -69,6 +69,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
   let armed=false,aim=false,rounds=0,selected=null;
   let action='',time=0,lift=0,ads=0,turn=0,lastYaw=null;
   const spare=[];
+  let swayPhase=0,amplitude=0;
   const sightOffset=new T.Vector2();
   let handling=new Handling();
   const busy=()=>player.impact||player.climb||player.onWall;
@@ -252,7 +253,12 @@ export function createWeapon(scene,camera,solids,player,burst) {
     const carry=inspect*pace*motion;
     rig.position.set(.017*carry*Math.sin(phase-.26),.012*carry*Math.cos(2*phase-.5),0);
     rig.rotation.set(.014*carry*Math.cos(2*phase),0,.055*carry*Math.sin(phase-.4));
-    const weight=(1-inspect)*(1-.55*ads);
+    // A mira acompanha a transferência de peso em um arco lento.
+    const target=motion*Math.sqrt(pace)*(.62+.38*ease(player.speed,6.8,10.8));
+    amplitude+=(target-amplitude)*(1-Math.exp(-9*dt));
+    swayPhase=(swayPhase+dt*amplitude*(5.8+1.6*amplitude))%(2*Math.PI);
+    const shake=ads*amplitude*(1-inspect);
+    const weight=(1-inspect)*(1-.55*ads)*(1-.85*ads*pace);
     const sway=motion*weight*Math.sin(phase-.24);
     const bounce=motion*weight*Math.cos(2*phase-.48);
     const side=gait.lateral*weight*steps;
@@ -274,15 +280,13 @@ export function createWeapon(scene,camera,solids,player,burst) {
     grip.rotation.x+=drag*lagX+freedom*(.16*air+.054*glide);
     grip.rotation.y+=drag*lagY+freedom*.092*glide+kick*twist;
     grip.rotation.z+=-freedom*.36*glide-drag*.46*lagY+kick*twist;
-    // Cada apoio dá um solavanco vertical e alterna a inclinação do punho.
-    const shake=ads*motion*Math.sqrt(pace)*(1-inspect)*(.62+.38*ease(player.speed,6.8,10.8));
-    const drift=Math.sin(phase+.12)+.32*Math.sin(3*phase-.45);
-    const jolt=Math.cos(2*phase-.32)+.38*Math.sin(4*phase+.6);
-    grip.position.x+=shake*.026*drift;
-    grip.position.y+=shake*.019*jolt;
-    grip.rotation.x+=shake*.084*jolt;
-    grip.rotation.y-=shake*.068*drift;
-    grip.rotation.z+=shake*.15*Math.sin(phase-.56);
+    const drift=shake*Math.sin(swayPhase);
+    const rise=shake*Math.cos(swayPhase*2-.32);
+    grip.position.x+=.026*drift;
+    grip.position.y+=.009*rise;
+    grip.rotation.x+=.033*rise;
+    grip.rotation.y-=.055*drift;
+    grip.rotation.z+=.095*shake*Math.sin(swayPhase-.38);
     const pump=pace*swing*(1-lift);
     right.userData.indexFinger.scale.z=.65+.35*lift;
     right.userData.indexFinger.rotation.x=-.09-.23*(1-lift);
@@ -323,7 +327,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
     sightOffset.set(0,0);
     if(shake>0) {
       const tip=grip.localToWorld(new V(0,.052,-.158)).project(lens);
-      sightOffset.set(tip.x,tip.y).multiplyScalar(ads*ease(pace,0,.3));
+      sightOffset.set(tip.x,tip.y).multiplyScalar(ads*ease(amplitude,0,.3));
     }
     renderer.autoClear=false;
     renderer.clearDepth();
