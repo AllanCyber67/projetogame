@@ -1,9 +1,9 @@
 import {buildBooths} from "./booths.js";
-import {nurseryPlants} from "./plants.js";
+import {nurseryPlants,verticalGarden} from "./plants.js";
 import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {atelier,salons,alcoves,utilityBay,reception,receptionHeight} from './room.js';
+import {atelier,salons,alcoves,utilityBay,reception,receptionHeight,booths,boothTable} from './room.js';
 
 const ink=0x183330, brass=0xc28a49, ivory=0xffefcf, clay=0xcc4822, walnut=0x623325;
 const tau=2*Math.PI;
@@ -734,6 +734,7 @@ function receptionFurniture(scene,shadow) {
   batchBoxes(counter);
   receptionLights(scene,desk);
   buildBooths(scene);
+  boothSettings(scene,shadow);
 }
 
 function receptionLights(scene,desk) {
@@ -766,5 +767,40 @@ function receptionLights(scene,desk) {
     const glow=new T.PointLight(0xffd18a,17,8.5,2);
     glow.position.set(lampX,lampY-.53,desk.z+offset);
     scene.add(glow);
+  }
+}
+
+// Uma mesa e um jardim no eixo de cada sofá.
+function boothSettings(scene,shadow) {
+  const garden=new T.Group();
+  verticalGarden(garden,mount,oak);
+  const diffuser=box(garden,bone,2.42,2.88,.04,0,2.08,.079);
+  diffuser.material=new T.MeshBasicMaterial({color:0xffce7e});
+  const glow=new T.PointLight(0xffd083,2.25,3.65,2);
+  glow.position.set(0,1.91,1.13);
+  garden.add(glow);
+
+  const table=new T.Group();
+  const {x,width,depth,height}=boothTable;
+  slab(table,walnut,width-.06,.04,depth-.06,.21,0,height-.069,0);
+  slab(table,brass,width,.018,depth,.22,0,height-.047,0);
+  slab(table,bone,width,.038,depth,.22,0,height-.019,0);
+  for(const s of [-1,1]) {
+    const foot=mount(table,s*.66,0,0);
+    const shade=shadow.clone();
+    shade.scale.set(.72,.72,1);
+    foot.add(shade);
+    turn(foot,pewter,[[.31,.01],[.31,.04],[.27,.062],[.123,.094],[.082,.17],
+      [.082,height-.22],[.125,height-.14],[.22,height-.08]]);
+    disc(foot,brass,.085,.171,.024);
+  }
+  for(const z of booths.centers) {
+    const panel=garden.clone();
+    panel.rotation.y=-Math.PI/2;
+    panel.position.set(booths.wall,.94,z);
+    scene.add(panel);
+    const top=table.clone();
+    top.position.set(x,0,z);
+    scene.add(top);
   }
 }

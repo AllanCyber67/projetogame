@@ -129,9 +129,7 @@ export function nurseryPlants(scene,{mount,label,shadow,turn,disc}) {
       label(bay,caption,.68,.475,1.734);
     } else label(bay,caption,2.12,i<4 ? 4.02 : .34,.066);
     if(i===2){
-      box(bay,wood,2.34,2.8,.25,0,2.08,.135);
-      box(bay,0x233a2b,2.23,2.69,.084,0,2.08,.296);
-      grow(mount(bay,0,.7,.34),i);
+      verticalGarden(bay,mount,wood);
     } else if(i===3){
       box(bay,stone,2.1,.59,.61,0,.325,.33);
       box(bay,soil,1.98,.04,.52,0,.61,.33);
@@ -162,4 +160,10 @@ export function nurseryPlants(scene,{mount,label,shadow,turn,disc}) {
       grow(mount(pot,0,.413,0),i);
     }
   });
+}
+
+export function verticalGarden(parent,mount,wood) {
+  box(parent,wood,2.34,2.8,.25,0,2.08,.135);
+  box(parent,0x233a2b,2.23,2.69,.084,0,2.08,.296);
+  grow(mount(parent,0,.7,.34),2);
 }
