@@ -1,3 +1,4 @@
+import {pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
 import {highRoute,gates} from './room.js';
@@ -567,4 +568,19 @@ try {
   if(pos.z<55) throw Error('drone perdeu a perseguição');
 } finally {
   left.right=edge;
+}
+
+for(const direction of [-1,1]) {
+  const leaf={side:1,x:1.32,z:0,angle:0,speed:0};
+  const p={x:.45,y:0,z:-direction};
+  const advance=n=>{for(let i=0;i<n;i++) pushLeaf(leaf,p,1/120);};
+  for(let i=0;i<12;i++) {
+    p.z+=direction/12;
+    advance(1);
+  }
+  advance(180);
+  if(direction*leaf.angle<.38) throw Error('folha fechou sobre o jogador');
+  p.z=direction*3;
+  advance(360);
+  if(Math.abs(leaf.angle)>.002) throw Error('porta não voltou à posição inicial');
 }

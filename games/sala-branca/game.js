@@ -70,7 +70,7 @@ for (let n=-20;n<=20;n+=4) {
 }
 for (const s of [-23.97,23.97]) {
   if(s<0) strip(0,.12,s,48,.24,.02,0x7e90a7);
-  else for(const side of [-1,1]) strip(side*12.8,.12,s,22.4,.24,.02,0x7e90a7);
+  else for(const side of [-1,1]) strip(side*13.4,.12,s,21.2,.24,.02,0x7e90a7);
   strip(s,.12,0,.02,.24,48,0x7e90a7);
   for (let y=10;y<ceiling;y+=12) {
     strip(0,y,s,48,.25,.02,0xffffff);
@@ -249,6 +249,7 @@ function frame(now) {
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump
     });
+    wing.push(player,tick);
     recline+=((player.slide ? 1:0)-recline)*.09;
     bob+=((player.coasting && !player.slide && player.grounded ? .026*Math.sin(2*body.phase):0)-bob)*.2;
     body.update(player,x,z,yaw);

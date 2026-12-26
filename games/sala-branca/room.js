@@ -130,27 +130,41 @@ function panel(x,z,w,h,d,y,color) {
   p.color=color;
   return p;
 }
-const metal=0x394657;
-panel(0,24.5,48,ceiling-3.4,1,(ceiling+3.4)/2);
-for(const s of [-1,1]) panel(s*12.8,24.5,22.4,3.4,1,1.7);
-panel(0,63.5,24,1,79,-.5,0xbac6ce);
-panel(0,63.5,24,.4,79,6.2,0x8495a4);
-panel(0,102.5,24,6,1,3);
-for(const s of [-1,1]) panel(s*12.25,63,.5,6,78,3);
+export const halfGate=2.8;
+const metal=0x617686;
+panel(0,24.5,48,ceiling-4.3,1,(ceiling+4.3)/2);
+for(const s of [-1,1]) panel(s*13.4,24.5,21.2,4.3,1,2.15);
+panel(0,78.5,24,1,109,-.5,0xbac6ce);
+panel(0,78.5,24,.4,109,6.2,0x8495a4);
+panel(0,132.5,24,6,1,3);
+for(const s of [-1,1]) panel(s*12.25,78,.5,6,108,3);
 for(let i=0;i<3;i++) {
   const z=24+i*26,x=[0,7,-7][i];
   if(i) {
     for(const s of [-1,1]) {
-      const w=12-s*x-1.6;
-      panel(s*(12-w/2),z+.5,w,3.4,1,1.7);
+      const w=12-s*x-halfGate;
+      panel(s*(12-w/2),z+.5,w,4.3,1,2.15);
     }
-    panel(0,z+.5,24,2.6,1,4.7);
+    panel(0,z+.5,24,1.7,1,5.15);
   }
-  const leaves=[-1,1].map(s=>panel(x+s*.8,z+.22,1.6,3.4,.44,1.7,metal));
+  const leaves=[-1,1].map(s=>panel(x+s*halfGate/2,z+.22,halfGate,4.3,.44,2.15,metal));
   const covers=[
     [[-4,6,4,1.6],[4,9,5,2],[-6,14,4,2.2],[0,18,5,1.2],[8,19,4,1.7]],
     [[5,6,6,1.8],[-6,8,5,2.4],[0,12,5,1.4],[7,16,5,2.3],[-6,19,7,1.8]],
     [[-6,6,5,1.6],[6,6,5,1.6],[0,10,6,2.4],[-7,15,4,2],[7,15,4,2],[0,20,5,1.2]]
   ][i].map(([x,d,w,h])=>block(x,z+d,w,1.2,h,h));
   gates.push({x,z,leaves,covers});
+}
+
+// Salas de passagem com portas de vaivém.
+export const passages=[{x:0,z:102},{x:5,z:117}];
+for(const {x,z} of passages) {
+  for(const side of [-1,1]) {
+    const width=12-side*x-1.32;
+    panel(side*(12-width/2),z+.5,width,2.65,1,1.325);
+  }
+  panel(0,z+.5,24,3.35,1,4.325);
+}
+for(const [x,z,w,h] of [[-5,109,5,1.2],[4,110,6,1.7],[-4,124,4,1.6],[5,125,3,1.25]]) {
+  block(x,z,w,2,h,h);
 }

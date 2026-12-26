@@ -1,11 +1,12 @@
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,gates} from './room.js';
+import {gates,halfGate} from './room.js';
+import {bulkhead,swingDoors} from './doors.js';
 import {box,group} from './pistol.js';
 
 const V=T.Vector3,steel=0x364557,dark=0x172431,trim=0x8195a9;
-const amber=0xffa730,cyan=0x32ffe0,red=0xff4422;
+const amber=0xb66a34,cyan=0x32ffe0,red=0xff4422;
 function lamp(parent,color,...dims) {
   const mesh=box(parent,color,...dims);
   mesh.material=new T.MeshBasicMaterial({color});
@@ -13,31 +14,7 @@ function lamp(parent,color,...dims) {
 }
 function gateway(scene,solids,{x,z,leaves,covers},i) {
   const accent=[0x168986,0x305caa,0xc35425][i];
-  box(scene,dark,3.86,.31,.32,x,3.55,z-.13);
-  lamp(scene,0xe4ffff,2.85,.048,.04,x,3.54,z-.31);
-  const doors=leaves.map((p,j)=>{
-    const side=j?1:-1,mesh=solids[pieces.indexOf(p)];
-    mesh.userData.door=true;
-    box(scene,steel,.28,3.4,.32,x+side*1.74,1.7,z-.13);
-    lamp(scene,cyan,.04,3.04,.035,x+side*1.66,1.7,z-.31);
-    // Camadas com profundidades distintas. O painel recua antes de deslizar.
-    for(const face of [-1,1]) {
-      box(mesh,dark,1.48,3.26,.04,0,0,face*.23);
-      for(const s of [-1,1]) {
-        box(mesh,trim,1.28,1.28,.05,side*.045,s*.82,face*.266);
-        box(mesh,steel,1.18,1.18,.04,side*.045,s*.82,face*.3);
-        for(let k=0;k<4;k++) box(mesh,dark,.55,.038,.03,side*.17,s*(1.03+k*.078),face*.331);
-        lamp(mesh,0xb0faff,.43,.043,.025,-side*.22,s*.126,face*.34).rotation.z=-side*s*.56;
-      }
-      lamp(mesh,amber,.03,3.1,.03,-side*.69,0,face*.277);
-    }
-    return {p,mesh,side};
-  });
-  box(scene,dark,.52,.62,.17,x-2.28,1.48,z-.09);
-  const button=new T.Mesh(new T.CylinderGeometry(.18,.19,.15,32),new T.MeshBasicMaterial({color:amber}));
-  button.rotation.x=Math.PI/2;
-  button.position.set(x-2.28,1.48,z-.21);
-  scene.add(button);
+  const {doors,button}=bulkhead(scene,solids,x,z,leaves);
   for(const s of [-1,1]) {
     box(scene,accent,.15,.012,24.8,s*10.9,.013,z+13.5);
     box(scene,steel,.12,.36,24.9,s*11.94,.19,z+13.5);
@@ -88,6 +65,7 @@ function sentinel(scene,x,z,index) {
 }
 
 export function createWing(scene,camera,solids,player,burst) {
+  const push=swingDoors(scene,solids);
   const entries=gates.map((gate,i)=>gateway(scene,solids,gate,i));
   const bots=entries.flatMap(({z},i)=>[[0],[-6,6],[-8,0,8]][i].map((x,j)=>
     sentinel(scene,x,z+22-j*.4,j)));
@@ -113,7 +91,7 @@ export function createWing(scene,camera,solids,player,burst) {
     ray.setFromCamera(center,camera);
     for(const gate of entries) {
       if(gate.opening) continue;
-      const hit=ray.intersectObject(gate.button)[0];
+      const hit=ray.intersectObject(gate.button,true)[0];
       const active=hit && hit.distance<2.8 && !(ray.intersectObjects(solids,false)[0]?.distance<hit.distance);
       gate.button.material.color.set(active?0xffffff:amber);
       if(active) return gate;
@@ -123,7 +101,7 @@ export function createWing(scene,camera,solids,player,burst) {
     const gate=focus();
     if(!gate) return false;
     gate.opening=true;
-    gate.button.material.color.set(cyan);
+    gate.button.material.color.set(0x536b60);
     gate.button.position.z+=.055;
     burst();
     return true;
@@ -160,12 +138,12 @@ export function createWing(scene,camera,solids,player,burst) {
       if(!gate.opening||gate.t===1) continue;
       gate.t=Math.min(1,gate.t+dt/.28);
       for(const {mesh,p,side} of gate.doors) {
-        p.x=gate.x+side*(.8+1.63*T.MathUtils.smoothstep(gate.t,.23,1));
+        p.x=gate.x+side*(halfGate/2+(halfGate+.03)*T.MathUtils.smoothstep(gate.t,.23,1));
         mesh.position.z=gate.z+.22+.27*T.MathUtils.smoothstep(gate.t,0,.23);
         p.front=mesh.position.z+.22;
         p.back=mesh.position.z-.22;
-        p.left=p.x-.8;
-        p.right=p.x+.8;
+        p.left=p.x-halfGate/2;
+        p.right=p.x+halfGate/2;
         mesh.position.x=p.x;
         mesh.updateMatrixWorld();
       }
@@ -234,5 +212,5 @@ export function createWing(scene,camera,solids,player,burst) {
     }
     effects.update(dt,hp.value);
   }
-  return {focus,press,hit,update,respawn,get dead(){return hp.value===0;}};
+  return {push,focus,press,hit,update,respawn,get dead(){return hp.value===0;}};
 }
