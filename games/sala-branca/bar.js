@@ -1,0 +1,115 @@
+import * as T from '../novo-jogo/vendor/three.module.js';
+import {barPhysics} from './bar-physics.js';
+
+function labelMap() {
+  const canvas=document.createElement('canvas');
+  canvas.width=512;canvas.height=128;
+  const c=canvas.getContext('2d');
+  c.fillStyle='#281a15';c.fillRect(0,0,512,128);
+  c.fillStyle='#f6d59a';c.textAlign='center';
+  for(const x of [128,384]){
+    c.strokeStyle='#d5a758';c.strokeRect(x-108,6,216,116);
+    c.font='bold 31px serif';c.fillText('OAK  12',x,60);
+    c.font='17px serif';c.fillText('W H I S K Y',x,91);
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  return map;
+}
+
+export function createBar(scene,player,camera,solids) {
+  const sim=barPhysics(),batches=[],targets=[];
+  const mat=(color,metalness=.15)=>new T.MeshStandardMaterial({color,metalness,roughness:.33});
+  const brass=mat(0xd6a263,.54),steel=mat(0x343032,.38),red=mat(0xb72b24);
+  const glass=new T.MeshPhongMaterial({color:0xc9e5ed,transparent:true,opacity:.34,
+    specular:0xffffff,shininess:80,depthWrite:false,emissive:0x273337,side:T.DoubleSide});
+  const amber=mat(0xa84c0d);
+  amber.emissive.setHex(0x552000);
+  const edge=new T.MeshBasicMaterial({color:0xcacac1});
+  const bottleLabel=new T.MeshBasicMaterial({map:labelMap()});
+  function batch(bodies,geometry,material,max=bodies.length) {
+    const mesh=new T.InstancedMesh(geometry,material,max);
+    scene.add(mesh);
+    batches.push({mesh,bodies});
+    return mesh;
+  }
+  for(const kind of ['stool','bottle','glass','goblet']) {
+    const bodies=[...sim.items].filter(b=>b.kind===kind);
+    function lathe(material,profile) {
+      const shape=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h-bodies[0].base)),24);
+      const mesh=batch(bodies,shape,material);
+      targets.push({mesh,bodies});
+    }
+    if(kind==='stool') {
+      lathe(steel,[[0,0],[.23,0],[.25,.025],[.245,.055],[.11,.094],[.055,.164],[.055,.674],[.08,.728],[.24,.766],[.25,.8],[0,.8]]);
+      lathe(brass,[[.056,.18],[.062,.18],[.062,.25],[.056,.25]]);
+      lathe(brass,[[.21,.268],[.22,.28],[.21,.295],[.195,.282],[.21,.268]]);
+      for(const angle of [0,Math.PI/2]) batch(bodies,new T.BoxGeometry(.408,.018,.018)
+        .rotateY(angle).translate(0,.28-.47,0),brass);
+      lathe(red,[[0,.778],[.266,.778],[.299,.806],[.302,.866],[.285,.896],[.245,.911],[0,.913]]);
+      lathe(brass,[[.302,.816],[.304,.817],[.304,.827],[.302,.828]]);
+    } else if(kind==='bottle') {
+      lathe(glass,[[0,0],[.071,0],[.076,.02],[.076,.231],[.069,.254],[.032,.286],[.03,.365],[0,.365]]);
+      lathe(amber,[[0,.019],[.069,.019],[.069,.205],[0,.205]]);
+      lathe(bottleLabel,[[.077,.072],[.077,.185]]);
+      lathe(brass,[[.033,.33],[.033,.38],[0,.38]]);
+    } else if(kind==='glass') {
+      lathe(glass,[[0,0],[.062,0],[.075,.156],[.07,.156],[.058,.02],[0,.02]]);
+      lathe(edge,[[.075,.152],[.075,.156],[.07,.156]]);
+      lathe(amber,[[0,.022],[.057,.022],[.061,.071],[0,.071]]);
+    } else {
+      lathe(glass,[[0,0],[.065,0],[.064,.009],[.009,.018],[.009,.127],[.053,.137],[.08,.169],[.075,.207],[.059,.264],[.055,.264],[.07,.205],[.075,.17],[0,.132]]);
+      lathe(edge,[[.06,.26],[.059,.264],[.055,.264]]);
+      lathe(amber,[[0,.14],[.046,.14],[.072,.172],[.069,.196],[0,.196]]);
+    }
+  }
+  const chips=batch(sim.shards,new T.TetrahedronGeometry(.031),edge,48);
+  chips.count=0;
+  const matrix=new T.Matrix4(),rotation=new T.Quaternion(),scale=new T.Vector3(1,1,1);
+  function sync() {
+    for(const {mesh,bodies} of batches){
+      mesh.count=bodies.length;
+      for(let i=0;i<bodies.length;i++) {
+        const b=bodies[i];
+        mesh.setMatrixAt(i,matrix.compose(b.position,rotation.copy(b.quaternion),scale));
+      }
+      mesh.instanceMatrix.needsUpdate=true;
+      mesh.boundingSphere=null;
+    }
+  }
+  function breakItem(body) {
+    const bodies=targets.find(t=>t.bodies.includes(body)).bodies;
+    bodies.splice(bodies.indexOf(body),1);
+    sim.shatter(body);
+  }
+  function step(x,z,dt) {
+    if(player.z>-69) return;
+    sim.step(player,x,z,dt);
+    for(const b of sim.broken)breakItem(b);
+  }
+  const center=new T.Vector2(),hand=new T.Raycaster();
+  function interact(ray,limit,shot) {
+    if(player.z>-69) return false;
+    let selected;
+    for(const {mesh,bodies} of targets) {
+      const hit=ray.intersectObject(mesh,false)[0];
+      if(hit && hit.distance<limit) {
+        limit=hit.distance;
+        selected=bodies[hit.instanceId];
+      }
+    }
+    if(!selected) return false;
+    if(shot && selected.kind!=='stool') breakItem(selected);
+    else sim.push(selected,ray.ray.direction,selected.mass*(shot?2.2:1.85));
+    sync();
+    return true;
+  }
+  function press() {
+    if(player.z>-69) return false;
+    camera.updateMatrixWorld();
+    hand.setFromCamera(center,camera);
+    return interact(hand,Math.min(1.85,hand.intersectObjects(solids,false)[0]?.distance??Infinity),false);
+  }
+  sync();
+  return {step,press,sync,hit:(ray,distance)=>interact(ray,distance,true)};
+}

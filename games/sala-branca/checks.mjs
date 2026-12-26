@@ -1,3 +1,4 @@
+import {barPhysics} from "./bar-physics.js";
 import {liftDrive} from './elevator.js';
 import {pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
@@ -619,4 +620,29 @@ for(const direction of [-1,1]) {
   if(lift.floor.top!==lift.height) throw Error('subida interrompida');
   drive.request(.11,p);
   travel(600);
+}
+
+// Bar da recepção. O mesmo contato deve deslizar ou tombar conforme a velocidade.
+for(const speed of [1,10.8]) {
+  const sim=barPhysics();
+  const stool=[...sim.items].find(b=>b.kind==='stool' && b.position.z===-81.5);
+  const p={x:stool.position.x,z:-80,y:0,height:1.65};
+  for(let j=0;j<560;j++) {
+    const z=p.z;
+    if(z>-81.48) p.z-=speed/120;
+    sim.step(p,p.x,z,1/120);
+  }
+  if(stool.position.z>=-81.75 || (stool.position.y<.36)!==(speed>10))
+    throw Error('Resposta incorreta da banqueta ao empurrão');
+}
+for(const kind of ['glass','goblet','bottle']) {
+  const sim=barPhysics(),p={x:0,z:-73,y:0,height:1.65};
+  const item=[...sim.items].find(b=>b.kind===kind);
+  sim.push(item,{x:1,z:0},item.mass*1.85);
+  for(let j=0;j<180 && !sim.broken.has(item);j++) sim.step(p,p.x,p.z,1/120);
+  if(!sim.broken.has(item)) throw Error('Vidro não quebrou ao cair: '+kind);
+  sim.shatter(item);
+  if(sim.items.has(item)||sim.shards.length!==12) throw Error('Falha ao quebrar vidro');
+  for(let j=0;j<300;j++) sim.step(p,p.x,p.z,1/120);
+  if(sim.shards.length) throw Error('Cacos não foram removidos');
 }

@@ -1,3 +1,4 @@
+import {createBar} from "./bar.js";
 import {showroom} from "./atelier.js";
 import {campaign} from "./campaign.js";
 import {createElevator} from "./elevator.js";
@@ -158,7 +159,8 @@ const wind=createWind();
 const player=new Player();
 const elevator=createElevator(lobby,solids,camera,player,wind.burst);
 const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
-const weapon=createWeapon(scene,camera,solids,player,wind.burst,wing,lobby);
+const bar=createBar(missionSet,player,camera,solids);
+const weapon=createWeapon(scene,camera,solids,player,wind.burst,wing,lobby,bar);
 let recline=0,bob=0;
 const body=createBody(scene);
 const panel=document.querySelector('main'), button=document.querySelector('button');
@@ -266,7 +268,7 @@ addEventListener('keydown',e=>{
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
     if (!player.startSlide()) crouch=!crouch;
   }
-  if(!e.repeat && !(e.code==="KeyE" && (mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
+  if(!e.repeat && !(e.code==="KeyE" && (bar.press()||mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -288,6 +290,7 @@ function frame(now) {
       crouch,jump
     });
     wing.push(player,tick);
+    bar.step(x,z,tick);
     elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;
     bob+=((player.coasting && !player.slide && player.grounded ? .026*Math.sin(2*body.phase):0)-bob)*.2;
@@ -296,6 +299,7 @@ function frame(now) {
     elapsed-=tick;
   }
   wing.update(dt,yaw);
+  if(player.z<=-69) bar.sync();
   wind.update(player.impact ? 0:player.speed,dt);
   draw(dt);
 }

@@ -1,0 +1,111 @@
+// cannon-es 0.20.0, distribuição ESM local com licença em vendor/.
+import * as C from './vendor/cannon-es.js';
+import {booths,boothTable,reception,pieces} from './room.js';
+
+const V=C.Vec3;
+const sizes={
+  stool:[.47,6], bottle:[.165,.76], glass:[.078,.24], goblet:[.128,.19]
+};
+
+export function barPhysics() {
+  const world=new C.World({gravity:new V(0,-9.81,0),allowSleep:true});
+  world.broadphase=new C.SAPBroadphase(world);
+  world.broadphase.axisIndex=2;
+  world.defaultContactMaterial.friction=.39;
+  world.defaultContactMaterial.restitution=.06;
+  const items=new Set(),broken=new Set();
+  const box=(w,h,d)=>new C.Box(new V(w/2,h/2,d/2));
+  const shards=[];
+  const chip=box(.034,.018,.044);
+  function shatter(body) {
+    remove(body);
+    for(let i=0;i<12;i++){
+      if(shards.length>=48) world.removeBody(shards.shift());
+      const a=i*2.4;
+      const shard=new C.Body({mass:.005,shape:chip,collisionFilterGroup:2,collisionFilterMask:1});
+      shard.position.copy(body.position);
+      shard.position.y=Math.max(.036,body.position.y+(i%4)*.026);
+      shard.position.x+=Math.sin(a)*.048;
+      shard.position.z+=Math.cos(a)*.048;
+      shard.velocity.set(Math.sin(a)*1.7,.8+Math.random()*1.9,Math.cos(a)*1.7);
+      shard.angularVelocity.set(7,i,12);
+      shard.born=world.time;
+      shards.push(shard);
+      world.addBody(shard);
+    }
+  }
+  // Compartilha as superfícies existentes, inclusive as bancadas e os sofás.
+  for(const p of pieces) {
+    if(p.front< -93 || p.back> -70 || p.top-p.thickness>3 || p.top<0) continue;
+    world.addBody(new C.Body({mass:0,shape:box(p.width,p.thickness,p.depth),
+      position:new V(p.x,p.top-p.thickness/2,p.front-p.depth/2)}));
+  }
+  const actor=new C.Body({type:C.Body.KINEMATIC,allowSleep:false});
+  const hull=box(.64,1.65,.64);
+  actor.addShape(hull);
+  world.addBody(actor);
+  function add(kind,x,y,z) {
+    const [center,mass]=sizes[kind];
+    const body=new C.Body({mass,position:new V(x,y+center+.002,z),angularDamping:.4,
+      linearDamping:.12,sleepSpeedLimit:.09,sleepTimeLimit:.45});
+    const cylinder=(r,h,base)=>body.addShape(new C.Cylinder(r,r,h,10),new V(0,base+h/2-center,0));
+    if(kind==='stool') {
+      cylinder(.25,.068,0);
+      cylinder(.062,.7,.068);
+      cylinder(.297,.14,.768);
+      cylinder(.203,.029,.265);
+    } else {
+      if(kind==='bottle') {
+        cylinder(.075,.26,0);
+        cylinder(.033,.124,.26);
+      } else if(kind==='goblet') {
+        cylinder(.066,.02,0);
+        cylinder(.024,.117,.02);
+        cylinder(.077,.127,.137);
+      } else cylinder(.073,.156,0);
+      body.addEventListener('collide',({contact})=>{
+        if(Math.abs(contact.getImpactVelocityAlongNormal())>3.05) broken.add(body);
+      });
+    }
+    body.kind=kind;
+    body.base=center;
+    world.addBody(body);
+    items.add(body);
+    body.sleep();
+  }
+  const {desk}=reception;
+  for(let i=-4;i<=4;i++) {
+    const z=desk.z+i*2.25;
+    add('stool',desk.x+1.22,0,z);
+    add(i%2?'goblet':'glass',desk.x+.336,1.12,z+.42);
+    if(i%2===0) add('bottle',desk.x+.06,1.12,z+.17);
+  }
+  for(const [i,z] of booths.centers.entries()) {
+    add('goblet',boothTable.x-.65,boothTable.height,z-.27);
+    add('glass',boothTable.x-.76,boothTable.height,z+.25);
+    if(i%2===0) add('bottle',boothTable.x-.46,boothTable.height,z);
+  }
+  function step(player,x,z,dt) {
+    if(hull.halfExtents.y!==player.height/2) {
+      hull.halfExtents.y=player.height/2;
+      hull.updateConvexPolyhedronRepresentation();
+      hull.updateBoundingSphereRadius();
+      actor.updateBoundingRadius();
+    }
+    actor.position.set(x,player.y+player.height/2,z);
+    actor.velocity.set((player.x-x)/dt,0,(player.z-z)/dt);
+    actor.aabbNeedsUpdate=true;
+    world.step(dt);
+    while(shards.length && world.time-shards[0].born>2.4)world.removeBody(shards.shift());
+  }
+  function remove(body) {
+    broken.delete(body);
+    items.delete(body);
+    world.removeBody(body);
+  }
+  function push(body,direction,power) {
+    body.wakeUp();
+    body.applyImpulse(new V(direction.x*power,.05*power,direction.z*power),new V(0,body.base*.82,0));
+  }
+  return {items,broken,step,remove,push,shards,shatter};
+}
