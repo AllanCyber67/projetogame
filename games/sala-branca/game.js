@@ -161,7 +161,7 @@ function draw(dt=0) {
     body.roll+(spin?.z ?? 0)-.23*lean+.03*shake*Math.sin(phase*.81)-1.12*sideFall+.065*jolt*Math.sin(pulse*1.23),'YXZ');
   if(panel.hidden) weapon.focus();
   renderer.render(scene,camera);
-  if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,trot);
+  if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,trot,keys.has('KeyD')-keys.has('KeyA'),keys.has('ShiftLeft')||keys.has('ShiftRight'));
 }
 function resize() {
   renderer.setSize(innerWidth,innerHeight);

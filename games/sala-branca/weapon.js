@@ -52,10 +52,49 @@ export function createWeapon(scene,camera,solids,player,burst) {
   const spark=new T.Mesh(new T.OctahedronGeometry(.04),new T.MeshBasicMaterial({color:0xffdf86}));
   spark.scale.z=2;
   flash.add(spark);
-  let armed=false,raised=false,aim=false,rounds=0,selected=null;
-  let action='',time=0,lift=0,ads=0,recoil=0,ready=0,turn=0,lastYaw=null;
+  let armed=false,aim=false,rounds=0,selected=null;
+  let action='',time=0,lift=0,ads=0,recoil=0,strafe=0,pace=0,turn=0,lastYaw=null;
   const spare=[];
   const busy=()=>player.impact||player.climb||player.onWall;
+  const dropped=items[0],falling=[];
+  const downRay=new T.Raycaster(),vertical=new V(0,-1,0);
+  function toss(root,isGun) {
+    camera.updateMatrixWorld();
+    const dir=camera.getWorldDirection(new V());
+    dir.y=0;
+    dir.normalize();
+    const origin=camera.position.clone();
+    origin.y-=isGun?.15:.32;
+    downRay.set(origin,dir);
+    const clearance=downRay.intersectObjects(solids,false)[0]?.distance??2;
+    origin.addScaledVector(dir,T.MathUtils.clamp(clearance-.26,0,isGun?.86:.56));
+    downRay.set(origin,vertical);
+    const floor=downRay.intersectObjects(solids,false)[0];
+    const end=floor?.point.clone()??new V(origin.x,0,origin.z);
+    const normal=floor?floor.face.normal.clone().transformDirection(floor.object.matrixWorld):new V(0,1,0);
+    end.addScaledVector(normal,isGun?.064:.042);
+    root.position.copy(origin);
+    root.rotation.set(.25,camera.rotation.y,.28);
+    const target=new T.Quaternion().setFromUnitVectors(new V(0,1,0),normal)
+      .multiply(new T.Quaternion().setFromEuler(new T.Euler(0,camera.rotation.y+.7,Math.PI/2,'YXZ')));
+    scene.add(root);
+    falling.push({root,end,target,start:root.quaternion.clone(),age:0,speed:1,isGun});
+  }
+  function gravity(dt) {
+    for(let i=falling.length-1;i>=0;i--) {
+      const f=falling[i];
+      f.age+=dt;
+      f.speed+=14*dt;
+      f.root.position.y-=f.speed*dt;
+      f.root.quaternion.slerpQuaternions(f.start,f.target,ease(f.age,0,.4));
+      if(f.root.position.y<=f.end.y) {
+        f.root.position.copy(f.end);
+        f.root.quaternion.copy(f.target);
+        if(f.isGun) items.push(dropped);
+        falling.splice(i,1);
+      }
+    }
+  }
   function select() {
     selected=null;
     if(!items.length) return;
@@ -87,12 +126,18 @@ export function createWeapon(scene,camera,solids,player,burst) {
       if(selected.gun) {
         armed=true;
         dot.hidden=true;
-        rounds=capacity;
-        ready=.72;
+        rounds=selected.rounds??capacity;
       } else spare.push(capacity);
       selected=null;
     } else if(armed) {
-      if(code==='KeyF') raised=!raised;
+      if(code==='KeyG') {
+        dropped.rounds=rounds;
+        dropped.outline.visible=false;
+        toss(dropped.root,true);
+        armed=aim=false;
+        lift=ads=recoil=0;
+        dot.hidden=false;
+      }
       if(code==='KeyQ'||(code==='KeyR'&&Math.max(...spare)>rounds)) {
         action=code;
         time=0;
@@ -105,7 +150,6 @@ export function createWeapon(scene,camera,solids,player,burst) {
     burst(true);
     rounds--;
     recoil=.18;
-    ready=.76;
     lift=Math.max(lift,.89);
     const spread=.026*(1-ads);
     camera.updateMatrixWorld();
@@ -119,20 +163,27 @@ export function createWeapon(scene,camera,solids,player,burst) {
     scene.add(mark);
     marks.push(mark);
   }
-  function draw(renderer,dt,yaw,pitch,phase) {
+  function draw(renderer,dt,yaw,pitch,phase,lateral,running) {
+    gravity(dt);
     turn=T.MathUtils.clamp(turn*Math.exp(-4*dt)+yaw-(lastYaw??yaw),-1,1);
     lastYaw=yaw;
     if(busy()) {
       action='';
-      ready=recoil=lift=ads=0;
+      recoil=lift=ads=0;
       return;
     }
 
     // Retirar, girar para conferir a janela lateral e encaixar de volta.
-    const reload=action==='KeyR',duration=reload?1.35:2.65;
-    if(reload&&time<duration/2&&time+dt>=duration/2) {
+    const reload=action==='KeyR',duration=reload?1.65:2.65;
+    if(reload&&time<duration*.42&&time+dt>=duration*.42) {
       const i=spare.indexOf(Math.max(...spare));
-      [rounds,spare[i]]=[spare[i],rounds];
+      if(!rounds) {
+        const empty=magazine(scene);
+        empty.fill(0);
+        empty.root.scale.setScalar(1.45);
+        toss(empty.root,false);
+        rounds=spare.splice(i,1)[0];
+      } else [rounds,spare[i]]=[spare[i],rounds];
     }
     if(action) {
       for(const point of [.19,.85]) {
@@ -144,10 +195,13 @@ export function createWeapon(scene,camera,solids,player,burst) {
     const envelope=(a,b)=>ease(t,a,b)*ease(1-t,a,b);
     const inspect=envelope(0,.18),out=envelope(.16,.31),show=envelope(.29,.43);
     if(t===1) action='';
-    ready=Math.max(0,ready-dt);
+
     const approach=(v,target)=>T.MathUtils.lerp(v,+target,1-Math.exp(-16*dt));
-    lift=approach(lift,armed&&(raised||aim||ready>0||!!action));
-    ads=approach(ads,armed&&aim&&!action);
+    lift=approach(lift,armed);
+    const sprint=player.sprintStage>0||(running&&player.speed>3.5)||player.speed>5;
+    pace=approach(pace,sprint);
+    strafe=approach(strafe,lateral);
+    ads=approach(ads,armed&&aim&&!action&&!sprint);
     const down=ease(-pitch,.24,1.32),run=ease(player.speed,4,8);
     const swing=Math.sin(phase)*run;
     function rest(side) {
@@ -156,10 +210,19 @@ export function createWeapon(scene,camera,solids,player,burst) {
         -.43-.09*down-side*swing*.065);
     }
     const kick=Math.sin(Math.PI*recoil/.18);
-    grip.position.copy(rest(1)).lerp(new V(.155,-.105,-.43),lift)
-      .lerp(new V(0,-.052,-.335),ads).lerp(new V(.135,.057,-.46),inspect);
-    grip.position.y+=kick*.018;
-    grip.rotation.set((-.83+.64*down)*(1-lift)+kick*.18,-.19*lift*(1-ads)+inspect*.81,inspect*.28);
+    const stride=ease(player.speed,0,3.4)*(player.grounded?1:0)*(1-inspect)*(1-.8*ads);
+    const sway=stride*Math.sin(phase*.55),bounce=stride*Math.cos(phase*1.1);
+    const side=strafe*stride;
+    const service=reload?new V(.155,-.06,-.49):new V(.135,.057,-.46);
+    grip.position.copy(rest(1)).lerp(new V(.084,-.109,-.456),lift)
+      .lerp(new V(.003,-.056,-.385),ads).lerp(service,inspect);
+    grip.position.x+=lift*(sway*(.012+.031*pace)-side*.022);
+    grip.position.y+=lift*(bounce*(.008+.019*pace)-.045*pace*(1-inspect))+kick*.02;
+    grip.position.z+=kick*.032;
+    grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads+kick*.19-.22*pace*lift*(1-inspect)
+        +bounce*.023*lift+inspect*(reload?.23:.07),
+      (.135-.116*ads+.06*sway+.08*side)*lift+inspect*(reload?.7:.47),
+      (-.075*(1-ads)-.15*side+sway*(.04+.16*pace))*lift+inspect*(reload?-.54:.32));
     gun.root.visible=mag.root.visible=armed;
     gun.slide.position.z=kick*.032;
     flash.visible=recoil>.126;
@@ -168,13 +231,20 @@ export function createWeapon(scene,camera,solids,player,burst) {
     mag.fill(rounds);
     const m=mag.root;
     m.position.set(0,-.098-.165*out,.018+.03*out).applyQuaternion(grip.quaternion).add(grip.position);
-    m.position.lerp(new V(-.09,reload?-.41:0,-.32),show);
+    // Na troca, a mão busca o novo carregador abaixo do campo de visão.
+    const pocket=reload?ease(t,.23,.41)*(1-ease(t,.53,.73)):0;
+    m.position.lerp(new V(-.09,0,-.32),reload?0:show);
+    m.position.lerp(new V(-.085,-.45,-.31),pocket);
     m.rotation.set(-.16,0,0);
-    m.quaternion.premultiply(grip.quaternion).slerp(new T.Quaternion().setFromEuler(new T.Euler(.04,-1.52,.16)),show);
-    left.position.copy(rest(-1)).lerp(new V(-.017,-.008,-.047).applyQuaternion(grip.quaternion).add(grip.position),lift)
+    m.quaternion.premultiply(grip.quaternion).slerp(new T.Quaternion().setFromEuler(new T.Euler(.04,-1.52,.16)),reload?0:show);
+    left.position.copy(rest(-1)).lerp(new V(-.006,-.019,-.012).applyQuaternion(grip.quaternion).add(grip.position),lift)
       .lerp(m.position,inspect);
     left.position.y+=.004*inspect;
-    left.rotation.z=-.23*inspect;
+    left.quaternion.copy(grip.quaternion);
+    left.rotateX(.32*lift);
+    left.rotateY(.32*lift);
+    left.rotateZ(-.25*lift);
+    left.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(0,0,-.23)),inspect);
     connectArm(arms[0],left,new V(-.35,-.47,.05));
     connectArm(arms[1],right,new V(.35,-.47,.05));
     lens.aspect=camera.aspect;

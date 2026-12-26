@@ -1,6 +1,6 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 
-const black=0x141c25,steel=0x455365,white=0xcbd7da,teal=0x39bcb6;
+const black=0x141c25,steel=0x455365,white=0x889daf,teal=0x39bcb6;
 const materials=new Map();
 export function group(parent) {
   const g=new T.Group();
@@ -74,40 +74,85 @@ export function pistol(parent) {
   part(slide,new T.ExtrudeGeometry(contour,{depth:.223,bevelThickness:.001,bevelSize:.001,bevelSegments:1}),
     white,0,0,-.183);
   box(slide,steel,.056,.011,.224,0,.004,-.071);
-  box(slide,black,.041,.03,.005,0,.018,.043);
+  pad(slide,black,.039,.032,.008,0,.018,.044);
+  pad(slide,steel,.031,.021,.005,0,.019,.048);
+  for(let i=0;i<3;i++) box(slide,black,.024,.0016,.002,0,.013+i*.005,.051);
+  for(const side of [-1,1]) {
+    pad(slide,black,.007,.011,.17,side*.021,.037,-.068);
+    pad(root,steel,.009,.019,.042,side*.024,-.019,.016);
+    for(let j=0;j<5;j++) box(slide,steel,.004,.014,.004,side*.027,.019,-.16+j*.008).rotation.x=.3;
+  }
+  pad(slide,black,.032,.005,.066,0,.042,-.055);
+  pad(slide,steel,.024,.005,.05,0,.044,-.055);
   box(slide,steel,.036,.008,.058,0,.039,-.048);
   for (const s of [-1,1]) {
     for(let i=0;i<6;i++) box(slide,steel,.004,.022,.003,s*.027,.021,.029-i*.007).rotation.x=.24;
     box(slide,black,.004,.014,.082,s*.027,.02,-.128);
     box(slide,teal,.005,.005,.045,s*.027,.02,-.14);
-    box(slide,black,.013,.014,.019,s*.015,.047,.021);
-    box(slide,teal,.005,.004,.002,s*.015,.05,.031);
+    box(slide,black,.009,.010,.016,s*.012,.047,.021);
+    box(slide,teal,.005,.004,.002,s*.012,.049,.031);
   }
   shaft(slide,steel,.016,.018,0,.021,-.187);
   shaft(slide,black,.011,.003,0,.021,-.197);
-  box(slide,black,.009,.015,.012,0,.048,-.165);
+  box(slide,black,.007,.016,.009,0,.048,-.165);
   box(slide,0xff862e,.005,.005,.003,0,.052,-.158);
   return {root,slide};
 }
 
-export function glove(parent,side) {
-  const root=group(parent);
-  round(root,0x233547,.091,.112,.096,side*.027,-.088,.025);
-  for(let i=0;i<4;i++) {
-    round(root,black,.084,.024,.043,side*.009,-.062-i*.021,-.034);
-    round(root,0x344758,.033,.024,.056,side*.047,-.062-i*.021,-.015);
+// Cantos arredondados mantendo as faces planas dos painéis da luva.
+function pad(parent,color,w,h,d,x,y,z) {
+  const geo=new T.BoxGeometry(w,h,d,6,6,6),pos=geo.attributes.position;
+  const r=Math.min(w,h,d)*.32;
+  const limit=new T.Vector3(w/2-r,h/2-r,d/2-r);
+  const low=limit.clone().negate(),v=new T.Vector3(),c=new T.Vector3();
+  for(let i=0;i<pos.count;i++) {
+    v.fromBufferAttribute(pos,i);
+    c.copy(v).clamp(low,limit);
+    v.sub(c).setLength(r).add(c);
+    pos.setXYZ(i,v.x,v.y,v.z);
   }
-  round(root,0x293c52,.035,.038,.094,-side*.032,-.059,.004).rotation.x=-.27;
-  box(root,0x426681,.04,.014,.007,side*.027,-.081,.071);
+  geo.computeVertexNormals();
+  return part(parent,geo,color,x,y,z);
+}
+export function glove(parent,side) {
+  const root=group(parent),fabric=0x334558,leather=0x172331;
+  const palm=group(root);
+  palm.rotation.set(-.19,-side*.23,side*.12);
+  palm.position.set(side*.042,-.091,.023);
+  pad(palm,leather,.046,.088,.084,0,0,0);
+  pad(palm,fabric,.038,.074,.073,side*.009,0,.012);
+  for(let i=0;i<4;i++) {
+    const finger=group(root);
+    finger.position.set(side*(.04-i*.002),-.061-i*.021,.004+i*.004);
+    finger.rotation.x=-.09+i*.065;
+    const length=side===1&&!i?.079:.052-i*.003;
+    pad(finger,fabric,.026,.021,length,0,0,-length*.42);
+    pad(finger,leather,.028,.019,.022,side*.002,0,-length*.7);
+    pad(finger,leather,.052,.019,.024,-side*.021,0,-length).rotation.y=-side*.21;
+    pad(finger,fabric,.023,.018,.029,-side*.047,0,-length+.009);
+    pad(palm,leather,.014,.015,.038,side*.025,.028-i*.019,.007);
+  }
+  pad(root,fabric,.044,.055,.043,side*.016,-.077,.049).rotation.z=-side*.48;
+  pad(root,leather,.068,.027,.032,-side*.003,-.055,.044).rotation.z=-side*.33;
+  pad(root,fabric,.029,.026,.064,-side*.036,-.049,.012).rotation.y=side*.25;
+  const cuff=group(root);
+  cuff.position.set(side*.052,-.118,.07);
+  cuff.rotation.set(.55,side*.43,0);
+  pad(cuff,leather,.085,.076,.058,0,0,0);
+  pad(cuff,steel,.088,.078,.023,0,0,.006);
+  pad(cuff,black,.045,.012,.028,0,.037,.005);
+  box(cuff,teal,.022,.002,.004,0,.044,.005);
   return root;
 }
 export function sleeve(parent) {
-  return round(parent,0x213246,.106,.1,1,0,0,0);
+  const mesh=part(parent,new T.CylinderGeometry(.068,.041,1,16),0x233145,0,0,0);
+  mesh.geometry.rotateX(Math.PI/2);
+  return mesh;
 }
 export function connectArm(arm,hand,end) {
-  const wrist=new T.Vector3(0,-.105,.043);
+  const wrist=new T.Vector3(Math.sign(end.x)*.052,-.118,.07);
   hand.localToWorld(wrist);
   arm.position.lerpVectors(wrist,end,.5);
-  arm.scale.z=(wrist.distanceTo(end)+.08)/2;
+  arm.scale.z=wrist.distanceTo(end)+.025;
   arm.lookAt(end);
 }
