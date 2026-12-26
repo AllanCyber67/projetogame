@@ -2,7 +2,7 @@ import {nurseryPlants} from "./plants.js";
 import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {atelier,salons,alcoves,utilityBay} from './room.js';
+import {atelier,salons,alcoves,utilityBay,reception} from './room.js';
 
 const ink=0x183330, brass=0xc28a49, ivory=0xffefcf, clay=0xcc4822, walnut=0x623325;
 const tau=2*Math.PI;
@@ -157,6 +157,7 @@ export function showroom(scene) {
     map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false
   }));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.006;
+  receptionFurniture(scene,shadow);
   salons.forEach((layout,i)=>salon(scene,layout,i,shadow));
   neutralGallery(scene,shadow);
   nurseryPlants(scene,{mount,label,shadow,turn,disc});
@@ -644,4 +645,43 @@ export function corridorUtilities(scene,height) {
   }
   linearGrille(mount(fixtures,0,0,-67.8));
   batchBoxes(fixtures);
+}
+
+function receptionFurniture(scene,shadow) {
+  const {desk,tables,seats}=reception;
+  const counter=mount(scene,desk.x,0,desk.z);
+  function shade(parent,x,z,w,d) {
+    const m=shadow.clone();
+    m.position.set(x,.006,z);
+    m.scale.set(w,d,1);
+    parent.add(m);
+  }
+  // Tampos arredondados com junta entre os módulos.
+  for(const side of [false,true]) {
+    const run=side?mount(counter,2.2,0,-1.795):group(counter);
+    if(side) run.rotation.y=Math.PI/2;
+    const length=side?2.49:5.4;
+    slab(run,pewter,length-.28,.13,.76,.22,0,.075,0);
+    slab(run,bone,length-.12,.88,.89,.24,0,.57,0);
+    slab(run,oak,length-.06,.045,.93,.25,0,1.015,0);
+    slab(run,bone,length,.09,1,.26,0,1.075,0);
+    for(let i=0;i<length-.65;i+=.077)
+      box(run,oak,.044,.64,.04,i-length/2+.33,.462,.448);
+    for(let x=.5;x<length;x+=1) shade(run,x-length/2,0,1.23,1.04);
+  }
+  slab(counter,oak,3.8,.067,.48,.07,-.24,.775,-.666);
+  batchBoxes(counter);
+  for(const {x,z} of tables) {
+    const base=mount(scene,x,0,z);
+    shade(base,0,0,1.3,1.3);
+    turn(base,pewter,[[.44,.012],[.44,.045],[.39,.069],[.19,.095],[.116,.157],[.085,.25],[.085,.55],[.14,.64],[.34,.7]]);
+    disc(base,oak,.831,.7,.033);
+    turn(base,bone,[[.825,.733],[.84,.748],[.84,.768],[.827,.78],[0,.78]]);
+    for(const {dx,dz} of seats) {
+      const seat=mount(base,dx*1.33,0,dz*1.33);
+      seat.rotation.y=Math.atan2(-dx,-dz);
+      shade(seat,0,0,.8,.78);
+      chair(seat,1);
+    }
+  }
 }

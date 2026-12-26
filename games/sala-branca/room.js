@@ -194,7 +194,7 @@ const end=-70;
 panel(0,-50.25,6,1,40.5,-.5);
 panel(0,-50.25,6,.4,40.5,h+.2);
 panel(0,-29.8,6,h,.4,h/2);
-// Sala vazia de 22 m por 22 m depois do batente.
+// Recepção de 22 m por 22 m depois do batente.
 panel(0,-81.5,22,1,22,-.5);
 panel(0,-81.5,22,.4,22,h+.2);
 panel(0,-92.7,22,h,.4,h/2);
@@ -262,3 +262,25 @@ nursery.forEach((x,i)=>{
     display(x,-22.9,.76,.76,3.49,.46);
   }
 });
+
+// Sala 2. O balcão deixa acesso à área interna pela esquerda.
+export const reception={
+  desk:{x:-6.8,z:-86.5},
+  tables:[{x:6.9,z:-75.4},{x:5.3,z:-81.5},{x:7,z:-87.6}],
+  seats:[{dx:1,dz:0},{dx:-1,dz:0},{dx:0,dz:1},{dx:0,dz:-1}]
+};
+const desk=reception.desk;
+display(desk.x,desk.z,5.4,1,1.12,1.12);
+display(desk.x-.24,desk.z-.666,3.8,.48,.8085,.067);
+display(desk.x+2.2,desk.z-1.77,1,2.54,1.12,1.12);
+for(const {x,z} of reception.tables) {
+  display(x,z,.36,.36,.7,.7);
+  for(let j=-3;j<=3;j++) {
+    const offset=j*.24;
+    display(x,z+offset,2*Math.sqrt(.84**2-offset**2),.24,.78,.08);
+  }
+  for(const {dx,dz} of reception.seats) {
+    display(x+dx*1.33,z+dz*1.33,.76,.76,.49,.49);
+    display(x+dx*1.61,z+dz*1.61,dx ? .18:.77,dx ? .77:.18,1,.51);
+  }
+}
