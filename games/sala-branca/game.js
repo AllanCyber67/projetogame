@@ -8,7 +8,7 @@ import {pieces,landings,ceiling,highRoute} from './room.js';
 import {Player,tick,smooth} from './motion.js';
 
 const scene=new T.Scene();
-const camera=new T.PerspectiveCamera(72,1,.025,100);
+const camera=new T.PerspectiveCamera(72,1,.045,145);
 const renderer=new T.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
 renderer.shadowMap.enabled=true;
@@ -208,6 +208,16 @@ addEventListener('keydown',e=>{
   if (!panel.hidden) return;
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
+  if(wing.dead) {
+    if(e.code==="Space" && !e.repeat && player.impact?.down) {
+      wing.respawn();
+      yaw=Math.PI;
+      pitch=-.08;
+      crouch=jump=false;
+      keys.clear();
+    }
+    return;
+  }
   if (player.impact) {
     if (e.code==='Space' && !e.repeat) player.standUp();
     return;

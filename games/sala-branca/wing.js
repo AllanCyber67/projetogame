@@ -1,3 +1,5 @@
+import {Health,chase} from './combat.js';
+import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {pieces,gates} from './room.js';
 import {box,group} from './pistol.js';
@@ -9,73 +11,52 @@ function lamp(parent,color,...dims) {
   mesh.material=new T.MeshBasicMaterial({color});
   return mesh;
 }
-function sign(scene,text,x,y,z,width) {
-  const canvas=document.createElement('canvas');
-  canvas.width=768;
-  canvas.height=128;
-  const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#182633';
-  ctx.fillRect(0,0,768,128);
-  ctx.fillStyle='#e3f5ff';
-  ctx.textAlign='center';
-  ctx.font='bold 72px monospace';
-  ctx.fillText(text,384,90);
-  const map=new T.CanvasTexture(canvas);
-  map.colorSpace=T.SRGBColorSpace;
-  const board=new T.Mesh(new T.PlaneGeometry(width,width/6),new T.MeshBasicMaterial({map}));
-  board.position.set(x,y,z);
-  board.rotation.y=Math.PI;
-  scene.add(board);
-}
-
-function gateway(scene,solids,{z,leaves,covers},i) {
+function gateway(scene,solids,{x,z,leaves,covers},i) {
   const accent=[0x168986,0x305caa,0xc35425][i];
-  const title=['01   /   ACESSO','02   /   NÚCLEO','03   /   REATOR'][i];
-  sign(scene,title,0,3.92,z-.06,4);
-  box(scene,dark,3.76,.24,.3,0,3.49,z-.04);
-  lamp(scene,0xeeffff,3.4,.06,.31,0,3.49,z-.05);
+  box(scene,dark,3.86,.31,.32,x,3.55,z-.13);
+  lamp(scene,0xe4ffff,2.85,.048,.04,x,3.54,z-.31);
   const doors=leaves.map((p,j)=>{
     const side=j?1:-1,mesh=solids[pieces.indexOf(p)];
     mesh.userData.door=true;
-    box(scene,steel,.2,3.5,.34,side*1.7,1.75,z-.04);
-    lamp(scene,cyan,.035,3.2,.04,side*1.65,1.65,z-.23);
-    // Relevos dentro da espessura da parede ao recolher as folhas.
+    box(scene,steel,.28,3.4,.32,x+side*1.74,1.7,z-.13);
+    lamp(scene,cyan,.04,3.04,.035,x+side*1.66,1.7,z-.31);
+    // Camadas com profundidades distintas. O painel recua antes de deslizar.
     for(const face of [-1,1]) {
-      const layer=face*.181;
-      box(mesh,trim,1.28,2.97,.035,0,0,layer);
-      box(mesh,steel,1.17,2.76,.045,0,0,layer);
+      box(mesh,dark,1.48,3.26,.04,0,0,face*.23);
       for(const s of [-1,1]) {
-        box(mesh,0x56697c,1.06,.93,.06,0,s*.87,layer);
-        box(mesh,dark,.45,.075,.08,-side*.22,s*.145,layer).rotation.z=side*s*.57;
-        for(let n=0;n<5;n++) box(mesh,dark,.62,.035,.07,0,s*(1.03+.055*n),layer);
+        box(mesh,trim,1.28,1.28,.05,side*.045,s*.82,face*.266);
+        box(mesh,steel,1.18,1.18,.04,side*.045,s*.82,face*.3);
+        for(let k=0;k<4;k++) box(mesh,dark,.55,.038,.03,side*.17,s*(1.03+k*.078),face*.331);
+        lamp(mesh,0xb0faff,.43,.043,.025,-side*.22,s*.126,face*.34).rotation.z=-side*s*.56;
       }
-      lamp(mesh,amber,.045,2.96,.05,-side*.729,0,layer);
+      lamp(mesh,amber,.03,3.1,.03,-side*.69,0,face*.277);
     }
     return {p,mesh,side};
   });
-  box(scene,dark,.57,.85,.18,-2.21,1.48,z-.09);
-  box(scene,trim,.47,.54,.12,-2.21,1.46,z-.19);
-  const button=lamp(scene,amber,.35,.36,.13,-2.21,1.46,z-.24);
-  sign(scene,'ABRIR  [E]',-2.21,1.82,z-.2,1.03);
+  box(scene,dark,.52,.62,.17,x-2.28,1.48,z-.09);
+  const button=new T.Mesh(new T.CylinderGeometry(.18,.19,.15,32),new T.MeshBasicMaterial({color:amber}));
+  button.rotation.x=Math.PI/2;
+  button.position.set(x-2.28,1.48,z-.21);
+  scene.add(button);
   for(const s of [-1,1]) {
-    box(scene,accent,.12,.01,10.9,s*5.96,.006,z+6.5);
-    box(scene,steel,.12,.36,11,s*6.94,.18,z+6.5);
-    box(scene,accent,.06,.55,11,s*6.96,2.55,z+6.5);
-    for(let k=0;k<4;k++) {
-      const at=z+2+k*2.9;
-      box(scene,steel,.21,5,.25,s*6.91,2.5,at);
-      box(scene,steel,6.9,.16,.32,s*3.45,4.91,at);
-      lamp(scene,0xe5ffff,4.7,.05,.18,s*3.4,4.81,at);
-      lamp(scene,0xf3ffff,.04,2,.12,s*6.79,3.45,at);
+    box(scene,accent,.15,.012,24.8,s*10.9,.013,z+13.5);
+    box(scene,steel,.12,.36,24.9,s*11.94,.19,z+13.5);
+    box(scene,accent,.06,.55,24.9,s*11.96,2.55,z+13.5);
+    for(let k=0;k<6;k++) {
+      const at=z+2.5+k*4.2;
+      box(scene,steel,.21,5.9,.25,s*11.91,3,at);
+      box(scene,steel,11.8,.16,.32,s*6,5.91,at);
+      lamp(scene,0xe5ffff,8,.05,.18,s*6,5.8,at);
+      lamp(scene,0xf3ffff,.04,2.8,.12,s*11.79,3.55,at);
     }
   }
   for(const p of covers) {
     const at=p.front-.6;
-    for(const h of [.1,p.top-.1]) box(scene,steel,p.width+.02,.15,1.22,p.x,h,at);
-    box(scene,accent,p.width+.03,.064,1.23,p.x,p.top-.23,at);
-    for(const s of [-1,1]) box(scene,trim,.065,p.top,1.22,p.x+s*(p.width/2-.09),p.top/2,at);
+    for(const h of [.1,p.top-.1]) box(scene,steel,p.width+.04,.15,1.24,p.x,h,at);
+    box(scene,accent,p.width+.03,.052,1.23,p.x,p.top-.23,at);
+    for(const s of [-1,1]) box(scene,trim,.065,p.top-.42,1.22,p.x+s*(p.width/2-.09),p.top/2-.035,at);
   }
-  return {doors,button,z,opening:false,t:0};
+  return {doors,button,x,z,opening:false,t:0};
 }
 
 function sentinel(scene,x,z,index) {
@@ -103,20 +84,29 @@ function sentinel(scene,x,z,index) {
   scene.add(shadow);
   const beam=lamp(scene,red,1,1,1,0,0,0);
   beam.visible=false;
-  return {root,eye,muzzle,beam,shadow,x,z,index,hp:2,delay:1.6+index*.47,flash:0,lock:null};
+  return {vx:0,vz:0,root,eye,muzzle,beam,shadow,x,z,index,hp:2,delay:1.6+index*.47,flash:0,lock:null};
 }
 
 export function createWing(scene,camera,solids,player,burst) {
   const entries=gates.map((gate,i)=>gateway(scene,solids,gate,i));
-  sign(scene,'FIM   /   03',0,2.5,59.96,4.5);
-  const bots=entries.flatMap(({z},i)=>[[0],[-1.65,2.7],[-4,0,4]][i].map((x,j)=>
-    sentinel(scene,x,z+9.55-j*.25,j)));
+  const bots=entries.flatMap(({z},i)=>[[0],[-6,6],[-8,0,8]][i].map((x,j)=>
+    sentinel(scene,x,z+22-j*.4,j)));
   const ray=new T.Raycaster(),center=new T.Vector2();
-  const damage=document.createElement('div');
-  damage.style.cssText='position:fixed;inset:0;pointer-events:none;border:0;padding:0;background:radial-gradient(ellipse,transparent 46%,#dd351f);opacity:0';
-  document.body.append(damage);
-  let clock=0,hurt=0,hits=0,rest=0;
-
+  const hp=new Health(),effects=combatEffects(scene);
+  let clock=0,checkpoint=0;
+  function respawn() {
+    const gate=entries[checkpoint];
+    Object.assign(player,new player.constructor(),{x:gate.x,z:gate.z+2});
+    hp.value=100;
+    hp.delay=0;
+    for(const b of bots) {
+      b.root.position.set(b.x,1.42,b.z);
+      b.vx=b.vz=0;
+      b.delay=2+b.index*.4;
+      b.lock=null;
+      b.fired=b.active=b.beam.visible=false;
+    }
+  }
   function focus() {
     if(player.z<20||player.impact||player.climb) return;
     camera.updateMatrixWorld();
@@ -149,6 +139,8 @@ export function createWing(scene,camera,solids,player,burst) {
       }
     }
     if(!target) return false;
+    effects.sparks(shot.ray.at(limit,new V()));
+    target.active=true;
     target.hp--;
     target.flash=.14;
     target.eye.material.color.set(0xffffff);
@@ -160,15 +152,18 @@ export function createWing(scene,camera,solids,player,burst) {
   }
   function update(dt,yaw) {
     clock+=dt;
-    hurt=Math.max(0,hurt-dt*2.5);
-    damage.style.opacity=hurt;
-    rest-=dt;
-    if(rest<=0) hits=0;
+    hp.update(dt);
+    for(const [i,g] of entries.entries()) {
+      if(player.z>=g.z+1.4) checkpoint=i;
+    }
     for(const gate of entries) {
       if(!gate.opening||gate.t===1) continue;
       gate.t=Math.min(1,gate.t+dt/.28);
       for(const {mesh,p,side} of gate.doors) {
-        p.x=side*(.8+1.63*T.MathUtils.smoothstep(gate.t,0,1));
+        p.x=gate.x+side*(.8+1.63*T.MathUtils.smoothstep(gate.t,.23,1));
+        mesh.position.z=gate.z+.22+.27*T.MathUtils.smoothstep(gate.t,0,.23);
+        p.front=mesh.position.z+.22;
+        p.back=mesh.position.z-.22;
         p.left=p.x-.8;
         p.right=p.x+.8;
         mesh.position.x=p.x;
@@ -185,8 +180,14 @@ export function createWing(scene,camera,solids,player,burst) {
         eye.material.color.set(dark);
         continue;
       }
-      root.position.y=1.42+.09*Math.sin(clock*2+b.x);
-      root.position.x=b.x+.73*Math.sin(clock*1.35+b.index);
+      const home=entries.find(g=>b.z<g.z+26);
+      if(home.t===1 && player.z>=home.z) b.active=true;
+      if(!b.active || !hp.value) {
+        beam.visible=false;
+        continue;
+      }
+      if(player.z>=24 && !player.impact) chase(b,head,clock,dt,bots);
+      b.shadow.position.z=root.position.z;
       b.shadow.position.x=root.position.x;
       b.flash-=dt;
       eye.material.color.set(b.flash>0?0xffffff:red);
@@ -195,7 +196,7 @@ export function createWing(scene,camera,solids,player,burst) {
       const origin=muzzle.getWorldPosition(new V());
       const distance=origin.distanceTo(head);
       ray.set(origin,head.clone().sub(origin).normalize());
-      if(player.z<23.9||distance>13||player.impact||player.climb||
+      if(player.z<23.9||distance>22||player.impact||player.climb||
           ray.intersectObjects(solids,false)[0]?.distance<distance) {
         b.fired=false;
         b.delay=1.6+b.index*.47;
@@ -216,10 +217,9 @@ export function createWing(scene,camera,solids,player,burst) {
           b.fired=true;
           burst(true);
           if(head.distanceTo(b.lock)<.55) {
-            hurt=.68;
-            rest=5;
-            if(++hits>=3) {
-              hits=0;
+            hp.hit();
+            effects.blood();
+            if(!hp.value) {
               const away=delta.setY(0).normalize();
               player.knockDown(true,1,.75,away.x,away.z,4,0,0,-Math.sin(yaw),-Math.cos(yaw));
             }
@@ -232,6 +232,7 @@ export function createWing(scene,camera,solids,player,burst) {
         }
       } else b.fired=false;
     }
+    effects.update(dt,hp.value);
   }
-  return {focus,press,hit,update};
+  return {focus,press,hit,update,respawn,get dead(){return hp.value===0;}};
 }

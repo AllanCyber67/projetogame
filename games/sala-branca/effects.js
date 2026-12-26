@@ -1,0 +1,63 @@
+import * as T from '../novo-jogo/vendor/three.module.js';
+
+export function combatEffects(scene) {
+  const canvas=document.createElement('canvas');
+  canvas.width=1280;
+  canvas.height=800;
+  canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0';
+  document.body.append(canvas);
+  const ctx=canvas.getContext('2d');
+  function blood() {
+    ctx.clearRect(0,0,1280,800);
+    ctx.save();
+    ctx.scale(1.6,1);
+    const stain=ctx.createRadialGradient(400,400,65,400,400,545);
+    stain.addColorStop(0,'#75000000');
+    stain.addColorStop(.55,'#9d09076b');
+    stain.addColorStop(1,'#530000ff');
+    ctx.fillStyle=stain;
+    ctx.fillRect(0,0,800,800);
+    ctx.restore();
+    for(let i=0;i<36;i++) {
+      const theta=Math.random()*Math.PI*2,r=.53+Math.random()*.75;
+      const x=640+640*r*Math.cos(theta),y=400+400*r*Math.sin(theta);
+      ctx.fillStyle=i%2?'#800606bf':'#4b0000af';
+      for(let j=0;j<25;j++) {
+        const radius=1+Math.random()**4*(j?10:47);
+        ctx.beginPath();
+        ctx.ellipse(x+Math.random()*105-52,y+Math.random()*90-45,radius,radius*1.35,theta,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+  const particles=[],up=new T.Vector3(0,1,0);
+  const geometry=new T.BoxGeometry(.021,1,.021);
+  const colors=[0xff820e,0xffeb79,0xfffbea].map(color=>new T.MeshBasicMaterial({color}));
+  function sparks(point) {
+    for(let i=0;i<24;i++) {
+      const spark=new T.Mesh(geometry,colors[i%3]);
+      spark.position.copy(point);
+      scene.add(spark);
+      particles.push({spark,v:new T.Vector3(Math.random()*10-5,Math.random()*8-2,Math.random()*10-5),life:.17+Math.random()*.28});
+    }
+  }
+  function update(dt,hp) {
+    const wound=1-hp/100;
+    canvas.style.opacity=wound?Math.min(1,wound*1.45):0;
+    canvas.style.backgroundColor='rgba(0,0,0,'+wound*wound*.91+')';
+    for(let i=particles.length-1;i>=0;i--) {
+      const p=particles[i];
+      p.life-=dt;
+      if(p.life<=0) {
+        scene.remove(p.spark);
+        particles.splice(i,1);
+        continue;
+      }
+      p.v.y-=16*dt;
+      p.spark.position.addScaledVector(p.v,dt);
+      p.spark.scale.y=p.life*.56;
+      p.spark.quaternion.setFromUnitVectors(up,p.v.clone().normalize());
+    }
+  }
+  return {blood,sparks,update};
+}

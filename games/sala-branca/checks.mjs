@@ -1,3 +1,4 @@
+import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
 import {highRoute,gates} from './room.js';
 import {Player} from './motion.js';
@@ -521,16 +522,49 @@ for(const fps of [30,60,120]) {
   if(Math.hypot(h.lagX,h.lagY)>.001) throw Error('centralização da mira');
 }
 
-for(const {z} of gates) {
+for(const {x,z} of gates) {
   const p=new Player();
+  p.x=x;
   p.z=z-2;
   for(let i=0;i<120;i++) p.step({z:1});
   if(Math.abs(p.z-(z-.32))>.045) throw Error('porta fechada '+z);
   for(const side of [-1,1]) {
     const q=new Player();
     q.z=z+2;
-    q.x=side*5;
+    q.x=side*10;
     for(let i=0;i<120;i++) q.step({x:side});
-    if(Math.abs(q.x-side*6.68)>.045) throw Error('parede da ala '+z);
+    if(Math.abs(q.x-side*11.68)>.045) throw Error('parede da ala '+z);
   }
+}
+
+const hp=new Health();
+hp.hit();
+hp.hit();
+hp.update(3);
+if(hp.value!==20) throw Error('dano ou espera da regeneração');
+hp.update(1);
+if(hp.value!==32) throw Error('regeneração gradual');
+hp.update(10);
+if(hp.value!==100) throw Error('limite da vida');
+for(let i=0;i<3;i++) hp.hit();
+hp.update(10);
+if(hp.value!==0) throw Error('regeneração após morte');
+
+// Perseguição cruzando uma cobertura e uma porta fora do centro.
+const gate=gates[1],left=gate.leaves[0],edge=left.right;
+try {
+  left.right=gate.x-1.6;
+  const pos={x:0,y:1.5,z:34};
+  const bot={root:{position:pos},index:0,vx:0,vz:0};
+  for(let i=0;i<360;i++) {
+    chase(bot,{x:0,z:64},i/60,1/60,[bot]);
+    if(pos.z>50 && pos.z<51 && Math.abs(pos.x-gate.x)>1) throw Error('drone atravessou a parede');
+    for(const {covers} of gates) for(const c of covers) {
+      if(pos.x>c.left && pos.x<c.right && pos.z>c.back && pos.z<c.front && pos.y<c.top+.4)
+        throw Error('drone atravessou cobertura');
+    }
+  }
+  if(pos.z<55) throw Error('drone perdeu a perseguição');
+} finally {
+  left.right=edge;
 }
