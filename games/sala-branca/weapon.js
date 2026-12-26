@@ -69,6 +69,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
   let armed=false,aim=false,rounds=0,selected=null;
   let action='',time=0,lift=0,ads=0,turn=0,lastYaw=null;
   const spare=[];
+  const sightOffset=new T.Vector2();
   let handling=new Handling();
   const busy=()=>player.impact||player.climb||player.onWall;
   const dropped=items[0],falling=[];
@@ -171,7 +172,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
     const spread=handling.shoot(ads)*Math.sqrt(Math.random());
     const angle=Math.random()*2*Math.PI;
     camera.updateMatrixWorld();
-    ray.setFromCamera(new T.Vector2(Math.cos(angle)*spread/camera.aspect,Math.sin(angle)*spread),camera);
+    ray.setFromCamera(new T.Vector2(Math.cos(angle)*spread/camera.aspect,Math.sin(angle)*spread).add(sightOffset),camera);
     const hit=ray.intersectObjects(solids,false)[0];
     if(!hit) return;
     const mark=marks.length<32?new T.Mesh(markGeometry,markMaterial):marks.shift();
@@ -189,7 +190,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
     camera.rotation.y+=kick*twist*.24;
     camera.rotation.z+=kick*twist*.36;
   }
-  function draw(renderer,dt,yaw,pitch,gait,running,holdingQ) {
+  function draw(renderer,dt,yaw,pitch,gait,holdingQ) {
     gravity(dt);
     turn=T.MathUtils.clamp(turn*Math.exp(-4*dt)+yaw-(lastYaw??yaw),-1,1);
     lastYaw=yaw;
@@ -230,12 +231,11 @@ export function createWeapon(scene,camera,solids,player,burst) {
 
     const approach=(v,target)=>T.MathUtils.lerp(v,+target,1-Math.exp(-16*dt));
     lift=approach(lift,armed);
-    const sprint=player.sprintStage>0||(running&&player.speed>3.5)||player.speed>5;
     const {phase}=gait;
     const {kick,glide,air,lagX,lagY,twist,age}=handling;
     const steps=player.slide?0:1-glide;
     const motion=gait.motion*steps,pace=gait.run*steps;
-    ads=approach(ads,armed&&aim&&!action&&!sprint);
+    ads=approach(ads,armed&&aim&&!action);
     const down=ease(-pitch,.24,1.32);
     // O pulso acompanha a perna oposta com um pequeno atraso.
     const swing=-Math.cos(phase-.18)*gait.forward;
@@ -260,9 +260,9 @@ export function createWeapon(scene,camera,solids,player,burst) {
     grip.position.copy(rest(1)).lerp(new V(.084,-.109,-.456),lift)
       .lerp(new V(.003,-.056,-.385),ads).lerp(service,inspect);
     grip.position.x+=lift*(sway*(.008+.014*pace)-side*.022);
-    grip.position.y+=lift*(bounce*(.005+.009*pace)-.045*pace*(1-inspect))+kick*.032;
+    grip.position.y+=lift*(bounce*(.005+.009*pace)-.045*pace*(1-inspect)*(1-ads))+kick*.032;
     grip.position.z+=kick*.054+lift*pace*.012*bounce;
-    grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads+kick*.29-.22*pace*lift*(1-inspect)
+    grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads+kick*.29-.22*pace*lift*(1-inspect)*(1-ads)
         +bounce*.023*lift+inspect*(reload?.23:.07),
       (.135-.116*ads+.027*sway+.06*side)*lift+inspect*(reload?.7:.85),
       (-.075*(1-ads)-.09*side+sway*(.026+.058*pace))*lift+inspect*(reload?-.54:-.08));
@@ -274,6 +274,15 @@ export function createWeapon(scene,camera,solids,player,burst) {
     grip.rotation.x+=drag*lagX+freedom*(.16*air+.054*glide);
     grip.rotation.y+=drag*lagY+freedom*.092*glide+kick*twist;
     grip.rotation.z+=-freedom*.36*glide-drag*.46*lagY+kick*twist;
+    // Cada apoio dá um solavanco vertical e alterna a inclinação do punho.
+    const shake=ads*motion*Math.sqrt(pace)*(1-inspect)*(.62+.38*ease(player.speed,6.8,10.8));
+    const drift=Math.sin(phase+.12)+.32*Math.sin(3*phase-.45);
+    const jolt=Math.cos(2*phase-.32)+.38*Math.sin(4*phase+.6);
+    grip.position.x+=shake*.026*drift;
+    grip.position.y+=shake*.019*jolt;
+    grip.rotation.x+=shake*.084*jolt;
+    grip.rotation.y-=shake*.068*drift;
+    grip.rotation.z+=shake*.15*Math.sin(phase-.56);
     const pump=pace*swing*(1-lift);
     right.userData.indexFinger.scale.z=.65+.35*lift;
     right.userData.indexFinger.rotation.x=-.09-.23*(1-lift);
@@ -310,6 +319,12 @@ export function createWeapon(scene,camera,solids,player,burst) {
     connectArm(arms[1],right,new V(.35,-.47,.05));
     lens.aspect=camera.aspect;
     lens.updateProjectionMatrix();
+    // Correndo, o tiro acompanha a posição visível da massa de mira.
+    sightOffset.set(0,0);
+    if(shake>0) {
+      const tip=grip.localToWorld(new V(0,.052,-.158)).project(lens);
+      sightOffset.set(tip.x,tip.y).multiplyScalar(ads*ease(pace,0,.3));
+    }
     renderer.autoClear=false;
     renderer.clearDepth();
     renderer.render(view,lens);

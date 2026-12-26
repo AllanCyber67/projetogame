@@ -164,7 +164,7 @@ function draw(dt=0) {
     weapon.focus();
   }
   renderer.render(scene,camera);
-  if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('ShiftLeft')||keys.has('ShiftRight'),keys.has('KeyQ'));
+  if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
 }
 function resize() {
   renderer.setSize(innerWidth,innerHeight);
