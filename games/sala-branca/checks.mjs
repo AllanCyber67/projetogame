@@ -1,3 +1,4 @@
+import {Handling} from "./handling.js";
 import {highRoute} from './room.js';
 import {Player} from './motion.js';
 
@@ -480,3 +481,31 @@ export function check() {
   assert([r.x,r.z].every(v=>v<=23.68 && v>23.61),'canto');
 }
 check();
+
+function checkHandling() {
+  const h=new Handling(),p={grounded:true,velocity:0};
+  const advance=(dt,yaw=0)=>h.update(dt,yaw,0,p,0);
+  if(h.shoot(1)!==0 || !h.cooldown) throw Error('primeiro disparo');
+  advance(.2);
+  const second=h.shoot(1);
+  advance(.2);
+  if(!(second>0 && h.shoot(1)>second)) throw Error('dispersão progressiva');
+  advance(1);
+  if(h.heat || h.cooldown) throw Error('recuperação da precisão');
+  advance(.016,.3);
+  if(!(h.lagY<0 && h.lagY>=-.11)) throw Error('inércia horizontal');
+  advance(.3,.3);
+  if(Math.abs(h.lagY)>.001) throw Error('retorno ao centro');
+  p.grounded=false;
+  p.velocity=6;
+  advance(.12);
+  if(h.air>=0) throw Error('subida do salto');
+  p.velocity=-6;
+  advance(.2);
+  if(h.air<=0) throw Error('descida do salto');
+  p.grounded=true;
+  p.slide={};
+  advance(.4);
+  if(h.glide<.99) throw Error('deslize');
+}
+checkHandling();

@@ -159,7 +159,10 @@ function draw(dt=0) {
     T.MathUtils.clamp(pitch-body.tilt+lookUp+(spin?.x ?? 0)+.018*shake*Math.sin(phase)+.083*jolt*Math.sin(pulse),-1.56,1.56),
     yaw+(spin?.y ?? 0)-.09*lean+.014*shake*Math.sin(phase*1.37)+.052*jolt*Math.sin(pulse*.73),
     body.roll+(spin?.z ?? 0)-.23*lean+.03*shake*Math.sin(phase*.81)-1.12*sideFall+.065*jolt*Math.sin(pulse*1.23),'YXZ');
-  if(panel.hidden) weapon.focus();
+  if(panel.hidden) {
+    weapon.update(dt,yaw,pitch);
+    weapon.focus();
+  }
   renderer.render(scene,camera);
   if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('ShiftLeft')||keys.has('ShiftRight'));
 }
@@ -233,7 +236,7 @@ function frame(now) {
       crouch,jump
     });
     recline+=((player.slide ? 1:0)-recline)*.09;
-    bob+=((player.coasting && player.grounded ? .026*Math.sin(2*body.phase):0)-bob)*.2;
+    bob+=((player.coasting && !player.slide && player.grounded ? .026*Math.sin(2*body.phase):0)-bob)*.2;
     body.update(player,x,z,yaw);
     jump=false;
     elapsed-=tick;

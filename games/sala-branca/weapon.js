@@ -1,3 +1,4 @@
+import {Handling} from './handling.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {bench} from './room.js';
 import {box,group,pistol,magazine,capacity,glove,sleeve,connectArm} from './pistol.js';
@@ -49,12 +50,25 @@ export function createWeapon(scene,camera,solids,player,burst) {
   const flash=new T.PointLight(0xffad42,0,.9);
   flash.position.set(0,.02,-.25);
   gun.root.add(flash);
-  const spark=new T.Mesh(new T.OctahedronGeometry(.04),new T.MeshBasicMaterial({color:0xffdf86}));
-  spark.scale.z=2;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  const glow=ctx.createRadialGradient(64,64,0,64,64,64);
+  glow.addColorStop(0,'#ffffff');
+  glow.addColorStop(.18,'#fff3a3');
+  glow.addColorStop(.42,'#ff9d27b0');
+  glow.addColorStop(1,'#ff742000');
+  ctx.fillStyle=glow;
+  ctx.fillRect(0,0,128,128);
+  const spark=new T.Sprite(new T.SpriteMaterial({
+    map:new T.CanvasTexture(canvas),depthWrite:false,transparent:true
+  }));
+  let firstFlash=false;
   flash.add(spark);
   let armed=false,aim=false,rounds=0,selected=null;
-  let action='',time=0,lift=0,ads=0,recoil=0,turn=0,lastYaw=null;
+  let action='',time=0,lift=0,ads=0,turn=0,lastYaw=null;
   const spare=[];
+  let handling=new Handling();
   const busy=()=>player.impact||player.climb||player.onWall;
   const dropped=items[0],falling=[];
   const downRay=new T.Raycaster(),vertical=new V(0,-1,0);
@@ -135,7 +149,8 @@ export function createWeapon(scene,camera,solids,player,burst) {
         dropped.outline.visible=false;
         toss(dropped.root,true);
         armed=aim=false;
-        lift=ads=recoil=0;
+        lift=ads=0;
+        handling=new Handling();
         dot.hidden=false;
       }
       if(code==='KeyQ'||(code==='KeyR'&&Math.max(...spare)>rounds)) {
@@ -145,15 +160,17 @@ export function createWeapon(scene,camera,solids,player,burst) {
     }
   }
   function fire() {
-    if(!armed||busy()||action||recoil>0) return;
+    if(!armed||busy()||action||handling.cooldown) return;
     if(!rounds) return burst();
     burst(true);
+    firstFlash=true;
     rounds--;
-    recoil=.18;
+
     lift=Math.max(lift,.89);
-    const spread=.026*(1-ads);
+    const spread=handling.shoot(ads)*Math.sqrt(Math.random());
+    const angle=Math.random()*2*Math.PI;
     camera.updateMatrixWorld();
-    ray.setFromCamera(new T.Vector2((Math.random()-.5)*spread/camera.aspect,(Math.random()-.5)*spread),camera);
+    ray.setFromCamera(new T.Vector2(Math.cos(angle)*spread/camera.aspect,Math.sin(angle)*spread),camera);
     const hit=ray.intersectObjects(solids,false)[0];
     if(!hit) return;
     const mark=marks.length<32?new T.Mesh(markGeometry,markMaterial):marks.shift();
@@ -163,13 +180,21 @@ export function createWeapon(scene,camera,solids,player,burst) {
     scene.add(mark);
     marks.push(mark);
   }
+  function update(dt,yaw,pitch) {
+    handling.update(dt,yaw,pitch,player,ads);
+    if(!armed||busy()) return;
+    const {heat,kick,twist}=handling;
+    camera.rotation.x+=kick*.033+heat*heat*.043;
+    camera.rotation.y+=kick*twist*.24;
+    camera.rotation.z+=kick*twist*.36;
+  }
   function draw(renderer,dt,yaw,pitch,gait,running) {
     gravity(dt);
     turn=T.MathUtils.clamp(turn*Math.exp(-4*dt)+yaw-(lastYaw??yaw),-1,1);
     lastYaw=yaw;
     if(busy()) {
       action='';
-      recoil=lift=ads=0;
+      lift=ads=0;
       return;
     }
 
@@ -199,7 +224,10 @@ export function createWeapon(scene,camera,solids,player,burst) {
     const approach=(v,target)=>T.MathUtils.lerp(v,+target,1-Math.exp(-16*dt));
     lift=approach(lift,armed);
     const sprint=player.sprintStage>0||(running&&player.speed>3.5)||player.speed>5;
-    const {phase,run:pace,motion}=gait;
+    const {phase}=gait;
+    const {kick,glide,air,lagX,lagY,twist,age}=handling;
+    const steps=player.slide?0:1-glide;
+    const motion=gait.motion*steps,pace=gait.run*steps;
     ads=approach(ads,armed&&aim&&!action&&!sprint);
     const down=ease(-pitch,.24,1.32);
     // O pulso acompanha a perna oposta com um pequeno atraso.
@@ -212,21 +240,28 @@ export function createWeapon(scene,camera,solids,player,burst) {
         -.59+.54*down+edge*.34+pace*(.073*reach+.028*rise),
         -.43-.09*down-reach*(.042+.095*pace));
     }
-    const kick=Math.sin(Math.PI*recoil/.18);
+
     const weight=(1-inspect)*(1-.8*ads);
     const sway=motion*weight*Math.sin(phase-.24);
     const bounce=motion*weight*Math.cos(2*phase-.48);
-    const side=gait.lateral*weight;
+    const side=gait.lateral*weight*steps;
     const service=reload?new V(.155,-.06,-.49):new V(.135,.057,-.46);
     grip.position.copy(rest(1)).lerp(new V(.084,-.109,-.456),lift)
       .lerp(new V(.003,-.056,-.385),ads).lerp(service,inspect);
     grip.position.x+=lift*(sway*(.008+.014*pace)-side*.022);
-    grip.position.y+=lift*(bounce*(.005+.009*pace)-.045*pace*(1-inspect))+kick*.02;
-    grip.position.z+=kick*.032+lift*pace*.012*bounce;
-    grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads+kick*.19-.22*pace*lift*(1-inspect)
+    grip.position.y+=lift*(bounce*(.005+.009*pace)-.045*pace*(1-inspect))+kick*.032;
+    grip.position.z+=kick*.054+lift*pace*.012*bounce;
+    grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads+kick*.29-.22*pace*lift*(1-inspect)
         +bounce*.023*lift+inspect*(reload?.23:.07),
       (.135-.116*ads+.027*sway+.06*side)*lift+inspect*(reload?.7:.47),
       (-.075*(1-ads)-.09*side+sway*(.026+.058*pace))*lift+inspect*(reload?-.54:.32));
+    const freedom=lift*(1-inspect)*(1-.68*ads);
+    grip.position.x+=freedom*(.045*glide-.29*lagY);
+    grip.position.y+=freedom*(-.028*glide+.24*lagX+.024*air);
+    grip.position.z+=freedom*(.028*glide+.014*air);
+    grip.rotation.x+=freedom*(lagX+.16*air+.054*glide);
+    grip.rotation.y+=freedom*(lagY+.092*glide)+kick*twist;
+    grip.rotation.z+=freedom*(-.36*glide-.46*lagY)+kick*twist;
     const pump=pace*swing*(1-lift);
     right.userData.indexFinger.scale.z=.65+.35*lift;
     right.userData.indexFinger.rotation.x=-.09-.23*(1-lift);
@@ -234,10 +269,12 @@ export function createWeapon(scene,camera,solids,player,burst) {
     grip.rotation.x+=pump*.31;
     grip.rotation.z-=pump*.14;
     gun.root.visible=mag.root.visible=armed;
-    gun.slide.position.z=kick*.032;
-    flash.visible=recoil>.126;
-    flash.intensity=1;
-    recoil=Math.max(0,recoil-dt);
+    gun.slide.position.z=.045*(1-ease(age,.026,.095));
+    const flashTime=firstFlash?Math.min(age,.025):age;
+    firstFlash=false;
+    flash.visible=flashTime<.065;
+    flash.intensity=3*(1-ease(flashTime,.01,.065));
+    spark.scale.set(.19,.19,1).multiplyScalar(1-ease(flashTime,.015,.065));
     mag.fill(rounds);
     const m=mag.root;
     m.position.set(0,-.098-.165*out,.018+.03*out).applyQuaternion(grip.quaternion).add(grip.position);
@@ -265,5 +302,5 @@ export function createWeapon(scene,camera,solids,player,burst) {
     renderer.render(view,lens);
     renderer.autoClear=true;
   }
-  return {key,fire,draw,focus:select,aim(value){aim=value;}};
+  return {key,update,fire,draw,focus:select,aim(value){aim=value;}};
 }

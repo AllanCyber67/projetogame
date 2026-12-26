@@ -68,6 +68,16 @@ export function createWind() {
     source.connect(filter).connect(volume).connect(audio.destination);
     source.start();
     source.stop(now+.35);
+    if(shot) {
+      const thump=audio.createOscillator(),body=audio.createGain();
+      thump.frequency.setValueAtTime(175,now);
+      thump.frequency.exponentialRampToValueAtTime(48,now+.1);
+      body.gain.setValueAtTime(.34,now);
+      body.gain.exponentialRampToValueAtTime(.0001,now+.24);
+      thump.connect(body).connect(audio.destination);
+      thump.start(now);
+      thump.stop(now+.25);
+    }
   }
   return {start,update,stop,burst};
 }
