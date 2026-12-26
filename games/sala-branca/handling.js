@@ -26,9 +26,12 @@ export class Handling {
   }
 
   update(dt,yaw,pitch,player,ads) {
-    const decay=Math.exp(-dt*(22+ads*15));
-    this.lagX=clamp((this.lagX+(this.pitch??pitch)-pitch)*decay,.085);
-    this.lagY=clamp((this.lagY+(this.yaw??yaw)-yaw)*decay,.11);
+    // Integra a rotação ao longo do quadro para preservar o atraso em FPS baixo.
+    const interval=dt*(22-6*ads);
+    const decay=Math.exp(-interval);
+    const gain=interval ? -Math.expm1(-interval)/interval : 1;
+    this.lagX=clamp(this.lagX*decay+((this.pitch??pitch)-pitch)*gain,.085);
+    this.lagY=clamp(this.lagY*decay+((this.yaw??yaw)-yaw)*gain,.11);
     this.pitch=pitch;
     this.yaw=yaw;
     this.glide=follow(this.glide,player.slide?1:0,13,dt);

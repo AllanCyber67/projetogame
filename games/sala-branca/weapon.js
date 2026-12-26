@@ -252,7 +252,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
     const carry=inspect*pace*motion;
     rig.position.set(.017*carry*Math.sin(phase-.26),.012*carry*Math.cos(2*phase-.5),0);
     rig.rotation.set(.014*carry*Math.cos(2*phase),0,.055*carry*Math.sin(phase-.4));
-    const weight=(1-inspect)*(1-.8*ads);
+    const weight=(1-inspect)*(1-.55*ads);
     const sway=motion*weight*Math.sin(phase-.24);
     const bounce=motion*weight*Math.cos(2*phase-.48);
     const side=gait.lateral*weight*steps;
@@ -267,12 +267,13 @@ export function createWeapon(scene,camera,solids,player,burst) {
       (.135-.116*ads+.027*sway+.06*side)*lift+inspect*(reload?.7:.47),
       (-.075*(1-ads)-.09*side+sway*(.026+.058*pace))*lift+inspect*(reload?-.54:.32));
     const freedom=lift*(1-inspect)*(1-.68*ads);
-    grip.position.x+=freedom*(.045*glide-.29*lagY);
-    grip.position.y+=freedom*(-.028*glide+.24*lagX+.024*air);
+    const drag=lift*(1-inspect)*(1-.24*ads);
+    grip.position.x+=freedom*.045*glide-drag*.29*lagY;
+    grip.position.y+=freedom*(-.028*glide+.024*air)+drag*.24*lagX;
     grip.position.z+=freedom*(.028*glide+.014*air);
-    grip.rotation.x+=freedom*(lagX+.16*air+.054*glide);
-    grip.rotation.y+=freedom*(lagY+.092*glide)+kick*twist;
-    grip.rotation.z+=freedom*(-.36*glide-.46*lagY)+kick*twist;
+    grip.rotation.x+=drag*lagX+freedom*(.16*air+.054*glide);
+    grip.rotation.y+=drag*lagY+freedom*.092*glide+kick*twist;
+    grip.rotation.z+=-freedom*.36*glide-drag*.46*lagY+kick*twist;
     const pump=pace*swing*(1-lift);
     right.userData.indexFinger.scale.z=.65+.35*lift;
     right.userData.indexFinger.rotation.x=-.09-.23*(1-lift);
