@@ -106,8 +106,11 @@ export function createBar(scene,player,camera,solids,lamps) {
       mesh.count=bodies.length;
       for(let i=0;i<bodies.length;i++) {
         const b=bodies[i];
-        scale.setScalar(contents && b.empty ? 0 : 1);
-        mesh.setMatrixAt(i,matrix.compose(b.position,rotation.copy(b.quaternion),scale));
+        const factor=drink.size(b);
+        scale.setScalar(contents && b.empty ? 0 : factor);
+        matrix.compose(b.position,rotation.copy(b.quaternion),scale);
+        if(factor!==1) matrix.elements[13]+=b.base*(factor-1);
+        mesh.setMatrixAt(i,matrix);
       }
       mesh.instanceMatrix.needsUpdate=true;
       mesh.boundingSphere=null;

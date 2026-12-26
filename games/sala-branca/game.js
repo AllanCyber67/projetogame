@@ -209,7 +209,7 @@ function draw(dt=0) {
     wing.focus();
     elevator.focus();
   }
-  renderer.render(scene,camera);
+  bar.drink.world(renderer,scene);
   if(panel.hidden) bar.drink.draw(renderer);
   if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
 }
@@ -289,7 +289,7 @@ function frame(now) {
     player.step({
       x:move.x*Math.cos(yaw)+move.z*Math.sin(yaw),
       z:move.z*Math.cos(yaw)-move.x*Math.sin(yaw),
-      run:move.trot||keys.has('ShiftLeft')||keys.has('ShiftRight'),
+      run:!move.idle && (move.trot||keys.has('ShiftLeft')||keys.has('ShiftRight')),
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump
     });

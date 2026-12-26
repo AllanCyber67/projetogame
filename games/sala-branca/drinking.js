@@ -1,3 +1,4 @@
+import {mirage} from './mirage.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {glove,sleeve,connectArm} from './pistol.js';
 import {drinks} from './drinks.js';
@@ -36,16 +37,21 @@ export function drinking(scene,camera,targets,discard) {
   }
   const hand=glove(cup,1),arm=sleeve(view);
   const elbow=new T.Vector3(.36,-.45,.06);
+  const render=mirage();
+  let extreme=0;
   const baseFov=camera.fov;
   let time=0,dose=0,strength=0,clock=0,shock=0,pulse=0,kind;
   let throwing=false,duration=0;
+  let idle=0,stepLength=0,heading=0;
   let wait=1,stumble=0,side=1,forward=0;
   function focus(body) {
     outline.visible=!!body;
     if(!body) return;
     const {lines}=models[body.kind];
     if(outline.children[0]!==lines) outline.clear().add(lines);
+    outline.scale.setScalar(size(body));
     outline.position.copy(body.position);
+    outline.position.y+=body.base*(size(body)-1);
     outline.quaternion.copy(body.quaternion);
     const eye=outline.worldToLocal(camera.position.clone());
     outline.rotateY(Math.atan2(eye.x,eye.z));
@@ -83,23 +89,38 @@ export function drinking(scene,camera,targets,discard) {
     shock+=(pulse-shock)*(1-Math.exp(-dt*14));
     pulse*=Math.exp(-dt*1.65);
     if(!dose && strength<.001) strength=shock=pulse=0;
+    extreme=smooth(strength,.60,.93);
     const s=Math.min(1.2,strength+shock),wave=Math.sin(clock*1.8);
     camera.rotation.z+=s*.117*Math.sin(clock*1.4);
     camera.rotation.x+=s*.045*Math.sin(clock*2.1);
     camera.fov=baseFov+s*10*wave+shock*8;
     camera.updateProjectionMatrix();
+    camera.projectionMatrix.elements[0]*=1+extreme*.24*Math.sin(clock*1.45);
+    camera.projectionMatrix.elements[5]*=1+extreme*.22*Math.cos(clock*1.17);
     camera.projectionMatrix.elements[4]+=s*.098*Math.sin(clock*2.6);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    canvas.style.filter=s ? `saturate(${1+2*s}) hue-rotate(${s*(50+150*wave)}deg) blur(${s*s*1.6}px)` : '';
+    canvas.style.filter=s ? `saturate(${1+2*s}) hue-rotate(${s*(50+150*wave)}deg) blur(${s*s*(1.6-extreme*1.15)}px)` : '';
   }
   // Desvia o comando antes da física para preservar colisões e inércia.
   function walk(player,x,z,dt) {
     const s=strength;
     player.impairment=s;
     if(!s || !player.grounded || player.impact || player.climb || player.slide || player.bend) {
-      stumble=0;
+      stumble=idle=0;
       return {x,z};
     }
+    // Passos involuntários separados por pausas, sempre para frente ou de lado.
+    if(!x && !z && !stumble && extreme>0 && !player.onWall) {
+      idle-=dt;
+      if(idle<=0) {
+        stepLength=.75+Math.random()*.95;
+        idle=stepLength+.35+Math.random()*1.2;
+        heading=(Math.random()-.5)*Math.PI;
+      }
+      const pace=.24*extreme*Math.sin(Math.PI*Math.min(1,idle/stepLength));
+      return {x:pace*Math.sin(heading),z:-pace*Math.cos(heading),idle:true};
+    }
+    idle=0;
     if((x||z) && s>.2) wait-=dt;
     if(wait<=0) {
       wait=1.1+(1-s)*3+Math.random()*1.6;
@@ -149,5 +170,11 @@ export function drinking(scene,camera,targets,discard) {
     renderer.render(view,lens);
     renderer.autoClear=true;
   }
-  return {focus,update,draw,start,walk,get active(){return time>0;}};
+  function size(body) {
+    return extreme && body.kind ? 1+extreme*.47*Math.sin(clock*2.2+body.id*2.4) : 1;
+  }
+  function world(renderer,scene) {
+    render(renderer,scene,camera,extreme,clock);
+  }
+  return {focus,update,draw,start,walk,size,world,get active(){return time>0;}};
 }
