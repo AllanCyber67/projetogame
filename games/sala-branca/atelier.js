@@ -706,8 +706,7 @@ function receptionFinishes(scene) {
   }
   panel(0,-92.5,Math.PI/2,21.76);
   panel(0,-70.5,-Math.PI/2,2.9,2.79);
-  for(const [z,width] of barShelves.sides) panel(-11,z,Math.PI,width);
-  panel(-11,barShelves.z,Math.PI,barShelves.opening,barShelves.top);
+  brickWall(lining);
   batchBoxes(lining);
 }
 
@@ -854,6 +853,55 @@ function drinksCoolers(scene) {
   }
 }
 
+function brickwork(c,w,h) {
+  c.fillStyle='#412519';
+  c.fillRect(0,0,w,h);
+  const palette=['#78442b','#673724','#805038','#6e402b'];
+  for(let j=0;j<h/18;j++) for(let i=-1;i<w/52;i++){
+    c.fillStyle=palette[(j*7+i*i+j*i)%4];
+    c.fillRect(i*52+(j%2)*26,j*18,50.6,16.7);
+  }
+}
+
+function brickWall(parent) {
+  const {opening,top,z,sides}=barShelves;
+  const wall=mount(parent,-10.88,0,z);
+  wall.rotation.y=Math.PI/2;
+  // Uma textura contínua, com as fiadas alinhadas às do fundo do nicho.
+  const canvas=document.createElement('canvas');
+  const scale=960/opening;
+  canvas.width=Math.ceil(22*scale);
+  canvas.height=Math.ceil(receptionHeight*scale);
+  const c=canvas.getContext('2d');
+  const ox=(sides[1][1]*scale)%52;
+  const oy=((receptionHeight-top)*scale)%36;
+  c.translate(ox-52,oy-36);
+  brickwork(c,canvas.width+52,canvas.height+36);
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  map.anisotropy=4;
+  const material=new T.MeshStandardMaterial({map,roughness:1,emissiveMap:map,
+    emissive:0xffdcc4,emissiveIntensity:.26});
+  function section(x,width,bottom) {
+    const height=receptionHeight-bottom;
+    const geo=new T.PlaneGeometry(width,height);
+    const uv=geo.attributes.uv;
+    for(let i=0;i<uv.count;i++) {
+      uv.setXY(i,(x+sides[1][1]+opening/2+(uv.getX(i)-.5)*width)/22,
+        (bottom+uv.getY(i)*height)/receptionHeight);
+    }
+    const face=new T.Mesh(geo,material);
+    face.position.set(x,bottom+height/2,0);
+    wall.add(face);
+  }
+  for(const [center,width] of sides) {
+    section(z-center,width,0);
+    box(wall,walnut,width,.18,.06,z-center,.09,.005);
+  }
+  section(0,opening,top);
+  box(wall,walnut,22,.18,.06,z-reception.desk.z,receptionHeight-.09,.005);
+}
+
 function recessedBar(scene) {
   const {z,levels,opening,top}=barShelves;
   const bay=mount(scene,-10.88,0,z);
@@ -876,11 +924,7 @@ function recessedBar(scene) {
     new T.MeshStandardMaterial({color:brass}));
   bay.add(border);
   const back=surface(bay,opening,top,top/2,-.754,(c,h)=>{
-    c.fillStyle='#412519';c.fillRect(0,0,960,h);
-    for(let j=0;j<22;j++) for(let i=-1;i<20;i++){
-      c.fillStyle=['#78442b','#673724','#805038','#6e402b'][(j*7+i*i+j*i)%4];
-      c.fillRect(i*52+(j%2)*26,j*18,50.6,16.7);
-    }
+    brickwork(c,960,h);
     for(const level of [...levels,3.78]){
       const y=h*(1-level/top);
       const light=c.createLinearGradient(0,y,0,y+68);
