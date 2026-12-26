@@ -635,9 +635,9 @@ for(const speed of [1,10.8]) {
   if(stool.position.z>=-81.75 || (stool.position.y<.36)!==(speed>10))
     throw Error('Resposta incorreta da banqueta ao empurrão');
 }
-for(const kind of ['glass','goblet','bottle']) {
+for(const kind of ['glass','goblet','bottle','redWine','whiteWine','gin','soda']) {
   const sim=barPhysics(),p={x:0,z:-73,y:0,height:1.65};
-  const item=[...sim.items].find(b=>b.kind===kind);
+  const item=[...sim.items].find(b=>b.kind===kind && (['glass','goblet','bottle'].includes(kind)||b.position.x< -10));
   sim.push(item,{x:1,z:0},item.mass*1.85);
   for(let j=0;j<180 && !sim.broken.has(item);j++) sim.step(p,p.x,p.z,1/120);
   if(!sim.broken.has(item)) throw Error('Vidro não quebrou ao cair: '+kind);

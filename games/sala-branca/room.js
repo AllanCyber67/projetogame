@@ -307,3 +307,7 @@ for(const z of booths.centers) {
   display(x,z,width,depth,height,.084);
   for(const s of [-1,1]) display(x+s*.66,z,.17,.17,height-.084,height-.084);
 }
+
+// Prateleiras atrás do balcão, com espaço livre entre os dois níveis.
+export const barShelves={x:-10.62,z:desk.z,width:3.6,levels:[1.22,2.03]};
+for(const level of barShelves.levels) display(barShelves.x,barShelves.z,.49,barShelves.width,level,.07);

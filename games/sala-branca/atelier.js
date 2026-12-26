@@ -4,7 +4,7 @@ import {nurseryPlants} from "./plants.js";
 import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {atelier,salons,alcoves,utilityBay,reception,receptionHeight,booths,boothTable} from './room.js';
+import {atelier,salons,alcoves,utilityBay,reception,receptionHeight,booths,boothTable,barShelves} from './room.js';
 
 const ink=0x183330, brass=0xc28a49, ivory=0xffefcf, clay=0xcc4822, walnut=0x623325;
 const tau=2*Math.PI;
@@ -760,13 +760,20 @@ function receptionLights(scene,desk) {
   map.repeat.set(.8,.8);
   ceiling.material=new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffdfaa,emissiveIntensity:.46});
   const lampX=(-11+desk.x-.5)/2;
-  const lampY=5.2;
+  const shelves=mount(scene,barShelves.x,0,barShelves.z);
+  for(const y of barShelves.levels) {
+    slab(shelves,walnut,.47,.07,barShelves.width,.05,0,y-.035,0);
+    box(shelves,brass,.012,.019,barShelves.width-.1,.25,y-.032,0);
+    for(const side of [-1,1]) box(shelves,brass,.42,.034,.034,0,y-.087,side*1.42);
+  }
+  for(const side of [-1,1]) box(shelves,brass,.04,1.56,.04,-.195,1.56,side*1.42);
   for(const offset of [-7,0,7]) {
+    const lampY=4.55+offset*.13;
     const lamp=mount(scene,lampX,lampY,desk.z+offset);
-    lamp.scale.setScalar(1.5);
-    pendant(lamp,2,(receptionHeight-lampY)/1.5);
+    lamp.scale.set(.84,1.05,.84);
+    pendant(lamp,2,(receptionHeight-lampY)/1.05);
     const glow=new T.PointLight(0xffd18a,17,8.5,2);
-    glow.position.set(lampX,lampY-.53,desk.z+offset);
+    glow.position.set(lampX,lampY-.37,desk.z+offset);
     scene.add(glow);
   }
 }

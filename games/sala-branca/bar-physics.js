@@ -1,10 +1,11 @@
 // cannon-es 0.20.0, distribuição ESM local com licença em vendor/.
 import * as C from './vendor/cannon-es.js';
-import {booths,boothTable,reception,pieces} from './room.js';
+import {booths,boothTable,reception,pieces,barShelves} from './room.js';
 
+import {drinks} from './drinks.js';
 const V=C.Vec3;
 const sizes={
-  stool:[.47,6], bottle:[.165,.76], glass:[.078,.24], goblet:[.128,.19]
+  stool:[.47,6], glass:[.078,.24], goblet:[.128,.19]
 };
 
 export function barPhysics() {
@@ -45,7 +46,8 @@ export function barPhysics() {
   actor.addShape(hull);
   world.addBody(actor);
   function add(kind,x,y,z) {
-    const [center,mass]=sizes[kind];
+    const spec=drinks[kind];
+    const [center,mass]=spec?[spec.h*.43,.76]:sizes[kind];
     const body=new C.Body({mass,position:new V(x,y+center+.002,z),angularDamping:.4,
       linearDamping:.12,sleepSpeedLimit:.09,sleepTimeLimit:.45});
     const cylinder=(r,h,base)=>body.addShape(new C.Cylinder(r,r,h,10),new V(0,base+h/2-center,0));
@@ -55,9 +57,10 @@ export function barPhysics() {
       cylinder(.297,.14,.768);
       cylinder(.203,.029,.265);
     } else {
-      if(kind==='bottle') {
-        cylinder(.075,.26,0);
-        cylinder(.033,.124,.26);
+      if(spec) {
+        const shoulder=spec.body+.034;
+        cylinder(spec.r,shoulder,0);
+        cylinder(spec.neck,spec.h-shoulder,shoulder);
       } else if(kind==='goblet') {
         cylinder(.066,.02,0);
         cylinder(.024,.117,.02);
@@ -74,17 +77,18 @@ export function barPhysics() {
     body.sleep();
   }
   const {desk}=reception;
-  for(let i=-4;i<=4;i++) {
-    const z=desk.z+i*2.25;
-    add('stool',desk.x+1.22,0,z);
-    add(i%2?'goblet':'glass',desk.x+.336,1.12,z+.42);
-    if(i%2===0) add('bottle',desk.x+.06,1.12,z+.17);
+  for(let i=-2;i<=2;i++) add('stool',desk.x+1.22,0,desk.z+i*3.65);
+  for(const [kind,offset,x] of [
+    ['bottle',.17,.06],['glass',.42,.336],['redWine',-5,.03],
+    ['goblet',-4.68,.3],['soda',6.8,.13],['glass',7.12,.27]
+  ]) add(kind,desk.x+x,1.12,desk.z+offset);
+  for(const [i,kind] of ['goblet',null,'whiteWine',null,'glass'].entries()) {
+    if(kind) add(kind,boothTable.x-.52,boothTable.height,booths.centers[i]);
   }
-  for(const [i,z] of booths.centers.entries()) {
-    add('goblet',boothTable.x-.65,boothTable.height,z-.27);
-    add('glass',boothTable.x-.76,boothTable.height,z+.25);
-    if(i%2===0) add('bottle',boothTable.x-.46,boothTable.height,z);
-  }
+  const stock=[['redWine','whiteWine','gin','bottle'],['soda','gin','whiteWine','redWine']];
+  barShelves.levels.forEach((y,row)=>{
+    stock[row].forEach((kind,j)=>add(kind,barShelves.x,y,barShelves.z+[-1.21,-.9,.68,1.04][j]));
+  });
   function step(player,x,z,dt) {
     if(hull.halfExtents.y!==player.height/2) {
       hull.halfExtents.y=player.height/2;

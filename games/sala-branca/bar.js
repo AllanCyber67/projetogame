@@ -1,16 +1,18 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {barPhysics} from './bar-physics.js';
 
-function labelMap() {
+import {drinks} from './drinks.js';
+
+function labelMap({paper,ink,name,type}) {
   const canvas=document.createElement('canvas');
   canvas.width=512;canvas.height=128;
   const c=canvas.getContext('2d');
-  c.fillStyle='#281a15';c.fillRect(0,0,512,128);
-  c.fillStyle='#f6d59a';c.textAlign='center';
+  c.fillStyle=paper;c.fillRect(0,0,512,128);
+  c.fillStyle=ink;c.textAlign='center';
   for(const x of [128,384]){
     c.strokeStyle='#d5a758';c.strokeRect(x-108,6,216,116);
-    c.font='bold 31px serif';c.fillText('OAK  12',x,60);
-    c.font='17px serif';c.fillText('W H I S K Y',x,91);
+    c.font='bold 31px serif';c.fillText(name,x,60);
+    c.font='17px serif';c.fillText(type.split("").join(" "),x,91);
   }
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
@@ -26,14 +28,14 @@ export function createBar(scene,player,camera,solids) {
   const amber=mat(0xa84c0d);
   amber.emissive.setHex(0x552000);
   const edge=new T.MeshBasicMaterial({color:0xcacac1});
-  const bottleLabel=new T.MeshBasicMaterial({map:labelMap()});
+
   function batch(bodies,geometry,material,max=bodies.length) {
     const mesh=new T.InstancedMesh(geometry,material,max);
     scene.add(mesh);
     batches.push({mesh,bodies});
     return mesh;
   }
-  for(const kind of ['stool','bottle','glass','goblet']) {
+  for(const kind of ['stool',...Object.keys(drinks),'glass','goblet']) {
     const bodies=[...sim.items].filter(b=>b.kind===kind);
     function lathe(material,profile) {
       const shape=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h-bodies[0].base)),24);
@@ -48,11 +50,18 @@ export function createBar(scene,player,camera,solids) {
         .rotateY(angle).translate(0,.28-.47,0),brass);
       lathe(red,[[0,.778],[.266,.778],[.299,.806],[.302,.866],[.285,.896],[.245,.911],[0,.913]]);
       lathe(brass,[[.302,.816],[.304,.817],[.304,.827],[.302,.828]]);
-    } else if(kind==='bottle') {
-      lathe(glass,[[0,0],[.071,0],[.076,.02],[.076,.231],[.069,.254],[.032,.286],[.03,.365],[0,.365]]);
-      lathe(amber,[[0,.019],[.069,.019],[.069,.205],[0,.205]]);
-      lathe(bottleLabel,[[.077,.072],[.077,.185]]);
-      lathe(brass,[[.033,.33],[.033,.38],[0,.38]]);
+    } else if(drinks[kind]) {
+      const spec=drinks[kind],{r,body,h,neck,tint,foil}=spec;
+      const finish=mat(tint,.19);
+      finish.roughness=.18;
+      finish.emissive.setHex(tint).multiplyScalar(.24);
+      const neckStart=body+(h-body)*(kind==='whiteWine' ? .72:.42);
+      lathe(finish,[[0,0],[r*.88,0],[r,.013],[r,body],[r*.87,body+.019],
+        [neck*1.16,neckStart-.012],[neck,neckStart],[neck,h-.011],[0,h-.011]]);
+      lathe(new T.MeshBasicMaterial({map:labelMap(spec)}),
+        [[r+.001,body*.24],[r+.001,body*.81]]);
+      lathe(mat(foil),[[neck+.001,h-.046],[neck+.001,h-.021],
+        [neck+.005,h-.019],[neck+.005,h],[0,h]]);
     } else if(kind==='glass') {
       lathe(glass,[[0,0],[.062,0],[.075,.156],[.07,.156],[.058,.02],[0,.02]]);
       lathe(edge,[[.075,.152],[.075,.156],[.07,.156]]);
