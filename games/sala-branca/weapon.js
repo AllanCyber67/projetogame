@@ -245,7 +245,7 @@ export function createWeapon(scene,camera,solids,player,burst) {
       const edge=pace*ease(-side*turn,.05,.55)*(1-down);
       const reach=side*swing;
       const rise=side*Math.sin(phase-.42)*gait.forward;
-      return new V(side*(.22+.13*edge-.038*reach*pace)+gait.lateral*.035*Math.sin(phase),
+      return new V(side*(.22+.13*edge+pace*(.065-.012*reach))+gait.lateral*.035*Math.sin(phase),
         -.59+.54*down+edge*.34+pace*(.073*reach+.028*rise),
         -.43-.09*down-reach*(.042+.095*pace));
     }
@@ -294,6 +294,12 @@ export function createWeapon(scene,camera,solids,player,burst) {
     grip.rotation.x+=drag*lagX+freedom*(.16*air+.054*glide);
     grip.rotation.y+=drag*lagY+freedom*.092*glide+kick*twist;
     grip.rotation.z+=-freedom*.36*glide-drag*.46*lagY+kick*twist;
+    // Inclina a empunhadura em torno da linha de mira, preservando a ponta.
+    const carrySide=pace*lift*(1-inspect);
+    const roll=carrySide*(.56-.1*ads);
+    grip.rotation.z+=roll;
+    grip.position.x+=.052*Math.sin(roll)+carrySide*(1-ads)*.045;
+    grip.position.y+=.052*(1-Math.cos(roll));
     const drift=shake*(.54*Math.sin(phase-.6)+shock.x);
     const rise=shake*(.27*Math.cos(2*phase-.4)+shock.y);
     grip.position.x+=.026*drift;
@@ -333,8 +339,9 @@ export function createWeapon(scene,camera,solids,player,burst) {
     left.rotateY(.32*lift);
     left.rotateZ(-.25*lift);
     left.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(0,0,-.23)),inspect);
-    connectArm(arms[0],left,new V(-.35,-.47,.05));
-    connectArm(arms[1],right,new V(.35,-.47,.05));
+    const elbow=.35+.14*pace*(1-inspect);
+    connectArm(arms[0],left,new V(-elbow,-.47,.05));
+    connectArm(arms[1],right,new V(elbow,-.47,.05));
     lens.aspect=camera.aspect;
     lens.updateProjectionMatrix();
     // Correndo, o tiro acompanha a posição visível da massa de mira.
