@@ -1,4 +1,4 @@
-import {whisky} from './whisky.js';
+import {drinking} from './drinking.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {barPhysics} from './bar-physics.js';
 
@@ -73,8 +73,7 @@ export function createBar(scene,player,camera,solids,lamps) {
       lathe(amber,[[0,.14],[.046,.14],[.072,.172],[.069,.196],[0,.196]]);
     }
   }
-  const glasses=targets.filter(t=>t.bodies[0]?.kind==='glass');
-  const drink=whisky(scene,camera,glasses);
+  const drink=drinking(scene,camera,targets);
   const chips=batch(sim.shards,new T.TetrahedronGeometry(.031),edge,48);
   chips.count=0;
   const matrix=new T.Matrix4(),rotation=new T.Quaternion(),scale=new T.Vector3(1,1,1);
@@ -113,12 +112,12 @@ export function createBar(scene,player,camera,solids,lamps) {
         selected=bodies[hit.instanceId];
       }
     }
-    if(probe) return selected?.kind==='glass' ? selected : null;
-    if(!shot && selected?.kind==='glass') {
+    if(probe) return selected && selected.kind!=='stool' ? selected : null;
+    if(!shot && selected && selected.kind!=='stool') {
       detach(selected);
       sim.remove(selected);
       sync();
-      drink.start();
+      drink.start(selected.kind);
       return true;
     }
     let target;
@@ -147,8 +146,8 @@ export function createBar(scene,player,camera,solids,lamps) {
     if(player.z>-69 || drink.active || player.impact || player.climb || player.onWall) return false;
     camera.updateMatrixWorld();
     hand.setFromCamera(center,camera);
-    if(probe && !glasses[0].bodies.some(({position})=>
-      camera.position.distanceToSquared(position)<4 && hand.ray.distanceSqToPoint(position)<.014)) return false;
+    if(probe && !Array.from(sim.items).some(({position,kind})=>kind!=='stool' &&
+      camera.position.distanceToSquared(position)<4.6 && hand.ray.distanceSqToPoint(position)<.085)) return false;
     return interact(hand,Math.min(1.85,hand.intersectObjects(solids,false)[0]?.distance??Infinity),false,probe);
   }
   sync();

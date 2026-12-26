@@ -285,10 +285,11 @@ function frame(now) {
   const back=keys.has('KeyS')-keys.has('KeyW');
   while (elapsed>=tick) {
     const {x,z}=player;
+    const move=bar.drink.walk(player,right,back,tick);
     player.step({
-      x:right*Math.cos(yaw)+back*Math.sin(yaw),
-      z:back*Math.cos(yaw)-right*Math.sin(yaw),
-      run:keys.has('ShiftLeft')||keys.has('ShiftRight'),
+      x:move.x*Math.cos(yaw)+move.z*Math.sin(yaw),
+      z:move.z*Math.cos(yaw)-move.x*Math.sin(yaw),
+      run:move.trot||keys.has('ShiftLeft')||keys.has('ShiftRight'),
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump
     });

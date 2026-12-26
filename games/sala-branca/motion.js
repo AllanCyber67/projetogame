@@ -128,6 +128,7 @@ export class Player {
   tuck=0;
   momentum=null;
 
+  impairment=0;
   impact=null;
   bounce=null;
   clock=0;
@@ -212,14 +213,14 @@ export class Player {
     const last=this.bounce;
     const plane=this.x*nx+this.z*nz;
     const same=last && last.nx===nx && last.nz===nz && Math.abs(last.plane-plane)<.15;
-    if (same || speed<(last ? 6:8)) return;
+    if (same || speed<(last ? 6:8)*(1-.62*this.impairment)) return;
     const side=Math.sign(fx*nz-fz*nx) || Math.sign(vx*nz-vz*nx) || 1;
     const strength=Math.min(1,speed/12)*(.18+.82*incidence**2)*(corner ? .65:1);
     this.sideHits=this.sideHits.filter(time=>this.clock-time<2);
     if (!front && normal>=2 && this.clock-(this.sideHits.at(-1) ?? -1)>.12) {
       this.sideHits.push(this.clock);
     }
-    if (front || this.sideHits.length>=3) {
+    if (front || this.sideHits.length>=(this.impairment>.45 ? 2:3)) {
       this.knockDown(front,side,strength,nx,nz,normal*(front ? .68:.57),
         front ? 0:tx,front ? 0:tz,fx,fz);
       return;
