@@ -146,7 +146,7 @@ const panel=document.querySelector('main'), button=document.querySelector('butto
 const keys=new Set();
 let crouch=false;
 let yaw=0,pitch=-.18,jump=false,last=0,elapsed=0;
-const mission=campaign(scene,solids,strip,player,camera,(x,z)=>{
+const mission=campaign(scene,strip,player,camera,(x,z)=>{
   Object.assign(player,new Player(),{x,z});
   yaw=0; pitch=-.04; bob=recline=0;
   crouch=jump=false;
@@ -260,7 +260,6 @@ function frame(now) {
       crouch,jump
     });
     wing.push(player,tick);
-    mission.step(tick);
     elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;
     bob+=((player.coasting && !player.slide && player.grounded ? .026*Math.sin(2*body.phase):0)-bob)*.2;
