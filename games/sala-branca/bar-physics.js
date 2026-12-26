@@ -110,9 +110,21 @@ export function barPhysics() {
     items.delete(body);
     world.removeBody(body);
   }
+  function discard(body,origin,direction,throwing) {
+    body.empty=true;
+    body.position.copy(origin);
+    body.quaternion.set(0,0,0,1);
+    const speed=throwing ? 9 : 1.1;
+    body.velocity.set(direction.x*speed,throwing ? 1.65+direction.y*4 : -3.4,direction.z*speed);
+    body.angularVelocity.set(throwing ? -12 : -4,2,3);
+    body.aabbNeedsUpdate=true;
+    world.addBody(body);
+    items.add(body);
+    body.wakeUp();
+  }
   function push(body,direction,power) {
     body.wakeUp();
     body.applyImpulse(new V(direction.x*power,.05*power,direction.z*power),new V(0,body.base*.82,0));
   }
-  return {items,broken,step,remove,push,shards,shatter,scatter};
+  return {items,broken,step,remove,discard,push,shards,shatter,scatter};
 }

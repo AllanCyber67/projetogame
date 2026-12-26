@@ -5,7 +5,7 @@ import {drinks} from './drinks.js';
 const potency={glass:1,bottle:1.35,gin:.85,redWine:.65,whiteWine:.6,goblet:.5,soda:0};
 const smooth=T.MathUtils.smoothstep;
 
-export function drinking(scene,camera,targets) {
+export function drinking(scene,camera,targets,discard) {
   const view=new T.Scene(),lens=new T.PerspectiveCamera(64,1,.01,3);
   view.add(new T.HemisphereLight(0xfff1d4,0xb48670,2.3));
   const cup=new T.Group(),outline=new T.Group();
@@ -38,6 +38,7 @@ export function drinking(scene,camera,targets) {
   const elbow=new T.Vector3(.36,-.45,.06);
   const baseFov=camera.fov;
   let time=0,dose=0,strength=0,clock=0,shock=0,pulse=0,kind;
+  let throwing=false,duration=0;
   let wait=1,stumble=0,side=1,backward=false;
   function focus(body) {
     outline.visible=!!body;
@@ -51,8 +52,10 @@ export function drinking(scene,camera,targets) {
   }
   function start(type) {
     kind=type;
+    throwing=false;
     time=.001;
     outline.visible=false;
+    models[kind].model.visible=true;
     cup.clear().add(models[kind].model,hand);
     const size=kind==='goblet'?.86:(drinks[kind]?.r??.073)*20;
     hand.position.set(.009,kind==='goblet'?.055:drinks[kind]? .035:.085,0);
@@ -64,7 +67,12 @@ export function drinking(scene,camera,targets) {
       time+=dt;
       if(previous<1.05 && time>=1.05) {
         dose=Math.min(4,dose+potency[kind]);
+        throwing=dose>=2.5;
         pulse=Math.min(1,pulse+potency[kind]);
+      }
+      if(previous<1.72 && time>=1.72) {
+        models[kind].model.visible=false;
+        discard(throwing);
       }
       if(time>=2) time=0;
     }
@@ -78,6 +86,11 @@ export function drinking(scene,camera,targets) {
     const s=Math.min(1.2,strength+shock),wave=Math.sin(clock*1.8);
     camera.rotation.z+=s*.117*Math.sin(clock*1.4);
     camera.rotation.x+=s*.045*Math.sin(clock*2.1);
+    if(backward && stumble>0) {
+      const beat=Math.sin(Math.PI*stumble/duration);
+      camera.rotation.x+=beat*(.059+.012*Math.sin(stumble*78));
+      camera.rotation.z+=beat*.011*Math.sin(stumble*57);
+    }
     camera.fov=baseFov+s*10*wave+shock*8;
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[4]+=s*.098*Math.sin(clock*2.6);
@@ -95,13 +108,14 @@ export function drinking(scene,camera,targets) {
     if((x||z) && s>.2) wait-=dt;
     if(wait<=0) {
       wait=1.1+(1-s)*3+Math.random()*1.6;
-      stumble=.32+s*.31;
       side=Math.random()<.5?-1:1;
       backward=Math.random()<.32;
+      duration=backward ? .18+s*.12 : .32+s*.31;
+      stumble=duration;
     }
     const angle=s*(.47*Math.sin(clock*2.3)+.21*Math.sin(clock*3.8));
     const a=Math.cos(angle),b=Math.sin(angle);
-    const sway=smooth(stumble,0,.23)*smooth(.32+s*.31-stumble,0,.09);
+    const sway=smooth(stumble,0,backward ? .1:.23)*smooth(duration-stumble,0,.09);
     stumble=Math.max(0,stumble-dt);
     const mix=sway*Math.min(1,s*1.8);
     return {trot:mix>.48,x:(a*x-b*z)*(1-mix)+mix*side*(backward?.32:1),
@@ -115,6 +129,15 @@ export function drinking(scene,camera,targets) {
     const {model,lip}=models[kind];
     cup.position.set(.31-.25*raise,-.65+.545*raise+.065*tip,-.49+.17*raise+(.153-lip)*tip);
     cup.rotation.set(1.43*tip,-.16*(1-tip),-.17+.17*raise);
+    const swing=ramp(1.48,1.76)-ramp(1.76,2);
+    if(throwing) {
+      cup.position.z-=.24*swing;
+      cup.position.y+=.32*swing;
+      cup.rotation.x-=.9*swing;
+    } else {
+      cup.position.y+=.14*swing;
+      cup.rotation.z-=.58*swing;
+    }
     if(!drinks[kind]) {
       const liquid=model.children[2];
       liquid.scale.y=1-ramp(.8,1.27);

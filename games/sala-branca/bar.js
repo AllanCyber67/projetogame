@@ -72,16 +72,41 @@ export function createBar(scene,player,camera,solids,lamps) {
       lathe(edge,[[.06,.26],[.059,.264],[.055,.264]]);
       lathe(amber,[[0,.14],[.046,.14],[.072,.172],[.069,.196],[0,.196]]);
     }
+    // A última malha representa o líquido ou a tampa.
+    if(kind!=='stool') batches.at(-1).contents=true;
   }
-  const drink=drinking(scene,camera,targets);
+  let held;
+  const drink=drinking(scene,camera,targets,throwing=>{
+    const direction=camera.getWorldDirection(new T.Vector3());
+    const pitch=T.MathUtils.clamp(direction.y,-.35,.45);
+    direction.setY(0).normalize().setY(pitch).normalize();
+    const origin=camera.position.clone().addScaledVector(direction,.61);
+    origin.y=Math.max(player.y+.32,camera.position.y-.14);
+    origin.x-=direction.z*.16;
+    origin.z+=direction.x*.16;
+    const path=origin.clone().sub(camera.position);
+    const reach=path.length();
+    const wall=new T.Raycaster(camera.position,path.normalize(),0,reach+.09)
+      .intersectObjects(solids,false)[0];
+    if(wall) {
+      // Sem espaço entre o jogador e a parede, o vidro quebra no contato.
+      sim.scatter(wall.point.addScaledVector(path,-.06));
+    } else {
+      sim.discard(held.body,origin,direction,throwing);
+      held.bodies.push(held.body);
+    }
+    held=null;
+    sync();
+  });
   const chips=batch(sim.shards,new T.TetrahedronGeometry(.031),edge,48);
   chips.count=0;
   const matrix=new T.Matrix4(),rotation=new T.Quaternion(),scale=new T.Vector3(1,1,1);
   function sync() {
-    for(const {mesh,bodies} of batches){
+    for(const {mesh,bodies,contents} of batches){
       mesh.count=bodies.length;
       for(let i=0;i<bodies.length;i++) {
         const b=bodies[i];
+        scale.setScalar(contents && b.empty ? 0 : 1);
         mesh.setMatrixAt(i,matrix.compose(b.position,rotation.copy(b.quaternion),scale));
       }
       mesh.instanceMatrix.needsUpdate=true;
@@ -91,6 +116,7 @@ export function createBar(scene,player,camera,solids,lamps) {
   function detach(body) {
     const bodies=targets.find(t=>t.bodies.includes(body)).bodies;
     bodies.splice(bodies.indexOf(body),1);
+    return bodies;
   }
   function breakItem(body) {
     detach(body);
@@ -112,9 +138,10 @@ export function createBar(scene,player,camera,solids,lamps) {
         selected=bodies[hit.instanceId];
       }
     }
-    if(probe) return selected && selected.kind!=='stool' ? selected : null;
-    if(!shot && selected && selected.kind!=='stool') {
-      detach(selected);
+    const drinkable=selected && !selected.empty && selected.kind!=='stool';
+    if(probe) return drinkable ? selected : null;
+    if(!shot && drinkable) {
+      held={body:selected,bodies:detach(selected)};
       sim.remove(selected);
       sync();
       drink.start(selected.kind);
