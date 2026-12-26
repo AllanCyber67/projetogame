@@ -42,8 +42,7 @@ function portal(scene,x,z,label) {
 
 export function campaign(scene,lobby,strip,player,camera,teleport) {
   lockedDoor(scene);
-  corridorUtilities(scene,corridorHeight);
-  ceilingPipes(scene);
+  corridorUtilities(scene,corridorHeight,missionHall);
   const door=portal(lobby,campaignX,24,'CAMPANHA');
   for(let z=-32;z>-70;z-=4) {
     strip(0,corridorHeight-.02,z,4,.04,.25,0xffedc5);
@@ -84,37 +83,4 @@ function lockedDoor(scene) {
     box(leaf,0xe4ebf2,.23,.52,.017,-s*.42,-.18,-.046);
     box(leaf,0x9daebd,.18,.036,.028,-s*.42,-.18,-.065);
   }
-}
-
-// Percursos em metros a partir do teto e da entrada do corredor das missões.
-function ceilingPipes(scene) {
-  const rack=group(scene);
-  rack.position.set(0,corridorHeight,missionHall.front-1);
-  const enamel=new T.MeshStandardMaterial({color:0xcad2d5,metalness:.23,roughness:.46});
-  const alloy=new T.MeshStandardMaterial({color:0x96a5ad,metalness:.35,roughness:.4});
-  const steelBand=new T.MeshStandardMaterial({color:0x596c76,metalness:.38,roughness:.46});
-  function pipe(x,start,end,radius,material) {
-    const length=end-start,drop=.37;
-    const tube=new T.Mesh(new T.CylinderGeometry(radius,radius,length,20),material);
-    tube.rotation.x=Math.PI/2;
-    tube.position.set(x,-drop,-(start+end)/2);
-    rack.add(tube);
-    const spans=Math.ceil(length/3.4);
-    const bands=new T.InstancedMesh(new T.CylinderGeometry(radius+.018,radius+.018,.084,20),steelBand,spans+1);
-    const rods=new T.InstancedMesh(new T.CylinderGeometry(.018,.018,drop,8),alloy,spans+1);
-    const matrix=new T.Matrix4();
-    for(let i=0;i<=spans;i++) {
-      const z=-start-.08-(length-.16)*i/spans;
-      bands.setMatrixAt(i,matrix.makeRotationX(Math.PI/2).setPosition(x,-drop,z));
-      rods.setMatrixAt(i,matrix.makeTranslation(x,-drop/2,z));
-    }
-    rack.add(bands,rods);
-  }
-  pipe(-3.05,1.5,11,.19,enamel);
-  pipe(-2.62,3,8,.09,alloy);
-  pipe(2.9,7,16,.145,alloy);
-
-  pipe(3.1,24,36,.17,enamel);
-  pipe(2.68,28,34,.105,alloy);
-  pipe(-2.95,31,39,.14,alloy);
 }

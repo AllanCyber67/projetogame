@@ -560,10 +560,10 @@ function ceilingLamp(p) {
   }
 }
 
-function ventilation(p,branches=[[.99,.224,3.39],[1.59,.122,2.71]]) {
+function ventilation(p,branches=[[.99,.224,3.39],[1.59,.122,2.71]],ceiling=false) {
   // Dois ramais com curvas de raio constante e juntas de inspeção.
   for(const [z,r,span] of branches) {
-    const y=3.73, bend=Math.min(.46,z-.09);
+    const y=ceiling ? 0 : 3.73, bend=Math.min(.46,z-.09);
     const path=new T.CurvePath();
     const v=(x,d)=>new T.Vector3(x,y,d);
     const line=(a,b)=>path.add(new T.LineCurve3(a,b));
@@ -587,8 +587,13 @@ function ventilation(p,branches=[[.99,.224,3.39],[1.59,.122,2.71]]) {
         band.rotation.z=Math.PI/2;
         disc(band,joint,r+.011,-.051,.102);
         disc(band,steel,r+.022,-.036,.072);
-        box(p,pewter,.04,.47,.035,s*x,y+.235,z);
-        box(p,pewter,.15,.03,.13,s*x,4.185,z);
+        if(ceiling) {
+          box(p,pewter,.04,.035,z,s*x,y,z/2);
+          box(p,pewter,.15,.13,.03,s*x,y,.015);
+        } else {
+          box(p,pewter,.04,.47,.035,s*x,y+.235,z);
+          box(p,pewter,.15,.03,.13,s*x,4.185,z);
+        }
       }
     }
   }
@@ -642,13 +647,25 @@ function utilityCollection(scene) {
   batchBoxes(bay);
 }
 
-export function corridorUtilities(scene,height) {
+export function corridorUtilities(scene,height,hall) {
   const fixtures=group(scene);
   for(const side of [-1,1]) {
     const wall=mount(fixtures,side*3,height-4.2,-45);
     wall.rotation.y=-side*Math.PI/2;
     ventilation(wall,[[.42,.224,14],[.84,.122,13.36]]);
   }
+  // No teto, o eixo longitudinal acompanha o corredor e as curvas voltam para cima.
+  function run(x,start,end,radius) {
+    const pipe=mount(fixtures,x,height,hall.front-1-(start+end)/2);
+    pipe.rotation.set(Math.PI/2,Math.PI/2,0,'YXZ');
+    ventilation(pipe,[[.47,radius,(end-start)/2]],true);
+  }
+  run(-3.05,1.5,11,.224);
+  run(-2.57,3,8,.122);
+  run(2.9,7,16,.122);
+  run(3.1,24,36,.224);
+  run(2.62,28,34,.122);
+  run(-2.95,31,39,.224);
   linearGrille(mount(fixtures,0,0,-67.8));
   batchBoxes(fixtures);
 }
