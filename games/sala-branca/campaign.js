@@ -1,7 +1,7 @@
 import {corridorUtilities} from "./atelier.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {campaignX,corridorHeight} from './room.js';
+import {campaignX,corridorHeight,receptionHeight} from './room.js';
 
 const steel=0x344555, amber=0xe99831;
 function sign(parent,text,x,y,z,width) {
@@ -49,7 +49,7 @@ export function campaign(scene,strip,player,camera,teleport) {
     for(const s of [-1,1]) strip(s*2.994,corridorHeight/2,z,.012,corridorHeight,.018,0xc3cddd);
   }
   for(let z=-72;z>=-92;z-=4) {
-    for(const s of [-1,1]) strip(s*10.994,corridorHeight/2,z,.012,corridorHeight,.018,0xc3cddd);
+    for(const s of [-1,1]) strip(s*10.994,receptionHeight/2,z,.012,receptionHeight,.018,0xc3cddd);
   }
   const dir=new T.Vector3();
   function press() {

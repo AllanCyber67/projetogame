@@ -2,7 +2,7 @@ import {nurseryPlants} from "./plants.js";
 import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {atelier,salons,alcoves,utilityBay,reception,cafe} from './room.js';
+import {atelier,salons,alcoves,utilityBay,reception,receptionHeight,cafe} from './room.js';
 
 const ink=0x183330, brass=0xc28a49, ivory=0xffefcf, clay=0xcc4822, walnut=0x623325;
 const tau=2*Math.PI;
@@ -248,9 +248,9 @@ function rug(p,i) {
   });
   carpet.rotation.x=-Math.PI/2;
 }
-function pendant(p,i) {
-  disc(p,ink,.13,1.23,.05);
-  disc(p,brass,.014,.05,1.18);
+function pendant(p,i,drop=1.28) {
+  disc(p,ink,.13,drop-.05,.05);
+  disc(p,brass,.014,.05,drop-.1);
   if(i===0) {
     for(let j=0;j<3;j++) {
       const r=.52-j*.1,y=.08-j*.112;
@@ -684,6 +684,7 @@ function receptionFinishes(scene) {
   rug.rotation.x=-Math.PI/2;
   rug.material=new T.MeshStandardMaterial({map:rug.material.map,roughness:1});
   const wall=mount(scene,11,0,-81.5);
+  wall.scale.y=receptionHeight/6;
   box(wall,0x483023,.04,6,22,-.023,3,0);
   const tones=[0x996849,0xb18058,0xa77551,0xa16d4b];
   for(let k=0;k<110;k++) {
@@ -721,7 +722,9 @@ function receptionFurniture(scene,shadow) {
   batchBoxes(counter);
   receptionLights(scene,desk);
   const stool=new T.Group();
-  const {radius:r,height:h,spacing,seat}=cafe;
+  const {radius:r,height:h,spacing}=cafe;
+  const width=cafe.diameter/.864;
+  stool.scale.set(width,cafe.seat/.76,width);
   // Banqueta giratória com apoio circular para os pés.
   turn(stool,walnut,[[.315,.012],[.32,.038],[.29,.062],[.115,.108],[.078,.18],[.078,.48],[.12,.555],[.32,.603]]);
   disc(stool,brass,.082,.2,.042);
@@ -730,7 +733,7 @@ function receptionFurniture(scene,shadow) {
   for(const a of [0,Math.PI/2])box(stool,brass,.56,.023,.024,0,.22,0).rotation.y=a;
   disc(stool,walnut,.404,.584,.042);
   disc(stool,brass,.408,.626,.012);
-  turn(stool,0x286059,[[.38,.638],[.418,.65],[.43,.682],[.43,.705],[.415,.735],[.365,.752],[0,seat]]);
+  turn(stool,0x286059,[[.38,.638],[.418,.65],[.43,.682],[.43,.705],[.415,.735],[.365,.752],[0,.76]]);
   disc(stool,ink,.432,.697,.008);
   for(const {x,z} of tables) {
     const base=mount(scene,x,0,z);
@@ -740,14 +743,14 @@ function receptionFurniture(scene,shadow) {
     turn(base,bone,[[r-.015,h-.047],[r,h-.032],[r,h-.012],[r-.013,h],[0,h]]);
     for(const {dx,dz} of seats) {
       const place=mount(base,dx*spacing,0,dz*spacing);
-      shade(place,0,0,.85,.85);
+      shade(place,0,0,.68,.68);
       place.add(stool.clone());
     }
   }
 }
 
 function receptionLights(scene,desk) {
-  const ceiling=surface(scene,22,22,5.992,desk.z,c=>{
+  const ceiling=surface(scene,22,22,receptionHeight-.008,desk.z,c=>{
     c.fillStyle='#402820';c.fillRect(0,0,960,960);
     for(let row=-1;row<=16;row++) for(let col=-1;col<=8;col++){
       c.save();
@@ -767,12 +770,14 @@ function receptionLights(scene,desk) {
   map.wrapS=map.wrapT=T.RepeatWrapping;
   map.repeat.set(.8,.8);
   ceiling.material=new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffdfaa,emissiveIntensity:.46});
+  const lampX=(-11+desk.x-.5)/2;
+  const lampY=5.2;
   for(const offset of [-7,0,7]) {
-    const lamp=mount(scene,desk.x,4.08,desk.z+offset);
+    const lamp=mount(scene,lampX,lampY,desk.z+offset);
     lamp.scale.setScalar(1.5);
-    pendant(lamp,2);
-    const glow=new T.PointLight(0xffd18a,23,7.5,2);
-    glow.position.set(desk.x,3.55,desk.z+offset);
+    pendant(lamp,2,(receptionHeight-lampY)/1.5);
+    const glow=new T.PointLight(0xffd18a,17,8.5,2);
+    glow.position.set(lampX,lampY-.53,desk.z+offset);
     scene.add(glow);
   }
 }

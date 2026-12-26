@@ -195,16 +195,18 @@ panel(0,-50.25,6,1,40.5,-.5);
 panel(0,-50.25,6,.4,40.5,h+.2);
 panel(0,-29.8,6,h,.4,h/2);
 // Recepção de 22 m por 22 m depois do batente.
+export const receptionHeight=8.5;
+const rh=receptionHeight;
 panel(0,-81.5,22,1,22,-.5);
-panel(0,-81.5,22,.4,22,h+.2);
-panel(0,-92.7,22,h,.4,h/2);
+panel(0,-81.5,22,.4,22,rh+.2);
+panel(0,-92.7,22,rh,.4,rh/2);
 for(const s of [-1,1]) {
   panel(s*3.2,-49.75,.4,h,39.5,h/2);
-  panel(s*7,end,8,h,1,h/2);
-  panel(s*11.2,-81.5,.4,h,22,h/2);
+  panel(s*7,end,8,rh,1,rh/2);
+  panel(s*11.2,-81.5,.4,rh,22,rh/2);
   panel(s*2.16,end,1.68,2.65,1,1.325);
 }
-panel(0,end,6,h-2.65,1,(h+2.65)/2);
+panel(0,end,6,rh-2.65,1,(rh+2.65)/2);
 passages.push({x:0,z:end-.5,campaign:true});
 
 // Ateliê do lobby. Os tampos usam faixas estreitas para acompanhar a curva.
@@ -272,8 +274,8 @@ export const reception={
 const desk=reception.desk;
 display(desk.x,desk.z,1,desk.length,1.12,1.12);
 display(desk.x-.666,desk.z,.48,desk.length,.8085,.067);
-display(10.94,desk.z,.12,22,6,6);
-export const cafe={radius:.65,height:1.08,spacing:1.19,seat:.76};
+display(10.94,desk.z,.12,22,rh,rh);
+export const cafe={radius:.74,height:1.23,spacing:1.21,seat:.91,diameter:.65};
 for(const {x,z} of reception.tables) {
   display(x,z,.36,.36,cafe.height-.08,cafe.height-.08);
   for(let j=-3;j<=3;j++) {
@@ -282,7 +284,7 @@ for(const {x,z} of reception.tables) {
   }
   for(const {dx,dz} of reception.seats) {
     const sx=x+dx*cafe.spacing,sz=z+dz*cafe.spacing;
-    display(sx,sz,.54,.54,cafe.seat-.16,cafe.seat-.16);
-    display(sx,sz,.84,.84,cafe.seat,.16);
+    display(sx,sz,.43,.43,cafe.seat-.16,cafe.seat-.16);
+    display(sx,sz,cafe.diameter,cafe.diameter,cafe.seat,.16);
   }
 }
