@@ -1,3 +1,4 @@
+import {createWeapon} from './weapon.js';
 import {gallery} from "./gallery.js";
 import {createWind} from './wind.js';
 import {createBody} from "./body.js";
@@ -26,6 +27,7 @@ light.shadow.normalBias=.018;
 scene.add(light);
 
 const line=new T.LineBasicMaterial({color:0x8293ab,transparent:true,opacity:.55});
+const solids=[];
 for (const p of pieces) {
   const geometry=new T.BoxGeometry(p.width,p.thickness,p.depth);
   geometry.applyMatrix4(new T.Matrix4().makeShear(0,0,0,0,0,-p.slope));
@@ -36,6 +38,7 @@ for (const p of pieces) {
   mesh.receiveShadow=true;
   if (!p.shell) mesh.add(new T.LineSegments(new T.EdgesGeometry(geometry),line));
   scene.add(mesh);
+  solids.push(mesh);
 }
 const grid=new T.GridHelper(48,24,0x9aa9bc,0x9aa9bc);
 grid.position.y=.002;
@@ -131,13 +134,14 @@ arrow(13,69,-11.5,0);
 buildStrips();
 const wind=createWind();
 const player=new Player();
+const weapon=createWeapon(scene,camera,solids,player,wind.burst);
 let recline=0,trot=0,bob=0;
 const body=createBody(scene);
 const panel=document.querySelector('main'), button=document.querySelector('button');
 const keys=new Set();
 let crouch=false;
-let yaw=0,pitch=0,jump=false,last=0,elapsed=0;
-function draw() {
+let yaw=0,pitch=-.18,jump=false,last=0,elapsed=0;
+function draw(dt=0) {
   body.draw(player,yaw,pitch);
   const hit=player.impact;
   const bounce=player.bounce;
@@ -155,7 +159,9 @@ function draw() {
     T.MathUtils.clamp(pitch-body.tilt+lookUp+(spin?.x ?? 0)+.018*shake*Math.sin(phase)+.083*jolt*Math.sin(pulse),-1.56,1.56),
     yaw+(spin?.y ?? 0)-.09*lean+.014*shake*Math.sin(phase*1.37)+.052*jolt*Math.sin(pulse*.73),
     body.roll+(spin?.z ?? 0)-.23*lean+.03*shake*Math.sin(phase*.81)-1.12*sideFall+.065*jolt*Math.sin(pulse*1.23),'YXZ');
+  if(panel.hidden) weapon.focus();
   renderer.render(scene,camera);
+  if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,trot);
 }
 function resize() {
   renderer.setSize(innerWidth,innerHeight);
@@ -175,6 +181,7 @@ document.addEventListener('pointerlockchange',()=>{
   panel.hidden=document.pointerLockElement===renderer.domElement;
   button.textContent='Continuar';
   keys.clear();
+  weapon.aim(false);
   if (!panel.hidden) wind.stop();
   player.momentum=null;
   player.sprintTime=0;
@@ -204,6 +211,7 @@ addEventListener('keydown',e=>{
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
     if (!player.startSlide()) crouch=!crouch;
   }
+  if(!e.repeat) weapon.key(e.code);
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -232,6 +240,13 @@ function frame(now) {
     elapsed-=tick;
   }
   wind.update(player.impact ? 0:player.speed,dt);
-  draw();
+  draw(dt);
 }
 requestAnimationFrame(frame);
+addEventListener('contextmenu',e=>{if(panel.hidden) e.preventDefault();});
+addEventListener('mousedown',e=>{
+  if(!panel.hidden) return;
+  if(e.button===2) weapon.aim(true);
+  if(e.button===0) weapon.fire();
+});
+addEventListener('mouseup',e=>{if(e.button===2) weapon.aim(false);});

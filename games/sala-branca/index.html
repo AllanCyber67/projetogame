@@ -13,9 +13,9 @@ div{display:flex;justify-content:space-between;padding:10px 0;border-top:1px sol
 b{font-weight:600}
 button{font:600 16px system-ui;color:white;background:#1854cc;border:0;border-radius:9px;width:100%;padding:16px;margin-top:20px;cursor:pointer}
 button:hover{background:#123990}
-main[hidden]+i{position:fixed;inset:0;margin:auto;width:5px;height:5px;border:1px solid white;background:#10253a;border-radius:50%}
+main[hidden]+i:not([hidden]){position:fixed;inset:0;margin:auto;width:5px;height:5px;border:1px solid white;background:#10253a;border-radius:50%}
 main{box-sizing:border-box;width:min(406px,88vw);max-height:96vh;overflow:auto}
-@media(max-height:620px){main{padding:14px 22px}h1{font-size:26px;margin-bottom:8px}div{padding:4px 0}button{padding:10px;margin-top:10px}}
+@media(max-height:850px){main{padding:14px 22px}h1{font-size:26px;margin-bottom:8px}div{padding:4px 0}button{padding:10px;margin-top:10px}}
 </style>
 <main>
 <h1>Sala Branca</h1>
@@ -28,6 +28,10 @@ main{box-sizing:border-box;width:min(406px,88vw);max-height:96vh;overflow:auto}
 <div>Agachar ou levantar<b>Ctrl · toque</b></div>
 <div>Deslizar<b>Ctrl com impulso</b></div>
 <div>Retomar corrida<b>Shift durante o deslize</b></div>
+<div>Pegar item<b>E</b></div>
+<div>Erguer ou baixar pistola<b>F</b></div>
+<div>Atirar · Mirar<b>Esquerdo · Direito</b></div>
+<div>Recarregar · Conferir balas<b>R · Q</b></div>
 <div>Pausar e liberar cursor<b>Esc</b></div>
 <button disabled>Carregando…</button>
 </main><i></i>

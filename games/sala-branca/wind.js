@@ -7,12 +7,12 @@ export function createWind() {
   const lines=Array.from({length:54},()=>({
     angle:Math.random()*Math.PI*2,phase:Math.random(),speed:1.6+Math.random()*1.4
   }));
-  let audio,gain,level=0,phase=0;
+  let audio,noise,gain,level=0,phase=0;
   function start() {
     if (!window.AudioContext) return;
     if (audio) return audio.resume();
     audio=new AudioContext();
-    const noise=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate);
+    noise=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate);
     const samples=noise.getChannelData(0);
     for (let i=0;i<samples.length;i++) samples[i]=2*Math.random()-1;
     const source=audio.createBufferSource();
@@ -56,5 +56,18 @@ export function createWind() {
     if (gain) gain.gain.setTargetAtTime(0,audio.currentTime,.02);
     ctx.clearRect(0,0,canvas.width,canvas.height);
   }
-  return {start,update,stop};
+  function burst(shot=false) {
+    if(!audio) return;
+    const source=audio.createBufferSource(),filter=audio.createBiquadFilter();
+    const volume=audio.createGain(),now=audio.currentTime;
+    source.buffer=noise;
+    filter.frequency.setValueAtTime(shot?4800:2400,now);
+    filter.frequency.exponentialRampToValueAtTime(shot?140:900,now+(shot?.11:.03));
+    volume.gain.setValueAtTime(shot?.46:.12,now);
+    volume.gain.exponentialRampToValueAtTime(.0001,now+(shot?.34:.055));
+    source.connect(filter).connect(volume).connect(audio.destination);
+    source.start();
+    source.stop(now+.35);
+  }
+  return {start,update,stop,burst};
 }

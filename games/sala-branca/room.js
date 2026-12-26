@@ -116,3 +116,8 @@ for (const [x,z,y] of [[-4.55,14.85,53],[14.55,14.85,61],[10.4,-12.6,69],
 }
 
 export const surface = (p,z) => p.top+p.slope*(p.front-z);
+
+// Bancada ao lado do ponto de entrada, com vão livre entre os pés.
+export const bench={x:-1.85,z:14.7,y:.94};
+block(bench.x,bench.z,1.8,.82,bench.y,.105);
+for (const side of [-1,1]) block(bench.x+side*.76,bench.z,.09,.69,.835,.835);
