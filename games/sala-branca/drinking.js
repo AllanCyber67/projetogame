@@ -39,7 +39,7 @@ export function drinking(scene,camera,targets,discard) {
   const baseFov=camera.fov;
   let time=0,dose=0,strength=0,clock=0,shock=0,pulse=0,kind;
   let throwing=false,duration=0;
-  let wait=1,stumble=0,side=1,backward=false;
+  let wait=1,stumble=0,side=1,forward=0;
   function focus(body) {
     outline.visible=!!body;
     if(!body) return;
@@ -86,11 +86,6 @@ export function drinking(scene,camera,targets,discard) {
     const s=Math.min(1.2,strength+shock),wave=Math.sin(clock*1.8);
     camera.rotation.z+=s*.117*Math.sin(clock*1.4);
     camera.rotation.x+=s*.045*Math.sin(clock*2.1);
-    if(backward && stumble>0) {
-      const beat=Math.sin(Math.PI*stumble/duration);
-      camera.rotation.x+=beat*(.059+.012*Math.sin(stumble*78));
-      camera.rotation.z+=beat*.011*Math.sin(stumble*57);
-    }
     camera.fov=baseFov+s*10*wave+shock*8;
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[4]+=s*.098*Math.sin(clock*2.6);
@@ -109,17 +104,19 @@ export function drinking(scene,camera,targets,discard) {
     if(wait<=0) {
       wait=1.1+(1-s)*3+Math.random()*1.6;
       side=Math.random()<.5?-1:1;
-      backward=Math.random()<.32;
-      duration=backward ? .18+s*.12 : .32+s*.31;
+      forward=.08+smooth(s,.45,.85)*(.25+.75*Math.random());
+      duration=.32+s*.31;
       stumble=duration;
     }
     const angle=s*(.47*Math.sin(clock*2.3)+.21*Math.sin(clock*3.8));
     const a=Math.cos(angle),b=Math.sin(angle);
-    const sway=smooth(stumble,0,backward ? .1:.23)*smooth(duration-stumble,0,.09);
+    const sway=smooth(stumble,0,.23)*smooth(duration-stumble,0,.09);
     stumble=Math.max(0,stumble-dt);
     const mix=sway*Math.min(1,s*1.8);
-    return {trot:mix>.48,x:(a*x-b*z)*(1-mix)+mix*side*(backward?.32:1),
-      z:(b*x+a*z)*(1-mix)+mix*(backward?1:.08)};
+    // Só o comando de ré pode produzir movimento para trás.
+    const driftZ=Math.min(Math.max(0,z),b*x+a*z);
+    return {trot:mix>.48,x:(a*x-b*z)*(1-mix)+mix*side*(1-.65*forward),
+      z:driftZ*(1-mix)-mix*forward};
   }
   function draw(renderer) {
     if(!time) return;
