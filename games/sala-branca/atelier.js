@@ -1,3 +1,4 @@
+import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
 import {atelier,salons} from './room.js';
@@ -173,7 +174,6 @@ export function showroom(scene) {
   });
 }
 
-const palette=[0x9f3925,0x285f5b,0xc87b21];
 const paintings=new T.TextureLoader().load(new URL('./renaissance.png',import.meta.url).href);
 function mount(parent,x,y,z) {
   const p=group(parent);p.position.set(x,y,z);return p;
@@ -242,25 +242,6 @@ function rug(p,i) {
     }
   });
   carpet.rotation.x=-Math.PI/2;
-}
-function chair(p,i) {
-  const color=palette[i];
-  if(i===0) {
-    turn(p,ivory,[[.32,.02],[.32,.06],[.09,.12],[.05,.3],[.24,.41]]);
-    oval(p,ivory,0,.65,-.24,.436,.45,.17).rotation.x=-.32;
-  } else {
-    for(const s of [-1,1]) {
-      for(const t of [-1,1]) box(p,i===1?walnut:brass,.044,.45,.044,s*.28,.23,t*.24).rotation.z=s*.17;
-      box(p,walnut,.05,.53,.06,s*.29,.68,-.28).rotation.x=-.14;
-      if(i===2) {
-        box(p,brass,.045,.26,.045,s*.35,.54,.2);
-        box(p,walnut,.09,.06,.64,s*.35,.69,0);
-      }
-    }
-  }
-  oval(p,color,0,.82,-.29,.39,i===1 ? .19:.25,.103).rotation.x=-.16;
-  oval(p,color,0,.418,0,.402,.098,.38);
-  for(const s of [-1,1]) oval(p,brass,s*.14,.84,-.193,.016,.016,.01);
 }
 function pendant(p,i) {
   disc(p,ink,.13,1.23,.05);
