@@ -195,7 +195,7 @@ panel(0,-29.8,6,4,.4,2);
 panel(0,-72.7,6,4,.4,2);
 for(const s of [-1,1]) {
   panel(s*3.2,-51.25,.4,4,42.5,2);
-  panel(s*1.83,end,2.34,2.65,1,1.325);
+  panel(s*2.16,end,1.68,2.65,1,1.325);
 }
 panel(0,end,6,1.35,1,3.325);
-passages.push({x:0,z:end-.5,single:true});
+passages.push({x:0,z:end-.5,campaign:true});
