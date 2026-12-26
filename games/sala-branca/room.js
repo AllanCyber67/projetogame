@@ -201,3 +201,15 @@ for(const s of [-1,1]) {
 }
 panel(0,end,6,h-2.65,1,(h+2.65)/2);
 passages.push({x:0,z:end-.5,campaign:true});
+
+// Ateliê do lobby. Os tampos usam faixas estreitas para acompanhar a curva.
+export const atelier=[-13.5,-16.3,-19.1,-21.9];
+function display(x,z,w,d,top,h) {
+  block(x,z,w,d,top,h).display=true;
+}
+atelier.forEach((x,i)=>{
+  for(let j=-3;j<=3;j++) display(x,22+j*.18,2*Math.sqrt(.63**2-(j*.18)**2),.18,.8,.08);
+  display(x,22,.36,.36,.72,.72);
+  const height=[.65,.72,.66,.51][i];
+  display(x,22,i===3 ? .57:.4,.4,.8+height,height);
+});

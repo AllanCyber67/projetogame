@@ -1,3 +1,4 @@
+import {showroom} from "./atelier.js";
 import {campaign} from "./campaign.js";
 import {createElevator} from "./elevator.js";
 import {createWing} from "./wing.js";
@@ -39,6 +40,7 @@ for (const p of pieces) {
   const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color:p.color??color}));
   mesh.position.set(p.x,p.top-p.thickness/2+p.depth*p.slope/2,p.front-p.depth/2);
   mesh.castShadow=!p.shell;
+  if(p.display) mesh.visible=false;
   mesh.receiveShadow=true;
   if (!p.shell) mesh.add(new T.LineSegments(new T.EdgesGeometry(geometry),line));
   scene.add(mesh);
@@ -145,6 +147,7 @@ for (const p of landings) {
 }
 
 gallery(scene,strip);
+showroom(scene);
 arrow(-3.25,45,-8.1,Math.PI);
 arrow(-3.25,53,13.5,-Math.PI/2);
 arrow(13,61,13.5,0);
