@@ -93,38 +93,28 @@ function ceilingPipes(scene) {
   const enamel=new T.MeshStandardMaterial({color:0xcad2d5,metalness:.23,roughness:.46});
   const alloy=new T.MeshStandardMaterial({color:0x96a5ad,metalness:.35,roughness:.4});
   const steelBand=new T.MeshStandardMaterial({color:0x596c76,metalness:.38,roughness:.46});
-  const up=new T.Vector3(0,1,0);
-  function pipe(radius,material,route) {
-    const curve=new T.CatmullRomCurve3(route.map(([x,drop,d])=>new T.Vector3(x,-drop,-d)));
-    const length=curve.getLength();
-    rack.add(new T.Mesh(new T.TubeGeometry(curve,Math.ceil(length*6),radius,16),material));
-    const count=Math.ceil(length/3.4);
-    const bands=new T.InstancedMesh(new T.CylinderGeometry(radius+.018,radius+.018,.084,16),steelBand,count);
-    const rods=new T.InstancedMesh(new T.CylinderGeometry(.018,.018,1,8),alloy,count);
-    const part=new T.Object3D();
-    for(let i=0;i<count;i++) {
-      const t=(i+.5)/count;
-      const point=curve.getPointAt(t);
-      part.position.copy(point);
-      part.quaternion.setFromUnitVectors(up,curve.getTangentAt(t));
-      part.scale.setScalar(1);
-      part.updateMatrix();
-      bands.setMatrixAt(i,part.matrix);
-      part.quaternion.identity();
-      part.position.y=point.y/2;
-      part.scale.y=-point.y;
-      part.updateMatrix();
-      rods.setMatrixAt(i,part.matrix);
+  function pipe(x,start,end,radius,material) {
+    const length=end-start,drop=.37;
+    const tube=new T.Mesh(new T.CylinderGeometry(radius,radius,length,20),material);
+    tube.rotation.x=Math.PI/2;
+    tube.position.set(x,-drop,-(start+end)/2);
+    rack.add(tube);
+    const spans=Math.ceil(length/3.4);
+    const bands=new T.InstancedMesh(new T.CylinderGeometry(radius+.018,radius+.018,.084,20),steelBand,spans+1);
+    const rods=new T.InstancedMesh(new T.CylinderGeometry(.018,.018,drop,8),alloy,spans+1);
+    const matrix=new T.Matrix4();
+    for(let i=0;i<=spans;i++) {
+      const z=-start-.08-(length-.16)*i/spans;
+      bands.setMatrixAt(i,matrix.makeRotationX(Math.PI/2).setPosition(x,-drop,z));
+      rods.setMatrixAt(i,matrix.makeTranslation(x,-drop/2,z));
     }
     rack.add(bands,rods);
   }
-  pipe(.19,enamel,[[-3.08,.48,-.1],[-3.08,.48,4],[-2.53,.61,7],[-2.52,.61,12],
-    [-3.1,.42,15],[-3.1,.42,22],[-2.8,.48,26],[-2.8,.48,32],[-3.1,.48,33],[-3.85,.48,33.3]]);
-  pipe(.087,alloy,[[-2.58,.32,-.1],[-2.58,.32,3],[-2.18,.3,6],[-2.17,.3,10],
-    [-2.32,.3,14],[-2.32,.3,17],[-2.32,.22,17.5],[-2.32,-.15,17.8]]);
-  pipe(.145,alloy,[[3.8,.53,2],[3.1,.53,2.3],[2.95,.53,3.3],[2.95,.53,10],
-    [2.41,.72,14],[2.41,.72,18],[2.92,.46,21],[2.92,.46,29],[2.54,.52,34],[2.54,.52,40.2]]);
-  pipe(.105,enamel,[[3.3,.21,-.1],[3.3,.21,7],[3.12,.32,11],[2.89,.36,15],
-    [3.26,.32,22],[3.26,.32,26],[3.26,.23,26.6],[3.26,-.15,27]]);
-  pipe(.075,alloy,[[2.26,-.15,23],[2.26,.33,23.5],[2.26,.39,25],[2.21,.39,32],[2.21,.39,40.2]]);
+  pipe(-3.05,1.5,11,.19,enamel);
+  pipe(-2.62,3,8,.09,alloy);
+  pipe(2.9,7,16,.145,alloy);
+
+  pipe(3.1,24,36,.17,enamel);
+  pipe(2.68,28,34,.105,alloy);
+  pipe(-2.95,31,39,.14,alloy);
 }
