@@ -597,8 +597,8 @@ for(const direction of [-1,1]) {
   }
   travel(5);
   if(!drive.request(lift.height,p)) throw Error('partida bloqueada');
-  travel(150,1);
-  if(p.z>14.56 || drive.request(.11,p)) throw Error('barra ou trava de viagem');
+  travel(150);
+  if(drive.request(.11,p)) throw Error('inversão durante viagem');
   travel(450);
   travel(70,1);
   if(p.y!==lift.height || p.z<15.4) throw Error('saída na passarela');
@@ -609,4 +609,14 @@ for(const direction of [-1,1]) {
   travel(150,1);
   travel(600);
   if(lift.floor.top!==.11) throw Error('retorno ao térreo');
+  Object.assign(p,{x:lift.x,z:13.6,y:lift.floor.top});
+  travel(5);
+  if(!drive.request(lift.height,p)) throw Error('segunda partida');
+  travel(140);
+  travel(110,1);
+  if(p.z<=15.32 || p.y>=lift.floor.top) throw Error('saída bloqueada durante subida');
+  travel(350);
+  if(lift.floor.top!==lift.height) throw Error('subida interrompida');
+  drive.request(.11,p);
+  travel(600);
 }

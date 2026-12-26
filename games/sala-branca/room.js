@@ -173,7 +173,7 @@ for(const [x,z,w,h] of [[-5,109,5,1.2],[4,110,6,1.7],[-4,124,4,1.6],[5,125,3,1.2
 export const lift={x:10.8,z:13,height:15.96};
 const graphite=0x36404a;
 lift.floor=panel(lift.x,13,4,.22,4,0,graphite);
-lift.rails=[-1,1].map(s=>panel(lift.x+1.94*s,13,.1,1.17,4,.805,graphite));
+lift.rails=[-1,1].map(s=>panel(lift.x+1.94*s,13,.1,.72,4,.47,graphite));
 for(const s of [-1,1]) {
   panel(lift.x+s*1.78,10.84,.43,18.7,.32,9.35,graphite);
   panel(lift.x+s*2.17,15.12,.31,1.52,.32,.76,graphite);
@@ -185,4 +185,3 @@ panel(12.05,16.2,7.5,.3,2.4,lift.height-.15,0x9baab5);
 panel(14.55,7,2.5,.3,16,lift.height-.15,0x9baab5);
 panel(11.9,.5,2.8,.3,3,lift.height-.15,0x9baab5);
 lift.rails.push(panel(lift.x,11.68,1.12,1.62,.44,.92,graphite));
-lift.gate=panel(lift.x,14.91,3.85,1.1,.08,-5,graphite);
