@@ -92,11 +92,11 @@ export function createEffects(ctx,noise) {
       src.connect(filter).connect(volume).connect(mix);
       src.start(t,Math.random());
       friction={src,filter,volume};
-      layer(t,.19,.24,1200,270);
+      layer(t,.19,.024,590,180);
     }
     const strength=Math.min(1,speed/12);
-    friction.filter.frequency.setTargetAtTime(240+540*strength,t,.04);
-    friction.volume.gain.setTargetAtTime(.1+.22*strength,t,.035);
+    friction.filter.frequency.setTargetAtTime(170+220*strength,t,.04);
+    friction.volume.gain.setTargetAtTime(.01+.022*strength,t,.075);
   }
   return {step,burst,slide};
 }
