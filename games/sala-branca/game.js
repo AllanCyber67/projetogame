@@ -233,12 +233,18 @@ button.onclick=async()=>{
   try { await renderer.domElement.requestPointerLock(); wind.start(); }
   catch { button.textContent='Tentar capturar o mouse'; }
 };
+const music=new Audio(new URL('./depois-da-meia-noite.mp3',import.meta.url).href);
+music.loop=true;
+music.volume=.16;
 document.addEventListener('pointerlockchange',()=>{
   panel.hidden=document.pointerLockElement===renderer.domElement;
   button.textContent='Continuar';
   keys.clear();
   weapon.aim(false);
-  if (!panel.hidden) wind.stop();
+  if (!panel.hidden) {
+    wind.stop();
+    music.pause();
+  } else music.play().catch(error=>console.warn("Trilha indisponível",error));
   player.momentum=null;
   player.sprintTime=0;
   jump=0;
