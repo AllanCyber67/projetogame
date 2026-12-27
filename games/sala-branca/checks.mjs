@@ -53,7 +53,7 @@ export function check() {
       if(jump) edges.shift();
       const lateral=.65-runner.x*.12-(runner.z-arrivalZ);
       runner.step({x:1,z:Math.max(-.18,Math.min(.18,lateral*.5)),fx:1,fz:0,run:true,jump});
-      assert(!runner.impact && !runner.climb && runner.y>=0,'travessia das ruínas sem escalada');
+      assert(!runner.impact && !runner.climb && runner.y>-.16,'travessia das ruínas sem escalada');
     }
     assert(!edges.length && runner.x>=29 && runner.grounded,'chegada à recepção');
   }
@@ -61,7 +61,7 @@ export function check() {
   const islands=Array.from({length:1+Math.max(...ruins.map(r=>r.island))},()=>({position:{y:0}}));
   const float=floatRuins(islands);
   const support=id=>ruins.find(r=>r.island===id).piece;
-  const explorer=Object.assign(new Player(),{x:-8,z:arrivalZ+1,y:support(2).top});
+  const explorer=Object.assign(new Player(),{x:-8,z:arrivalZ+1,y:contact(support(2),-8,arrivalZ+1).floor});
   let grabbed=false;
   for(let i=0;i<260;i++) {
     float(explorer,tick);
@@ -78,7 +78,7 @@ export function check() {
     explorer.step({});
     assert(Math.abs(explorer.y-contact(support(5),explorer.x,explorer.z).floor)<1e-6,'apoio acompanha a oscilação');
   }
-  assert(Math.abs(explorer.y-landing+.30)<.001,'laje cede e estabiliza');
+  assert(landing-explorer.y>.6 && landing-explorer.y<.7,'laje cede e estabiliza');
   const held=support(5).top,standingY=explorer.y;
   for(let i=0;i<120;i++) float(explorer,tick);
   assert(held===support(5).top,'peso interrompe levitação');
@@ -87,8 +87,21 @@ export function check() {
   for(let i=0;i<240;i++) float(explorer,tick);
   assert(Math.abs(held-support(5).top)>.01 && explorer.y===standingY,'laje solta sem arrastar jogador');
   for(const r of ruins) r.piece.top=r.top;
+  // Em repouso, um fragmento fino cede mais que uma passarela inteira.
+  for(const id of [1,10]) {
+    const groups=islands.map(()=>({position:{y:0}}));
+    const update=floatRuins(groups),p=support(id);
+    const rider=Object.assign(new Player(),{x:p.x,z:p.cz,y:contact(p,p.x,p.cz).floor});
+    const start=rider.y;
+    update(rider,tick);
+    assert(start-rider.y<.002,'entrada suave no apoio');
+    for(let i=0;i<420;i++) update(rider,tick);
+    const drop=start-rider.y;
+    assert(id===1 ? drop>.5 && drop<.55 : drop>.85 && drop<.95,'peso por área');
+    for(const r of ruins) r.piece.top=r.top;
+  }
   // Cada face usa seu próprio plano, inclusive na aproximação em declive.
-  for(const {piece:p,island} of ruins.filter(r=>r.piece.yaw)) {
+  for(const {piece:p,island} of ruins.filter(r=>r.island>=5)) {
     for(const [dx,dz,half] of p.faces) {
       const x=p.x-dx*(half+.5),z=p.cz-dz*(half+.5);
       const y=surface(p,z+.5*dz,x+.5*dx)-1.22;

@@ -1,3 +1,4 @@
+import {contact} from './footprint.js';
 import {pieces,surface} from './room.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -9,7 +10,7 @@ export function ledges(player,fx,fz,radius) {
     if (p.shell) continue;
     for (const [dx,dz,halfDepth] of p.faces || [[1,0],[-1,0],[0,1],[0,-1]]) {
       const facing=dx*fx+dz*fz;
-      if (facing<.35 || (p.stairs && !(p.stairsX ? dz : dx))) continue;
+      if (facing<.35 || (p.stairs && !(p.stairsX ? Math.abs(dz)>.5 : Math.abs(dx)>.5))) continue;
       const depth=halfDepth ? 2*halfDepth : dx?p.width:p.depth;
       if (depth<.8) continue;
       const gap=(p.x-player.x)*dx+(p.front-p.depth/2-player.z)*dz-depth/2;
@@ -38,7 +39,7 @@ export function ledges(player,fx,fz,radius) {
           }
         }
         const {x,z}=point(u,v);
-        const piece=p.stairs?pieces.find(q=>q.stairs && x>=q.left && x<=q.right && z>=q.back && z<=q.front):p;
+        const piece=p.stairs?pieces.find(q=>q.stairs && contact(q,x,z,.0001)):p;
         if (!piece) return null;
         return {x,z,y:surface(piece,z,x),gradeX:piece.gradeX||0,slope:piece.slope,nx,nz};
       }

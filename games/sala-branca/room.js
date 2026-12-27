@@ -487,26 +487,50 @@ slab(24,26.3,-7,4,0);
 
 // Desvio opcional. O primeiro bloco pede uma escalada a partir da laje central.
 island=5;
-slab(-10,-6,-2.83,4,2.94,2.55);
+slab(-10,-6,-2.83,4,2.70,2.35);
 island=6;
 slab(-10,-6,-8,3.6,3.22,1.48);
 island=7;
-slab(-4.9,-1.1,-8,3.8,5.16,2.6);
+slab(-4.9,-1.1,-8,3.8,4.65,2.6);
 
 // Fragmentos estreitos e um pilar tombado no desvio oposto.
 island=8;
-slab(15.4,17.6,7.9,1.9,.14,.22);
+slab(11.9,14.1,3.7,1.9,.12,.22);
 island=9;
-slab(15.6,17.4,12.6,4,.9,.72);
+slab(14.1,15.9,8,4,.65,.72);
 island=10;
-slab(11.4,13.4,13.9,1.65,1.6,.19);
+slab(-1.1,.9,4.5,1.65,.85,.19);
 island=11;
-slab(7.5,9.7,13,1.7,1.3,.23);
+slab(22.7,24.9,-2.8,1.7,.12,.23);
+island=12;
+slab(-13.65,-11.55,-.05,1.7,.79,.24);
+
+// A transformação é compartilhada pelo concreto, degraus e colisores.
+export const spans=[
+  {id:1,x:-17.6,z:4,yaw:.23,gx:.012,gz:.018},
+  {id:2,x:-7.8,z:2.9,yaw:.16,gx:-.015,gz:-.012},
+  {id:3,x:6.4,z:1,yaw:-.19,gx:.017,gz:.022},
+  {id:4,x:18.25,z:0,yaw:.25,gx:-.021,gz:-.016}
+];
+for(const {id,x,z,yaw,gx,gz} of spans) {
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  for(const r of ruins.filter(r=>r.island===id)) {
+    const dx=r.x-x,dz=r.z-z,p=r.piece;
+    p.x=x+c*dx+s*dz;
+    p.front=arrivalZ+z-s*dx+c*dz+r.depth/2;
+    p.left=p.x-p.width/2;
+    p.right=p.x+p.width/2;
+    p.back=p.front-p.depth;
+    r.base=r.top;
+    p.top=r.top+=gx*dx-gz*dz;
+    orient(p,yaw,gx,gz);
+  }
+}
 
 // Inclinações locais em X e -Z, giradas junto com o contorno da peça.
 for(const [id,yaw,riseX,riseZ] of [
   [5,.13,.12,.06],[6,-.29,-.09,.15],[7,.21,.14,-.09],
-  [8,-.24,.08,-.08],[9,.16,.04,.29],[10,.36,-.12,.06],[11,-.33,.12,-.11]
+  [8,-.24,.08,-.08],[9,.16,.04,.29],[10,.36,-.12,.06],[11,-.44,.12,-.11],[12,.37,-.09,.12]
 ]) {
   const r=ruins.find(q=>q.island===id),p=r.piece;
   orient(p,yaw,riseX,riseZ);

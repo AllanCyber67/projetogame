@@ -1,7 +1,7 @@
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {contact} from './footprint.js';
-import {arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
+import {spans,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
 import {pushLeaf} from './doors.js';
 
 export function deskDoor(origin=atriumZ) {
@@ -188,6 +188,16 @@ export function createEntrance(scene,solids,tree,upper=false) {
     batch.castShadow=batch.receiveShadow=true;
     group.add(batch);
   }
+  if(upper) for(const {id,x,z,yaw,gx,gz} of spans) {
+    const frame=new T.Group(),group=islands[id];
+    frame.matrixAutoUpdate=false;
+    frame.matrix.makeTranslation(x,0,z)
+      .multiply(new T.Matrix4().makeRotationY(yaw))
+      .multiply(new T.Matrix4().makeShear(0,gx,0,0,0,-gz))
+      .multiply(new T.Matrix4().makeTranslation(-x,0,-z));
+    frame.add(...group.children);
+    group.add(frame);
+  }
   const sky=new T.Color(upper?0x000000:0xfff7e0);
   function light(active,ambient,sun,renderer) {
     if(active!==site.visible) {
@@ -264,9 +274,10 @@ function buildRuins(makeBox,{white,grey,ink,floor,steel,plinth},islands) {
       piece.rotation.set(.27,i*2.4,.24);
     }
   }
-  for(const {x,z,width,depth,top,thickness,step,island,piece} of ruins) {
+  for(const {x,z,width,depth,top:height,base,thickness,step,island,piece} of ruins) {
     group=islands[island];
-    if(piece.yaw) {
+    const top=base ?? height;
+    if(piece.yaw && base===undefined) {
       tilted(piece,z,top,white);
       continue;
     }
@@ -305,6 +316,10 @@ function buildRuins(makeBox,{white,grey,ink,floor,steel,plinth},islands) {
 export function floatRuins(islands,drift=[]) {
   let time=0,loaded=0,rest=0;
   const delta=new Float64Array(islands.length);
+  const speed=new Float64Array(islands.length);
+  const area=new Float64Array(islands.length);
+  for(const r of ruins) area[r.island]+=r.width*r.depth;
+  const sink=area.map(m=>.50+.52*Math.exp(-m/13));
   return (player,dt)=>{
     time+=dt;
     for(const {pivot,x,y,z} of drift) {
@@ -326,14 +341,25 @@ export function floatRuins(islands,drift=[]) {
     }
     // Guarda a altura no contato para afundar mesmo no ponto baixo do ciclo.
     const weight=climb?0:support || 0;
-    if(weight && weight!==loaded) rest=Math.max(-.52,islands[weight].position.y-.30);
+    if(weight && weight!==loaded) {
+      rest=Math.max(-.22,islands[weight].position.y)-sink[weight];
+      speed[weight]=Math.min(0,speed[weight]);
+    }
     loaded=weight;
     for(let id=1;id<islands.length;id++) {
       const pos=islands[id].position;
       const target=id===loaded ? rest :
         (id<5 ? .15 : .22)*Math.sin(time*(1.05+.11*id)+id*2.1);
-      const gap=target-pos.y;
-      delta[id]=Math.abs(gap)<.0001 ? gap : gap*(1-Math.exp(-dt*(id===loaded?8:3)));
+      // Amortecimento crítico. Preserva a velocidade na saída, sem rebote.
+      const omega=id===loaded ? 5.2 : 4.1;
+      const error=pos.y-target,decay=Math.exp(-omega*dt);
+      const driftRate=speed[id]+omega*error;
+      delta[id]=(error+driftRate*dt)*decay-error;
+      speed[id]=(speed[id]-omega*driftRate*dt)*decay;
+      if(Math.abs(error)+Math.abs(speed[id])<.0001) {
+        delta[id]=-error;
+        speed[id]=0;
+      }
       pos.y+=delta[id];
     }
     for(const {piece,top,island} of ruins) {
