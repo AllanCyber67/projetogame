@@ -149,7 +149,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   function update(dt,yaw) {
     clock+=dt;
     hp.update(dt);
-    impacts.update(dt);
+    impacts.update(dt,player,yaw);
     for(const [i,g] of entries.entries()) {
       if(player.z>=g.z+1.4) checkpoint=i;
     }

@@ -739,7 +739,7 @@ import {guardImpacts,impactZone} from './guard-impact.js';
   shoot(b,0,1.71,'head');
   shoot(c,0,1.32,'chest');
   shoot(d,-.25,1.25,'gunArm');
-  if(b.hp || c.hp || b.head.visible || !d.disarmed) throw Error('Impacto incorreto');
+  if(b.hp || c.hp || !b.head.visible || !d.disarmed) throw Error('Impacto incorreto');
   shoot(a,-.108,.65,'rightLeg');
   shoot(a,-.108,.65,'rightLeg');
   if(a.legs.size!==1) throw Error('Perna repetida');
@@ -774,4 +774,25 @@ for(const [x,z,wall] of [[1,0],[-1,0],[0,1],[0,-1],[0,1,true]]) {
   if(wall && center.z>=41.4) throw Error('Corpo atravessou cobertura');
   if(!wall && (center.y>.32 || center.sub(start).dot(direction)<.5))
     throw Error('Queda não acompanhou o disparo');
+}
+
+import {bloodTrails} from './blood-trails.js';
+{
+  const scene=new Three.Scene(),effects=bloodTrails(scene);
+  const [spots,pools,tracks]=scene.children;
+  const root=new Three.Group();
+  root.position.set(0,0,35);
+  const p=Object.assign(new Player(),{z:35});
+  effects.pool({root,crawl:0},true);
+  effects.update(6,p,0);
+  if(!pools.count) throw Error('Poça ausente');
+  for(let i=0;i<120;i++) {
+    p.z-=.1;
+    effects.update(.03,p,0);
+  }
+  const alpha=tracks.geometry.attributes.printAlpha;
+  if(tracks.count!==11 || alpha.getX(1)<=alpha.getX(9)) throw Error('Rastro de pegadas');
+  effects.collide(new Three.Vector3(11,1,35),new Three.Vector3(13,1,35),.04);
+  effects.collide(new Three.Vector3(0,1,35),new Three.Vector3(0,-1,35),.04);
+  if(spots.count!==2) throw Error('Respingos na parede e piso');
 }
