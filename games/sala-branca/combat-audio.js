@@ -46,6 +46,26 @@ export function createEffects(ctx,noise) {
   function burst(kind,distance=0) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=1/(1+.055*distance);
+    if(kind==='call') {
+      layer(t,.075,.14,2600,620);
+      layer(t+.035,.16,.033,840,820,true);
+      return;
+    }
+    if(kind==='motor') {
+      layer(t,2.2,.082,66,107,true);
+      layer(t,2.2,.19,270,510);
+      return;
+    }
+    if(kind==='doors') {
+      layer(t,.74,.13,1150,310);
+      layer(t+.57,.2,.09,104,56,true);
+      return;
+    }
+    if(kind==='chime') {
+      layer(t,.78,.045,880,880,true);
+      layer(t+.12,.68,.021,1320,1320,true);
+      return;
+    }
     if(kind==='ring') {
       const ring=ctx.createOscillator(), level=ctx.createGain();
       ring.frequency.setValueAtTime(2370,t);

@@ -1,3 +1,4 @@
+import {campaignLift} from './campaign-lift.js';
 import {createEntrance} from './entrance.js';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
@@ -164,6 +165,7 @@ arrow(13,69,-11.5,0);
 const entrance=createEntrance(scene,solids,areca());
 const wind=createWind();
 const player=new Player();
+const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst);
 const elevator=createElevator(lobby,solids,camera,player,wind.burst);
 const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
 const bar=createBar(missionSet,player,camera,solids,lamps);
@@ -193,7 +195,7 @@ function draw(dt=0) {
   light.intensity=1.12-.99*inside;
   ambient.color.setHex(inCorridor ? 0xfff8ea : 0xf6faff);
   ambient.groundColor.setHex(inCorridor ? 0xe8e5de : 0xd8e0ef);
-  entrance.light(inAtrium,ambient,light,renderer);
+  entrance.light(inAtrium && !shuttle.arrived,ambient,light,renderer);
   body.draw(player,yaw,pitch,flex);
   const hit=player.impact;
   const bounce=player.bounce;
@@ -219,6 +221,7 @@ function draw(dt=0) {
     wing.focus();
     elevator.focus();
   }
+  if(inAtrium) shuttle.view();
   if(inAtrium) renderer.render(scene,camera);
   else bar.drink.world(renderer,scene);
   if(panel.hidden) bar.drink.draw(renderer);
@@ -313,7 +316,7 @@ addEventListener('keydown',e=>{
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
     if (!player.startSlide()) crouch=!crouch;
   }
-  if(!e.repeat && !(e.code==="KeyE" && (bar.press()||mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
+  if(!e.repeat && !(e.code==="KeyE" && (shuttle.press()||bar.press()||mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -349,7 +352,7 @@ function frame(now) {
       crouch,jump:launch,edgeLaunch:launch && !grounded
     });
     wing.push(player,tick);
-    if(player.z< -170) entrance.step(player,tick);
+    if(player.z< -170) { entrance.step(player,tick); shuttle.step(tick); }
     else bar.step(x,z,tick);
     elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;
@@ -387,6 +390,6 @@ addEventListener('contextmenu',e=>{if(panel.hidden) e.preventDefault();});
 addEventListener('mousedown',e=>{
   if(!panel.hidden) return;
   if(e.button===2) weapon.aim(true);
-  if(e.button===0 && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
+  if(e.button===0 && !shuttle.press() && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
 });
 addEventListener('mouseup',e=>{if(e.button===2) weapon.aim(false);});

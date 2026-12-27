@@ -375,7 +375,31 @@ export const startStep=stairRun.at(-2);
 export const palms=[],piers=[];
 atriumBox(0,0,72,72,0,-1);
 atriumBox(0,-36.5,72,1,atriumHeight);
-atriumBox(-36.5,0,1,72,atriumHeight);
+// Poço junto à escada. A cabine é repetida no espaço isolado da fase seguinte.
+export const arrivalZ=atriumZ-200;
+export const liftStops=[];
+for(const dz of [0,arrivalZ-atriumZ]) {
+  const reach=dz===0?36:6;
+  const height=dz===0?atriumHeight:5;
+  const center=dz+4;
+  atriumBox(-36.5,center,1,3.4,height,3.2);
+  for(const side of [-1,1]) {
+    const edge=dz===0?side*36:center+side*reach;
+    const jamb=center+side*1.7;
+    atriumBox(-36.5,(edge+jamb)/2,1,Math.abs(edge-jamb),height);
+    atriumBox(-38.5,center+side*1.8,3,.2,3.5);
+  }
+  atriumBox(-40.1,center,.2,3.8,3.5);
+  atriumBox(-38,center,4,3.4,0,-1);
+  atriumBox(-38,center,4,3.4,3.5,3.2);
+  atriumBox(-36.12,center,.22,3.4,3.2);
+  liftStops.push(pieces.at(-1));
+}
+const landingZ=arrivalZ-atriumZ+4;
+atriumBox(-32,landingZ,8,12,0,-1);
+atriumBox(-32,landingZ,8,12,5,4.8);
+atriumBox(-27.9,landingZ,.2,12,5);
+for(const side of [-1,1]) atriumBox(-32,landingZ+side*6.1,8,.2,5);
 atriumBox(0,36.5,72,1,atriumHeight,10);
 for(const {z,y} of stairRun) {
   add(0,atriumZ+z+.4,20,.8,y,.4,0,false,true);

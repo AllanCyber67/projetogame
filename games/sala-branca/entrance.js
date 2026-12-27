@@ -32,7 +32,9 @@ export function createEntrance(scene,solids,tree) {
   const H=atriumHeight;
   box(0,-.5,0,72,1,72,floor);
   box(0,H/2,-36.5,74,H,1,white);
-  box(-36.5,H/2,0,1,H,72,white);
+  box(-36.5,H/2+1.6,4,1,H-3.2,3.4,white);
+  box(-36.5,1.6,-16.85,1,3.2,38.3,white);
+  box(-36.5,1.6,20.85,1,3.2,30.3,white);
   box(0,H/2+5,36.5,74,H-10,1,white);
   box(36.5,H/2+1.325,0,1,H-2.65,72,white);
   for(const s of [-1,1]) {
@@ -95,20 +97,6 @@ export function createEntrance(scene,solids,tree) {
   for(const s of [-1,1]) box(s*10.5,0,58,1,20,44,white);
   box(0,10.5,58,20,1,44,ink);
   box(0,0,80.5,20,20,1,ink);
-
-  // Duas portas de elevador fechadas, embutidas no lado esquerdo.
-  for(const z of [-4,4]) {
-    box(-35.94,1.79,z,.14,3.58,4.42,ink);
-    for(const s of [-1,1]) {
-      box(-35.84,1.58,z+s*.846,.1,3.14,1.66,steel);
-      box(-35.84,1.71,z+s*1.98,.23,3.42,.42,white);
-      box(-35.77,1.15,z+s*.12,.04,2.27,.034,grey);
-    }
-    box(-35.84,3.43,z,.22,.22,4.38,white);
-    box(-35.61,.014,z,.78,.028,3.45,grey);
-    box(-35.71,1.32,z+1.98,.06,.46,.19,ink);
-    box(-35.67,1.32,z+1.98,.025,.09,.09,steel);
-  }
 
   // O tampo e a base seguem os mesmos arcos usados nas colisões.
   function counter(y,h,color,inset) {
@@ -189,7 +177,7 @@ export function createEntrance(scene,solids,tree) {
     ambient.intensity=1.18;
     sun.intensity=3.8;
   }
-  return {light,step(p,dt) {
+  return {site,light,step(p,dt) {
     pivot.rotation.y=swing(p,dt);
     pivot.updateMatrixWorld();
   }};

@@ -4,7 +4,7 @@ import {liftDrive} from './elevator.js';
 import {pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
-import {atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
+import {arrivalZ,liftStops,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
 import {Player,tick} from './motion.js';
 import {deskDoor} from './entrance.js';
 
@@ -15,6 +15,25 @@ export function check() {
   function walk(p,n,input) {
     for(let i=0;i<n;i++) p.step(input);
   }
+  // As duas paradas têm a mesma soleira e o mesmo volume interno.
+  for(const [i,stop] of liftStops.entries()) {
+    const rider=Object.assign(new Player(),{x:-33,z:(i?arrivalZ:atriumZ)+4});
+    walk(rider,150,{x:-1});
+    assert(rider.x> -36,'porta fechada bloqueia a entrada');
+    stop.top=-1;
+    walk(rider,200,{x:-1});
+    assert(rider.x< -39 && rider.x> -40 && rider.y===0,'limite da cabine');
+    stop.top=3.2;
+    walk(rider,180,{x:1});
+    assert(rider.x< -36.5,'cabine fechada durante viagem');
+    stop.top=-1;
+    walk(rider,110,{x:1});
+    assert(rider.x> -35 && rider.y===0,'saída pelo patamar');
+    stop.top=3.2;
+  }
+  const offline=Object.assign(new Player(),{x:-33,z:atriumZ-4});
+  walk(offline,180,{x:-1});
+  assert(offline.x> -36,'elevador inativo bloqueado');
   // Átrio: balcão fechado, acesso por salto e escada com limite no breu.
   for(const z of [0,4,-4,5.8,-5.8]) {
     const p=Object.assign(new Player(),{x:29,z:atriumZ+z});
