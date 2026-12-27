@@ -66,3 +66,41 @@ export function patrolRoute(gate) {
     return next;
   };
 }
+
+// Procura uma quina que esconda o corpo e permita enxergar pela lateral.
+export function coverSpot(gate,pos,target,occupied,lineOfSight) {
+  let best=null,cost=Infinity;
+  for(const c of gate.covers) {
+    if(c.top<1.59) continue;
+    const behind=target.z<c.back ? 1:-1;
+    const z=behind>0 ? c.front+.58:c.back-.58;
+    if(Math.abs(z-target.z)<3) continue;
+    for(const side of [-1,1]) {
+      const edge=side>0?c.right:c.left;
+      const x=edge-side*.23;
+      const spot={x,z,side:side*behind};
+      const score=distance(pos,spot)+.3*distance(spot,target);
+      if(score>=cost || Math.abs(x) > 10.95 || distance(pos,spot)>12 ||
+          occupied.some(p=>distance(p,spot)<1.4)) continue;
+      if(!clear(spot,spot,gate.covers) || lineOfSight(x,z) ||
+         !lineOfSight(x+side*.52,z)) continue;
+      best=spot;
+      cost=score;
+    }
+  }
+  return best;
+}
+
+// Em campo aberto os passos de combate nunca avançam sobre o alvo.
+export function combatStep(gate,pos,target,phase,dt) {
+  const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)||1;
+  const strafe=1.15*Math.sin(phase);
+  const retreat=d<4 ? .95 : 0;
+  const x=pos.x+(dz*strafe-dx*retreat)*dt/d;
+  const z=pos.z+(-dx*strafe-dz*retreat)*dt/d;
+  if(Math.abs(x)>11.4 || z<gate.z+1.6 || z>gate.z+25.4 ||
+     !clear(pos,{x,z},gate.covers)) return 0;
+  pos.x=x;
+  pos.z=z;
+  return Math.hypot(strafe,retreat);
+}

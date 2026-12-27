@@ -1,7 +1,7 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {gates} from './room.js';
 import {guardModel} from './guard-model.js';
-import {observe,patrolRoute} from './guard-ai.js';
+import {observe,patrolRoute,coverSpot,combatStep} from './guard-ai.js';
 
 const V=T.Vector3;
 const approach=(value,target,step)=>value+T.MathUtils.clamp(target-value,-step,step);
@@ -21,7 +21,7 @@ export function createGuards(scene,solids,player) {
       g.root.position.copy(g.home);
       g.root.rotation.set(0,g.facing,0);
       Object.assign(g,{memory:{exposure:0,remaining:0},state:'guard',draw:0,aim:0,
-        cooldown:0,recoil:0,scan:0,visible:0,lock:null});
+        cover:null,lean:0,seek:0,peek:0,settle:0,cooldown:0,recoil:0,scan:0,visible:0,lock:null});
       g.flash.visible=g.tracer.visible=false;
       g.pose(0,0,0,0,0,0);
     }
@@ -34,8 +34,7 @@ export function createGuards(scene,solids,player) {
     return !ray.intersectObjects(solids,false).length;
   }
   function sense(g) {
-    const eye=g.root.position.clone();
-    eye.y=1.72;
+    const eye=g.head.getWorldPosition(new V());
     const dx=player.x-eye.x,dz=player.z-eye.z,d=Math.hypot(dx,dz);
     const yaw=g.root.rotation.y;
     if(d>26 || d<.001 || -dx*Math.sin(yaw)-dz*Math.cos(yaw)<d*(g.memory.last ? .12 : .54)) return 0;
@@ -47,6 +46,7 @@ export function createGuards(scene,solids,player) {
     return count;
   }
   function update(dt,clock,alive,damage) {
+    if(dt<=0) return;
     for(const g of agents) {
       const pos=g.root.position,gate=gates[g.room];
       g.recoil=Math.max(0,g.recoil-dt);
@@ -69,31 +69,62 @@ export function createGuards(scene,solids,player) {
       const alert=!!g.memory.last,chase=g.state==='chase';
       const goal=g.memory.last||g.home;
       const distance=Math.hypot(goal.x-pos.x,goal.z-pos.z);
-      const stop=g.visible ? (chase?4:2):.14;
+      g.cooldown-=dt;
+      g.seek-=dt;
+      g.settle=Math.max(0,g.settle-dt);
+      if(!chase || distance<2.2) g.cover=null;
+      if(chase && !g.cover && g.visible>=3 && g.seek<=0 && distance>=2.2 && !g.lock) {
+        const occupied=agents.filter(b=>b!==g && b.hp && b.cover).map(b=>b.cover);
+        const chest=new V(goal.x,player.y+player.height*.69,goal.z);
+        g.cover=coverSpot(gate,pos,goal,occupied,(x,z)=>clear(new V(x,1.48,z),chest));
+        g.seek=1.8;
+        g.peek=0;
+      }
+      const destination=g.cover||goal;
+      const remaining=Math.hypot(destination.x-pos.x,destination.z-pos.z);
+      const hidden=g.cover && remaining<.06;
+      const combat=chase && !g.cover && g.visible>=3;
       let speed=0,waypoint;
-      if(distance>stop) {
-        const next=routes[g.room](pos,goal);
+      const startX=pos.x,startZ=pos.z;
+      if(hidden) {
+        // O guarda se recolhe logo após o tiro, inclusive se perder a mira.
+        if(g.cooldown<=.28) g.peek+=dt;
+        if(g.peek>1.05) {
+          g.cover=null;
+          g.seek=1.5;
+          g.peek=0;
+        }
+      } else if(combat) {
+        if(!g.lock && g.recoil<=0) speed=combatStep(gate,pos,goal,clock*1.8+g.room,dt);
+      } else if(remaining>(g.cover ? .03 : g.visible ? 2 : .14)) {
+        const next=routes[g.room](pos,destination);
         waypoint=next;
         const dx=next.x-pos.x,dz=next.z-pos.z,d=Math.hypot(dx,dz);
         if(d>.01) {
-          const step=Math.min(d,dt*(chase?5.4:alert?1.12:1.55),distance-stop);
+          const step=Math.min(d,dt*(chase?5.4:alert?1.12:1.55));
           pos.x+=dx*step/d;
           pos.z+=dz*step/d;
           speed=step/dt;
+          g.settle=.16;
         }
       }
-      const look=(!g.visible && waypoint) || goal;
+      const peek=hidden && g.cover && g.peek>0;
+      g.lean=approach(g.lean,peek?g.cover.side:0,dt*5);
+      const ready=!g.settle && (combat || (peek && Math.abs(g.lean)>.94));
+      const look=waypoint || goal;
       const heading=distance>.15 ? Math.atan2(pos.x-look.x,pos.z-look.z) :
         g.facing+.38*Math.sin(clock*1.05+g.room);
       const turn=heading-g.root.rotation.y;
       g.root.rotation.y+=T.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-6*dt,6*dt);
       g.draw=approach(g.draw,alert?1:0,dt*3.9);
-      g.aim=approach(g.aim,chase && g.visible>=3?1:0,dt*6);
+      g.aim=approach(g.aim,ready && g.visible>=3?1:0,dt*6);
       const target=new V(player.x,player.y+player.height*.69,player.z);
       const pitch=Math.atan2(target.y-1.48,distance);
-      g.pose(dt,speed,g.draw,g.aim,pitch,g.recoil/.14);
-      g.cooldown-=dt;
-      if(!nearby || g.visible<3 || !chase || g.aim<1 || g.cooldown>0 || Math.cos(turn)<.98) {
+      const yaw=g.root.rotation.y;
+      const lateral=((pos.x-startX)*Math.cos(yaw)-(pos.z-startZ)*Math.sin(yaw))/dt;
+      const forward=(-(pos.x-startX)*Math.sin(yaw)-(pos.z-startZ)*Math.cos(yaw))/dt;
+      g.pose(dt,speed,g.draw,g.aim,pitch,g.recoil/.14,g.lean,lateral,forward);
+      if(!ready || !nearby || g.visible<3 || !chase || g.aim<1 || g.cooldown>0 || Math.cos(turn)<.98) {
         g.lock=null;
         continue;
       }
@@ -108,8 +139,9 @@ export function createGuards(scene,solids,player) {
       g.tracer.position.lerpVectors(origin,point,.5);
       g.tracer.scale.z=origin.distanceTo(point);
       g.tracer.lookAt(point);
+      g.peek=0;
       g.recoil=.14;
-      g.cooldown=.62+Math.random()*.24;
+      g.cooldown=(g.cover?1.1:.62)+Math.random()*.24;
       g.flash.visible=g.tracer.visible=true;
       damage(origin,target.distanceTo(point)<.48 && clear(origin,target));
     }

@@ -41,7 +41,8 @@ function hair(head,style) {
 }
 
 export function guardModel(scene,style) {
-  const root=group(scene),coat=group(root),head=group(coat);
+  const root=group(scene),waist=group(root),coat=group(waist),head=group(coat);
+  waist.position.y=.87;
   const shadow=new T.Mesh(new T.CircleGeometry(1,24),
     new T.MeshBasicMaterial({color:0x273743,transparent:true,opacity:.21,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;
@@ -96,16 +97,20 @@ export function guardModel(scene,style) {
     m.quaternion.setFromUnitVectors(up,axis.normalize());
   }
   let phase=0;
-  function pose(dt,speed,draw,aim,pitch,kick) {
+  function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0) {
     phase+=dt*Math.min(12,speed*3.5);
     const stride=Math.min(1,speed/4);
-    coat.position.y=.034*stride*Math.cos(phase*2);
+    waist.rotation.z=-lean*.62;
+    waist.position.x=lean*.11;
+    coat.position.y=-.87+.034*stride*Math.cos(phase*2);
     gun.visible=draw>.04;
     gun.position.set(-.267+.235*draw,.99+draw*(.24+.25*aim),-.06-.49*draw+.05*kick);
     gun.rotation.x=-1.4*(1-draw)-.43*draw*(1-aim)+pitch*aim+.19*kick;
     for(const {s,thigh,shin,upper,lower,hand} of limbs) {
       const step=s*Math.sin(phase)*stride;
-      thigh.rotation.x=.62*step+.07*stride;
+      const wave=s*Math.sin(phase);
+      thigh.rotation.x=.62*wave*T.MathUtils.clamp(forward/4,-1,1)+.07*stride;
+      thigh.rotation.z=.36*wave*T.MathUtils.clamp(lateral/2,-1,1);
       shin.rotation.x=-.8*stride*Math.max(0,-s*Math.cos(phase));
       const shoulder=new V(s*.22,1.44,0);
       const elbow=new V(s*(.265+.04*draw),1.135+.2*aim,.024+.14*step*(1-draw)-.28*draw);
@@ -116,5 +121,5 @@ export function guardModel(scene,style) {
       link(lower,elbow,hand.position);
     }
   }
-  return {root,pose,flash,tracer,shadow};
+  return {root,head,pose,flash,tracer,shadow};
 }

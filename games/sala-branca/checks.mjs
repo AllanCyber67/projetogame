@@ -1,4 +1,4 @@
-import {observe,patrolRoute} from "./guard-ai.js";
+import {observe,patrolRoute,combatStep,coverSpot} from "./guard-ai.js";
 import {barPhysics} from "./bar-physics.js";
 import {liftDrive} from './elevator.js';
 import {pushLeaf} from "./doors.js";
@@ -697,4 +697,21 @@ for(const gate of gates) {
     if(Math.hypot(goal.x-p.x,goal.z-p.z)<.1) break;
   }
   if(Math.hypot(goal.x-p.x,goal.z-p.z)>.1) throw Error('Guarda preso na cobertura');
+}
+
+// O recuo abre distância e a cobertura precisa permitir um tiro pela quina.
+{
+  const gate=gates[0],pos={x:1.4,z:36},target={x:1.4,z:34.4};
+  for(const phase of [Math.PI/2,-Math.PI/2]) {
+    const p={...pos};
+    combatStep(gate,p,target,phase,.1);
+    if(p.z<=pos.z || Math.sign(p.x-pos.x)!==-Math.sign(phase))
+      throw Error('Passo de combate não lateralizou e recuou');
+  }
+  const view=(x,z)=>z===gate.covers[1].front+.58 && x<gate.covers[1].left;
+  const spot=coverSpot(gate,pos,{x:0,z:26},[],view);
+  if(!spot || spot.side!==-1 || view(spot.x,spot.z))
+    throw Error('Guarda exposto em repouso');
+  if(coverSpot(gate,pos,{x:0,z:26},[spot],view))
+    throw Error('Dois guardas reservaram a mesma quina');
 }
