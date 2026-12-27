@@ -1,6 +1,7 @@
+import {createSluice} from './sluice.js';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=ruins1';
-import {createEntrance} from './entrance.js?v=stone2';
+import {campaignLift} from './campaign-lift.js?v=press1';
+import {createEntrance} from './entrance.js?v=press1';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -164,12 +165,14 @@ arrow(-3.25,45,-8.1,Math.PI);
 arrow(-3.25,53,13.5,-Math.PI/2);
 arrow(13,61,13.5,0);
 arrow(13,69,-11.5,0);
+let sluice;
 let entrance=createEntrance(scene,solids,areca());
 const wind=createWind();
 const player=new Player();
 const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,()=>{
   scene.remove(entrance.site);
   entrance=createEntrance(scene,solids,areca(),1);
+  sluice=createSluice(entrance.site,camera,wind.burst);
 });
 const elevator=createElevator(lobby,solids,camera,player,wind.burst);
 const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
@@ -227,7 +230,7 @@ function draw(dt=0) {
     elevator.focus();
     focusDoor();
   }
-  if(inAtrium) shuttle.view();
+  if(inAtrium) { shuttle.view(); sluice?.view(); }
   if(inAtrium) renderer.render(scene,camera);
   else bar.drink.world(renderer,scene);
   if(panel.hidden) bar.drink.draw(renderer);
@@ -304,6 +307,7 @@ addEventListener('keydown',e=>{
   if(wing.dead || shuttle.dead) {
     if((e.code==="Enter" || e.code==="NumpadEnter") && !e.repeat) {
       if(shuttle.dead) {
+        sluice?.reset();
         shuttle.restart();
         yaw=-Math.PI/2;
       } else {
@@ -327,7 +331,7 @@ addEventListener('keydown',e=>{
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
     if (!player.startSlide()) crouch=!crouch;
   }
-  if(!e.repeat && !(e.code==="KeyE" && (focusDoor(true)||shuttle.press()||bar.press()||mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
+  if(!e.repeat && !(e.code==="KeyE" && (sluice?.press()||focusDoor(true)||shuttle.press()||bar.press()||mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -357,16 +361,19 @@ function frame(now) {
       flex=depth*smooth(age/.065)*(1-smooth((age-.065)/.165));
     } else flex*=Math.exp(-25*tick);
     entrance.float?.(player,tick);
-    player.step({
+    sluice?.step(player,tick);
+    const input={
+      y:Number(keys.has("Space"))-Number(keys.has("ControlLeft")||keys.has("ControlRight")),
       x:move.x*Math.cos(yaw)+move.z*Math.sin(yaw),
       z:move.z*Math.cos(yaw)-move.x*Math.sin(yaw),
       run:!move.idle && (move.trot||keys.has('ShiftLeft')||keys.has('ShiftRight')),
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump:launch,edgeLaunch:launch && !grounded
-    });
+    };
+    if(!sluice?.drift(player,input,tick)) player.step(input);
     if(player.boostedLaunch && !player.impact) wind.arc();
     wing.push(player,tick);
-    if(player.z< -170) { entrance.step(player,tick); shuttle.step(tick); }
+    if(player.z< -170) { entrance.step(player,tick); shuttle.step(tick,sluice?.state==="sealed"); }
     else bar.step(x,z,tick);
     elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;

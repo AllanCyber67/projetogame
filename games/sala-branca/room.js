@@ -414,23 +414,23 @@ for(const s of [-1,1]) {
 // Ponte do andar superior. As dimensões também alimentam a malha visível.
 // Uma única lista descreve as superfícies sólidas e o concreto desenhado.
 export const crossing=[];
-export const portalFrames=[[115.23,.18,0],[114.6,1,.18],[114.04,2,1],[113.48,3,2]];
+export const portalFrames=[[121.23,.18,0],[120.6,1,.18],[120.04,2,1],[119.48,3,2]];
 export const portalCut=extra=>1.9+extra*.35;
 function structure(x,z,w,d,top,base,stairs=false) {
   crossing.push({x,z,w,d,top,base,stairs});
 }
-structure(49,0,26,7,0,-1);
-structure(49,0,26,72,atriumHeight,27);
-structure(61.5,0,1,56,-1,-80);
-structure(89,0,34,4.6,0,-.75);
-structure(116.5,0,1,56,atriumHeight,-80);
-structure(111,0,10,24,0,-1.95);
-structure(67,0,10,7,0,-1.95);
-export const terracePots=[-1,1].map(s=>[63.35,-.9,s*10.7]);
+structure(52,0,32,6,0,-1);
+structure(52,0,32,72,atriumHeight,27);
+structure(67.5,0,1,56,-1,-80);
+structure(95,0,34,4.6,0,-.75);
+structure(122.5,0,1,56,atriumHeight,-80);
+structure(117,0,10,24,0,-1.95);
+structure(73,0,10,7,0,-1.95);
+export const terracePots=[-1,1].map(s=>[69.35,-.9,s*10.7]);
 for(const s of [-1,1]) {
-  structure(49,s*19.75,26,32.5,27,-1);
-  for(let i=0;i<5;i++) structure(67,s*(3.8+i*.6),10,.6,-.15*(i+1),-1.95,true);
-  structure(67,s*9.25,10,5.5,-.9,-1.95);
+  structure(52,s*19.5,32,33,27,-1);
+  for(let i=0;i<5;i++) structure(73,s*(3.8+i*.6),10,.6,-.15*(i+1),-1.95,true);
+  structure(73,s*9.25,10,5.5,-.9,-1.95);
 }
 for(const dz of [0,arrivalZ-atriumZ]) {
   const block=(x,z,...args)=>atriumBox(x,z+dz,...args);
@@ -443,9 +443,28 @@ for(const dz of [0,arrivalZ-atriumZ]) {
       pieces.at(-1).stairs=stairs;
     }
     for(const s of [-1,1]) {
-      block(89,s*28.5,54,1,atriumHeight,-80);
+      block(35.58,s*4.18,.84,.76,1.39);
+      block(95,s*28.5,54,1,10,-80);
+      block(95,s*28.5,54,1,atriumHeight,18);
+      block(95,s*35,44,14,10,9);
+      block(95,s*34,44,16,19,18);
+      block(95,s*42.5,46,1,19,9);
+      block(95,s*27.15,46,1.7,10,9.62);
+      for(const end of [-1,1]) {
+        block(95+24.5*end,s*28.5,5,1,18,10);
+        block(95+22.5*end,s*35,1,14,18,10);
+        for(let j=0;j<3;j++) block(95+end*(26.3-j*1.22),s*(23.5+j*1.6),1.2,9-j*3.2,atriumHeight,-80);
+      }
+      for(let i=-3;i<=3;i++) {
+        const x=95+7.45*i;
+        block(x,s*24.95,1.05,1.3,atriumHeight,18);
+        for(let j=1;j<=8;j++) {
+          const depth=1.4+2.3*j/8;
+          block(x,s*(28-depth/2),1.05,depth,10+j,9+j);
+        }
+      }
       for(const [face,outer,inner] of portalFrames) {
-        const width=115.91-face, x=face+width/2, edge=8+inner;
+        const width=121.91-face, x=face+width/2, edge=8+inner;
         block(x,s*(edge+(outer-inner)/2),width,outer-inner,19+inner,-.9);
         // Arestas inferiores a 45 graus, recortadas no nível do piso.
         const rise=portalCut(inner)-inner;
@@ -453,7 +472,7 @@ for(const dz of [0,arrivalZ-atriumZ]) {
         pieces.at(-1).display=true;
       }
     }
-    block(115.75,0,.5,16,19,-.9);
+    block(121.75,0,.5,16,19,-.9);
     continue;
   }
   for(const s of [-1,1]) {

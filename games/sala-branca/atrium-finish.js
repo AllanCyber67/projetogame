@@ -40,7 +40,7 @@ export function finishes(origin=atriumZ) {
         float runs=texture2D(grain,uv*vec2(.14,.002)).r;
         float panel=texture2D(grain,(floor(grid)+.5)/256.).r;
         float tone=.99+.46*(pores-.5)+.17*(mottling-1.)+.11*(panel-.5)+.16*(runs-.5);
-        tone*=mix(.57,1.,min(joint.x,joint.y));
+        ${origin===atriumZ?'':'if(!flatFace || localPoint.x<26.29 || localPoint.y>.01)'} tone*=mix(.57,1.,min(joint.x,joint.y));
         if(!flatFace) {
           float tie=length((edge-vec2(.09,.06))*vec2(2.,4.));
           tone*=mix(.32,1.,smoothstep(.017,.034,tie));
@@ -52,6 +52,19 @@ export function finishes(origin=atriumZ) {
         vec2 plane=abs(axis.y)>.8 ? localPoint.xz : vec2(localPoint.x+localPoint.z,localPoint.y);
         float streak=texture2D(grain,plane*vec2(.09,.0016)).r;
         diffuseColor.rgb*=.98+.32*(pores-.5)+.18*(mottling-1.)+.19*(streak-.5);
+      `);
+      if(stone && origin!==atriumZ) s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+        if(axis.y>.8 && localPoint.x>26.29 && localPoint.y<.01 && localPoint.y>=-1.) {
+          vec2 tile=localPoint.xz;
+          float row=floor(tile.y/1.5);
+          float size=1.5+.75*mod(row,3.);
+          vec2 cell=vec2((tile.x+.75*mod(row,2.))/size,tile.y/1.5);
+          vec2 seam=abs(fract(cell+.5)-.5)*vec2(size,1.5);
+          vec2 jointMask=smoothstep(vec2(.002),vec2(.009)+fwidth(tile),seam);
+          float slab=texture2D(grain,(floor(cell)+.5)/256.).r;
+          outgoingLight*=mix(.57,1.,min(jointMask.x,jointMask.y))*(.91+.18*slab);
+        }
+        #include <opaque_fragment>
       `);
       if(stone==='metal') s.fragmentShader=s.fragmentShader.replace('diffuseColor.rgb*=tone;',`
         float brush=texture2D(grain,localPoint.zy*vec2(.003,.65)).r;
@@ -65,11 +78,11 @@ export function finishes(origin=atriumZ) {
         float contact=min(wall,pot);
         ${origin===atriumZ?'':`
           if(localPoint.x>31.) {
-            contact=min(116.-localPoint.x,28.-plan.y);
-            if(localPoint.x<36.) contact=min(length(max(abs(plan-vec2(33.3,5.4))-.8,0.)),length(vec2(36.-localPoint.x,max(0.,3.5-plan.y))));
-            else if(localPoint.x<62.) contact=3.5-plan.y;
-            else if(plan.y>3.5) contact=min(contact,localPoint.x-62.);
-            contact=min(contact,length(max(abs(plan-vec2(63.35,10.7))-.8,0.)));
+            contact=min(122.-localPoint.x,28.-plan.y);
+            if(localPoint.x<36.) contact=min(length(max(abs(plan-vec2(33.3,5.4))-.8,0.)),length(vec2(36.-localPoint.x,max(0.,3.-plan.y))));
+            else if(localPoint.x<68.) contact=3.-plan.y;
+            else if(plan.y>3.) contact=min(contact,localPoint.x-68.);
+            contact=min(contact,length(max(abs(plan-vec2(69.35,10.7))-.8,0.)));
           }
         `}
         ${origin===atriumZ?`
@@ -80,8 +93,8 @@ export function finishes(origin=atriumZ) {
         vec3 sunMist=vec3(1.,.93,.76);
         ${origin===atriumZ?'':`
           // A luz fria começa na fenda. O concreto mantém o acabamento do átrio.
-          float chamber=smoothstep(36.,62.,localPoint.x);
-          float corridor=smoothstep(35.,41.,localPoint.x)*(1.-smoothstep(57.,64.,localPoint.x));
+          float chamber=smoothstep(36.,68.,localPoint.x);
+          float corridor=smoothstep(35.,41.,localPoint.x)*(1.-smoothstep(63.,70.,localPoint.x));
           outgoingLight*=1.-.64*corridor;
           float wash=smoothstep(0.,48.,localPoint.y);
           vec3 skylight=vec3(.19,.30,.43);

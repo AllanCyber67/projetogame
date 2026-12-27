@@ -121,12 +121,12 @@ export function campaignLift(scene,site,camera,player,sound,onArrival) {
     else if(state==='idle') change('calling','motor');
     return true;
   }
-  function step(dt) {
+  function step(dt,weightless=false) {
     time+=dt;
     flash=Math.max(0,flash-dt);
     stations[1].light(flash>0);
     stations[0].light(state==='calling'||state==='waiting');
-    if(state==='done' && player.y< -3) {
+    if(state==='done' && !weightless && player.y< -3) {
       falling+=dt;
       black.style.opacity=ease((falling-.27)/.96);
       if(falling>=1.23 && !dead) {

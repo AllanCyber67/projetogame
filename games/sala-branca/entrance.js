@@ -1,4 +1,4 @@
-import {buildCrossing} from './crossing.js?v=stone2';
+import {buildCrossing} from './crossing.js?v=press1';
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {contact} from './footprint.js';

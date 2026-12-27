@@ -1,3 +1,4 @@
+import {createSluice} from './sluice.js';
 import {palm} from './palm.js';
 import {observe,patrolRoute,combatStep,coverSpot} from "./guard-ai.js";
 import {barPhysics} from "./bar-physics.js";
@@ -46,16 +47,16 @@ export function check() {
   }
   // Fenda livre no andar superior, sem o balcão do térreo.
   const bridgeRunner=Object.assign(new Player(),{x:29,z:arrivalZ});
-  walk(bridgeRunner,3200,{x:1,fx:1,fz:0});
-  assert(bridgeRunner.grounded && bridgeRunner.x>114 && bridgeRunner.x<=115.19,'portão fechado');
-  const returning=Object.assign(new Player(),{x:114,z:arrivalZ});
-  walk(returning,1010,{x:-1,fx:-1,fz:0,run:true});
+  walk(bridgeRunner,3500,{x:1,fx:1,fz:0});
+  assert(bridgeRunner.grounded && bridgeRunner.x>120 && bridgeRunner.x<=121.19,'portão fechado');
+  const returning=Object.assign(new Player(),{x:120,z:arrivalZ});
+  walk(returning,1080,{x:-1,fx:-1,fz:0,run:true});
   assert(returning.grounded && returning.x<36 && returning.x>26,'retorno pela fenda');
   for(const side of [-1,1]) {
     const corridor=Object.assign(new Player(),{x:43,z:arrivalZ});
     walk(corridor,180,{z:side});
-    assert(Math.abs((corridor.z-arrivalZ)*side-3.18)<.04,'paredes da fenda');
-    const edge=Object.assign(new Player(),{x:89,z:arrivalZ+side*2});
+    assert(Math.abs((corridor.z-arrivalZ)*side-2.68)<.04,'paredes da fenda');
+    const edge=Object.assign(new Player(),{x:95,z:arrivalZ+side*2});
     walk(edge,120,{z:side});
     assert(!edge.grounded && edge.y< -3,'vão livre ao lado da ponte');
   }
@@ -70,11 +71,11 @@ export function check() {
       const floor=Math.max(...pieces.filter(p=>p.top<1.7).map(p=>contact(p,x,arrivalZ+z,.00001)?.floor ?? -Infinity));
       assert(hit && Math.abs(hit.point.y-floor)<.003,'piso e colisão em '+[x,z]);
     }
-    for(const x of [36,62,72,106]) for(const offset of [-.01,.01]) {
+    for(const x of [36,68,78,112]) for(const offset of [-.01,.01]) {
       for(const z of [-2,0,2]) checkFloor(x+offset,z);
     }
     for(const side of [-1,1]) {
-      for(const x of [62.01,71.99,106.01,112]) {
+      for(const x of [68.01,77.99,112.01,118]) {
         for(let i=0;i<=6;i++) checkFloor(x,side*(3.4+i*.6));
         checkFloor(x,side*11.9);
       }
@@ -82,21 +83,61 @@ export function check() {
   }
   // Escadas da entrada e trecho plano até a moldura do portão.
   for(const side of [-1,1]) {
-    for(const x of [62.34,67,71.66,106.34,111,113.1]) {
+    for(const x of [68.34,73,77.66,112.34,117,119.1]) {
       const p=Object.assign(new Player(),{x,z:arrivalZ});
       for(const direction of [side,-side]) {
         for(let i=0;i<268;i++) {
           p.step({z:direction});
-          assert((x<72 || p.y===0) && p.grounded && !p.impact && p.y>=-.901 && p.y<=0,'apoio contínuo nas escadas');
+          assert((x<78 || p.y===0) && p.grounded && !p.impact && p.y>=-.901 && p.y<=0,'apoio contínuo nas escadas');
         }
-        const down=x<72 && direction===side;
+        const down=x<78 && direction===side;
         assert(Math.abs(p.y-(down?-.9:0))<.001 &&
           Math.abs(p.z-arrivalZ-(direction===side?side*7.59:0))<.1,'patamar sem bloqueio');
       }
     }
-    const runner=Object.assign(new Player(),{x:34,z:arrivalZ+side*3.15});
-    walk(runner,1100,{x:1});
-    assert(runner.x>64 && runner.y===0 && runner.grounded,'transição rente à parede');
+    const runner=Object.assign(new Player(),{x:34,z:arrivalZ+side*2.65});
+    walk(runner,1300,{x:1});
+    assert(runner.x>70 && runner.y===0 && runner.grounded,'transição rente à parede');
+  }
+  {
+    const camera=new Three.PerspectiveCamera(),site=new Three.Group();
+    site.position.z=arrivalZ;
+    const count=pieces.length;
+    const press=createSluice(site,camera);
+    const pull=sign=>{
+      camera.position.set(33.7,1.53,arrivalZ+sign*4.18);
+      camera.lookAt(35.2,1.15,camera.position.z);
+      site.updateMatrixWorld(true);
+      assert(press.press() && !press.press(),'alavanca de uso único');
+    };
+    const p=Object.assign(new Player(),{x:33,z:arrivalZ});
+    pull(1);
+    for(let i=0;i<1000;i++) press.step(p,tick);
+    assert(press.state==='ready','uma alavanca não basta');
+    pull(-1);
+    for(let i=0;i<1250;i++) press.step(p,tick);
+    assert(press.state==='ready','reabre para nova tentativa');
+    p.x=54;
+    pull(-1);pull(1);
+    for(let i=0;i<1250;i++) press.step(p,tick);
+    assert(press.state==='ready','proteção contra esmagamento');
+    p.x=33;
+    pull(1);pull(-1);
+    const idle={x:0,y:0,z:0};
+    for(let i=0;i<960;i++) {
+      press.step(p,tick);
+      if(!press.drift(p,idle,tick)) p.step(i>150 && p.x<71?{x:1,fx:1,fz:0,run:true}:{});
+    }
+    assert(press.state==='sealed' && p.x>68 && p.y>.5,'corrida e início da flutuação');
+    assert(!press.drift({x:34,z:arrivalZ},idle,tick),'gravidade preservada no átrio');
+    for(let i=0;i<500;i++) press.drift(p,{...idle,x:-1},tick);
+    assert(p.x>=66.32 && p.x<66.4,'vedação da saída');
+    for(let i=0;i<240;i++) press.drift(p,{...idle,y:1},tick);
+    assert(p.y>9,'subida livre');
+    for(let i=0;i<500;i++) press.drift(p,{...idle,y:-1},tick);
+    assert(p.y>=0 && p.y<.06,'contato com o piso');
+    press.reset();
+    pieces.length=count;
   }
   // Cinco saltos correndo até a recepção, variando a antecipação.
   for(const margin of [1.5,2]) {
