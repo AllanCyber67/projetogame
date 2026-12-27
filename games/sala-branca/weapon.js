@@ -285,18 +285,14 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     // Retirar, girar para conferir a janela lateral e encaixar de volta.
     const attaching=action==='attach',fitting=attaching || action==='detach';
     const reload=action==='KeyR',duration=fitting?1.12:reload?1.65:1.6;
-    if(reload&&time<duration*.42&&time+dt>=duration*.42) {
+    const eject=reload && !rounds && time<duration*.23 && time+dt>=duration*.23;
+    if(reload && time<duration*.42 && time+dt>=duration*.42) {
       const i=spare.indexOf(Math.max(...spare));
-      if(!rounds) {
-        const empty=magazine(scene);
-        empty.fill(0);
-        empty.root.scale.setScalar(1.45);
-        toss(empty.root,false);
-        rounds=spare.splice(i,1)[0];
-      } else [rounds,spare[i]]=[spare[i],rounds];
+      if(!rounds) rounds=spare.splice(i,1)[0];
+      else [rounds,spare[i]]=[spare[i],rounds];
     }
     if(reload) {
-      for(const point of [.19,.85]) {
+      for(const point of [.18,.79]) {
         if(time<duration*point && time+dt>=duration*point) burst();
       }
       time+=dt;
@@ -365,16 +361,16 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const sway=motion*weight*Math.sin(phase-.24);
     const bounce=motion*weight*Math.cos(2*phase-.48);
     const side=gait.lateral*weight*steps;
-    const service=reload?new V(.014,-.026,-.375):new V(Math.min(.31,camera.aspect*.175),.045,-.48);
+    const service=reload?new V(Math.min(.19,camera.aspect*.145),.006,-.49):new V(Math.min(.31,camera.aspect*.175),.045,-.48);
     grip.position.copy(rest(1)).lerp(new V(.012,-.095,-.43),lift)
       .lerp(new V(.001,-.055,-.264),ads).lerp(service,inspect);
     grip.position.x+=lift*(sway*(.008+.014*pace)-side*.022);
     grip.position.y+=lift*(bounce*(.005+.009*pace)-.008*pace*(1-inspect)*(1-ads))+kick*.032;
     grip.position.z+=kick*.054+lift*pace*.012*bounce;
     grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads+.06*lift*(1-ads)*(1-inspect)+kick*.29-.045*pace*lift*(1-inspect)*(1-ads)
-        +bounce*.023*lift+inspect*(reload?.46:.07),
-      (.135-.116*ads-.22*(1-ads)*(1-inspect)+.027*sway+.06*side)*lift+inspect*(reload?-.64:.85),
-      (-.075*(1-ads)-.09*side+sway*(.026+.058*pace))*lift+inspect*(reload?.43:-.08));
+        +bounce*.023*lift+inspect*(reload?.23:.07),
+      (.135-.116*ads-.22*(1-ads)*(1-inspect)+.027*sway+.06*side)*lift+inspect*(reload?.7:.85),
+      (-.075*(1-ads)-.09*side+sway*(.026+.058*pace))*lift+inspect*(reload?-.54:-.08));
     const freedom=lift*(1-inspect)*(1-.68*ads);
     const drag=lift*(1-inspect)*(1-.08*ads);
     grip.position.x+=freedom*.045*glide-drag*.29*lagY;
@@ -444,17 +440,38 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     mag.fill(rounds);
     const m=mag.root;
     // Q mantém o topo dentro da empunhadura e segue o eixo do encaixe.
-    const pull=(reload?.165:.106)*out;
+    const pull=reload ? .15*ease(t,.16,.29)*(1-ease(t,.66,.8)) : .106*out;
     m.position.set(0,-.098-pull,.018+.161*pull).applyQuaternion(grip.quaternion).add(grip.position);
     // Na troca, a mão busca o novo carregador abaixo do campo de visão.
-    const pocket=reload?ease(t,.23,.41)*(1-ease(t,.53,.73)):0;
-    m.position.lerp(new V(-.085,-.45,-.31),pocket);
+    const emptyDrop=reload && !rounds && t>=.23;
+    const pocket=reload ? ease(t,.24,.4)*(1-ease(t,.45,.64)) : 0;
+    if(eject) {
+      // Converte a saída do cabo da câmera da arma para a câmera do mundo.
+      const empty=magazine(scene);
+      empty.fill(0);
+      const origin=rig.localToWorld(m.position.clone());
+      const ratio=Math.tan(camera.fov*Math.PI/360)/Math.tan(lens.fov*Math.PI/360);
+      origin.x*=ratio;
+      origin.y*=ratio;
+      camera.localToWorld(origin);
+      empty.root.scale.setScalar(ratio);
+      fall(empty.root,null,origin,camera.rotation.y+.7);
+      const drop=falling.at(-1);
+      drop.start.copy(camera.quaternion).multiply(rig.quaternion).multiply(grip.quaternion);
+      empty.root.quaternion.copy(drop.start);
+      drop.speed=1.9;
+    }
+    m.visible=armed && !emptyDrop;
+    m.position.lerp(new V(-.11,-.44,-.34),pocket);
     m.rotation.set(-.16,0,0);
     m.quaternion.premultiply(grip.quaternion);
     right.position.set(0,.016*lift,-.003*lift);
     left.position.copy(rest(-1)).lerp(new V(-.013,-.005,-.024).applyQuaternion(grip.quaternion).add(grip.position),lift)
       .lerp(m.position,inspect);
-    left.position.y+=(reload?.004:-.009)*inspect;
+    if(reload) {
+      // A palma acompanha a base do pente até o encaixe e volta ao cabo.
+      left.position.addScaledVector(new V(-.004,.058,.003).applyQuaternion(grip.quaternion),inspect);
+    } else left.position.y-=.009*inspect;
     left.quaternion.copy(grip.quaternion);
     left.rotateX(-.62*pump);
     left.rotateX(.28*lift);
