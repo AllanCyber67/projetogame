@@ -36,11 +36,11 @@ export function createEffects(ctx,noise) {
 
   function step(side,run,bend) {
     const t=ctx.currentTime,pan=side*.16;
-    const power=(.12+.11*run)*(1-.62*bend);
+    const power=(.09+.085*run)*(1-.62*bend);
     const pitch=.89+Math.random()*.22;
-    layer(t,.15,power*.57,145*pitch,68,true,pan);
-    layer(t,.16,power,1900*pitch,280,false,pan);
-    layer(t+.052-.02*run,.13,power*.48,3400*pitch,650,false,pan);
+    layer(t,.15,power*.57,122*pitch,61,true,pan);
+    layer(t,.16,power,620*pitch,160,false,pan);
+    layer(t+.052-.02*run,.13,power*.26,850*pitch,230,false,pan);
   }
 
   function burst(kind,distance=0) {
