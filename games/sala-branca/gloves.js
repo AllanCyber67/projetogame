@@ -1,27 +1,62 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {forearm,fabric,gloveCloth,gripLeather} from './outfit.js';
 
-const V=T.Vector3, thread=0x5a564b;
+const V=T.Vector3, thread=0x8a8880;
+// A trama segue as coordenadas da luva, inclusive nas dobras dos dedos.
+function weave(color,ribbed=false) {
+  const n=256,data=new Uint8Array(n*n);
+  for(let i=0;i<data.length;i++) {
+    const x=i%n,y=Math.floor(i/n),a=Math.PI/4;
+    const yarn=Math.cos(a*(y+(ribbed?0:x)));
+    const cross=Math.cos(a*(x-y));
+    const grain=Math.sin(i*1543.12)*Math.cos(i*74.6);
+    data[i]=176+(ribbed?59:36)*yarn+(ribbed?4:23)*cross+15*grain;
+  }
+  const rgba=new Uint8Array(n*n*4);
+  data.forEach((value,i)=>{
+    rgba.fill(value,i*4,i*4+3);
+    rgba[i*4+3]=255;
+  });
+  const map=new T.DataTexture(rgba,n,n);
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.generateMipmaps=true;
+  map.minFilter=T.LinearMipmapLinearFilter;
+  map.magFilter=T.LinearFilter;
+  map.anisotropy=4;
+  map.needsUpdate=true;
+  return new T.MeshStandardMaterial({color,roughness:.82,map,bumpMap:map,bumpScale:.001});
+}
+const knit=weave(0x69696c),elastic=weave(0x49494c,true);
 function mesh(parent,geometry,color) {
-  const m=new T.Mesh(geometry,fabric(color));
+  const m=new T.Mesh(geometry,color===gloveCloth?knit:color===gripLeather?elastic:fabric(color));
   parent.add(m);
   return m;
 }
 
 // Superfície contínua de seções ovais, com bordas arredondadas.
 function loft(parent,color,rows) {
-  const g=new T.BufferGeometry(),pos=[],indices=[],n=32;
+  const g=new T.BufferGeometry(),pos=[],uv=[],indices=[],n=32;
   for(const [z,x,y,w,h] of rows) {
     const base=pos.length/3;
-    for(let j=0;j<n;j++) {
-      const a=j*2*Math.PI/n,u=base+j,v=base+(j+1)%n;
+    for(let j=0;j<=n;j++) {
+      const a=j*2*Math.PI/n,u=base+j,v=u+1;
       pos.push(x+w*Math.cos(a),y+h*Math.sin(a),z);
-      if(base) indices.push(u-n,v-n,u,v-n,v,u);
+      uv.push(3*j/n,z*12);
+      if(base && j<n) indices.push(u-n-1,v-n-1,u,v-n-1,v,u);
     }
   }
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setIndex(indices);
   g.computeVertexNormals();
+  // As duas bordas da trama compartilham a normal para não marcar o cilindro.
+  const normals=g.attributes.normal;
+  for(let i=0;i<pos.length/3;i+=n+1) {
+    const v=new V().fromBufferAttribute(normals,i)
+      .add(new V().fromBufferAttribute(normals,i+n)).normalize();
+    normals.setXYZ(i,v.x,v.y,v.z);
+    normals.setXYZ(i+n,v.x,v.y,v.z);
+  }
   return mesh(parent,g,color);
 }
 
@@ -67,6 +102,15 @@ export function glove(parent,side,open=false) {
     [side*.059,-.091+edge*.021,.003],[side*.061,-.093+edge*.025,.025],
     [side*.063,-.098+edge*.025,.045],[side*.072,-.114+edge*.021,.067]
   ]);
+  // Reforço flexível sobre os nós dos dedos e costura do dorso.
+  const guard=loft(root,gripLeather,[
+    [-.009,.051,-.091,0,0],[.001,.053,-.091,.01,.035],
+    [.013,.055,-.093,.014,.039],[.026,.056,-.096,.012,.036],
+    [.038,.054,-.1,.009,.029],[.044,.052,-.102,0,0]
+  ]);
+  guard.scale.x=side;
+  seam(root,[[side*.058,-.073,.038],[side*.066,-.097,.041],
+    [side*.061,-.12,.039],[side*.055,-.132,.03]]);
   root.userData.fingers=[];
   for(let i=0;i<4;i++) {
     const finger=new T.Group();
@@ -82,8 +126,18 @@ export function glove(parent,side,open=false) {
        [-.026,0,-reach],[-.046,spread*.25,-reach+.005],[-.055,spread*.4,-reach+.02]];
     digit(finger,points.map(([a,b,c])=>[side*a,b,c]),r);
   }
+  if(!open && side>0) {
+    // Volume tenar entre a base do polegar e a palma, atrás da empunhadura.
+    loft(root,gloveCloth,[
+      [.039,.031,-.091,0,0],[.05,.027,-.088,.028,.033],
+      [.065,.019,-.088,.037,.04],[.078,.021,-.092,.034,.035],
+      [.087,.026,-.096,.023,.025],[.093,.029,-.098,0,0]
+    ]);
+  }
   const thumb=open?[[.031,-.083,.048],[.018,-.053,.022],[.012,-.029,-.008],[.006,-.015,-.036]]:
-    [[.038,-.091,.049],[.02,-.071,.051],[-.004,-.056,.046],[-.028,-.049,.028],[-.032,-.048,-.008]];
+    side>0?[[.029,-.087,.069],[.006,-.07,.069],[-.023,-.064,.061],
+      [-.036,-.06,.036],[-.038,-.057,-.008]]:
+    [[.043,-.083,.042],[.024,-.063,.043],[.002,-.049,.034],[-.027,-.043,.024],[-.038,-.043,-.02]];
   digit(root,thumb.map(([a,b,c])=>[side*a,b,c]),.0155,true);
   return root;
 }

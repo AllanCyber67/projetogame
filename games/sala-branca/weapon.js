@@ -365,16 +365,16 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const sway=motion*weight*Math.sin(phase-.24);
     const bounce=motion*weight*Math.cos(2*phase-.48);
     const side=gait.lateral*weight*steps;
-    const service=reload?new V(.155,-.06,-.49):new V(Math.min(.31,camera.aspect*.175),.045,-.48);
-    grip.position.copy(rest(1)).lerp(new V(.003,-.108,-.49),lift)
-      .lerp(new V(.003,-.056,-.385),ads).lerp(service,inspect);
+    const service=reload?new V(.014,-.026,-.375):new V(Math.min(.31,camera.aspect*.175),.045,-.48);
+    grip.position.copy(rest(1)).lerp(new V(.012,-.095,-.43),lift)
+      .lerp(new V(.001,-.055,-.264),ads).lerp(service,inspect);
     grip.position.x+=lift*(sway*(.008+.014*pace)-side*.022);
     grip.position.y+=lift*(bounce*(.005+.009*pace)-.008*pace*(1-inspect)*(1-ads))+kick*.032;
     grip.position.z+=kick*.054+lift*pace*.012*bounce;
     grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads+.06*lift*(1-ads)*(1-inspect)+kick*.29-.045*pace*lift*(1-inspect)*(1-ads)
-        +bounce*.023*lift+inspect*(reload?.23:.07),
-      (.135-.116*ads-.22*(1-ads)*(1-inspect)+.027*sway+.06*side)*lift+inspect*(reload?.7:.85),
-      (-.075*(1-ads)-.09*side+sway*(.026+.058*pace))*lift+inspect*(reload?-.54:-.08));
+        +bounce*.023*lift+inspect*(reload?.46:.07),
+      (.135-.116*ads-.22*(1-ads)*(1-inspect)+.027*sway+.06*side)*lift+inspect*(reload?-.64:.85),
+      (-.075*(1-ads)-.09*side+sway*(.026+.058*pace))*lift+inspect*(reload?.43:-.08));
     const freedom=lift*(1-inspect)*(1-.68*ads);
     const drag=lift*(1-inspect)*(1-.08*ads);
     grip.position.x+=freedom*.045*glide-drag*.29*lagY;
@@ -385,7 +385,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     grip.rotation.z+=-freedom*.36*glide-drag*.46*lagY+kick*twist;
     // Inclina a empunhadura em torno da linha de mira, preservando a ponta.
     const carrySide=pace*lift*(1-inspect);
-    const roll=lift*(1-inspect)*(.68-.47*ads);
+    const roll=lift*(1-inspect)*(.49-.43*ads);
     grip.rotation.z+=roll;
     grip.position.x+=.052*Math.sin(roll)*ads;
     grip.position.y+=.052*(1-Math.cos(roll));
@@ -451,14 +451,15 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     m.position.lerp(new V(-.085,-.45,-.31),pocket);
     m.rotation.set(-.16,0,0);
     m.quaternion.premultiply(grip.quaternion);
-    left.position.copy(rest(-1)).lerp(new V(-.006,-.019,-.012).applyQuaternion(grip.quaternion).add(grip.position),lift)
+    right.position.set(0,.016*lift,-.003*lift);
+    left.position.copy(rest(-1)).lerp(new V(-.017,.018,-.04).applyQuaternion(grip.quaternion).add(grip.position),lift)
       .lerp(m.position,inspect);
     left.position.y+=(reload?.004:-.009)*inspect;
     left.quaternion.copy(grip.quaternion);
     left.rotateX(-.62*pump);
-    left.rotateX(.32*lift);
-    left.rotateY(.32*lift);
-    left.rotateZ(-.25*lift);
+    left.rotateX(.13*lift);
+    left.rotateY(.12*lift);
+    left.rotateZ(-.12*lift);
     left.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(0,0,-.23)),inspect);
     if(reach) {
       const wrist=new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,0,
@@ -470,7 +471,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       left.quaternion.slerp(wrist.premultiply(grip.quaternion),reach);
     }
     if(carrying) left.position.copy(rest(-1));
-    const elbow=.35+.14*pace*(1-inspect);
+    const elbow=.35-.105*ads+.14*pace*(1-inspect);
     connectArm(arms[0],left,new V(-elbow,-.47,.05));
     connectArm(arms[1],right,new V(elbow,-.47,.05));
     lens.aspect=camera.aspect;
