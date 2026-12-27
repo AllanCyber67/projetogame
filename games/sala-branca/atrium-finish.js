@@ -12,7 +12,7 @@ export function finishes(origin=atriumZ) {
   grain.generateMipmaps=grain.needsUpdate=true;
   return (color,stone=false)=>{
     const material=new T.MeshStandardMaterial({color,roughness:.86});
-    material.customProgramCacheKey=()=>origin+(stone?'stone':'trim');
+    material.customProgramCacheKey=()=>origin+':'+stone;
     material.onBeforeCompile=s=>{
       s.uniforms.grain={value:grain};
       s.vertexShader='varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.vertexShader.replace('#include <project_vertex>',`
@@ -48,6 +48,15 @@ export function finishes(origin=atriumZ) {
         }
         diffuseColor.rgb*=tone;
       `);
+      if(stone==='smooth') s.fragmentShader=s.fragmentShader.replace('diffuseColor.rgb*=tone;',`
+        vec2 plane=abs(axis.y)>.8 ? localPoint.xz : vec2(localPoint.x+localPoint.z,localPoint.y);
+        float streak=texture2D(grain,plane*vec2(.09,.0016)).r;
+        diffuseColor.rgb*=.98+.32*(pores-.5)+.18*(mottling-1.)+.19*(streak-.5);
+      `);
+      if(stone==='metal') s.fragmentShader=s.fragmentShader.replace('diffuseColor.rgb*=tone;',`
+        float brush=texture2D(grain,localPoint.zy*vec2(.003,.65)).r;
+        diffuseColor.rgb*=.96+.27*(brush-.5)+.085*(mottling-1.);
+      `);
       s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
         vec2 plan=abs(localPoint.xz);
         float wall=min(36.-plan.x,36.-plan.y);
@@ -60,6 +69,7 @@ export function finishes(origin=atriumZ) {
             if(localPoint.x<36.) contact=min(length(max(abs(plan-vec2(33.3,5.4))-.8,0.)),length(vec2(36.-localPoint.x,max(0.,3.5-plan.y))));
             else if(localPoint.x<62.) contact=3.5-plan.y;
             else if(plan.y>3.5) contact=min(contact,localPoint.x-62.);
+            contact=min(contact,length(max(abs(plan-vec2(63.35,10.7))-.8,0.)));
           }
         `}
         ${origin===atriumZ?`
@@ -77,6 +87,10 @@ export function finishes(origin=atriumZ) {
           vec3 skylight=vec3(.19,.30,.43);
           outgoingLight=mix(outgoingLight,outgoingLight*vec3(.32,.44,.64)
             +skylight*(.008+.12*wash),chamber);
+          ${stone==='metal'?`
+          float shine=dot(normalize(vViewPosition),normalize(vec3(.28,.78,.54)));
+          outgoingLight+=vec3(.065,.081,.096)*pow(max(0.,shine),4.)+vec3(.013,.016,.019);
+          `:''}
           sunMist=mix(sunMist,skylight,chamber);
           haze=mix(haze,smoothstep(18.,94.,localPoint.y),chamber);
         `}

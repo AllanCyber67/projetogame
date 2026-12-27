@@ -1,6 +1,6 @@
 import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=ruins1';
-import {createEntrance} from './entrance.js?v=decks1';
+import {createEntrance} from './entrance.js?v=stone2';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";

@@ -80,18 +80,18 @@ export function check() {
       }
     }
   }
-  // Dos dois lados, exercita o início, o meio e o fim de cada escada.
+  // Escadas da entrada e trecho plano até a moldura do portão.
   for(const side of [-1,1]) {
-    for(const x of [62.34,67,71.66,106.34,111,113.9]) {
+    for(const x of [62.34,67,71.66,106.34,111,113.1]) {
       const p=Object.assign(new Player(),{x,z:arrivalZ});
       for(const direction of [side,-side]) {
         for(let i=0;i<268;i++) {
           p.step({z:direction});
-          assert(p.grounded && !p.impact && p.y>=-.901 && p.y<=0,'apoio contínuo nas escadas');
+          assert((x<72 || p.y===0) && p.grounded && !p.impact && p.y>=-.901 && p.y<=0,'apoio contínuo nas escadas');
         }
-        const down=direction===side;
+        const down=x<72 && direction===side;
         assert(Math.abs(p.y-(down?-.9:0))<.001 &&
-          Math.abs(p.z-arrivalZ-(down?side*7.59:0))<.1,'patamar sem bloqueio');
+          Math.abs(p.z-arrivalZ-(direction===side?side*7.59:0))<.1,'patamar sem bloqueio');
       }
     }
     const runner=Object.assign(new Player(),{x:34,z:arrivalZ+side*3.15});

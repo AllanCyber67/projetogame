@@ -1,12 +1,17 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {crossing} from './room.js';
+import {crossing,portalFrames,portalCut} from './room.js';
 
 // Eixo X da fenda até o portão. As paredes descem até o breu.
-export function buildCrossing(site,box,stone,H) {
-  const shadow=0x24292b,metal=0x798970;
+export function buildCrossing(site,box,stone,H,finish) {
+  const smooth=finish(0xaaa493,'smooth');
+  function cast(...args) {
+    const mesh=box(...args,stone);
+    mesh.material=smooth;
+    return mesh;
+  }
   // Varia a seção entre a base e o topo, preservando as faces planas.
   function taper(x,y,z,w,h,d,dx,dz,width,depth) {
-    const mesh=box(x,y,z,w,h,d,stone);
+    const mesh=cast(x,y,z,w,h,d);
     const geometry=new T.BoxGeometry(w,h,d);
     const v=geometry.attributes.position;
     for(let i=0;i<v.count;i++) if(v.getY(i)>0) {
@@ -18,7 +23,8 @@ export function buildCrossing(site,box,stone,H) {
     mesh.geometry=geometry;
   }
   for(const {x,z,w,d,top,base} of crossing) {
-    box(x,(top+base)/2,z,w,top-base,d,stone);
+    if(x===49 || x===89 || (x===67 && d<1)) cast(x,(top+base)/2,z,w,top-base,d);
+    else box(x,(top+base)/2,z,w,top-base,d,stone);
   }
   for(const s of [-1,1]) {
     taper(89+s*26,-6.95,0,2,10,10,-4*s,0,10,24);
@@ -26,7 +32,7 @@ export function buildCrossing(site,box,stone,H) {
     const wall=(x,y,w,h)=>box(x,y,28.5*s,w,h,1,stone);
     wall(89,-35,54,90);
     wall(89,(H+18)/2,54,H-18);
-    box(89,9.5,34*s,44,1,16,stone);
+    cast(89,9.5,35*s,44,1,14);
     box(89,18.5,34*s,44,1,16,stone);
     box(89,14,42.5*s,46,10,1,stone);
     for(const end of [-1,1]) {
@@ -38,29 +44,43 @@ export function buildCrossing(site,box,stone,H) {
           1.2,H+40,9-j*3.2,stone);
       }
     }
-    box(89,9.5,25*s,46,1,2,stone);
+    // O peitoril passa só 30 cm da base inclinada.
+    cast(89,9.81,27.15*s,46,.38,1.7);
+    taper(89,9.31,27.91*s,46,.62,.18,0,-.65*s,46,1.48);
+    box(89,9.56,26.49*s,45.95,.09,.1,0x393933);
     taper(89,21,26*s,46,6,4,0,s*1.98,46,.04);
     // Eixos verticais na vista frontal. Em perfil, avançam para a ponte.
     for(let i=-3;i<=3;i++) {
       const x=89+7.45*i;
       // A face posterior fica no mesmo prumo. A frente avança no topo.
       taper(x,14,27.3*s,1.05,8,1.4,0,-1.15*s,1.05,3.7);
-      box(x,(H+18)/2,24.95*s,1.05,H-18,1.3,stone);
+      cast(x,(H+18)/2,24.95*s,1.05,H-18,1.3);
       box(x,(H+24)/2,26.8*s,1.05,H-24,2.4,stone);
     }
   }
-  box(115.83,9.5,0,.18,19,.14,shadow);
+  // Perfis contínuos com chanfros retos nos quatro cantos.
+  function profile(extra) {
+    const w=8+extra,h=19+extra,b=-extra,k=portalCut(extra);
+    return [[-w+k,b],[w-k,b],[w,b+k],[w,h-k],[w-k,h],[-w+k,h],[-w,h-k],[-w,b+k]]
+      .map(([u,v])=>new T.Vector2(u,v));
+  }
+  function portal(x,outer,inner,paint) {
+    const shape=new T.Shape(profile(outer));
+    if(inner!==null) shape.holes.push(new T.Path(profile(inner)));
+    const geometry=new T.ExtrudeGeometry(shape,{depth:115.91-x,bevelEnabled:false});
+    const mesh=new T.Mesh(geometry,paint);
+    mesh.rotation.y=-Math.PI/2;
+    mesh.position.x=115.91;
+    mesh.castShadow=mesh.receiveShadow=true;
+    site.add(mesh);
+  }
+  const metal=finish(0x9c9fa1,'metal');
+  metal.metalness=.62;
+  metal.roughness=.43;
+  portal(115.5,0,null,metal);
+  const finishes=[finish(0x292a28),smooth,finish(0x857f72,'smooth'),smooth];
+  portalFrames.forEach((frame,i)=>portal(...frame,finishes[i]));
   for(const side of [-1,1]) {
-    box(115.76,9.05,4.035*side,.52,19.9,7.93,metal);
-    for(const y of [4.75,9.5,14.25]) box(115.49,y,side*4,.03,.045,7.88,shadow);
-    box(114.58,9.5,side*8.12,.12,19,.21,shadow);
-    for(let i=0;i<3;i++) {
-      const height=19+i*1.4;
-      const x=115.25-i*.56;
-      const trim=i===1?0x80796b:stone;
-      box(x,(height-.9)/2,side*(8.5+i),1.3,height+.9,1,trim);
-      if(side===1) box(x,height+.7,0,1.3,1.4,18+2*i,trim);
-    }
     for(let i=0;i<3;i++) {
       const z=side*(13+i*1.42);
       box(114,H/2-20,z,4,H+40,1.38,stone);

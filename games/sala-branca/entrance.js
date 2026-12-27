@@ -1,8 +1,8 @@
-import {buildCrossing} from './crossing.js?v=decks1';
+import {buildCrossing} from './crossing.js?v=stone2';
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {contact} from './footprint.js';
-import {spans,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
+import {terracePots,spans,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
 import {bindLeaf,pushLeaf} from './doors.js';
 
 export function deskDoor(origin=atriumZ,mesh=null) {
@@ -110,6 +110,13 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
     pot.scale.setScalar(1.77);
     site.add(pot);
   }
+  if(upper) for(const [x,y,z] of terracePots) {
+    const pot=tree.clone();
+    pot.position.set(x,y,z);
+    pot.rotation.y=-Math.PI/2;
+    pot.scale.setScalar(1.77);
+    site.add(pot);
+  }
   const islands=[site], drift=[];
   if(upper) {
     for(const {island} of ruins) if(!islands[island]) {
@@ -165,7 +172,7 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
     site.add(mesh);
   }
   let pushDoor;
-  if(upper) buildCrossing(site,box,white,H);
+  if(upper) buildCrossing(site,box,white,H,finish);
   else {
     counter(0,.13,ink,.12);
     counter(.13,.66,0xc3b5a1,.055);
