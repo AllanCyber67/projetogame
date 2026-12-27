@@ -1,0 +1,71 @@
+// Camadas curtas sobre o mesmo ruído, com pontos de partida diferentes a cada toque.
+export function createEffects(ctx,noise) {
+  const mix=ctx.createDynamicsCompressor();
+  mix.threshold.value=-9;
+  mix.knee.value=6;
+  mix.ratio.value=7;
+  mix.attack.value=.002;
+  mix.release.value=.11;
+  mix.connect(ctx.destination);
+
+  function layer(start,length,level,from,to,tone=false,pan=0) {
+    const src=tone?ctx.createOscillator():ctx.createBufferSource();
+    const gain=ctx.createGain();
+    let output=src;
+    if(!tone) {
+      src.buffer=noise;
+      output=ctx.createBiquadFilter();
+      output.type='lowpass';
+      src.connect(output);
+    }
+    output.frequency.setValueAtTime(from,start);
+    output.frequency.exponentialRampToValueAtTime(to,start+length*.46);
+    gain.gain.setValueAtTime(0,start);
+    gain.gain.linearRampToValueAtTime(level,start+.002);
+    gain.gain.exponentialRampToValueAtTime(.0001,start+length);
+    output.connect(gain);
+    if(pan) {
+      const stereo=ctx.createStereoPanner();
+      stereo.pan.value=pan;
+      gain.connect(stereo).connect(mix);
+    } else gain.connect(mix);
+    if(tone) src.start(start);
+    else src.start(start,Math.random()*(noise.duration-length));
+    src.stop(start+length);
+  }
+
+  function step(side,run,bend) {
+    const t=ctx.currentTime,pan=side*.16;
+    const power=(.12+.11*run)*(1-.62*bend);
+    const pitch=.89+Math.random()*.22;
+    layer(t,.15,power*.57,145*pitch,68,true,pan);
+    layer(t,.16,power,1900*pitch,280,false,pan);
+    layer(t+.052-.02*run,.13,power*.48,3400*pitch,650,false,pan);
+  }
+
+  function burst(kind,distance=0) {
+    const t=ctx.currentTime,pitch=.93+Math.random()*.14;
+    const level=1/(1+.055*distance);
+    if(kind==='head') {
+      const hit=t+.063+Math.min(.055,distance/340);
+      const v=.34+.16*level;
+      layer(hit,.095,.60*v,7100,490);
+      layer(hit,.17,.40*v,260*pitch,73,true);
+      // Estalo seguido por respingos irregulares.
+      for(let i=0;i<7;i++) {
+        const at=hit+.018+i*.019+Math.random()*.014;
+        const f=470+Math.random()*800;
+        layer(at,.075,v*.39,f*2,210);
+        layer(at,.048,v*.086,f,155,true);
+      }
+    } else if(kind===true) {
+      layer(t,.13,.88*level,11200*pitch,1700);
+      layer(t,.32,.76*level,2200*pitch,210);
+      layer(t,.31,.43*level,154*pitch,46,true);
+      layer(t+.059,.09,.26*level,5800,750);
+      for(const side of [-1,1])
+        layer(t+.095+side*.019,.66,.21*level,2550,310,false,side*.67);
+    } else layer(t,.055,.12,2400,900);
+  }
+  return {step,burst};
+}

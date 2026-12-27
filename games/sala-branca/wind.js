@@ -1,3 +1,4 @@
+import {createEffects} from "./combat-audio.js";
 // Traços radiais apenas na periferia da visão.
 export function createWind() {
   const canvas=document.createElement('canvas');
@@ -7,7 +8,7 @@ export function createWind() {
   const lines=Array.from({length:54},()=>({
     angle:Math.random()*Math.PI*2,phase:Math.random(),speed:1.6+Math.random()*1.4
   }));
-  let audio,noise,level=0,phase=0;
+  let audio,effects,noise,level=0,phase=0;
   function start() {
     if (!window.AudioContext) return;
     if (audio) return audio.resume();
@@ -15,6 +16,7 @@ export function createWind() {
     noise=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate);
     const samples=noise.getChannelData(0);
     for (let i=0;i<samples.length;i++) samples[i]=2*Math.random()-1;
+    effects=createEffects(audio,noise);
   }
   function update(speed,dt) {
     const target=Math.min(1,Math.max(0,(speed-9.5)/1.3));
@@ -44,28 +46,8 @@ export function createWind() {
     level=0;
     ctx.clearRect(0,0,canvas.width,canvas.height);
   }
-  function burst(shot=false) {
-    if(!audio) return;
-    const source=audio.createBufferSource(),filter=audio.createBiquadFilter();
-    const volume=audio.createGain(),now=audio.currentTime;
-    source.buffer=noise;
-    filter.frequency.setValueAtTime(shot?4800:2400,now);
-    filter.frequency.exponentialRampToValueAtTime(shot?140:900,now+(shot?.11:.03));
-    volume.gain.setValueAtTime(shot?.46:.12,now);
-    volume.gain.exponentialRampToValueAtTime(.0001,now+(shot?.34:.055));
-    source.connect(filter).connect(volume).connect(audio.destination);
-    source.start();
-    source.stop(now+.35);
-    if(shot) {
-      const thump=audio.createOscillator(),body=audio.createGain();
-      thump.frequency.setValueAtTime(175,now);
-      thump.frequency.exponentialRampToValueAtTime(48,now+.1);
-      body.gain.setValueAtTime(.34,now);
-      body.gain.exponentialRampToValueAtTime(.0001,now+.24);
-      thump.connect(body).connect(audio.destination);
-      thump.start(now);
-      thump.stop(now+.25);
-    }
-  }
-  return {start,update,stop,burst};
+  return {start,update,stop,
+    burst:(kind,distance)=>effects?.burst(kind,distance),
+    step:(side,run,bend)=>effects?.step(side,run,bend)
+  };
 }

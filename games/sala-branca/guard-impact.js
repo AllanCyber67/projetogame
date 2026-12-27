@@ -106,6 +106,7 @@ export function guardImpacts(scene) {
       drops.push({p:contact.point.clone(),v,r:.012+Math.random()*(head ? .049 : .026),age:0});
     }
     if(drops.length>blood.instanceMatrix.count) drops.splice(0,drops.length-blood.instanceMatrix.count);
+    return zone;
   }
 
   const next=new T.Vector3();
