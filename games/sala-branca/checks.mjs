@@ -818,3 +818,30 @@ for(const crawl of [0,1]) {
   }
   if(at(model.head).distanceTo(rest)>.03) throw Error('Ragdoll instável em repouso');
 }
+
+// De costas não há detecção. Quebrar a linha de visão interrompe a mira fatal.
+{
+  const player=Object.assign(new Player(),{x:1.4,z:39});
+  const squad=createGuards(new Three.Scene(),[],player);
+  const guard=squad.agents[0];
+  const shots=[];
+  function advance(frames) {
+    for(let i=0;i<frames;i++) squad.update(1/60,i/60,true,(_,hit,head)=>{
+      if(hit) shots.push({time:i/60,head});
+    });
+  }
+  advance(180);
+  if(shots.length || guard.memory.last) throw Error('Guarda enxergou pelas costas');
+  player.z=34.5;
+  advance(90);
+  if(!shots.length || shots.some(s=>s.head)) throw Error('Disparos iniciais incorretos');
+  player.z=39;
+  advance(12);
+  if(guard.exposed) throw Error('Mira fatal persistiu sem visão');
+  squad.reset();
+  shots.length=0;
+  player.z=34.5;
+  advance(180);
+  const fatal=shots.find(s=>s.head);
+  if(!fatal || fatal.time<2 || fatal.time>3) throw Error('Tempo da mira fatal');
+}

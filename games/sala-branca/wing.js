@@ -82,6 +82,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     guards.reset();
     hp.value=100;
     hp.delay=0;
+    effects.update(0,100);
     for(const b of bots) {
       b.root.position.set(b.x,1.42,b.z);
       b.vx=b.vz=0;
@@ -229,14 +230,16 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
         }
       } else b.fired=false;
     }
-    guards.update(dt,clock,hp.value,(origin,landed)=>{
+    guards.update(dt,clock,hp.value,(origin,landed,headshot)=>{
       burst(true);
       if(!landed || !hp.value || player.impact) return;
-      hp.hit();
+      if(headshot) hp.value=0;
+      else hp.hit();
       effects.blood();
       if(!hp.value) {
-        const away=head.clone().sub(origin).setY(0).normalize();
-        player.knockDown(true,1,.75,away.x,away.z,4,0,0,-Math.sin(yaw),-Math.cos(yaw));
+        const fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+        player.climb=null;
+        player.knockDown(true,1,1,-fx,-fz,5.5,0,0,fx,fz);
       }
     });
     effects.update(dt,hp.value);

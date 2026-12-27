@@ -41,10 +41,16 @@ export function combatEffects(scene) {
       particles.push({spark,v:new T.Vector3(Math.random()*10-5,Math.random()*8-2,Math.random()*10-5),life:.17+Math.random()*.28});
     }
   }
+  const blackout=document.createElement('div');
+  blackout.style.cssText='position:fixed;inset:0;z-index:1;pointer-events:none;background:black;opacity:0;border:0;padding:0';
+  document.body.append(blackout);
+  let fade=0;
   function update(dt,hp) {
+    fade=hp>0?0:Math.min(1,fade+dt/.48);
+    blackout.style.opacity=fade*fade;
     const wound=1-hp/100;
     canvas.style.opacity=wound?Math.min(1,wound*1.45):0;
-    canvas.style.backgroundColor='rgba(0,0,0,'+wound*wound*.91+')';
+    canvas.style.backgroundColor='rgba(0,0,0,'+wound*wound*(hp ? .91 : .38)+')';
     for(let i=particles.length-1;i>=0;i--) {
       const p=particles[i];
       p.life-=dt;

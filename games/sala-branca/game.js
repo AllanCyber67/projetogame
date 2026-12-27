@@ -258,10 +258,11 @@ addEventListener('keydown',e=>{
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
   if(wing.dead) {
-    if(e.code==="Space" && !e.repeat && player.impact?.down) {
+    if((e.code==="Enter" || e.code==="NumpadEnter") && !e.repeat) {
       wing.respawn();
       yaw=Math.PI;
       pitch=-.08;
+      bob=recline=0;
       crouch=jump=false;
       keys.clear();
     }
