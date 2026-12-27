@@ -59,17 +59,7 @@ lobby.add(grid);
 const tiles=[];
 for(let x=-3;x<=3;x+=2) tiles.push(x,0,-30,x,0,-70.5);
 for(let z=-30;z>=-70;z-=2) tiles.push(-3,0,z,3,0,z);
-const {front,back,half}=missionHall;
-for(let x=-3;x<=3;x+=2) {
-  let from=front;
-  for(const hole of missionHall.holes) {
-    if(x<hole.left || x>hole.right) continue;
-    tiles.push(x,0,from,x,0,hole.front);
-    from=hole.back;
-  }
-  tiles.push(x,0,from,x,0,back);
-}
-for(let z=front-1;z>back;z-=2) tiles.push(-half,0,z,half,0,z);
+const {front,back,half,tile}=missionHall;
 const tileGeometry=new T.BufferGeometry();
 tileGeometry.setAttribute("position",new T.Float32BufferAttribute(tiles,3));
 const floorLines=grid.material.clone();
@@ -78,12 +68,16 @@ floorLines.color.set(gridColor);
 const corridorGrid=new T.LineSegments(tileGeometry,floorLines);
 corridorGrid.position.y=grid.position.y;
 missionSet.add(corridorGrid);
-
 // Faixas de luz embutidas e juntas das paredes.
 const strips=[];
 function strip(x,y,z,w,h,d,color) {
   strips.push({x,y,z,w,h,d,color});
 }
+for(let x=tile/2;x<half;x+=tile) {
+  for(const side of [-1,1]) strip(side*x,.002,(front+back)/2,.009,.003,front-back,0xabb1b7);
+}
+for(let z=front-tile;z>back;z-=tile) strip(0,.002,z,2*half,.003,.009,0xabb1b7);
+
 function buildStrips(parent,strips) {
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),strips.length);
   const matrix=new T.Matrix4();

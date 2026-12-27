@@ -673,10 +673,7 @@ export function corridorUtilities(scene,height,hall) {
     relief(frame);
   }
   for(const distance of [4,37]) linearGrille(mount(fixtures,0,0,hall.front-distance));
-  for(const hole of hall.holes) {
-    for(const z of [hole.front+.035,hole.back-.035])
-      box(fixtures,steel,hole.width,.008,.07,hole.x,.005,z);
-  }
+  wornTiles(fixtures,hall);
   batchBoxes(fixtures);
 }
 
@@ -952,4 +949,92 @@ function recessedBar(scene) {
   for(const s of [-1,1]) box(bay,walnut,.085,1.53,.72,2*s,1.985,-.38);
   for(let k=0;k<80;k++)box(bay,oak,.119,.95,.04,-5.925+.15*k,.616,.005);
   batchBoxes(bay);
+}
+
+// Fraturas fixas para que o piso não mude ao recarregar a sala.
+function wornTiles(parent,{holes,tile}) {
+  let seed=742;
+  const random=()=> (seed=seed*16807%2147483647)/2147483647;
+  const chips=[];
+  for(const hole of holes) {
+    const z=hole.front-tile/2;
+    const mortar=surface(parent,tile,tile,hole.top+.001,z,c=>{
+      c.fillStyle='#89857d';
+      c.fillRect(0,0,960,960);
+      for(let i=0;i<960;i+=24) {
+        c.fillStyle='#716d6655';
+        c.fillRect(i,0,7,960);
+      }
+      for(let i=0;i<35000;i++) {
+        c.fillStyle=random()<.5?'#302d2840':'#ede8d944';
+        c.fillRect(random()*960,random()*960,random()*9,random()*7);
+      }
+      c.strokeStyle='#413e3955';
+      c.lineWidth=20;
+      c.strokeRect(0,0,960,960);
+    });
+    mortar.position.x=hole.x;
+    mortar.rotation.x=-Math.PI/2;
+    const cracks=surface(parent,3*tile,3*tile,.003,z,c=>{
+      c.lineJoin='round';
+      function fracture(x,y,angle,length,width) {
+        c.beginPath();
+        c.moveTo(x,y);
+        for(let i=0;i<length;i++) {
+          const a=angle+random()*1.35-.675;
+          x+=Math.cos(a)*14;
+          y+=Math.sin(a)*14;
+          c.lineTo(x,y);
+        }
+        c.strokeStyle='#565452';
+        c.lineWidth=width;
+        c.stroke();
+        if(width>1.5) for(const side of [-1,1])
+          fracture(x,y,angle+side*random(),length*.54,width*.6);
+      }
+      for(let i=0;i<7;i++) {
+        const angle=i*Math.PI/2;
+        c.save();
+        c.translate(480,480);
+        c.rotate(angle);
+        const y=random()*270-135;
+        fracture(158,y,random()-.5,5+random()*10,2+random()*2);
+        c.fillStyle='#88847c';
+        c.beginPath();
+        c.moveTo(159,y-15);
+        c.lineTo(168+random()*27,y-4);
+        c.lineTo(171,y+6);
+        c.lineTo(159,y+24);
+        c.fill();
+        c.restore();
+      }
+      c.clearRect(320,320,320,320);
+    });
+    cracks.position.x=hole.x;
+    cracks.rotation.x=-Math.PI/2;
+    cracks.material.transparent=true;
+    cracks.material.depthWrite=false;
+    // Lascas de cerâmica sobre a argamassa e junto às bordas.
+    for(let i=0;i<52;i++) {
+      const a=random()*Math.PI*2;
+      const r=(i<35?.34:.62)+random()*.22;
+      const x=r*Math.cos(a),d=r*Math.sin(a);
+      const y=Math.max(Math.abs(x),Math.abs(d))<tile/2?hole.top:0;
+      const size=i<4 ? .105+random()*.105 : .014+random()**3*.095;
+      const shape=new T.Shape();
+      shape.moveTo(-size,0);
+      shape.lineTo(size*.72,size*.45);
+      shape.lineTo(size,-size*.3);
+      shape.lineTo(-size*.27,-size*.8);
+      const geo=new T.ExtrudeGeometry(shape,{depth:.009+size*.14,bevelEnabled:false});
+      geo.rotateX(-Math.PI/2);
+      geo.rotateY(a*3);
+      geo.translate(hole.x+x,y+.002,z+d);
+      chips.push(...geo.attributes.position.array);
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(chips,3));
+  geometry.computeVertexNormals();
+  parent.add(new T.Mesh(geometry,new T.MeshStandardMaterial({color:0xc6cdd2})));
 }
