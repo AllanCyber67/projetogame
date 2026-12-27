@@ -452,14 +452,14 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     m.rotation.set(-.16,0,0);
     m.quaternion.premultiply(grip.quaternion);
     right.position.set(0,.016*lift,-.003*lift);
-    left.position.copy(rest(-1)).lerp(new V(-.017,.018,-.04).applyQuaternion(grip.quaternion).add(grip.position),lift)
+    left.position.copy(rest(-1)).lerp(new V(-.013,-.005,-.024).applyQuaternion(grip.quaternion).add(grip.position),lift)
       .lerp(m.position,inspect);
     left.position.y+=(reload?.004:-.009)*inspect;
     left.quaternion.copy(grip.quaternion);
     left.rotateX(-.62*pump);
-    left.rotateX(.13*lift);
-    left.rotateY(.12*lift);
-    left.rotateZ(-.12*lift);
+    left.rotateX(.28*lift);
+    left.rotateY(.08*lift);
+    left.rotateZ(-.16*lift);
     left.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(0,0,-.23)),inspect);
     if(reach) {
       const wrist=new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,0,
