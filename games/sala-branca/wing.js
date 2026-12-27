@@ -1,3 +1,4 @@
+import {guardImpacts} from './guard-impact.js';
 import {createGuards} from './guards.js';
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
@@ -68,6 +69,7 @@ function sentinel(scene,x,z,index) {
 export function createWing(scene,camera,solids,player,burst,missionSet) {
   const push=swingDoors(scene,solids,missionSet);
   const entries=gates.map((gate,i)=>gateway(scene,solids,gate,i));
+  const impacts=guardImpacts(scene);
   const guards=createGuards(scene,solids,player);
   const bots=[sentinel(scene,-6,entries[1].z+22,0),sentinel(scene,0,entries[2].z+22,1)];
   const enemies=[...bots,...guards.agents];
@@ -110,7 +112,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     return true;
   }
   function hit(shot,limit) {
-    let target=null;
+    let target=null,contactPoint;
     for(const b of enemies) {
       if(!b.hp) continue;
       const contact=shot.intersectObject(b.root,true).find(({object})=>{
@@ -121,15 +123,16 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       if(contact && contact.distance<limit) {
         limit=contact.distance;
         target=b;
+        contactPoint=contact;
       }
     }
     if(!target) return false;
     if(target.memory) {
-      target.hp--;
+      impacts.hit(target,contactPoint,shot.ray.direction);
       target.memory.last={x:player.x,z:player.z};
       target.memory.remaining=5;
       target.memory.confirmed=true;
-      if(!target.hp) target.tracer.visible=target.flash.visible=false;
+
       return true;
     }
     effects.sparks(shot.ray.at(limit,new V()));
@@ -146,6 +149,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   function update(dt,yaw) {
     clock+=dt;
     hp.update(dt);
+    impacts.update(dt);
     for(const [i,g] of entries.entries()) {
       if(player.z>=g.z+1.4) checkpoint=i;
     }

@@ -49,6 +49,7 @@ export function guardModel(scene,style) {
   shadow.scale.set(.32,.21,1);
   shadow.position.y=.006;
   root.add(shadow);
+  head.userData.zone="head";
   head.position.y=1.72;
   oval(head,face,0,0,0,.113,.151,.126);
   hair(head,style);
@@ -72,13 +73,17 @@ export function guardModel(scene,style) {
     section(thigh,cloth,0,-.206,0,.108,.08,.464,1.04);
     section(shin,white,0,-.218,0,.083,.07,.474,1.07);
     oval(shin,ink,0,-.449,-.052,.083,.062,.147);
-    oval(coat,white,s*.216,1.433,0,.097,.1,.102);
+    const cap=oval(coat,white,s*.216,1.433,0,.097,.1,.102);
     const upper=section(coat,white,0,0,0,.092,.075,1,1);
     const lower=section(coat,cloth,0,0,0,.078,.06,1,1);
     const hand=oval(coat,face,0,0,0,.052,.062,.065);
+    thigh.userData.zone=s<0?'rightLeg':'leftLeg';
+    if(s<0) hand.name="guardGunHand";
+    for(const part of [upper,lower,hand,cap]) part.userData.zone=s<0?'gunArm':'supportArm';
     limbs.push({s,thigh,shin,upper,lower,hand});
   }
   const gun=group(coat);
+  gun.userData.zone="gunArm";
   box(gun,ink,.057,.063,.236,0,0,-.075);
   box(gun,0x516072,.06,.033,.224,0,.018,-.076);
   box(gun,ink,.052,.129,.07,0,-.08,.002).rotation.x=-.14;
@@ -96,30 +101,51 @@ export function guardModel(scene,style) {
     m.scale.y=axis.length()+.028;
     m.quaternion.setFromUnitVectors(up,axis.normalize());
   }
+  const legs=new Set();
   let phase=0;
-  function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0) {
-    phase+=dt*Math.min(12,speed*3.5);
+  function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0,crawl=0,disarmed=false) {
+    phase+=dt*Math.min(12,speed*(3.5+6*crawl));
     const stride=Math.min(1,speed/4);
-    waist.rotation.z=-lean*.62;
+    const limp=legs.size===1 ? (legs.has('rightLeg')?-1:1):0;
+    const hobble=limp*Math.min(1,speed)*Math.sin(phase);
+    waist.position.y=.87-.68*crawl-.043*Math.max(0,hobble);
+    waist.rotation.x=-1.23*crawl;
+    head.rotation.x=1.07*crawl;
+    waist.rotation.z=-lean*.62+.11*hobble;
     waist.position.x=lean*.11;
     coat.position.y=-.87+.034*stride*Math.cos(phase*2);
-    gun.visible=draw>.04;
+    gun.visible=!disarmed && draw>.04;
     gun.position.set(-.267+.235*draw,.99+draw*(.24+.25*aim),-.06-.49*draw+.05*kick);
     gun.rotation.x=-1.4*(1-draw)-.43*draw*(1-aim)+pitch*aim+.19*kick;
+    gun.position.lerp(new V(-.13,1.92,.04),crawl);
+    gun.rotation.x+=crawl*1.23;
     for(const {s,thigh,shin,upper,lower,hand} of limbs) {
       const step=s*Math.sin(phase)*stride;
       const wave=s*Math.sin(phase);
       thigh.rotation.x=.62*wave*T.MathUtils.clamp(forward/4,-1,1)+.07*stride;
       thigh.rotation.z=.36*wave*T.MathUtils.clamp(lateral/2,-1,1);
       shin.rotation.x=-.8*stride*Math.max(0,-s*Math.cos(phase));
+      if(limp===s) {
+        thigh.rotation.x=thigh.rotation.x*.3+.22;
+        shin.rotation.x-=.39;
+      }
+      thigh.position.y=.935-.75*crawl;
+      thigh.rotation.x=T.MathUtils.lerp(thigh.rotation.x,-1.55+.07*wave,crawl);
+      thigh.rotation.z+=s*.13*crawl;
+      shin.rotation.x*=1-crawl;
       const shoulder=new V(s*.22,1.44,0);
       const elbow=new V(s*(.265+.04*draw),1.135+.2*aim,.024+.14*step*(1-draw)-.28*draw);
       hand.position.set(s*.258,.866,.28*step);
       const grip=gun.position.clone().add(new V(s<0?0:.065,-.075,s<0?0:-.033));
       hand.position.lerp(grip,s<0 ? Math.sqrt(draw):draw);
+      if(crawl) {
+        elbow.lerp(new V(s*.31,1.54,-.31),crawl);
+        if(s>0 || disarmed) hand.position.lerp(new V(s*.29,1.72+.16*wave*Math.min(1,speed*3),-.42),crawl);
+      }
+      if(disarmed && s<0 && !crawl) hand.position.set(-.26,.85,.05);
       link(upper,shoulder,elbow);
       link(lower,elbow,hand.position);
     }
   }
-  return {root,head,pose,flash,tracer,shadow};
+  return {root,head,gun,legs,pose,flash,tracer,shadow};
 }

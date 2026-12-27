@@ -715,3 +715,46 @@ for(const gate of gates) {
   if(coverSpot(gate,pos,{x:0,z:26},[spot],view))
     throw Error('Dois guardas reservaram a mesma quina');
 }
+
+// Tiros sobre a geometria articulada, inclusive após a transição para rastejo.
+import * as Three from '../novo-jogo/vendor/three.module.js';
+import {createGuards} from './guards.js';
+import {guardImpacts,impactZone} from './guard-impact.js';
+{
+  const scene=new Three.Scene();
+  const player=Object.assign(new Player(),{x:1.4,z:31});
+  const squad=createGuards(scene,[],player);
+  const [a,b,c,d]=squad.agents;
+  const impacts=guardImpacts(scene);
+  function shoot(g,x,y,expected) {
+    g.root.updateMatrixWorld(true);
+    const origin=g.root.localToWorld(new Three.Vector3(x,y,-1));
+    const dir=new Three.Vector3(0,0,1).applyQuaternion(g.root.quaternion);
+    const ray=new Three.Raycaster(origin,dir);
+    const contact=ray.intersectObject(g.root,true).find(h=>h.object.parent!==g.gun);
+    if(!contact || impactZone(contact.object)!==expected) throw Error(expected);
+    impacts.hit(g,contact,dir);
+  }
+  shoot(b,0,1.71,'head');
+  shoot(c,0,1.32,'chest');
+  shoot(d,-.25,1.25,'gunArm');
+  if(b.hp || c.hp || b.head.visible || !d.disarmed) throw Error('Impacto incorreto');
+  shoot(a,-.108,.65,'rightLeg');
+  shoot(a,-.108,.65,'rightLeg');
+  if(a.legs.size!==1) throw Error('Perna repetida');
+  shoot(a,.108,.65,'leftLeg');
+  let shots=0;
+  function simulate() {
+    for(let i=0;i<120;i++) {
+      squad.update(1/60,i/60,true,()=>shots++);
+      impacts.update(1/60);
+    }
+  }
+  simulate();
+  if(a.crawl!==1 || !shots || a.root.position.z>=36) throw Error('Rastejo armado');
+  const arm=a.root.getObjectByProperty('name','guardGunHand');
+  const count=shots;
+  impacts.hit(a,{object:arm,point:arm.getWorldPosition(new Three.Vector3())},new Three.Vector3(0,0,1));
+  simulate();
+  if(!a.disarmed || shots!==count) throw Error('Disparo após perder a pistola');
+}
