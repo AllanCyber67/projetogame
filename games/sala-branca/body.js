@@ -1,3 +1,4 @@
+import {forearm,trainer,trouser,gloveCloth,gripLeather} from './outfit.js';
 import {pieces,surface,wall} from './room.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {smooth,tick} from './motion.js';
@@ -24,21 +25,22 @@ function connect(mesh,a,b) {
 
 export function createBody(scene) {
   const legs=group(scene), hands=group(scene);
-  const navy=0x243347, sole=0x111924, trim=0x6599bd;
+  const waist=group(legs);
+  part(waist,0x46483c,.46,.29,.47,0,0,.37);
+  part(waist,0x302f29,.46,.096,.35,0,.115,.385);
   const limbs=[-1,1].map(side=>{
     const foot=group(legs), hand=group(hands);
-    const thigh=new T.Mesh(new T.CylinderGeometry(.95,.73,2,16),new T.MeshStandardMaterial({color:navy}));
-    thigh.scale.set(.093,1,.10);
-    legs.add(thigh);
-    part(foot,sole,.145,.062,.29,0,.032,0);
-    part(foot,navy,.14,.115,.276,0,.077,0);
-    part(foot,trim,.128,.026,.045,0,.124,-.065);
-    part(hand,navy,.124,.074,.15);
-    part(hand,trim,.092,.02,.065,0,.034,0);
-    for(let i=0;i<4;i++) part(hand,sole,.032,.048,.105,(i-1.5)*.029,-.01,-.078);
-    part(hand,sole,.051,.054,.095,-side*.057,-.012,-.019);
-    return {side,foot,hand,thigh,shin:part(legs,navy,.115,1,.12),
-      arm:part(hands,navy,.102,1,.102)};
+    const thigh=trouser(legs,true);
+    // Bolso lateral preso à coxa, acompanhando a passada.
+    part(thigh,0x393c32,.057,.85,.135,side*.079,.19,0);
+    part(thigh,0x525346,.061,.27,.14,side*.083,.51,-.005);
+    trainer(foot);
+    part(hand,gloveCloth,.124,.074,.15);
+    part(hand,gloveCloth,.103,.081,.095,0,0,.05);
+    for(let i=0;i<4;i++) part(hand,gripLeather,.032,.048,.105,(i-1.5)*.029,-.01,-.078);
+    part(hand,gripLeather,.051,.054,.095,-side*.057,-.012,-.019);
+    return {side,foot,hand,thigh,shin:trouser(legs,false),
+      arm:forearm(hands)};
   });
 
   let phase=0,strideX=0,strideZ=0,run=0;
@@ -72,6 +74,8 @@ export function createBody(scene) {
       this.tilt=T.MathUtils.degToRad(8)*weight*smooth(1+pitch/.6);
       legs.position.set(p.x,p.y,p.z);
       legs.rotation.y=yaw;
+      waist.visible=!p.impact && !c && !p.onWall && !p.slide;
+      waist.position.y=.86-flex-.31*p.bend;
       const sin=Math.sin(yaw),cos=Math.cos(yaw);
       for (const {side,foot,shin,thigh,hand,arm} of limbs) {
         const cycle=phase+(side>0?Math.PI:0);
@@ -86,7 +90,7 @@ export function createBody(scene) {
         const drive=lift*(1+.45*step);
         foot.position.set(side*.117+lateral*spread,
           heel*(.098+.135*run)+tuck*(side>0 ? .32:.13),
-          .04+step*strideZ*(.145+.13*run)+.055*tuck);
+          -.012+step*strideZ*(.145+.13*run)+.055*tuck);
         foot.rotation.set(heel*strideZ*(.24+.53*run)+drive*.12,-side*.09-strideX*.22,0);
         if (p.stride) {
           const stepUp=Math.sin(Math.PI*p.stride/.22);

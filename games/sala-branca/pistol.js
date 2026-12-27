@@ -1,3 +1,4 @@
+import {forearm,fabric as cloth,gloveCloth,gripLeather} from './outfit.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 
 const black=0x141c25,steel=0x455365,white=0x889daf,teal=0x39bcb6;
@@ -114,7 +115,8 @@ export function pistol(parent) {
 // Cantos arredondados mantendo as faces planas dos painéis da luva.
 function pad(parent,color,w,h,d,x,y,z) {
   const geo=new T.BoxGeometry(w,h,d,6,6,6),pos=geo.attributes.position;
-  const r=Math.min(w,h,d)*.32;
+  const glovePart=color===gloveCloth || color===gripLeather;
+  const r=Math.min(w,h,d)*(glovePart ? .46 : .32);
   const limit=new T.Vector3(w/2-r,h/2-r,d/2-r);
   const low=limit.clone().negate(),v=new T.Vector3(),c=new T.Vector3();
   for(let i=0;i<pos.count;i++) {
@@ -124,15 +126,17 @@ function pad(parent,color,w,h,d,x,y,z) {
     pos.setXYZ(i,v.x,v.y,v.z);
   }
   geo.computeVertexNormals();
-  return part(parent,geo,color,x,y,z);
+  const mesh=part(parent,geo,color,x,y,z);
+  if(glovePart) mesh.material=cloth(color);
+  return mesh;
 }
 export function glove(parent,side) {
-  const root=group(parent),fabric=0x334558,leather=0x172331;
+  const root=group(parent),fabric=gloveCloth,leather=gripLeather;
   const palm=group(root);
   palm.rotation.set(-.19,-side*.23,side*.12);
   palm.position.set(side*.042,-.091,.023);
   pad(palm,leather,.046,.088,.084,0,0,0);
-  pad(palm,fabric,.038,.074,.073,side*.009,0,.012);
+  pad(palm,fabric,.052,.092,.09,side*.004,-.005,.014);
   for(let i=0;i<4;i++) {
     const finger=group(root);
     if(!i) root.userData.indexFinger=finger;
@@ -143,7 +147,7 @@ export function glove(parent,side) {
     pad(finger,leather,.028,.019,.022,side*.002,0,-length*.7);
     pad(finger,leather,.052,.019,.024,-side*.021,0,-length).rotation.y=-side*.21;
     pad(finger,fabric,.023,.018,.029,-side*.047,0,-length+.009);
-    pad(palm,leather,.014,.015,.038,side*.025,.028-i*.019,.007);
+
   }
   pad(root,fabric,.044,.055,.043,side*.016,-.077,.049).rotation.z=-side*.48;
   pad(root,leather,.068,.027,.032,-side*.003,-.055,.044).rotation.z=-side*.33;
@@ -151,14 +155,13 @@ export function glove(parent,side) {
   const cuff=group(root);
   cuff.position.set(side*.052,-.118,.07);
   cuff.rotation.set(.55,side*.43,0);
-  pad(cuff,leather,.085,.076,.058,0,0,0);
-  pad(cuff,steel,.088,.078,.023,0,0,.006);
-  pad(cuff,black,.045,.012,.028,0,.037,.005);
-  box(cuff,teal,.022,.002,.004,0,.044,.005);
+  pad(cuff,fabric,.091,.081,.086,0,0,-.008);
+  pad(cuff,leather,.093,.083,.022,0,0,.022);
   return root;
 }
 export function sleeve(parent) {
-  const mesh=part(parent,new T.CylinderGeometry(.068,.041,1,16),0x233145,0,0,0);
+  const mesh=forearm(parent);
+  mesh.geometry.scale(1,.5,1);
   mesh.geometry.rotateX(Math.PI/2);
   return mesh;
 }
