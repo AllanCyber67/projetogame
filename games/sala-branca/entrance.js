@@ -1,4 +1,4 @@
-import {buildCrossing} from './crossing.js?v=hall1';
+import {buildCrossing} from './crossing.js?v=decks1';
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {contact} from './footprint.js';
@@ -52,12 +52,10 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
   box(-36.5,1.6,-16.85,1,3.2,38.3,white);
   box(-36.5,1.6,20.85,1,3.2,30.3,white);
   box(0,H/2+5,36.5,74,H-10,1,white);
-  const opening=upper?27:2.65;
-  box(upper?43:36.5,(H+opening)/2,0,upper?14:1,H-opening,72,white);
+  if(!upper) box(36.5,(H+2.65)/2,0,1,H-2.65,72,white);
   for(const s of [-1,1]) {
     box(s*23,5,36.5,26,10,1,white);
-    if(upper) box(43,13.5,s*19.75,14,27,32.5,white);
-    else box(36.5,1.325,s*18.33,1,2.65,35.34,white);
+    if(!upper) box(36.5,1.325,s*18.33,1,2.65,35.34,white);
     for(const i of [-24,24]) {
       const bottom=upper?-60:0;
       box(i,(H+bottom)/2,s*35.92,6,H-bottom,.15,ink);

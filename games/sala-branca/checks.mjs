@@ -6,9 +6,9 @@ import {bindLeaf,doorFocus,pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
 import {contact} from "./footprint.js";
-import {surface,ruins,arrivalZ,liftStops,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
+import {pieces,surface,ruins,arrivalZ,liftStops,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
 import {Player,tick} from './motion.js';
-import {deskDoor,floatRuins} from './entrance.js';
+import {createEntrance,deskDoor,floatRuins} from './entrance.js';
 
 export function check() {
   function assert(ok,label) {
@@ -46,18 +46,57 @@ export function check() {
   }
   // Fenda livre no andar superior, sem o balcão do térreo.
   const bridgeRunner=Object.assign(new Player(),{x:29,z:arrivalZ});
-  walk(bridgeRunner,2900,{x:1,fx:1,fz:0});
-  assert(bridgeRunner.grounded && bridgeRunner.x>102 && bridgeRunner.x<=103.19,'portão fechado');
-  const returning=Object.assign(new Player(),{x:102,z:arrivalZ});
-  walk(returning,875,{x:-1,fx:-1,fz:0,run:true});
+  walk(bridgeRunner,3200,{x:1,fx:1,fz:0});
+  assert(bridgeRunner.grounded && bridgeRunner.x>114 && bridgeRunner.x<=115.19,'portão fechado');
+  const returning=Object.assign(new Player(),{x:114,z:arrivalZ});
+  walk(returning,1010,{x:-1,fx:-1,fz:0,run:true});
   assert(returning.grounded && returning.x<36 && returning.x>26,'retorno pela fenda');
   for(const side of [-1,1]) {
     const corridor=Object.assign(new Player(),{x:43,z:arrivalZ});
     walk(corridor,180,{z:side});
     assert(Math.abs((corridor.z-arrivalZ)*side-3.18)<.04,'paredes da fenda');
-    const edge=Object.assign(new Player(),{x:77,z:arrivalZ+side*2});
+    const edge=Object.assign(new Player(),{x:89,z:arrivalZ+side*2});
     walk(edge,120,{z:side});
     assert(!edge.grounded && edge.y< -3,'vão livre ao lado da ponte');
+  }
+  // Compara a malha final já instanciada com o colisor nos dois lados das juntas.
+  {
+    const {site}=createEntrance(new Three.Scene(),[],new Three.Group(),1);
+    site.updateMatrixWorld(true);
+    const ray=new Three.Raycaster(new Three.Vector3(),new Three.Vector3(0,-1,0),0,4);
+    function checkFloor(x,z) {
+      ray.ray.origin.set(x,1.7,arrivalZ+z);
+      const hit=ray.intersectObject(site,true)[0];
+      const floor=Math.max(...pieces.filter(p=>p.top<1.7).map(p=>contact(p,x,arrivalZ+z,.00001)?.floor ?? -Infinity));
+      assert(hit && Math.abs(hit.point.y-floor)<.003,'piso e colisão em '+[x,z]);
+    }
+    for(const x of [36,62,72,106]) for(const offset of [-.01,.01]) {
+      for(const z of [-2,0,2]) checkFloor(x+offset,z);
+    }
+    for(const side of [-1,1]) {
+      for(const x of [62.01,71.99,106.01,112]) {
+        for(let i=0;i<=6;i++) checkFloor(x,side*(3.4+i*.6));
+        checkFloor(x,side*11.9);
+      }
+    }
+  }
+  // Dos dois lados, exercita o início, o meio e o fim de cada escada.
+  for(const side of [-1,1]) {
+    for(const x of [62.34,67,71.66,106.34,111,113.9]) {
+      const p=Object.assign(new Player(),{x,z:arrivalZ});
+      for(const direction of [side,-side]) {
+        for(let i=0;i<268;i++) {
+          p.step({z:direction});
+          assert(p.grounded && !p.impact && p.y>=-.901 && p.y<=0,'apoio contínuo nas escadas');
+        }
+        const down=direction===side;
+        assert(Math.abs(p.y-(down?-.9:0))<.001 &&
+          Math.abs(p.z-arrivalZ-(down?side*7.59:0))<.1,'patamar sem bloqueio');
+      }
+    }
+    const runner=Object.assign(new Player(),{x:34,z:arrivalZ+side*3.15});
+    walk(runner,1100,{x:1});
+    assert(runner.x>64 && runner.y===0 && runner.grounded,'transição rente à parede');
   }
   // Cinco saltos correndo até a recepção, variando a antecipação.
   for(const margin of [1.5,2]) {
