@@ -66,14 +66,10 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   const silencer=suppressor(gun.root);
   silencer.position.set(0,.021,-.196);
   let hasSilencer=false,suppressed=false;
-  const cardView=group(grip),spareView=magazine(grip),looseView=suppressor(grip);
+  const cardView=group(grip);
   accessCard(cardView);
   cardView.rotation.x=1.22;
   cardView.position.set(-.056,-.013,-.035);
-  spareView.root.rotation.y=-1.1;
-  spareView.root.position.set(.01,-.035,-.018);
-  looseView.rotation.x=Math.PI/2;
-  looseView.position.set(.01,-.126,-.018);
   const right=glove(grip,1),left=glove(rig,-1);
   const arms=[sleeve(view),sleeve(view)];
   const flash=new T.PointLight(0xffad42,0,.9);
@@ -188,8 +184,6 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const slots=['empty'];
     if(held) slots.push('gun');
     if(cards) slots.push('card');
-    if(spare.length) slots.push('magazine');
-    if(hasSilencer && (!held || !suppressed)) slots.push('silencer');
     if(slots.length===1) return;
     lastScroll=performance.now();
     equip(slots[(slots.indexOf(slot)+Math.sign(direction)+slots.length)%slots.length]);
@@ -416,9 +410,6 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     grip.rotation.x+=pump*.31;
     grip.rotation.z-=pump*.14;
     cardView.visible=slot==='card';
-    looseView.visible=slot==='silencer';
-    spareView.root.visible=slot==='magazine';
-    if(spareView.root.visible) spareView.fill(Math.max(...spare));
     if(carrying) {
       grip.position.x+=.105*lift;
       grip.rotation.y+=.24*lift;
