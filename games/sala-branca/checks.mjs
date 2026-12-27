@@ -82,6 +82,29 @@ export function check() {
     walk(p,120,{x,z,run:true});
     assert(Math.abs(Math.hypot(p.x,p.z-17)-4.8)<1e-6,'corrida lateral ou para trás');
   }
+  // Salto de corrida em piso plano, com espaço para duas aterrissagens.
+  for(const x of [0,1]) {
+    const p=Object.assign(new Player(),{z:atriumZ+17,sprintTime:3.2});
+    const input={x,z:-1,run:true};
+    walk(p,2,input);
+    for(let jump=0;jump<2;jump++) {
+      const start={x:p.x,z:p.z};
+      p.step({...input,jump:true});
+      assert(p.boostedLaunch && Math.abs(p.speed-13.3)<1e-6,'impulso único na velocidade máxima');
+      for(let i=1;i<85;i++) {
+        p.step(input);
+        assert(!p.boostedLaunch && p.speed<=13.30001,'sem acúmulo no ar');
+      }
+      assert(p.grounded && Math.abs(Math.hypot(p.x-start.x,p.z-start.z)-8.77625)<.001,
+        'alcance do salto máximo frontal e diagonal');
+      p.step(input);
+      assert(Math.abs(p.speed-10.8)<1e-6,'retorna ao ritmo de corrida');
+    }
+  }
+  const accelerating=Object.assign(new Player(),{sprintTime:2.9});
+  accelerating.step({run:true,z:-1});
+  accelerating.step({run:true,z:-1,jump:true});
+  assert(!accelerating.boostedLaunch && accelerating.speed<10.8,'sem impulso antes da velocidade máxima');
   for (const time of [.2,1.9,3.2]) {
     for (const side of [-1,1]) {
       const p=Object.assign(new Player(),{sprintTime:time});

@@ -351,6 +351,7 @@ function frame(now) {
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump:launch,edgeLaunch:launch && !grounded
     });
+    if(player.boostedLaunch && !player.impact) wind.arc();
     wing.push(player,tick);
     if(player.z< -170) { entrance.step(player,tick); shuttle.step(tick); }
     else bar.step(x,z,tick);

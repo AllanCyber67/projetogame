@@ -32,6 +32,7 @@ export class Player {
   stride=0;
   slideCarry=null;
   airMotion=null;
+  boostedLaunch=false;
 
   steerInAir(vx,vz) {
     // Referencial do mundo: virar a câmera não gira o impulso de saída.
@@ -283,6 +284,7 @@ export class Player {
   }
 
   step({x=0,z=0,run=false,crouch=false,jump=false,edgeLaunch=false,grab=false,fx=0,fz=-1}) {
+    this.boostedLaunch=false;
     this.clock+=tick;
     this.stride=Math.max(0,this.stride-tick);
     const previous=this.momentum,previousSpeed=this.speed,oldY=this.y;
@@ -348,7 +350,8 @@ export class Player {
     }
     this.height=standing+(low-standing)*blend-.32*smooth(this.tuck);
 
-    if (jump && (this.grounded || edgeLaunch) && this.bend===0) {
+    const launch=jump && (this.grounded || edgeLaunch) && this.bend===0;
+    if (launch) {
       this.jumping=true;
       this.velocity=5.5;
       // Conserva o impulso da subida rápida, independente do tempo de tecla.
@@ -401,6 +404,17 @@ export class Player {
       this.steerInAir(vx,vz);
       vx=this.airMotion.x;
       vz=this.airMotion.z;
+    }
+    // Impulso único no plano horizontal. A inércia aérea dissipa o extra.
+    const takeoff=Math.hypot(vx,vz);
+    if (launch && sprint && time>=3.2 && previousSpeed>=10.79 && takeoff>=10.79 &&
+        !slide && !this.slideCarry && !this.bounce) {
+      const boost=13.3/takeoff;
+      vx*=boost;
+      vz*=boost;
+      this.boostedLaunch=true;
+      // Na saída de uma borda o movimento aéreo pode já ter começado.
+      this.airMotion=null;
     }
     if (this.slideCarry) {
       const carry=this.slideCarry;
