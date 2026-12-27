@@ -43,6 +43,7 @@ for (const p of pieces) {
   const color=p.shell && p.top===0?0xcbd3dd:0xffffff;
   const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color:p.color??color}));
   mesh.position.set(p.x,p.top-p.thickness/2+p.depth*p.slope/2,p.front-p.depth/2);
+  if(p.angle) { mesh.rotation.y=p.angle; mesh.position.z=p.centerZ; }
   mesh.castShadow=!p.shell;
   if(p.display) mesh.visible=false;
   mesh.receiveShadow=true;

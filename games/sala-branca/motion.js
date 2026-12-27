@@ -13,6 +13,11 @@ function contacts(x,z) {
   for (const p of pieces) {
     if (x+radius<=p.left || x-radius>=p.right ||
         z+radius<=p.back || z-radius>=p.front) continue;
+    if(p.angle) {
+      const dx=x-p.x,dz=z-p.centerZ,pad=radius*(Math.abs(p.cos)+Math.abs(p.sin));
+      if(Math.abs(dx*p.cos-dz*p.sin)>=p.width/2+pad ||
+         Math.abs(dx*p.sin+dz*p.cos)>=p.depth/2+pad) continue;
+    }
     const a=surface(p,Math.max(p.back,z-radius));
     const b=surface(p,Math.min(p.front,z+radius));
     hits.push({piece:p,floor:Math.max(a,b),ceiling:Math.min(a,b)-p.thickness});

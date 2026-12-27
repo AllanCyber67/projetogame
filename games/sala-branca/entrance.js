@@ -1,15 +1,15 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,streetZ,entranceDoors,stairsCount,landingY} from './room.js';
+import {pieces,streetZ,entranceDoors,approachSteps,flights,railXs,parapets,movePanel,landingY} from './room.js';
 
 export function doorDrive() {
   let open=0;
   return (p,dt)=>{
-    const near=Math.abs(p.x)<3.9 && Math.abs(p.z-streetZ+8)<4.6;
+    const near=Math.hypot(p.x-4,p.z-streetZ+14)<5;
     open=T.MathUtils.clamp(open+(near?5:-2)*dt,0,1);
     entranceDoors.forEach((piece,i)=>{
-      piece.x=(i?1:-1)*(1+2.05*T.MathUtils.smoothstep(open,0,1));
-      piece.left=piece.x-1;
-      piece.right=piece.x+1;
+      piece.offset=(i?1:-1)*(1+2.05*T.MathUtils.smoothstep(open,0,1));
+      const dx=piece.offset*Math.SQRT1_2;
+      movePanel(piece,4.1+dx,-13.9-dx);
     });
   };
 }
@@ -69,111 +69,136 @@ export function createEntrance(scene,solids) {
     mesh.rotation.y=angle;
     site.add(mesh);
   }
-  tower(0,-8.6,48,8);
+  tower(-8.5,-11,19,8);
+  tower(4,-14,6*Math.SQRT2,8,Math.PI/4);
+  tower(7,-22,10,8,Math.PI/2);
   tower(0,22.6,100,0,Math.PI);
   for(const s of [-1,1]) {
-    tower(s*49,-10,50,0);
+    tower(s*49,-30,64,0);
     tower(s*61,8,64,0,-s*Math.PI/2);
-    for(let i=0;i<6;i++) {
-      const x=s*(4.6+i*3.75);
-      block(x,72,-8,.48,128,1.45,metal);
-      block(x-s*.26,72,-7.5,.07,128,.8,dark);
-    }
-    block(s*3.6,72,-7.4,.09,128,.09,ice);
-    block(s*21,4,-6,6,8,4,dark);
+    const edge=s<0?-18:20;
+    block((edge+s*24)/2,9,-14.13,24-Math.abs(edge),18,36,dark);
+    block(edge,1.06,4.22,.48,2.12,.1,metal);
+    block(edge,1.1,4.28,.052,1.72,.025,warm);
   }
-  block(0,72,-7.95,7,128,1.6,dark);
-  for(let i=-11;i<=11;i++) block(i*.29,72,-7.08,.075,128,.21,metal);
-  // Emblema de três lâminas sobre a marquise.
-  function crest(y,z,scale,color) {
+  block(18.14,6,-16,3.74,12,22,dark);
+  block(-18.14,5,-16,.28,10,22,metal);
+  block(16.34,6,-16,.18,12,22,dark);
+  for(let i=0;i<=6;i++) block(1-i*3.15,72,-10.95,.26,128,.7,metal);
+  for(let i=0;i<4;i++) block(7,72,-17-i*3,.64,128,.28,metal);
+  const corner=new T.Group();
+  corner.position.set(4,0,-14);
+  corner.rotation.y=Math.PI/4;
+  site.add(corner);
+  block(0,72,.04,6.5,128,.16,dark,corner);
+  for(const s of [-1,1]) block(3.26*s,72,.15,.06,128,.09,ice,corner);
+  function crest(x,y,z,scale,color,parent=site) {
     for(let i=-1;i<=1;i++) {
-      const blade=block(i*.47*scale,y+i*.18*scale,z,.26*scale,1.1*scale,.09,color);
+      const blade=block(x+i*.47*scale,y+i*.18*scale,z,.26*scale,1.1*scale,.09,color,parent);
       blade.rotation.z=-.38;
     }
   }
-  crest(12.55,-6.83,1.65,warm);
-  block(0,8.22,-4.9,37,.84,7.8,dark);
-  block(0,8.25,-.96,37,.04,.07,metal);
-  block(0,7.79,-4.9,36,.05,7.7,metal);
-  for(let i=-6;i<=6;i++) block(i*2.7,7.75,-4.7,.105,.045,6.5,warm);
-  block(0,7.72,-1.28,35,.055,.1,warm);
+  crest(0,12.6,.22,1.7,warm,corner);
+  block(-1,8.8,-16,34,.8,22,dark);
+  block(-1,8.32,-8,34,.15,6,metal);
+  block(-1,8.2,-5.12,34,.065,.1,warm);
+  for(let i=-6;i<=6;i++) block(i*2.5-1,8.21,-8,.11,.05,5.55,warm);
+  for(const s of [-1,1]) lamp(s*6,4,-6,0xffdfad,42,12);
 
-  for(let i=0;i<stairsCount;i++) {
-    const y=(i+1)*.16;
-    block(0,y-.08,3.5-i,15,.16,1,0x8993a0);
-    block(0,y-.039,4.005-i,14.96,.018,.012,0xb8b9b7);
-    for(const s of [-1,1]) block(s*6.95,y-.08,4.018-i,.75,.033,.02,warm);
+  // Dois lances separados por um patamar de três metros.
+  for(const p of approachSteps) {
+    const z=p.front-streetZ-p.depth/2;
+    const end=16+(z+5)*4/9;
+    const tread=block((end-18)/2,p.top/2,z,end+18,p.top,p.depth,0x8993a0);
+    tread.geometry=cube.clone();
+    const pos=tread.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++) if(pos.getX(i)>0)
+      pos.setX(i,.5+pos.getZ(i)*p.depth*4/9/(end+18));
+    block((end-18)/2,p.top-.035,p.front-streetZ+.004,end+17.6,.015,.01,0xb8b9b7);
+    for(const x of [-17.1,end-.9]) block(x,p.top-.083,p.front-streetZ+.01,.78,.028,.02,warm);
   }
-  for(const s of [-1,1]) {
-    block(s*15.75,.72,-.5,16.5,1.44,9,metal);
-    block(s*8,.985,-2,1,1.97,12,dark);
-    block(s*8,1.97,-2,.69,.033,11.9,warm);
-    block(s*8,1.15,4.02,.065,1.52,.04,warm);
-    lamp(s*6,3.9,-4.5,0xffdfad,36,12);
+  for(const p of parapets) {
+    const z=p.centerZ-streetZ;
+    block(p.x,p.top/2,z,p.width,p.top,p.depth,dark).rotation.y=p.angle;
+    block(p.x,p.top,z,p.width,.03,.24,warm).rotation.y=p.angle;
   }
-  // Recepção
-  block(0,landingY-.1,-16,36,.2,22,white);
-  block(0,8.52,-17,36,.24,20,white);
-  block(0,4.7,-27.15,36,8,.3,0x878783);
-  for(let i=-14;i<=14;i++) block(i*1.2,1.442,-16,.013,.003,22,metal);
-  for(let i=0;i<18;i++) block(0,1.442,-5.1-i*1.2,36,.003,.013,metal);
-  for(let i=0;i<7;i++) block(0,8.37,-9-i*2.8,35,.05,.62,warm);
-  for(const s of [-1,1]) {
-    block(18.1*s,5,-16,.2,8,22,white);
-    for(const z of [-12,-20]) {
-      block(s*9,4.9,z,1.4,7,1.4,white);
-      block(s*9,4.9,z+.71,.12,6.9,.02,warm);
+  for(const x of railXs) lamp(x,2.35,1,0xffe6bc,5,6);
+  for(const x of railXs) for(const {front,count,depth,base} of flights) {
+    const length=count*depth,rise=count*.16;
+    for(let i=0;i<count;i++) {
+      const z=front-depth*(i+.5),y=base+.16*(i+1);
+      block(x,y+.46,z,.075,.92,.075,metal);
+      block(x,y+.03,z,.19,.06,.19,dark);
     }
-    lamp(s*6,5.8,-14,0xffefd4,81,17);
-    lamp(s*12,5,-22,0xffc985,65,15);
-    block(s*11,3.53,-26.95,5,4.2,.1,dark);
-    for(const j of [-1,1]) block(s*11+j*.95,3.25,-26.87,1.88,3.6,.1,metal);
-    block(s*11,5.34,-26.87,2,.054,.06,warm);
+    for(const [h,w,c] of [[.54,.045,metal],[.98,.104,dark],[1.036,.038,warm]]) {
+      block(x,base+rise/2+h,front-length/2,w,w,Math.hypot(length,rise),c).rotation.x=Math.atan2(rise,length);
+    }
   }
-  block(0,2,-16,6,1.12,1.6,0xb5713f);
-  block(0,2.54,-16,6.1,.12,1.69,white);
-  block(0,1.62,-15.19,5.9,.06,.02,warm);
-  block(0,4.9,-26.8,12,7,.42,dark);
-  crest(4.8,-26.52,1.9,gold);
-  lamp(0,5.4,-21,0xffc278,95,14);
-  lamp(0,5.6,-8,0xffe7b9,76,13);
 
-  // Anéis suspensos e frisos no fundo da recepção.
+  // Passarela em L, balcão no fundo e dois elevadores atrás da divisória.
+  block(-1,landingY-.1,-16,34,.2,22,white);
+  block(-1,5,-27.15,34,8,.3,0x878783);
+  for(let i=-14;i<=13;i++) block(i*1.2,1.442,-16,.013,.003,22,metal);
+  for(let i=0;i<18;i++) block(-1,1.442,-5.1-i*1.2,34,.003,.013,metal);
+  for(let i=0;i<6;i++) block(-5.5,8.37,-12-i*2.6,24,.05,.52,warm);
+  for(const z of [-14,-18]) block(-17.5,4.92,z,1,6.96,1,white);
+  block(-12,4.92,-21.5,12,6.96,.65,white);
+  for(let i=0;i<35;i++) block(-17.8+i*.34,4.92,-21.14,.11,6.96,.08,metal);
+  block(-6.12,4.92,-21.13,.055,6.88,.1,warm);
+  for(const x of [-15,-9.6]) {
+    block(x,3.53,-26.92,4.4,4.2,.14,dark);
+    for(const j of [-1,1]) block(x+j*.86,3.25,-26.81,1.69,3.6,.1,metal);
+    block(x,5.34,-26.83,1.8,.054,.06,warm);
+    lamp(x,5.8,-24,0xffdfad,38,7);
+  }
+  for(const x of [-12,-4,3]) lamp(x,5.8,-16,0xffefd4,85,15);
+  lamp(1,5.6,-22,0xffc278,105,14);
+  lamp(11,5,-18,0x9bd7ff,40,13);
+  block(1,2,-24.4,8.6,1.12,1.5,0xb5713f);
+  block(1,2.54,-24.4,8.68,.12,1.56,white);
+  block(1,1.62,-23.64,8.45,.06,.02,warm);
+  for(const x of [-1.4,3.4]) block(x,2.8,-24.4,.77,.43,.09,metal);
+  block(1,4.9,-26.8,10,7,.3,dark);
+  crest(1,4.85,-26.55,1.65,gold);
   for(const r of [2.1,3.55]) {
     const ring=new T.Mesh(new T.TorusGeometry(r,.056,8,96),materials.get(warm));
     ring.rotation.x=Math.PI/2;
-    ring.position.set(0,6.14+r*.22,-16);
+    ring.position.set(0,6.14+r*.22,-20.4);
     site.add(ring);
-    for(const s of [-1,1]) block(s*r,7.65,-16,.021,2.56-r*.44,.021,dark);
-  }
-  for(const s of [-1,1]) {
-    for(let i=0;i<10;i++) block(s*(6.2+i*.22),4.9,-26.8,.105,6.86,.4,metal);
-    for(const z of [-11,-15,-19,-23]) block(s*17.93,4.93,z,.16,6.9,.14,metal);
-    block(s*2.76,2.08,-15.18,.07,.69,.02,dark);
-    block(s*1.64,2.82,-16,.77,.43,.08,metal);
-    block(s*1.64,2.64,-16,.08,.28,.1,dark);
+    for(const s of [-1,1]) block(s*r,7.65,-20.4,.021,2.56-r*.44,.021,dark);
   }
   const glass=new T.MeshStandardMaterial({color:0x9bddf4,transparent:true,opacity:.13,depthWrite:false});
-  function pane(x,y,w,h,parent=site,z=-8) {
+  function pane(x,y,w,h,parent,z) {
     block(x,y,z,w,h,.035,dark,parent).material=glass;
     for(const s of [-1,1]) block(x+s*w/2,y,z,.06,h,.12,dark,parent);
-    block(x,y-h/2+1.36,z+.03,w,.042,.02,white,parent);
+    if(y<5) block(x,2.83,z+.03,w,.042,.02,white,parent);
   }
-  for(const s of [-1,1]) for(let i=0;i<5;i++) pane(s*(3.6+3.2*i),4.62,3.2,6.36);
-  pane(0,6.5,4,2.6);
-  block(0,5.2,-8,36,.11,.2,dark);
+  const sideGlass=new T.Group();
+  sideGlass.position.set(7,0,-22);
+  sideGlass.rotation.y=Math.PI/2;
+  site.add(sideGlass);
+  for(let i=0;i<6;i++) pane(-18+(i+.5)*19/6,4.92,19/6,6.96,site,-11);
+  for(let i=0;i<4;i++) pane(-3.75+i*2.5,4.92,2.5,6.96,sideGlass,0);
+  const span=3*Math.SQRT2;
+  for(const s of [-1,1]) pane(s*(span+2)/2,4.92,span-2,6.96,corner,0);
+  pane(0,6.8,4,3.2,corner,0);
+  block(0,5.2,.06,span*2,.14,.21,dark,corner);
+  block(0,5.12,.14,4,.045,.075,warm,corner);
   const doors=entranceDoors.map((piece,i)=>{
     const leaf=new T.Group(),side=i?1:-1;
-    site.add(leaf);
-    pane(0,3.32,2,3.76,leaf,-7.84);
-    block(-side*.79,2.78,-7.75,.045,.78,.055,white,leaf);
+    corner.add(leaf);
+    leaf.position.x=side;
+    pane(0,3.32,2,3.76,leaf,.14);
+    block(-side*.79,2.78,.21,.045,.78,.055,white,leaf);
     return {piece,leaf,mesh:solids[pieces.indexOf(piece)]};
   });
   const advance=doorDrive();
   function step(p,dt) {
     advance(p,dt);
     for(const {piece,leaf,mesh} of doors) {
-      leaf.position.x=mesh.position.x=piece.x;
+      leaf.position.x=piece.offset;
+      mesh.position.x=piece.x;
+      mesh.position.z=piece.centerZ;
       mesh.updateMatrixWorld();
     }
   }
@@ -239,7 +264,7 @@ export function createEntrance(scene,solids) {
   for(let i=0;i<points.length;i+=6) {
     points[i]=Math.random()*48-24;
     points[i+1]=Math.random()*23;
-    points[i+2]=Math.random()*23-1;
+    points[i+2]=Math.random()*27-5;
   }
   rain.setAttribute('position',new T.BufferAttribute(points,3));
   const drops=new T.LineSegments(rain,new T.LineBasicMaterial({
@@ -269,7 +294,7 @@ export function createEntrance(scene,solids) {
       points[i+5]=points[i+2];
     }
     rain.attributes.position.needsUpdate=true;
-    if(camera.position.z>streetZ-8) {
+    if(camera.position.z>streetZ-12) {
       mirror.copy(camera);
       mirror.position.y*=-1;
       mirror.rotation.x*=-1;

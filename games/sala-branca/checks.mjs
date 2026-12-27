@@ -16,20 +16,33 @@ export function check() {
   function walk(p,n,input) {
     for(let i=0;i<n;i++) p.step(input);
   }
+  // Três faixas na escada, patamar plano e passagem à direita do vidro.
+  for(const x of [-14,0,11]) {
+    const p=Object.assign(new Player(),{x,z:streetZ+5});
+    for(const [end,y] of [[0,.8],[-1,.8],[-6,landingY]]) {
+      const target=streetZ+end;
+      for(let i=0;i<300 && p.z>target;i++) p.step({z:-1});
+      assert(p.z<=target && Math.abs(p.y-y)<.001,'patamar ou degraus da firma');
+    }
+    if(x===11) {
+      walk(p,600,{z:-1});
+      assert(p.z<streetZ-23 && p.grounded,'passarela lateral');
+    }
+  }
   // Da calçada à recepção, com passagem nas duas direções.
   {
-    const p=Object.assign(new Player(),{y:.14,z:streetZ+20.5});
+    const p=Object.assign(new Player(),{x:3.75,y:.14,z:streetZ+20.5});
     const advance=doorDrive();
     for(const z of [-1,1]) {
-      for(let n=0;n<1400;n++) {
+      for(let n=0;n<1700;n++) {
         p.step({z,run:z<0,fz:z});
         advance(p,tick);
         assert(!p.impact,'colisão na entrada da firma');
-        if(z<0?p.z<streetZ-13:p.z>streetZ+19) break;
+        if(z<0?p.z<streetZ-16:p.z>streetZ+19) break;
       }
-      assert(z<0?p.y===landingY && p.z<streetZ-13:p.y===.14 && p.z>streetZ+19,'travessia da rua');
+      assert(z<0?p.y===landingY && p.z<streetZ-16:p.y===.14 && p.z>streetZ+19,'travessia da rua');
     }
-    assert(entranceDoors[0].right===0,'porta de vidro não fechou');
+    assert(entranceDoors[0].offset===-1,'porta de vidro não fechou');
   }
   for (const [x,z] of [[1,0],[-1,0],[0,1]]) {
     const p=new Player();

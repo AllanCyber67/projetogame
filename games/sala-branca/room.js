@@ -370,21 +370,53 @@ function exterior(x,z,w,d,top,base=0,stairs=false) {
 }
 exterior(0,10,48,12,0,-1);
 exterior(0,19,48,6,.14,-1);
-export const stairsCount=9, landingY=stairsCount*.16;
-for(let i=0;i<stairsCount;i++) exterior(0,3.5-i,15,1,(i+1)*.16,-1,true);
-exterior(0,-16,36,22,landingY,-1);
-exterior(0,-27.25,36,.5,10);
-exterior(0,22.25,48,.5,18);
-exterior(0,-16,36,22,10,8.4);
-exterior(0,-8,4,.2,8.4,5.2);
-exterior(0,-16,6,1.6,2.56,landingY);
-for(const side of [-1,1]) {
-  exterior(side*24.25,13,.5,18,18);
-  exterior(side*18.25,-16,.5,22,16);
-  exterior(side*15.75,-.5,16.5,9,landingY,-1);
-  exterior(side*21,-5.25,6,.5,20);
-  exterior(side*10,-8,16,.2,8.4);
-  exterior(side*8,-2,1,12,1.97);
-  for(const z of [-12,-20]) exterior(side*9,z,1.4,1.4,8.4);
-  entranceDoors.push(exterior(side,-7.84,2,.15,5.2,landingY));
+export const landingY=1.44, approachSteps=[],railXs=[-10,5],parapets=[];
+export const flights=[{front:4,count:5,depth:.6,base:0},{front:-2,count:4,depth:.75,base:.8}];
+for(const {front,count,depth,base} of flights) {
+  for(let i=0;i<count;i++) {
+    const z=front-(i+.5)*depth, y=base+.16*(i+1);
+    approachSteps.push(exterior(1,z,38,depth,y,-1,true));
+    for(const x of railXs) exterior(x,z,.085,depth,y+.94,y);
+  }
 }
+approachSteps.push(exterior(1,-.5,38,3,.8,-1,true));
+exterior(-1,-16,34,22,landingY,-1);
+exterior(-1,-27.25,34,.5,18);
+exterior(0,22.25,48,.5,18);
+for(const side of [-1,1]) exterior(side*24.25,13,.5,18,18);
+exterior(-18.25,-16,.5,22,18);
+exterior(16.25,-16,.5,22,18);
+exterior(-1,-16,34,22,10,8.4);
+exterior(-8.5,-11,19,.15,8.4);
+exterior(7,-22,.15,10,8.4);
+exterior(-12,-21.5,12,.65,8.4);
+exterior(1,-24.4,8.6,1.5,2.58,landingY);
+for(const z of [-14,-18]) exterior(-17.5,z,1,1,8.4);
+
+function angled(x,z,length,depth,angle,top,base) {
+  const p=exterior(x,z,length,depth,top,base);
+  p.angle=angle;
+  p.cos=Math.cos(angle);
+  p.sin=Math.sin(angle);
+  movePanel(p,x,z);
+  return p;
+}
+export function movePanel(p,x,z) {
+  p.x=x;
+  p.centerZ=streetZ+z;
+  const w=(Math.abs(p.cos)*p.width+Math.abs(p.sin)*p.depth)/2;
+  const d=(Math.abs(p.sin)*p.width+Math.abs(p.cos)*p.depth)/2;
+  p.left=x-w; p.right=x+w;
+  p.back=p.centerZ-d; p.front=p.centerZ+d;
+}
+const diagonal=Math.PI/4;
+for(const s of [-1,1]) {
+  const offset=s*(1+1.5*Math.SQRT2)*Math.SQRT1_2;
+  angled(4+offset,-14-offset,3*Math.SQRT2-2,.15,diagonal,8.4,landingY);
+  entranceDoors.push(angled(4+s*Math.SQRT1_2+.1,-14-s*Math.SQRT1_2+.1,2,.11,diagonal,5.2,landingY));
+}
+angled(4,-14,4,.15,diagonal,8.4,5.2);
+parapets.push(angled(-18,-.5,9.4,.54,Math.PI/2,2.08,0),
+  angled(18,-.5,Math.hypot(9,4)+.5,.54,-Math.atan2(9,4),2.08,0),
+  angled(16,-16,22,.54,Math.PI/2,2.08,0));
+for(const x of [-21,22]) exterior(x,3.87,x<0?6:4,.26,18);
