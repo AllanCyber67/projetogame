@@ -846,5 +846,5 @@ for(const crawl of [0,1]) {
   player.z=34.5;
   advance(180);
   const fatal=shots.find(s=>s.head);
-  if(!fatal || fatal.time<2 || fatal.time>3) throw Error('Tempo da mira fatal');
+  if(!fatal || fatal.time<1.53 || fatal.time>=2) throw Error('Tempo da mira fatal');
 }

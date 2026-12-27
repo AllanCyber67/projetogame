@@ -21,7 +21,7 @@ export function createGuards(scene,solids,player) {
       g.root.position.copy(g.home);
       g.root.rotation.set(0,g.facing,0);
       Object.assign(g,{memory:{exposure:0,remaining:0},state:'guard',draw:0,aim:0,
-        cover:null,lean:0,seek:0,peek:0,settle:0,exposed:0,deadline:2.2+Math.random()*.45,peekEye:null,headClear:false,
+        cover:null,lean:0,seek:0,peek:0,settle:0,exposed:0,deadline:1.55+Math.random()*.25,peekEye:null,headClear:false,
         cooldown:0,recoil:0,scan:0,visible:0,lock:null});
       g.flash.visible=g.tracer.visible=false;
       g.pose(0,0,0,0,0,0,0,0,0,g.crawl,g.disarmed);
