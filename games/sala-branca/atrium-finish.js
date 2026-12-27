@@ -2,6 +2,7 @@ import * as T from '../novo-jogo/vendor/three.module.js';
 import {atriumZ} from './room.js';
 
 export const beacon={value:0};
+export const potShade={value:[new T.Vector3(),new T.Vector3()]};
 
 // Máscara de concreto da galeria. Os recortes sobrepostos deixam quinas em L.
 function formwork() {
@@ -42,6 +43,7 @@ export function finishes(origin=atriumZ) {
     material.customProgramCacheKey=()=>origin+':'+stone;
     material.onBeforeCompile=s=>{
       s.uniforms.beacon=beacon;
+      s.uniforms.potShade=potShade;
       s.uniforms.forms={value:forms};
       s.uniforms.grain={value:grain};
       s.vertexShader='varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.vertexShader.replace('#include <project_vertex>',`
@@ -56,7 +58,7 @@ export function finishes(origin=atriumZ) {
         localPoint=(modelMatrix*point).xyz-vec3(0.,0.,${origin.toFixed(1)});
         axis=abs(objectNormal);
       `);
-      s.fragmentShader='uniform float beacon; uniform sampler2D forms; uniform sampler2D grain; varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.fragmentShader;
+      s.fragmentShader='uniform vec3 potShade[2]; uniform float beacon; uniform sampler2D forms; uniform sampler2D grain; varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.fragmentShader;
       if(stone) s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         bool flatFace=axis.y>.8;
@@ -102,7 +104,8 @@ export function finishes(origin=atriumZ) {
             if(localPoint.x<36.) contact=min(length(max(abs(plan-vec2(33.3,5.4))-.8,0.)),length(vec2(36.-localPoint.x,max(0.,3.-plan.y))));
             else if(localPoint.x<68.) contact=3.-plan.y;
             else if(plan.y>3.) contact=min(contact,localPoint.x-68.);
-            contact=min(contact,length(max(abs(plan-vec2(69.35,10.7))-.8,0.)));
+            if(localPoint.x>68. && localPoint.x<78. && plan.y<12.)
+              for(int j=0;j<2;j++) contact=min(contact,max(0.,length(localPoint-potShade[j])-.74));
           }
         `}
         ${origin===atriumZ?`
@@ -119,7 +122,7 @@ export function finishes(origin=atriumZ) {
           // Luz difusa sem contribuição do sol ou de seu mapa de sombras.
           vec3 skylight=vec3(.001,.0015,.003);
           float fill=.58+.42*axis.y+.16*axis.x;
-          vec3 dim=diffuseColor.rgb*vec3(.016,.023,.034)*fill;
+          vec3 dim=diffuseColor.rgb*vec3(.008,.011,.016)*fill;
           // Quatro luminárias verticais. Integra a luz junto à faixa mais próxima.
           if(beacon>0. && localPoint.x>66.) {
             float spill=0.;
@@ -130,14 +133,27 @@ export function finishes(origin=atriumZ) {
               delta.y-=clamp(delta.y,-1.,1.);
               float d2=dot(delta,delta);
               float incidence=abs(dot(normalize(delta+vec3(.0001)),axis));
-              spill+=(.24+.76*incidence)*23./(6.+d2);
+              float visibility=1.;
+              if(axis.y>.8 && localPoint.y<1.) {
+                // Arestas do patamar, degraus laterais e muretas do portão.
+                float sideDrop=smoothstep(3.25,6.8,plan.y);
+                visibility*=1.-.83*sideDrop*(1.-smoothstep(75.,79.,plan.x));
+                visibility*=1.-.72*smoothstep(112.,120.,plan.x)*smoothstep(8.,11.,plan.y);
+                if(plan.x>78. && plan.x<112.) visibility*=.2+.7*smoothstep(0.,1.6,2.3-plan.y);
+              }
+              if(plan.y>28.) visibility*=.3+.7*smoothstep(.6,2.6,abs(mod(localPoint.x-95.+3.725,7.45)-3.725));
+              spill+=visibility*(.12+.88*incidence)*16./(9.+d2);
             }
             dim+=diffuseColor.rgb*beacon*spill*vec3(.94,.98,1.);
+          }
+          if(axis.y>.8) {
+            dim*=.27+.73*smoothstep(0.,3.,contact);
+            dim*=.48+.52*smoothstep(0.,7.,abs(plan.x-95.));
           }
           outgoingLight=mix(outgoingLight,dim,chamber);
           ${stone==='metal'?`
           float shine=dot(normalize(vViewPosition),normalize(vec3(.28,.78,.54)));
-          outgoingLight+=vec3(.012,.014,.018)*pow(max(0.,shine),4.)+vec3(.002,.003,.004);
+          outgoingLight+=vec3(.005,.006,.009)*pow(max(0.,shine),4.)+vec3(.002,.003,.004);
           `:''}
           sunMist=mix(sunMist,skylight,chamber);
           haze=mix(haze,smoothstep(18.,94.,localPoint.y),chamber);

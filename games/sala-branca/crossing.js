@@ -23,6 +23,12 @@ export function buildCrossing(site,box,stone,H,finish) {
     mesh.geometry=geometry;
   }
   for(const {x,z,w,d,top,base} of crossing) {
+    if(x===52 && top===0) {
+      // A chapa industrial ocupa o miolo entre as duas soleiras.
+      for(const end of [37,67]) cast(end,-.5,0,2,1,6);
+      cast(52,-.5,0,28,1,6).name='pressDeck';
+      continue;
+    }
     if(x===52 || x===95 || (x===73 && d<1)) cast(x,(top+base)/2,z,w,top-base,d);
     else box(x,(top+base)/2,z,w,top-base,d,stone);
   }

@@ -426,6 +426,15 @@ structure(95,0,34,4.6,0,-.75);
 structure(122.5,0,1,56,atriumHeight,-80);
 structure(117,0,10,24,0,-1.95);
 structure(73,0,10,7,0,-1.95);
+// Geometria e volumes físicos compartilham as mesmas dimensões.
+export const labBlocks=[], consoles=[], potBodies=[];
+for(const sign of [-1,1]) {
+  for(const x of [74.3,115.7]) labBlocks.push([x,14,sign*40.4,1.65,8,1.85]);
+  for(const x of [80.1,95,109.9]) consoles.push([x,sign]);
+  for(const [x,y,w,h,d] of [[83.8,24,5.6,3,4.8],[98.7,28,5.9,4,5.5],[106.2,34,4.8,5,4]]) {
+    labBlocks.push([x,y,sign*(28-d/2),w,h,d]);
+  }
+}
 export const terracePots=[-1,1].map(s=>[69.35,-.9,s*10.7]);
 for(const s of [-1,1]) {
   structure(52,s*19.5,32,33,27,-1);
@@ -437,7 +446,18 @@ for(const dz of [0,arrivalZ-atriumZ]) {
   for(const [x,z] of piers) block(x,z,4,4,atriumHeight,dz ? -80 : 0);
   for(const [x,z] of palms) block(x,dz && x>0 ? Math.sign(z)*5.4 : z,1.6,1.6,1.38);
   if(dz) {
-    for(const [x,y,z] of terracePots) block(x,z,1.6,1.6,y+1.38,y);
+    for(const [x,y,z] of terracePots) {
+      block(x,z,1.6,1.6,y+1.38,y);
+      potBodies.push(pieces.at(-1));
+    }
+    for(const [x,y,z,w,h,d] of labBlocks) {
+      block(x,z,w,d,y+h/2,y-h/2);
+      pieces.at(-1).shell=false;
+    }
+    for(const [x,sign] of consoles) {
+      block(x,sign*31,3.7,1.06,11.24,10);
+      Object.assign(pieces.at(-1),{slope:sign*.32,top:11.24-sign*.53*.32,baseY:10,shell:false});
+    }
     for(const {x,z,w,d,top,base,stairs} of crossing) {
       block(x,z,w,d,top,base);
       pieces.at(-1).stairs=stairs;
@@ -449,6 +469,11 @@ for(const dz of [0,arrivalZ-atriumZ]) {
       block(95,s*35,44,14,10,9);
       block(95,s*34,44,16,19,18);
       block(95,s*42.5,46,1,19,9);
+      // Face inclinada da cobertura sobe seis metros entre |z|=24 e 27,96.
+      block(95,s*25.98,46,3.96,24,18);
+      Object.assign(pieces.at(-1),{slope:-s*6/3.96,top:s>0?24:18,baseY:18,shell:false});
+      block(95,s*27.98,46,.04,24,18);
+      for(let j=0;j<3;j++) block(120,s*(13+j*1.42),4,1.38,atriumHeight,-80);
       block(95,s*27.15,46,1.7,10,9.62);
       for(const end of [-1,1]) {
         block(95+24.5*end,s*28.5,5,1,18,10);
@@ -465,7 +490,14 @@ for(const dz of [0,arrivalZ-atriumZ]) {
       }
       for(const [face,outer,inner] of portalFrames) {
         const width=121.91-face, x=face+width/2, edge=8+inner;
-        block(x,s*(edge+(outer-inner)/2),width,outer-inner,19+inner,-.9);
+        block(x,s*(edge+(outer-inner)/2),width,outer-inner,19+outer-portalCut(outer),-.9);
+        // Coroa de cada aro, com o chanfro superior recortado em ambos os lados.
+        const zMax=8+outer,cut=portalCut(outer);
+        block(x,s*(zMax-cut)/2,width,zMax-cut,19+outer,19+inner);
+        const soffit={edge,cut:portalCut(inner),height:19+inner};
+        Object.assign(pieces.at(-1),{cz:arrivalZ,soffit,shell:false});
+        block(x,s*(zMax-cut/2),width,cut,19+outer,19+outer-cut);
+        Object.assign(pieces.at(-1),{cz:arrivalZ,soffit,slope:s,top:19+outer-(s>0?cut:0),shell:false});
         // Arestas inferiores a 45 graus, recortadas no nível do piso.
         const rise=portalCut(inner)-inner;
         add(x,arrivalZ+s*edge+(s<0?rise:0),width,rise,s>0?rise:0,3,-s,true);

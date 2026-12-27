@@ -3,7 +3,7 @@ import * as T from '../novo-jogo/vendor/three.module.js';
 import {arrivalZ,pieces} from './room.js';
 
 
-const travel=6.4, inset=3, half=14;
+const travel=5.6, inset=3, half=14;
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 
 // Aço escovado contínuo, sem juntas repetidas.
@@ -35,7 +35,7 @@ function vapor(site) {
   map.magFilter=T.LinearFilter;
   map.needsUpdate=true;
   const clouds=Array.from({length:104},()=>{
-    const sprite=new T.Sprite(new T.SpriteMaterial({map,color:0xd3caba,transparent:true,depthWrite:false}));
+    const sprite=new T.Sprite(new T.SpriteMaterial({map,color:0xa9a49b,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
     site.add(sprite);
     return sprite;
   });
@@ -67,14 +67,14 @@ function vapor(site) {
         Math.sin(i*71)*(gap+.45)+.27*Math.sin(time+i));
       m.scale.set(1.5+age*2.6,2+age*5,1);
       m.material.rotation=.27*Math.sin(time+i);
-      m.material.opacity=power*.29*Math.sin(Math.PI*age);
+      m.material.opacity=power*.18*Math.sin(Math.PI*age);
       return;
     }
     m.position.set(38.2+27.6*((i*.75487)%1)+.36*Math.sin(time+i),.06+age*1.85,
       (i%2?1:-1)*(gap-.26-age*.94));
     m.scale.setScalar(1.4+age*2.5);
     m.material.rotation=i+time*.31*(i%2?1:-1);
-    m.material.opacity=power*.28*Math.sin(Math.PI*age);
+    m.material.opacity=power*.18*Math.sin(Math.PI*age);
   }
   return (time,gap,power)=>{
     fall(time,gap,power);
@@ -148,26 +148,38 @@ export function createSluice(site,camera,sound=()=>{}) {
         teeth.setMatrixAt(j,matrix);
       }
       wall.add(teeth);
-      part(site,52+end*14.15,.001,0,.26,.002,6,iron);
-      part(site,52+end*14.15,.002,0,.035,.0025,6,rim);
     }
-    part(site,52,.001,sign*2.75,28,.002,.32,black);
-    part(site,52,.002,sign*2.61,28,.002,.025,brass);
     const solid={x:52,left:38,right:66,width:28,depth:3,thickness:27,top:27,slope:0,shell:true,display:true};
     const corners=[38,64.8].map(left=>({...solid,left,right:left+1.2,x:left+.6,width:1.2}));
     pieces.push(solid,...corners);
-    return {sign,panel,wall,solid,corners,arm,outline,lamp};
+    const faces=wall.children.map(mesh=>({
+      mesh,original:mesh.material,
+      shaded:new T.MeshBasicMaterial({color:mesh.material.color.clone()})
+    }));
+    return {sign,panel,wall,solid,corners,arm,outline,lamp,faces};
   });
-  const deck=part(site,52,-.024,0,28,.05,5.2,iron);
+  // Uma chapa só, com faixas no material, sem planos coplanares.
+  const deck=site.getObjectByName('pressDeck') || part(site,52,-.5,0,28,1,6,iron);
+  const seal={value:0};
   deck.material=steel.clone();
-  deck.material.color.setHex(0x696964);
-  deck.material.polygonOffset=true;
-  deck.material.polygonOffsetFactor=-1;
-  deck.material.polygonOffsetUnits=-2;
-  for(const sign of [-1,1]) {
-    part(site,52,.002,sign*2.32,28,.003,.07,black);
-    part(site,52,.003,sign*2.27,28,.003,.014,rim);
-  }
+  deck.material.color.setHex(0x555550);
+  deck.material.onBeforeCompile=shader=>{
+    shader.uniforms.seal=seal;
+    shader.vertexShader='varying vec3 plate;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nplate=position*vec3(28.,1.,6.);');
+    shader.fragmentShader='uniform float seal; varying vec3 plate;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec2 edge=abs(plate.xz);
+      float light=(.035+.38*pow(edge.x/14.,5.))*(1.-.994*seal);
+      float band=smoothstep(2.35,2.4,edge.y);
+      vec3 paint=mix(vec3(.18),vec3(.041),band);
+      if(abs(edge.y-2.35)<.018) paint=vec3(.38,.24,.09);
+      outgoingLight=paint*light*(1.-.86*smoothstep(2.4,3.,edge.y));
+      #include <opaque_fragment>
+    `);
+  };
+  const gasket=part(site,52,13.49,0,27.1,27.1,1.14,black);
+  gasket.material=new T.MeshBasicMaterial({color:0x030405});
+  const props=site.userData.props;
   const smoke=vapor(site);
   const signal=new T.MeshBasicMaterial({color:0x222222});
   for(const sign of [-1,1]) {
@@ -203,13 +215,15 @@ export function createSluice(site,camera,sound=()=>{}) {
   let age=1,lit=false;
   function emergency(dt) {
     const elapsed=5-remaining;
-    const on=remaining>1e-6 && (remaining<.85 ? remaining%.34>.13 : elapsed%1.04<.63);
+    const phase=elapsed%1.66;
+    const on=remaining>1e-6 && (remaining<.85 ? remaining%.34>.13 :
+      phase<.38 || (phase>.61 && phase<.81) || (phase>1.17 && phase<1.39));
     if(on!==lit) {
       if(on) sound('relay');
       else if(remaining<.85) {age=0;sound('short');}
       lit=on;
     }
-    if(remaining>0 && Math.floor(elapsed*4)>Math.floor((elapsed-dt)*4)) sound('hum');
+    if(remaining>0 && Math.floor(elapsed*4)>Math.floor((elapsed-dt)*4)) sound('hum',elapsed);
     beacon.value=on ? .96+.04*Math.sin(time*49) : beacon.value*Math.exp(-16*dt);
     glow.opacity=.6*beacon.value;
     signal.color.setScalar(.009+beacon.value);
@@ -232,9 +246,18 @@ export function createSluice(site,camera,sound=()=>{}) {
     return Math.max(0,inset*(1-progress)-(corner ? .5 : 0));
   }
   function sync(dt) {
+    seal.value=clamp((progress-.85)/.15,0,1);
+    gasket.visible=progress===1;
+    emergency(dt);
     const gap=inset*(1-progress);
     for(const s of sides) {
       s.wall.position.z=s.sign*gap;
+      for(const {mesh,original,shaded} of s.faces) {
+        if(progress===1) {
+          shaded.color.copy(original.color).multiplyScalar(.013+.30*beacon.value);
+          mesh.material=shaded;
+        } else mesh.material=original;
+      }
       for(const b of [s.solid,...s.corners]) {
         b.back=arrivalZ+s.sign*clearance(b!==s.solid)-(s.sign<0?3:0);
         b.front=b.back+3;
@@ -244,9 +267,9 @@ export function createSluice(site,camera,sound=()=>{}) {
     }
     const moving=state==='closing'||state==='opening';
     smoke(time,gap,moving?Math.min(1,time*2):Math.min(1,tail));
-    emergency(dt);
   }
   function reset() {
+    props?.reset();
     beacon.value=0;age=1;lit=false;
     state='ready';progress=time=remaining=tail=0;wait=pulse=0;
     for(const s of sides) {s.on=false;s.arm.rotation.z=-.78;}
@@ -316,6 +339,7 @@ export function createSluice(site,camera,sound=()=>{}) {
       if(!progress) reset();
     }
     sync(dt);
+    props?.step(p,dt,remaining>0);
   }
   function view() {
     focus();

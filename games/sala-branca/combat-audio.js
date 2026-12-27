@@ -57,15 +57,23 @@ export function createEffects(ctx,noise) {
       return;
     }
     if(kind==='hum') {
-      // Fragmentos curtos e sobrepostos para o tom sumir ao pausar.
-      const osc=ctx.createOscillator(),gain=ctx.createGain();
-      osc.frequency.value=936+6*Math.sin(t*5);
-      gain.gain.setValueAtTime(0,t);
-      gain.gain.linearRampToValueAtTime(.016,t+.055);
-      gain.gain.setValueAtTime(.016,t+.245);
-      gain.gain.linearRampToValueAtTime(0,t+.30);
-      osc.connect(gain).connect(mix);
-      osc.start(t);osc.stop(t+.31);
+      // Duas cornetas desafinadas, com subida lenta e desaceleração do rotor.
+      const phase=distance;
+      const rotor=t=>183+225*Math.sin(Math.PI*Math.min(1,t/5))**1.4;
+      for(const ratio of [1,1.021]) {
+        const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+        osc.type='sawtooth';
+        osc.frequency.setValueAtTime(rotor(phase)*ratio,t);
+        osc.frequency.linearRampToValueAtTime(rotor(phase+.39)*ratio,t+.39);
+        filter.type='lowpass';
+        filter.frequency.value=1200;
+        gain.gain.setValueAtTime(0,t);
+        gain.gain.linearRampToValueAtTime(.049,t+.14);
+        gain.gain.setValueAtTime(.049,t+.25);
+        gain.gain.linearRampToValueAtTime(0,t+.39);
+        osc.connect(filter).connect(gain).connect(mix);
+        osc.start(t);osc.stop(t+.4);
+      }
       return;
     }
     if(kind==='fieldOn' || kind==='fieldOff') {

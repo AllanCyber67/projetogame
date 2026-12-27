@@ -1,8 +1,9 @@
-import {buildCrossing} from './crossing.js?v=beacon5';
+import {galleryProps} from './gallery-props.js';
+import {buildCrossing} from './crossing.js?v=vault6';
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {contact} from './footprint.js';
-import {terracePots,spans,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
+import {spans,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
 import {bindLeaf,pushLeaf} from './doors.js';
 
 export function deskDoor(origin=atriumZ,mesh=null) {
@@ -106,17 +107,17 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
   for(const [x,z] of palms) {
     const pot=tree.clone();
     pot.position.set(x,0,upper && x>0 ? Math.sign(z)*5.4 : z);
+    if(upper && x>0) pot.traverse(m=>{
+      if(!m.isMesh) return;
+      m.material=m.material.clone();
+      m.material.color.multiplyScalar(.28);
+      m.material.emissive?.setHex(0);
+    });
     pot.rotation.y=x+z;
     pot.scale.setScalar(1.77);
     site.add(pot);
   }
-  if(upper) for(const [x,y,z] of terracePots) {
-    const pot=tree.clone();
-    pot.position.set(x,y,z);
-    pot.rotation.y=-Math.PI/2;
-    pot.scale.setScalar(1.77);
-    site.add(pot);
-  }
+  if(upper) site.userData.props=galleryProps(site,box,white,tree);
   const islands=[site], drift=[];
   if(upper) {
     for(const {island} of ruins) if(!islands[island]) {

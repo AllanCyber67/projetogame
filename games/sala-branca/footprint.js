@@ -7,7 +7,12 @@ export function contact(p,x,z,r=.32) {
   if(!p.yaw) {
     if(b<=p.left || a>=p.right || d<=p.back || c>=p.front) return;
     const low=surface(p,Math.max(c,p.back)),high=surface(p,Math.min(d,p.front));
-    return {piece:p,floor:Math.max(low,high),ceiling:Math.min(low,high)-p.thickness};
+    let ceiling=p.baseY ?? Math.min(low,high)-p.thickness;
+    if(p.soffit) {
+      const outer=Math.max(Math.abs(Math.max(c,p.back)-p.cz),Math.abs(Math.min(d,p.front)-p.cz));
+      ceiling=p.soffit.height-Math.max(0,outer-p.soffit.edge+p.soffit.cut);
+    }
+    return {piece:p,floor:Math.max(low,high),ceiling};
   }
   const dx=x-p.x,dz=z-p.cz;
   if(Math.abs(dx)>p.bound+r || Math.abs(dz)>p.bound+r) return;

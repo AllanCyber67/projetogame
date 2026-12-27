@@ -7,7 +7,7 @@ import {bindLeaf,doorFocus,pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
 import {contact} from "./footprint.js";
-import {pieces,surface,ruins,arrivalZ,liftStops,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
+import {potBodies,pieces,surface,ruins,arrivalZ,liftStops,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
 import {Player,tick} from './motion.js';
 import {createEntrance,deskDoor,floatRuins} from './entrance.js';
 
@@ -71,6 +71,22 @@ export function check() {
       const floor=Math.max(...pieces.filter(p=>p.top<1.7).map(p=>contact(p,x,arrivalZ+z,.00001)?.floor ?? -Infinity));
       assert(hit && Math.abs(hit.point.y-floor)<.003,'piso e colisão em '+[x,z]);
     }
+    for(const side of [-1,1]) {
+      for(const [x,z] of [[91,25],[91,26.7],[119.7,0],[119.7,9.4],[120.32,7],[83.8,24.2],[95,31]]) {
+        ray.ray.origin.set(x,38,arrivalZ+z*side);
+        ray.far=36;
+        const visual=ray.intersectObject(site,true)[0]?.point.y;
+        const floor=Math.max(...pieces.map(b=>contact(b,x,arrivalZ+z*side,.00001)?.floor??-Infinity));
+        assert(Math.abs(visual-floor)<.08,'colisão superior '+[x,z,visual,floor]);
+      }
+    }
+    ray.far=4;
+    const props=site.userData.props;
+    for(let i=0;i<600;i++) props.step({x:90,y:0,z:arrivalZ},tick,true);
+    assert(potBodies.every(b=>b.top>8),'vasos sobem com o campo');
+    for(let i=0;i<400;i++) props.step({x:90,y:0,z:arrivalZ},tick,false);
+    assert(potBodies.some(b=>b.top< -3) && potBodies.some(b=>b.top>0),'vaso no abismo e vaso no patamar');
+    props.reset();
     for(const x of [36,68,78,112]) for(const offset of [-.01,.01]) {
       for(const z of [-2,0,2]) checkFloor(x+offset,z);
     }
@@ -125,18 +141,18 @@ export function check() {
     p.x=33;
     pull(1);pull(-1);
     let peak=0,frames=0;
-    for(let i=0;i<2010;i++) {
+    for(let i=0;i<1914;i++) {
       press.step(p,tick);
       const updraft=press.activeAt(p);
       if(updraft) frames++;
       p.step({updraft,...(i>150 && p.x<71?{x:1,fx:1,fz:0,run:true}:{})});
       peak=Math.max(peak,p.y);
-      if(i===960) assert(!updraft && p.grounded,'espera depois do impacto');
-      if(i===1180) {
+      if(i===864) assert(!updraft && p.grounded,'espera depois do impacto');
+      if(i===1084) {
         assert(updraft && p.x>68 && p.y>.4,'subida automática');
         assert(!press.activeAt({x:34,z:arrivalZ}),'gravidade preservada no átrio');
       }
-      if(i===1710) assert(!updraft && p.velocity<0,'retorno da gravidade');
+      if(i===1614) assert(!updraft && p.velocity<0,'retorno da gravidade');
     }
     assert(frames===600 && peak>10 && peak<12 && p.grounded && !p.impact,'cinco segundos e pouso');
     const pilots=[-1,1].map(side=>Object.assign(new Player(),{x:91.275,z:arrivalZ,side}));
