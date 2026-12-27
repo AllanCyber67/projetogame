@@ -44,6 +44,18 @@ export function check() {
     assert(rider.x> -35 && rider.y===0,'saída pelo patamar');
     stop.top=3.2;
   }
+  // Fenda livre no andar superior, sem o balcão do térreo.
+  const bridgeRunner=Object.assign(new Player(),{x:29,z:arrivalZ});
+  walk(bridgeRunner,2400,{x:1,fx:1,fz:0});
+  assert(bridgeRunner.grounded && bridgeRunner.x>89 && bridgeRunner.x<=90.19,'portão fechado');
+  const returning=Object.assign(new Player(),{x:89,z:arrivalZ});
+  walk(returning,730,{x:-1,fx:-1,fz:0,run:true});
+  assert(returning.grounded && returning.x<36 && returning.x>26,'retorno pela fenda');
+  for(const side of [-1,1]) {
+    const edge=Object.assign(new Player(),{x:64,z:arrivalZ+side*2});
+    walk(edge,120,{z:side});
+    assert(!edge.grounded && edge.y< -3,'vão livre ao lado da ponte');
+  }
   // Cinco saltos correndo até a recepção, variando a antecipação.
   for(const margin of [1.5,2]) {
     const runner=Object.assign(new Player(),{x:-34,z:arrivalZ+4});

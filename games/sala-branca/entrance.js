@@ -1,3 +1,4 @@
+import {buildCrossing} from './crossing.js';
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {contact} from './footprint.js';
@@ -51,10 +52,12 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
   box(-36.5,1.6,-16.85,1,3.2,38.3,white);
   box(-36.5,1.6,20.85,1,3.2,30.3,white);
   box(0,H/2+5,36.5,74,H-10,1,white);
-  box(36.5,H/2+1.325,0,1,H-2.65,72,white);
+  const opening=upper?27:2.65;
+  box(36.5,(H+opening)/2,0,1,H-opening,72,white);
   for(const s of [-1,1]) {
     box(s*23,5,36.5,26,10,1,white);
-    box(36.5,1.325,s*18.33,1,2.65,35.34,white);
+    if(upper) box(36.5,13.5,s*20.25,1,27,31.5,white);
+    else box(36.5,1.325,s*18.33,1,2.65,35.34,white);
     for(const i of [-24,24]) {
       const bottom=upper?-60:0;
       box(i,(H+bottom)/2,s*35.92,6,H-bottom,.15,ink);
@@ -103,6 +106,7 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
   }
   tree.traverse(m=>{if(m.isMesh) m.castShadow=m.receiveShadow=true;});
   for(const [x,z] of palms) {
+    if(upper && x>0) continue;
     const pot=tree.clone();
     pot.position.set(x,0,z);
     pot.rotation.y=x+z;
@@ -163,28 +167,37 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
     mesh.castShadow=mesh.receiveShadow=true;
     site.add(mesh);
   }
-  counter(0,.13,ink,.12);
-  counter(.13,.66,0xc3b5a1,.055);
-  counter(.79,.035,grey,.05);
-  counter(.825,.085,white,0);
+  let pushDoor;
+  if(upper) buildCrossing(site,box,white,H);
+  else {
+    counter(0,.13,ink,.12);
+    counter(.13,.66,0xc3b5a1,.055);
+    counter(.79,.035,grey,.05);
+    counter(.825,.085,white,0);
 
-  const pivot=new T.Group();
-  pivot.position.set(36.2,0,-.66);
-  site.add(pivot);
-  const door=box(0,1.32,.66,.075,2.62,1.3,0xd0d8dc,pivot);
-  door.userData.door=true;
-  solids.push(door);
-  for(const s of [-1,1]) {
-    box(.047*s,1.17,1.1,.025,.45,.18,grey,pivot);
-    box(.076*s,1.16,1.1,.04,.05,.16,steel,pivot);
-    box(36.02,1.32,s*.72,.24,2.64,.12,ink);
-    box(38.25,1.5,s*1.75,3.5,3,.5,grey);
+    const pivot=new T.Group();
+    pivot.position.set(36.2,0,-.66);
+    site.add(pivot);
+    const door=box(0,1.32,.66,.075,2.62,1.3,0xd0d8dc,pivot);
+    door.userData.door=true;
+    solids.push(door);
+    for(const s of [-1,1]) {
+      box(.047*s,1.17,1.1,.025,.45,.18,grey,pivot);
+      box(.076*s,1.16,1.1,.04,.05,.16,steel,pivot);
+      box(36.02,1.32,s*.72,.24,2.64,.12,ink);
+      box(38.25,1.5,s*1.75,3.5,3,.5,grey);
+    }
+    box(35.98,2.7,0,.28,.13,1.56,ink);
+    box(38,-.1,0,4,.2,3,steel);
+    box(38.25,3.1,0,3.5,.2,3,ink);
+    box(40,1.5,0,.5,3,3,grey);
+    const swing=deskDoor(origin,door);
+
+    pushDoor=(p,dt)=>{
+      pivot.rotation.y=swing(p,dt);
+      pivot.updateMatrixWorld();
+    };
   }
-  box(35.98,2.7,0,.28,.13,1.56,ink);
-  box(38,-.1,0,4,.2,3,steel);
-  box(38.25,3.1,0,3.5,.2,3,ink);
-  box(40,1.5,0,.5,3,3,grey);
-  const swing=deskDoor(origin,door);
 
   // Lotes estáticos independentes da folha móvel.
   for(const group of islands) for(const material of paints.values()) {
@@ -231,8 +244,7 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
     sun.intensity=3.8;
   }
   return {site,light,float:upper?floatRuins(islands,drift):null,step(p,dt) {
-    pivot.rotation.y=swing(p,dt);
-    pivot.updateMatrixWorld();
+    pushDoor?.(p,dt);
   }};
 }
 
