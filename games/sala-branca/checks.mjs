@@ -124,19 +124,36 @@ export function check() {
     p.x=33;
     pull(1);pull(-1);
     let peak=0,frames=0;
-    for(let i=0;i<1800;i++) {
+    for(let i=0;i<2010;i++) {
       press.step(p,tick);
       const updraft=press.activeAt(p);
       if(updraft) frames++;
       p.step({updraft,...(i>150 && p.x<71?{x:1,fx:1,fz:0,run:true}:{})});
       peak=Math.max(peak,p.y);
-      if(i===960) {
+      if(i===960) assert(!updraft && p.grounded,'espera depois do impacto');
+      if(i===1180) {
         assert(updraft && p.x>68 && p.y>.4,'subida automática');
         assert(!press.activeAt({x:34,z:arrivalZ}),'gravidade preservada no átrio');
       }
-      if(i===1500) assert(!updraft && p.velocity<0,'retorno da gravidade');
+      if(i===1710) assert(!updraft && p.velocity<0,'retorno da gravidade');
     }
     assert(frames===600 && peak>10 && peak<12 && p.grounded && !p.impact,'cinco segundos e pouso');
+    const pilots=[-1,1].map(side=>Object.assign(new Player(),{x:91.275,z:arrivalZ,side}));
+    let elapsed=0;
+    for(let i=0;i<910;i++) {
+      press.step(p,tick);
+      if(press.activeAt(p)) elapsed++;
+      for(const pilot of pilots) {
+        const z=pilot.side;
+        const run=elapsed>202 && Math.abs(pilot.z-arrivalZ)<29;
+        pilot.step({updraft:press.activeAt(pilot),z:run?z:0,fx:0,fz:z,run});
+      }
+    }
+    assert(elapsed===600,'segundo ciclo');
+    for(const pilot of pilots) {
+      assert(pilot.grounded && pilot.y===10 && Math.abs(pilot.z-arrivalZ)>28,
+        'entrada no laboratório '+[pilot.x,pilot.z,pilot.y]);
+    }
     walk(p,400,{x:-1});
     assert(p.x>=66.32 && p.x<66.4,'vedação da saída');
     const runner=Object.assign(new Player(),{x:73,z:arrivalZ});

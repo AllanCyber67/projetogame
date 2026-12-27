@@ -1,7 +1,29 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {atriumZ} from './room.js';
 
-export const fieldPulse={value:0};
+// Máscara de concreto da galeria. Os recortes sobrepostos deixam quinas em L.
+function formwork() {
+  const n=1024,ids=new Uint16Array(n*n),data=new Uint8Array(n*n);
+  let seed=731;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(let i=1;i<=94;i++) {
+    const x=Math.floor(random()*n),y=Math.floor(random()*n);
+    const w=Math.floor(30+random()*(i<48?440:135));
+    const h=Math.floor(40+random()*(i<48?380:190));
+    for(let v=y;v<y+h;v++) for(let u=x;u<x+w;u++) ids[(v%n)*n+u%n]=i;
+  }
+  for(let i=0;i<ids.length;i++) {
+    const id=ids[i];
+    const seam=ids[i-i%n+(i+1)%n]!==id || ids[(i+n)%ids.length]!==id;
+    data[i]=seam?88:220+(id*17)%35;
+  }
+  const map=new T.DataTexture(data,n,n,T.RedFormat);
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.magFilter=T.LinearFilter;
+  map.minFilter=T.LinearMipMapLinearFilter;
+  map.generateMipmaps=map.needsUpdate=true;
+  return map;
+}
 
 // Textura contínua em metros, inclusive nas peças instanciadas.
 export function finishes(origin=atriumZ) {
@@ -12,11 +34,12 @@ export function finishes(origin=atriumZ) {
   grain.minFilter=T.LinearMipMapLinearFilter;
   grain.magFilter=T.LinearFilter;
   grain.generateMipmaps=grain.needsUpdate=true;
+  const forms=origin===atriumZ?null:formwork();
   return (color,stone=false)=>{
     const material=new T.MeshStandardMaterial({color,roughness:.86});
     material.customProgramCacheKey=()=>origin+':'+stone;
     material.onBeforeCompile=s=>{
-      s.uniforms.fieldPulse=fieldPulse;
+      s.uniforms.forms={value:forms};
       s.uniforms.grain={value:grain};
       s.vertexShader='varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
@@ -30,7 +53,7 @@ export function finishes(origin=atriumZ) {
         localPoint=(modelMatrix*point).xyz-vec3(0.,0.,${origin.toFixed(1)});
         axis=abs(objectNormal);
       `);
-      s.fragmentShader='uniform float fieldPulse; uniform sampler2D grain; varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.fragmentShader;
+      s.fragmentShader='uniform sampler2D forms; uniform sampler2D grain; varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.fragmentShader;
       if(stone) s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         bool flatFace=axis.y>.8;
@@ -43,8 +66,8 @@ export function finishes(origin=atriumZ) {
         float runs=texture2D(grain,uv*vec2(.14,.002)).r;
         float panel=texture2D(grain,(floor(grid)+.5)/256.).r;
         float tone=.99+.46*(pores-.5)+.17*(mottling-1.)+.11*(panel-.5)+.16*(runs-.5);
-        ${origin===atriumZ?'':'if(!flatFace || localPoint.x<26.29 || localPoint.y>.01)'} tone*=mix(.57,1.,min(joint.x,joint.y));
-        if(!flatFace) {
+        ${origin===atriumZ?'':'if(localPoint.x<26.29 || (localPoint.x<67.99 && (!flatFace || localPoint.y>.01)))'} tone*=mix(.57,1.,min(joint.x,joint.y));
+        if(!flatFace ${origin===atriumZ?'':'&& localPoint.x<67.99'}) {
           float tie=length((edge-vec2(.09,.06))*vec2(2.,4.));
           tone*=mix(.32,1.,smoothstep(.017,.034,tie));
           ${origin===atriumZ?'tone*=.61+.39*smoothstep(0.,2.5,localPoint.y);':''}
@@ -91,13 +114,6 @@ export function finishes(origin=atriumZ) {
           float fill=.58+.42*axis.y+.16*axis.x;
           vec3 dim=diffuseColor.rgb*vec3(.073,.096,.131)*fill;
           outgoingLight=mix(outgoingLight,dim,chamber);
-          if(fieldPulse>0. && chamber>.0) {
-            float frame=floor(fieldPulse*28.);
-            float line=floor(gl_FragCoord.y/7.);
-            float band=texture2D(grain,vec2(line,frame)/256.).r;
-            float strength=chamber*smoothstep(0.,.5,fieldPulse);
-            outgoingLight+=strength*(.012+step(.85,band)*vec3(.047,.083,.115));
-          }
           ${stone==='metal'?`
           float shine=dot(normalize(vViewPosition),normalize(vec3(.28,.78,.54)));
           outgoingLight+=vec3(.065,.081,.096)*pow(max(0.,shine),4.)+vec3(.013,.016,.019);
@@ -110,9 +126,8 @@ export function finishes(origin=atriumZ) {
           // Modulação final: a luz difusa da galeria também preserva as juntas.
           ${stone ? `
           bool deck=axis.y>.8 && localPoint.x>26.29 && localPoint.y<.01 && localPoint.y>=-1.;
-          bool lining=${stone==='smooth'?'true':'false'} && axis.y<.2 && localPoint.x>=35.9;
-          if(deck || lining) {
-            vec2 tile=deck?localPoint.xz:vec2(axis.x>.8?localPoint.z:localPoint.x,localPoint.y);
+          if(deck) {
+            vec2 tile=localPoint.xz;
             float row=floor(tile.y/1.5);
             float size=1.5+.75*mod(row,3.);
             vec2 cell=vec2((tile.x+.75*mod(row,2.))/size,tile.y/1.5);
@@ -120,7 +135,13 @@ export function finishes(origin=atriumZ) {
             vec2 joints=smoothstep(vec2(.002),vec2(.009)+fwidth(tile),seam);
             float slab=texture2D(grain,(floor(cell)+.5)/256.).r;
             outgoingLight*=mix(.52,1.,min(joints.x,joints.y))*(.91+.18*slab);
-          }`:''}
+          }
+          ${stone==='metal'?'':`
+          if(axis.y<.2 && localPoint.x>=67.99) {
+            vec2 face=vec2(axis.x>.8?localPoint.z:localPoint.x,localPoint.y);
+            outgoingLight*=texture2D(forms,face/44.).r*1.07;
+          }`}
+          `:''}
           float depth=smoothstep(0.,29.,-localPoint.y);
           outgoingLight*=pow(1.-depth,3.);
         `}

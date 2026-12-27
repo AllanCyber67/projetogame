@@ -1,33 +1,24 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {arrivalZ,pieces} from './room.js';
-import {fieldPulse} from './atrium-finish.js';
+
 
 const travel=6.4, inset=3, half=14;
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 
-// Chapa estampada com rebites, juntas e relevos alternados.
-function plateMap() {
-  const n=256,data=new Uint8Array(n*n*4);
-  for(let y=0;y<n;y++) for(let x=0;x<n;x++) {
-    const a=x%32-16,b=y%32-16;
-    const flip=((x>>5)+(y>>5))%2?1:-1;
-    const u=a+flip*b,v=a-flip*b;
-    const edge=Math.min(x,y,n-1-x,n-1-y);
-    const bolt=Math.hypot(Math.min(x,n-x)-11,Math.min(y,n-y)-11);
-    let c=88+Math.random()*21;
-    if(edge<3) c=25;
-    else if(edge<5) c=145;
-    else if(bolt<6) c=bolt>4?26:145;
-    else if(edge>17 && Math.abs(u)+4*Math.abs(v)<19) c+=v>0?62:-40;
-    data.set([c,c+2,c+3,255],4*(y*n+x));
+// Aço escovado contínuo, sem juntas repetidas.
+function brushedSteel() {
+  const data=new Uint8Array(256*256);
+  for(let y=0;y<256;y++) {
+    const streak=Math.random()*34;
+    for(let x=0;x<256;x++) data[256*y+x]=153+streak+Math.random()*24;
   }
-  const tex=new T.DataTexture(data,n,n);
-  tex.wrapS=tex.wrapT=T.RepeatWrapping;
-  tex.generateMipmaps=true;
-  tex.minFilter=T.LinearMipMapLinearFilter;
-  tex.magFilter=T.LinearFilter;
-  tex.needsUpdate=true;
-  return tex;
+  const map=new T.DataTexture(data,256,256,T.RedFormat);
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.minFilter=T.LinearMipMapLinearFilter;
+  map.magFilter=T.LinearFilter;
+  map.generateMipmaps=map.needsUpdate=true;
+  return new T.MeshStandardMaterial({bumpMap:map,bumpScale:.013,
+    color:0x595d5c,metalness:.49,roughness:.65});
 }
 
 // Nuvens translúcidas com bordas irregulares, iluminadas pelo pó claro.
@@ -42,21 +33,52 @@ function vapor(site) {
   const map=new T.DataTexture(data,n,n);
   map.magFilter=T.LinearFilter;
   map.needsUpdate=true;
-  const clouds=Array.from({length:64},()=>{
+  const clouds=Array.from({length:104},()=>{
     const sprite=new T.Sprite(new T.SpriteMaterial({map,color:0xd3caba,transparent:true,depthWrite:false}));
     site.add(sprite);
     return sprite;
   });
-  return (time,gap,power)=>clouds.forEach((m,i)=>{
+  const grit=new T.BufferAttribute(new Float32Array(240*3),3);
+  const dust=new T.Points(new T.BufferGeometry().setAttribute('position',grit),
+    new T.PointsMaterial({size:.021,color:0xd8cbb4,transparent:true,depthWrite:false}));
+  dust.frustumCulled=false;
+  site.add(dust);
+  function fall(time,gap,power) {
+    dust.visible=power>0;
+    if(!dust.visible) return;
+    dust.material.opacity=.57*power;
+    for(let i=0;i<grit.count;i++) {
+      const t=(time*.36+i*.618)%1;
+      const end=i%2?1:-1;
+      grit.setXYZ(i,52+end*(14.1+t*Math.sin(i)*.85),26.94-27*t*t,
+        Math.sin(i*83)*(gap+.45)+.21*Math.cos(time+i));
+    }
+    grit.needsUpdate=true;
+  }
+  function cloud(m,i,time,gap,power) {
     m.visible=power>0;
     if(!m.visible) return;
-    const age=(time*.43+i*.618)%1;
+    const high=i>=44;
+    const age=(time*(high ? .22 : .43)+i*.618)%1;
+    if(high) {
+      const end=i%2?1:-1;
+      m.position.set(52+end*(14.19+.6*age),26.7-25*age*age,
+        Math.sin(i*71)*(gap+.45)+.27*Math.sin(time+i));
+      m.scale.set(1.5+age*2.6,2+age*5,1);
+      m.material.rotation=.27*Math.sin(time+i);
+      m.material.opacity=power*.29*Math.sin(Math.PI*age);
+      return;
+    }
     m.position.set(38.2+27.6*((i*.75487)%1)+.36*Math.sin(time+i),.06+age*1.85,
       (i%2?1:-1)*(gap-.26-age*.94));
     m.scale.setScalar(1.4+age*2.5);
     m.material.rotation=i+time*.31*(i%2?1:-1);
-    m.material.opacity=power*.46*Math.sin(Math.PI*age);
-  });
+    m.material.opacity=power*.28*Math.sin(Math.PI*age);
+  }
+  return (time,gap,power)=>{
+    fall(time,gap,power);
+    clouds.forEach((m,i)=>cloud(m,i,time,gap,power));
+  };
 }
 
 // O vão central e os dois nichos ficam livres mesmo com a prensa travada.
@@ -72,6 +94,7 @@ export function createSluice(site,camera,sound=()=>{}) {
     return m;
   }
   const iron=0x414749,black=0x1b2023,rim=0x969589,brass=0xba813e;
+  const steel=brushedSteel();
   const sides=[-1,1].map(sign=>{
     const panel=new T.Group(), arm=new T.Group(), wall=new T.Group();
     site.add(panel,wall);
@@ -98,10 +121,13 @@ export function createSluice(site,camera,sound=()=>{}) {
     lamp.material=lamp.material.clone();
 
     wall.position.x=52;
-    part(wall,0,13.5,sign*1.5,2*(half-1.2),27,3,iron);
-    for(let i=-3;i<=3;i++) {
-      part(wall,i*3.65,13.5,-sign*.012,3.58,26.7,.024,0x53595a);
-      part(wall,i*3.65,1.1,-sign*.03,3.5,.085,.026,black);
+    part(wall,0,13.5,sign*1.5,2*(half-1.2),27,3,iron).material=steel;
+    // Duas nervuras de seção arredondada junto ao piso.
+    for(const h of [.21,.32]) {
+      const rail=new T.Mesh(new T.CylinderGeometry(.031,.031,25.6,12),paints.get(black));
+      rail.rotation.z=Math.PI/2;
+      rail.position.set(0,h,-sign*.012);
+      wall.add(rail);
     }
     for(const end of [-1,1]) {
       // Trilhos recuados nas quinas. Cada cremalheira entra nos vãos da oposta.
@@ -131,18 +157,15 @@ export function createSluice(site,camera,sound=()=>{}) {
     pieces.push(solid,...corners);
     return {sign,panel,wall,solid,corners,arm,outline,lamp};
   });
-  const steel=plateMap();
   const deck=part(site,52,-.024,0,28,.05,5.2,iron);
-  steel.repeat.set(20,4);
-  deck.material=new T.MeshStandardMaterial({map:steel,bumpMap:steel,bumpScale:.018,
-    color:0x86817a,metalness:.48,roughness:.59,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
-  for(const side of sides) {
-    const lining=steel.clone();
-    lining.repeat.set(2,15);
-    for(const mesh of side.wall.children) if(mesh.scale.x===3.58) {
-      mesh.material=deck.material.clone();
-      mesh.material.map=mesh.material.bumpMap=lining;
-    }
+  deck.material=steel.clone();
+  deck.material.color.setHex(0x696964);
+  deck.material.polygonOffset=true;
+  deck.material.polygonOffsetFactor=-1;
+  deck.material.polygonOffsetUnits=-2;
+  for(const sign of [-1,1]) {
+    part(site,52,.002,sign*2.32,28,.003,.07,black);
+    part(site,52,.003,sign*2.27,28,.003,.014,rim);
   }
   const smoke=vapor(site);
   const signal=new T.MeshBasicMaterial({color:0x222222});
@@ -151,7 +174,7 @@ export function createSluice(site,camera,sound=()=>{}) {
     part(site,119.22,5,sign*10.52,.06,2.56,.27,rim).material=signal;
     part(site,68.08,3.5,sign*3.55,.12,1.7,.22,rim).material=signal;
   }
-  let state,progress,time,remaining,tail;
+  let state,progress,time,remaining,tail,wait,pulse;
   // Só as quinas avançam meio metro além da chapa principal.
   function clearance(corner) {
     return Math.max(0,inset*(1-progress)-(corner ? .5 : 0));
@@ -173,7 +196,7 @@ export function createSluice(site,camera,sound=()=>{}) {
     signal.color.setHex(flash?0xffffff:0x24282a);
   }
   function reset() {
-    state='ready';progress=time=remaining=tail=0;fieldPulse.value=0;
+    state='ready';progress=time=remaining=tail=0;wait=pulse=0;
     for(const s of sides) {s.on=false;s.arm.rotation.z=-.78;}
     sync(0);
   }
@@ -199,9 +222,27 @@ export function createSluice(site,camera,sound=()=>{}) {
   }
   function step(p,dt) {
     time+=dt;
-    remaining=Math.max(0,remaining-dt);
+    pulse=Math.max(0,pulse-dt);
+    if(state==='sealed') {
+      if(remaining>0) {
+        remaining=Math.max(0,remaining-dt);
+        if(remaining<1e-6) {
+          remaining=0;
+          wait=3.5;
+          pulse=.32;
+          sound('fieldOff');
+        }
+      } else {
+        wait-=dt;
+        if(wait<1e-6) {
+          remaining=5;
+          pulse=.85;
+          sound('fieldOn');
+        }
+      }
+    }
     tail=Math.max(0,tail-dt);
-    fieldPulse.value=Math.max(0,fieldPulse.value-dt);
+
     if(state==='closing') {
       const phase=clamp((time-.65)/travel,0,1);
       progress=phase*phase;
@@ -213,9 +254,9 @@ export function createSluice(site,camera,sound=()=>{}) {
       }
       if(progress===1) {
         state=p.x>=66.32 && p.y>=-3?'sealed':'opening';
-        remaining=state==='sealed'?5:0;
+        wait=1.8;
         tail=1.6;
-        fieldPulse.value=remaining ? .65 : 0;
+
         sound('lock');
       }
     } else if(state==='opening') {
@@ -241,5 +282,6 @@ export function createSluice(site,camera,sound=()=>{}) {
   function activeAt(p) {
     return remaining>1e-6 && p.x>=66.32 && Math.abs(p.z-arrivalZ)<44;
   }
-  return {step,view,reset,activeAt,press:()=>focus(true),get state(){return state;}};
+  return {step,view,reset,activeAt,press:()=>focus(true),get state(){return state;},get clock(){return time;},
+    get flux(){return pulse+(remaining>0 ? .15 : 0);}};
 }

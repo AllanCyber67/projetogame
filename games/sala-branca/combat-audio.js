@@ -46,27 +46,34 @@ export function createEffects(ctx,noise) {
   function burst(kind,distance=0) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=1/(1+.055*distance);
+    if(kind==='fieldOn' || kind==='fieldOff') {
+      const on=kind==='fieldOn';
+      layer(t,1.65,.145,on?53:176,on?157:42,true);
+      layer(t+.045,1.22,.061,on?112:325,on?320:86,true);
+      layer(t,.89,.17,on?280:2300,on?2550:180);
+      return;
+    }
     if(kind==='grind') {
       // Fatias sobrepostas acompanham a velocidade e param junto com a simulação.
       const speed=distance;
-      layer(t,.71,.16+.17*speed,440+speed*910,155+speed*450);
-      layer(t,.49,.064+speed*.056,54+speed*31,44+speed*30,true);
+      layer(t,.71,.28+.32*speed,440+speed*910,155+speed*450);
+      layer(t,.49,.098+speed*.094,54+speed*31,44+speed*30,true);
       layer(t+.035,.25,.012+speed*.024,310*pitch,288*pitch,true);
       if(speed>.45) layer(t+.09,.31,.12*speed,1900,230);
       return;
     }
     if(kind==='lock') {
-      layer(t,1.85,.61,112,33,true);
-      layer(t,1.24,.7,480,72);
+      layer(t,1.85,.95,112,33,true);
+      layer(t,1.24,1.16,480,72);
       for(let i=1;i<=8;i++) {
-        const delay=.165*i+.013*(i%3), power=.46*Math.pow(.73,i);
+        const delay=.165*i+.013*(i%3), power=.76*Math.pow(.73,i);
         const pan=i%2?.68:-.68;
         layer(t+delay,1.32,power,1450/(1+i*.32),98,false,pan);
         layer(t+delay,1.6,power*.5,87,48,true,-pan);
         layer(t+delay+.06,1.25,power*.11,226,218,true,pan);
       }
-      layer(t,.91,.52,2350,113);
-      layer(t+.085,.52,.25,960,140);
+      layer(t,.91,.88,2350,113);
+      layer(t+.085,.52,.51,960,140);
       layer(t+.1,1.2,.037,415,395,true);
       return;
     }

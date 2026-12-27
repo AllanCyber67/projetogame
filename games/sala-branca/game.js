@@ -1,7 +1,8 @@
-import {createSluice} from './sluice.js?v=pulse3';
+import {fieldView} from './field-view.js';
+import {createSluice} from './sluice.js?v=cycle4';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=pulse3';
-import {createEntrance} from './entrance.js?v=pulse3';
+import {campaignLift} from './campaign-lift.js?v=cycle4';
+import {createEntrance} from './entrance.js?v=cycle4';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -19,6 +20,7 @@ const scene=new T.Scene();
 const lobby=new T.Group(), missionSet=new T.Group();
 scene.add(lobby,missionSet);
 const camera=new T.PerspectiveCamera(72,1,.045,145);
+const renderField=fieldView();
 const renderer=new T.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
 renderer.shadowMap.enabled=true;
@@ -231,7 +233,7 @@ function draw(dt=0) {
     focusDoor();
   }
   if(inAtrium) { shuttle.view(); sluice?.view(); }
-  if(inAtrium) renderer.render(scene,camera);
+  if(inAtrium) renderField(renderer,scene,camera,sluice);
   else bar.drink.world(renderer,scene);
   if(panel.hidden) bar.drink.draw(renderer);
   if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
