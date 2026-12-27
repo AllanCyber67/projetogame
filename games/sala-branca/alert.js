@@ -1,35 +1,53 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 
-let ink;
+// Cada bloco da exclamação converge e se dispersa em uma direção própria.
 function makeInk() {
   const canvas=document.createElement('canvas');
-  canvas.width=320;
-  canvas.height=192;
+  canvas.width=400;
+  canvas.height=256;
   const c=canvas.getContext('2d');
-  c.lineJoin='round';
-  for(const side of [-1,1,0]) {
-    c.save();
-    c.translate(160+side*52,159);
-    c.rotate(side*.42);
-    if(side) c.scale(.72,.72);
-    const mark=new Path2D('M-9 -42 L-21 -144 L24 -150 L10 -42 Z M-13 -12 L0 -27 L15 -13 L0 2 Z');
-    c.strokeStyle='#20152d';
-    c.lineWidth=15;
-    c.stroke(mark);
-    c.fillStyle=side?'#ffba38':'#ff385e';
-    c.fill(mark);
-    c.restore();
+  const bits=[];
+  for(const side of [-1,0,1]) {
+    const angle=side*.42,scale=side?.76:1;
+    for(let row=0;row<18;row++) {
+      if(row===3 || row===4) continue;
+      const width=row<3 ? 2 : 1+Math.floor((row-5)/6);
+      for(let col=-width;col<=width;col++) {
+        const x=col*8*scale,y=-row*8*scale;
+        const a=Math.random()*Math.PI*2,r=24+Math.random()*48;
+        bits.push({
+          x:200+side*48+x*Math.cos(angle)-y*Math.sin(angle),
+          y:198+x*Math.sin(angle)+y*Math.cos(angle),
+          dx:r*Math.cos(a),dy:r*Math.sin(a),scale,delay:Math.random()*.038
+        });
+      }
+    }
   }
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
-  return map;
+  map.generateMipmaps=false;
+  map.minFilter=T.LinearFilter;
+  function paint(t) {
+    c.clearRect(0,0,400,256);
+    c.fillStyle='#ff1024';
+    for(const b of bits) {
+      const u=t-b.delay;
+      const spread=T.MathUtils.clamp(Math.max(1-u/.09,(u-.24)/.14),0,1);
+      const size=8.5*b.scale*(1-spread);
+      if(size) c.fillRect(b.x+b.dx*spread-size/2,b.y+b.dy*spread-size/2,size,size);
+    }
+    map.needsUpdate=true;
+  }
+  return {map,paint};
 }
 
 export function updateAlert(scene,g,dt) {
   if(!g.notice && g.state==='chase' && g.visible && g.hp) {
     if(!g.signal) {
-      ink??=makeInk();
-      g.signal=new T.Sprite(new T.SpriteMaterial({map:ink,depthWrite:false,toneMapped:false}));
+      const {map,paint}=makeInk();
+      g.paintSignal=paint;
+      g.signal=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,toneMapped:false}));
+      g.signal.scale.set(1.15,.736,1);
       scene.add(g.signal);
     }
     g.notice=true;
@@ -39,12 +57,9 @@ export function updateAlert(scene,g,dt) {
   if(!g.signal) return;
   const t=g.signalAge;
   g.signalAge+=dt;
-  g.signal.visible=!!g.hp && t<.92;
+  g.signal.visible=!!g.hp && t<.42;
   if(!g.signal.visible) return;
-  const pop=1-Math.exp(-17*t)*Math.cos(27*t);
-  const size=.88*pop;
+  g.paintSignal(t);
   g.head.getWorldPosition(g.signal.position);
-  g.signal.position.y+=.29+.19*pop+.09*t;
-  g.signal.scale.set(size,size*.6,1);
-  g.signal.material.opacity=Math.min(1,(.92-t)*4);
+  g.signal.position.y+=.46+.22*t;
 }

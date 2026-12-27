@@ -156,6 +156,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   }
   function update(dt,yaw) {
     clock+=dt;
+    const wasAlive=hp.value>0;
     hp.update(dt);
     impacts.update(dt,player,yaw);
     for(const [i,g] of entries.entries()) {
@@ -240,7 +241,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     guards.update(dt,clock,hp.value,(origin,landed,headshot)=>{
       burst(true,origin.distanceTo(camera.position));
       if(!landed || !hp.value || player.impact) return;
-      if(headshot) { hp.value=0; burst('head'); burst('ring'); }
+      if(headshot) { hp.value=0; burst('head'); }
       else hp.hit();
       effects.blood();
       if(!hp.value) {
@@ -250,6 +251,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       }
     });
     for(const g of guards.agents) updateAlert(scene,g,dt);
+    if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
   return {push,focus,press,hit,update,respawn,get combat(){return guards.agents.some(g=>g.hp && g.state==="chase");},get dead(){return hp.value===0;}};

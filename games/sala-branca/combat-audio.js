@@ -49,7 +49,6 @@ export function createEffects(ctx,noise) {
     if(kind==='ring') {
       const ring=ctx.createOscillator(), level=ctx.createGain();
       ring.frequency.setValueAtTime(2370,t);
-      ring.frequency.exponentialRampToValueAtTime(2110,t+1.65);
       level.gain.setValueAtTime(0,t);
       level.gain.linearRampToValueAtTime(.009,t+.16);
       level.gain.exponentialRampToValueAtTime(.00001,t+2.4);
