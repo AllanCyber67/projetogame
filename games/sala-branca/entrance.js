@@ -1,5 +1,5 @@
-import {galleryProps} from './gallery-props.js';
-import {buildCrossing} from './crossing.js?v=vault6';
+import {galleryProps} from './gallery-props.js?v=arc7';
+import {buildCrossing} from './crossing.js?v=arc7';
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {contact} from './footprint.js';

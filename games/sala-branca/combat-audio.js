@@ -46,6 +46,15 @@ export function createEffects(ctx,noise) {
   function burst(kind,distance=0) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=1/(1+.055*distance);
+    if(kind==='lever') {
+      layer(t,.09,.21,2400,330);
+      layer(t+.035,.32,.145,510,125);
+      for(const delay of [.092,.177,.236]) layer(t+delay,.071,.12,1500,300);
+      layer(t+.305,.38,.29,136,51,true);
+      layer(t+.31,.23,.31,2100,180);
+      layer(t+.334,.33,.031,595,535,true);
+      return;
+    }
     if(kind==='relay') {
       layer(t,.086,.21,3000,520);
       layer(t+.026,.18,.075,129,72,true);

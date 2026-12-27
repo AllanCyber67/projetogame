@@ -3,24 +3,8 @@ import * as T from '../novo-jogo/vendor/three.module.js';
 import {arrivalZ,pieces} from './room.js';
 
 
-const travel=5.6, inset=3, half=14;
+const travel=4.95, inset=2.97, half=14;
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
-
-// Aço escovado contínuo, sem juntas repetidas.
-function brushedSteel() {
-  const data=new Uint8Array(256*256);
-  for(let y=0;y<256;y++) {
-    const streak=Math.random()*34;
-    for(let x=0;x<256;x++) data[256*y+x]=153+streak+Math.random()*24;
-  }
-  const map=new T.DataTexture(data,256,256,T.RedFormat);
-  map.wrapS=map.wrapT=T.RepeatWrapping;
-  map.minFilter=T.LinearMipMapLinearFilter;
-  map.magFilter=T.LinearFilter;
-  map.generateMipmaps=map.needsUpdate=true;
-  return new T.MeshStandardMaterial({bumpMap:map,bumpScale:.013,
-    color:0x595d5c,metalness:0,roughness:1});
-}
 
 // Nuvens translúcidas com bordas irregulares, iluminadas pelo pó claro.
 function vapor(site) {
@@ -95,30 +79,47 @@ export function createSluice(site,camera,sound=()=>{}) {
     return m;
   }
   const iron=0x414749,black=0x1b2023,rim=0x969589,brass=0xba813e;
-  const steel=brushedSteel();
+  // Sem reflexo especular ou troca de material ao encostar as folhas.
+  const steel=new T.MeshBasicMaterial({color:0x54575a});
+  function axle(parent,x,y,z,r,length,paint) {
+    const mesh=new T.Mesh(new T.CylinderGeometry(r,r,length,24),new T.MeshStandardMaterial({color:paint,roughness:.82}));
+    mesh.rotation.x=Math.PI/2;
+    mesh.position.set(x,y,z);
+    parent.add(mesh);
+    return mesh;
+  }
   const sides=[-1,1].map(sign=>{
     const panel=new T.Group(), arm=new T.Group(), wall=new T.Group();
     site.add(panel,wall);
     panel.position.set(35.58,0,sign*4.18);
-    part(panel,0,.08,0,.84,.16,.76,black);
-    part(panel,0,.55,0,.49,.92,.52,iron);
-    part(panel,0,.54,0,.51,.73,.32,black);
-    part(panel,0,1.11,0,.72,.55,.76,iron);
-    part(panel,-.36,1.11,0,.035,.48,.69,rim);
-    part(panel,-.39,1.11,0,.04,.42,.33,black);
-    for(const s of [-1,1]) {
-      part(panel,-.41,1.11,s*.19,.065,.44,.025,iron);
-      for(const h of [.94,1.28]) part(panel,-.39,h,s*.29,.04,.036,.036,black);
-    }
-    arm.position.set(-.41,1.11,0);
+    part(panel,0,.055,0,.82,.11,.74,black);
+    part(panel,0,.135,0,.69,.055,.62,iron);
+    part(panel,0,.56,0,.41,.82,.46,iron);
+    for(const z of [-.15,0,.15]) part(panel,-.212,.54,z,.016,.61,.033,black);
+    part(panel,0,.89,0,.59,.1,.66,black);
+    const casing=part(panel,0,1.12,0,.61,.52,.72,iron);
+    casing.rotation.z=-.12;
+    const bezel=part(panel,-.308,1.158,0,.045,.457,.665,rim);
+    bezel.rotation.z=-.12;
+    part(panel,-.367,1.15,0,.09,.41,.38,black);
+    arm.position.set(-.435,1.15,0);
     panel.add(arm);
-    part(arm,-.16,0,0,.34,.06,.072,rim);
-    const grip=part(arm,-.34,0,0,.1,.105,.43,brass);
-    const outline=new T.LineSegments(new T.EdgesGeometry(cube),new T.LineBasicMaterial({color:0xffffff}));
-    outline.scale.setScalar(1.045);
+    axle(panel,-.435,1.15,0,.093,.5,iron);
+    for(const side of [-1,1]) {
+      axle(panel,-.435,1.15,side*.245,.061,.04,brass);
+      part(arm,-.15,0,side*.115,.318,.05,.035,rim);
+      for(const y of [.995,1.32]) {
+        const screw=axle(panel,y>1.1?-.334:-.374,y,side*.29,.017,.026,black);
+        screw.rotation.set(0,0,Math.PI/2);
+      }
+      axle(arm,-.313,0,side*.215,.061,.028,black);
+    }
+    const grip=axle(arm,-.313,0,0,.056,.415,brass);
+    const outline=new T.Mesh(grip.geometry,new T.MeshBasicMaterial({color:0xffffff,side:T.BackSide}));
+    outline.scale.set(1.12,1.036,1.12);
     grip.add(outline);
     outline.visible=false;
-    const lamp=part(panel,-.392,1.11,.26,.024,.105,.052,black);
+    const lamp=part(panel,-.36,1.15,.28,.034,.131,.046,black);
     lamp.material=lamp.material.clone();
 
     wall.position.x=52;
@@ -152,10 +153,11 @@ export function createSluice(site,camera,sound=()=>{}) {
     const solid={x:52,left:38,right:66,width:28,depth:3,thickness:27,top:27,slope:0,shell:true,display:true};
     const corners=[38,64.8].map(left=>({...solid,left,right:left+1.2,x:left+.6,width:1.2}));
     pieces.push(solid,...corners);
-    const faces=wall.children.map(mesh=>({
-      mesh,original:mesh.material,
-      shaded:new T.MeshBasicMaterial({color:mesh.material.color.clone()})
-    }));
+    const faces=wall.children.map(mesh=>{
+      const base=mesh.material.color.clone();
+      mesh.material=new T.MeshBasicMaterial({color:base});
+      return {mesh,base};
+    });
     return {sign,panel,wall,solid,corners,arm,outline,lamp,faces};
   });
   // Uma chapa só, com faixas no material, sem planos coplanares.
@@ -246,23 +248,23 @@ export function createSluice(site,camera,sound=()=>{}) {
     return Math.max(0,inset*(1-progress)-(corner ? .5 : 0));
   }
   function sync(dt) {
-    seal.value=clamp((progress-.85)/.15,0,1);
+    seal.value=clamp((progress-.7)/.3,0,1);
     gasket.visible=progress===1;
     emergency(dt);
     const gap=inset*(1-progress);
     for(const s of sides) {
       s.wall.position.z=s.sign*gap;
-      for(const {mesh,original,shaded} of s.faces) {
-        if(progress===1) {
-          shaded.color.copy(original.color).multiplyScalar(.013+.30*beacon.value);
-          mesh.material=shaded;
-        } else mesh.material=original;
+      for(const {mesh,base} of s.faces) {
+        const ambient=.025+.028*(1-seal.value);
+        mesh.material.color.copy(base).multiplyScalar(ambient);
       }
       for(const b of [s.solid,...s.corners]) {
         b.back=arrivalZ+s.sign*clearance(b!==s.solid)-(s.sign<0?3:0);
         b.front=b.back+3;
       }
-      s.arm.rotation.z+=((s.on?.78:-.78)-s.arm.rotation.z)*(1-Math.exp(-14*dt));
+      if(s.on) s.age=Math.min(.36,s.age+dt);
+      const t=s.age/.36;
+      s.arm.rotation.z=-.78+1.56*t*t*(3-2*t)+.09*Math.sin(Math.PI*t*3)*t;
       s.lamp.material.emissive.setHex(s.on?0xffaa32:0x261502);
     }
     const moving=state==='closing'||state==='opening';
@@ -272,7 +274,7 @@ export function createSluice(site,camera,sound=()=>{}) {
     props?.reset();
     beacon.value=0;age=1;lit=false;
     state='ready';progress=time=remaining=tail=0;wait=pulse=0;
-    for(const s of sides) {s.on=false;s.arm.rotation.z=-.78;}
+    for(const s of sides) {s.on=false;s.age=0;s.arm.rotation.z=-.78;}
     sync(0);
   }
   reset();
@@ -290,7 +292,7 @@ export function createSluice(site,camera,sound=()=>{}) {
     if(!press) selected.outline.visible=true;
     else {
       selected.on=true;
-      sound('call');
+      sound('lever');
       if(sides.every(s=>s.on)) {state='closing';time=0;sound('motor');}
     }
     return true;
@@ -320,7 +322,7 @@ export function createSluice(site,camera,sound=()=>{}) {
 
     if(state==='closing') {
       const phase=clamp((time-.65)/travel,0,1);
-      progress=phase*phase;
+      progress=.18*phase+ .82*phase**4.2;
       if(time>.65 && Math.floor(time*6)>Math.floor((time-dt)*6)) sound('grind',phase);
       const gap=clearance(Math.abs(p.x-52)>12.48);
       if(p.x>37.68 && p.x<66.32 && Math.abs(p.z-arrivalZ)+.32>gap) {

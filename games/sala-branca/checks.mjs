@@ -72,9 +72,9 @@ export function check() {
       assert(hit && Math.abs(hit.point.y-floor)<.003,'piso e colisão em '+[x,z]);
     }
     for(const side of [-1,1]) {
-      for(const [x,z] of [[91,25],[91,26.7],[119.7,0],[119.7,9.4],[120.32,7],[83.8,24.2],[95,31]]) {
-        ray.ray.origin.set(x,38,arrivalZ+z*side);
-        ray.far=36;
+      for(const [x,z] of [[91,25],[91,26.7],[119.7,0],[119.7,9.4],[120.32,7],[91.1,27.7],[95,31]]) {
+        ray.ray.origin.set(x,55,arrivalZ+z*side);
+        ray.far=54;
         const visual=ray.intersectObject(site,true)[0]?.point.y;
         const floor=Math.max(...pieces.map(b=>contact(b,x,arrivalZ+z*side,.00001)?.floor??-Infinity));
         assert(Math.abs(visual-floor)<.08,'colisão superior '+[x,z,visual,floor]);
@@ -141,18 +141,18 @@ export function check() {
     p.x=33;
     pull(1);pull(-1);
     let peak=0,frames=0;
-    for(let i=0;i<1914;i++) {
+    for(let i=0;i<1836;i++) {
       press.step(p,tick);
       const updraft=press.activeAt(p);
       if(updraft) frames++;
       p.step({updraft,...(i>150 && p.x<71?{x:1,fx:1,fz:0,run:true}:{})});
       peak=Math.max(peak,p.y);
-      if(i===864) assert(!updraft && p.grounded,'espera depois do impacto');
-      if(i===1084) {
+      if(i===786) assert(!updraft && p.grounded,'espera depois do impacto');
+      if(i===1006) {
         assert(updraft && p.x>68 && p.y>.4,'subida automática');
         assert(!press.activeAt({x:34,z:arrivalZ}),'gravidade preservada no átrio');
       }
-      if(i===1614) assert(!updraft && p.velocity<0,'retorno da gravidade');
+      if(i===1536) assert(!updraft && p.velocity<0,'retorno da gravidade');
     }
     assert(frames===600 && peak>10 && peak<12 && p.grounded && !p.impact,'cinco segundos e pouso');
     const pilots=[-1,1].map(side=>Object.assign(new Player(),{x:91.275,z:arrivalZ,side}));
@@ -166,6 +166,7 @@ export function check() {
         pilot.step({updraft:press.activeAt(pilot),z:run?z:0,fx:0,fz:z,run});
       }
     }
+    assert(events.filter(e=>e==="lever").length===6,"cliques das alavancas");
     assert(elapsed===600,'segundo ciclo');
     for(const event of ['fieldOn','fieldOff','short','hum','relay']) {
       assert(events.filter(e=>e===event).length>=2,'sinal de emergência '+event);

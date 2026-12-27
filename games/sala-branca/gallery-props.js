@@ -1,34 +1,55 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {arrivalZ,labBlocks,consoles,terracePots,potBodies} from './room.js';
+import {arrivalZ,consoleCurve,labBlocks,consoles,terracePots,potBodies} from './room.js';
 import {beacon,potShade} from './atrium-finish.js';
 
 export function galleryProps(site,box,stone,tree) {
-  for(const [x,y,z,w,h,d] of labBlocks) {
-    box(x,y,z,w,h,d,stone);
-    if(y>20) {
-      const s=Math.sign(z);
-      box(x,y-.21,z-s*(d/2+.014),w*.73,.62,.028,0x161b1e);
-      box(x,y-.59,z-s*(d/2+.09),w*.79,.12,.18,0x575853);
-    }
-  }
+  for(const dimensions of labBlocks) box(...dimensions,stone);
   const lamps=[];
   for(const [x,s] of consoles) {
-    box(x,10.44,s*31,3.55,.88,.86,0x555853);
     const desk=new T.Group();
-    desk.position.set(x,11.12,s*31);
-    desk.rotation.x=s*Math.atan(.32);
+    desk.position.set(x,10,s*31);
+    if(s<0) desk.rotation.y=Math.PI;
     site.add(desk);
-    const panel=(u,y,v,w,h,d,c)=>box(u,y,v*s,w,h,d,c,desk);
-    panel(0,0,0,3.7,.23,1.11,0x717168);
-    for(const u of [-1.18,0,1.18]) {
-      panel(u,.13,0,1.08,.04,.86,0x202629);
-      panel(u-.14,.16,.1,.61,.04,.45,0x3a4745);
-      for(let j=0;j<4;j++) {
-        const led=panel(u+.33,.17,j*.15-.19,.093,.042,.054,0x202629);
-        led.material=new T.MeshBasicMaterial();
-        lamps.push(led.material);
+    // Perfil contínuo com pontas curvas, superfície inclinada e rebordo de alumínio.
+    function shell(w,d,y,h,r,color,tilt) {
+      const g=new T.BoxGeometry(2*w,h,2*d,64,1,12);
+      const v=g.attributes.position;
+      for(let i=0;i<v.count;i++) {
+        const u=v.getX(i),z=v.getZ(i);
+        const dx=Math.max(0,Math.abs(u)-w+r),dz=Math.max(0,Math.abs(z)-d+r);
+        const f=Math.min(1,r/Math.max(.001,Math.hypot(dx,dz)));
+        v.setXYZ(i,u-Math.sign(u)*dx*(1-f),y+h/2+v.getY(i)-z*tilt,z-Math.sign(z)*dz*(1-f));
       }
-      panel(u-.1,.17,-.26,.69,.055,.069,0x89857a);
+      g.computeVertexNormals();
+      const mesh=new T.Mesh(g,new T.MeshBasicMaterial({color}));
+      desk.add(mesh);
+      return mesh;
+    }
+    // Subdivisão do tampo antes de curvar as duas alas.
+    function surface(w,d,y,h,r,color,tilt) {
+      const mesh=shell(w,d,y,h,r,color,tilt);
+      const pos=mesh.geometry.attributes.position;
+      for(let i=0;i<pos.count;i++) pos.setZ(i,pos.getZ(i)+consoleCurve(pos.getX(i)));
+      mesh.geometry.computeVertexNormals();
+    }
+    surface(2.54,.385,0,.82,.21,0x202328,0);
+    surface(2.77,.52,.81,.22,.23,0x65635a,.29);
+    surface(2.69,.455,1.025,.035,.18,0x11191c,.29);
+    surface(2.57,.38,1.056,.018,.14,0x293035,.29);
+    function key(u,z,w,d,h,color) {
+      const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color}));
+      mesh.position.set(u,1.09-z*.29+h/2,z+consoleCurve(u));
+      mesh.rotation.set(Math.atan(.29),-Math.atan(.22*u),0,'YXZ');
+      desk.add(mesh);
+      return mesh;
+    }
+    for(const u of [-1.88,-1.18,0,1.18,1.88]) {
+      key(u,-.08,u===0?1.42:.53,.36,.026,0x0c1215);
+      for(let j=-2;j<=2;j++) {
+        const a=u+j*(u===0?.23:.083);
+        key(a,.235,u===0?.16:.055,.096,.04,0x51504a);
+        lamps.push(key(a,-.04,.044,.048,.052,0x384041).material);
+      }
     }
   }
   const pots=terracePots.map(([x,y,z],i)=>{

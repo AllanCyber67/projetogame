@@ -430,11 +430,19 @@ structure(73,0,10,7,0,-1.95);
 export const labBlocks=[], consoles=[], potBodies=[];
 for(const sign of [-1,1]) {
   for(const x of [74.3,115.7]) labBlocks.push([x,14,sign*40.4,1.65,8,1.85]);
-  for(const x of [80.1,95,109.9]) consoles.push([x,sign]);
-  for(const [x,y,w,h,d] of [[83.8,24,5.6,3,4.8],[98.7,28,5.9,4,5.5],[106.2,34,4.8,5,4]]) {
-    labBlocks.push([x,y,sign*(28-d/2),w,h,d]);
-  }
+  consoles.push([95,sign]);
 }
+// Ressaltos rasos em posições fixas para conservar as rotas a cada visita.
+export const consoleCurve=u=>.11*u*u;
+for(const [side,x,y,w,h,d] of [
+  [-1,83.6,25,4.1,2.2,.68],[-1,98,31,3.6,5.2,.92],[-1,106,39,5.6,3.5,.52],
+  [1,76.4,30,3.4,4.8,.47],[1,91.1,26,5.1,2.8,.76],[1,105.7,33,3.8,3.7,1.05],
+  [1,98.4,43,5.7,6.4,.81],[-1,91,48,4.5,3.8,.69]
+]) labBlocks.push([x,y,side*(28-d/2),w,h,d]);
+for(const [side,z,y,w,h,d] of [
+  [-1,-13,28,5.1,3.5,.85],[-1,8,33,6.8,4.2,.61],[-1,1,40,3.7,6,.93],
+  [1,-6,26,4,3,.57],[1,4.6,31,6,4.3,.96],[1,11,39,3.8,5.8,.73],[1,-10,44,7,3,.48]
+]) labBlocks.push([95+side*(27-d/2),y,z,d,h,w]);
 export const terracePots=[-1,1].map(s=>[69.35,-.9,s*10.7]);
 for(const s of [-1,1]) {
   structure(52,s*19.5,32,33,27,-1);
@@ -455,8 +463,11 @@ for(const dz of [0,arrivalZ-atriumZ]) {
       pieces.at(-1).shell=false;
     }
     for(const [x,sign] of consoles) {
-      block(x,sign*31,3.7,1.06,11.24,10);
-      Object.assign(pieces.at(-1),{slope:sign*.32,top:11.24-sign*.53*.32,baseY:10,shell:false});
+      for(let i=-10;i<10;i++) {
+        const u=(i+.5)*.28;
+        block(x+u,sign*(31+consoleCurve(u)),.28,1.04,11.09,10);
+        Object.assign(pieces.at(-1),{slope:sign*.29,top:11.09-sign*.52*.29,baseY:10,shell:false});
+      }
     }
     for(const {x,z,w,d,top,base,stairs} of crossing) {
       block(x,z,w,d,top,base);
