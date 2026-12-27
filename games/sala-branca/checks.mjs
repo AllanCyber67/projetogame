@@ -759,6 +759,10 @@ import {guardImpacts,impactZone} from './guard-impact.js';
   impacts.hit(a,{object:arm,point:arm.getWorldPosition(new Three.Vector3())},new Three.Vector3(0,0,1));
   simulate();
   if(!a.disarmed || shots!==count) throw Error('Disparo após perder a pistola');
+  shoot(d,0,1.32,'chest');
+  impacts.hit(a,{object:a.head,point:a.head.getWorldPosition(new Three.Vector3())},new Three.Vector3(0,0,1));
+  if(impacts.loot.filter(item=>item.gun).length!==4 || impacts.loot.filter(item=>item.card).length!==2)
+    throw Error('Armas duplicadas ou cartões ausentes');
 }
 
 // A direção da queda depende do disparo, mesmo com o guarda virado de lado.

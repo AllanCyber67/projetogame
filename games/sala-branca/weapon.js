@@ -4,12 +4,37 @@ import {bench} from './room.js';
 import {box,group,pistol,magazine,capacity,glove,sleeve,connectArm} from './pistol.js';
 
 const V=T.Vector3, ease=T.MathUtils.smoothstep;
+function pickup(root,gun,card=false) {
+  const white=new T.MeshBasicMaterial({color:0xffffff,side:T.BackSide});
+  const parts=[],outline=group(root);
+  root.traverse(m=>{if(m.isMesh) parts.push(m);});
+  root.updateMatrixWorld(true);
+  const inverse=root.matrixWorld.clone().invert();
+  for(const part of parts) {
+    const shell=new T.Mesh(part.geometry,white);
+    shell.applyMatrix4(inverse.clone().multiply(part.matrixWorld));
+    part.geometry.computeBoundingBox();
+    const size=part.geometry.boundingBox.getSize(new V());
+    for(const axis of ['x','y','z']) shell.scale[axis]+=.009/size[axis];
+    outline.add(shell);
+  }
+  outline.visible=false;
+  return {root,gun,card,parts,outline};
+}
+
+function accessCard(root) {
+  box(root,0xfff6dd,.19,.008,.12,0,0,0);
+  box(root,0x123039,.19,.002,.032,0,.005,-.034);
+  box(root,0x00cbb6,.043,.002,.12,-.073,.007,0);
+  box(root,0xe9ad38,.034,.002,.026,-.02,.005,.019);
+  for(let i=0;i<9;i++) box(root,0x123039,.003,.002,.028,.02+i*.007,.005,.022);
+}
+
 function workbench(scene) {
   const {x,y,z}=bench;
   box(scene,0x223244,1.7,.012,.72,x,y+.006,z);
   for(const side of [-1,1]) box(scene,0x36b7af,1.64,.004,.009,x,y+.014,z+side*.33);
   const items=[];
-  const white=new T.MeshBasicMaterial({color:0xffffff,side:T.BackSide});
   for(let i=0;i<4;i++) {
     const root=group(scene),gun=i===0;
     root.position.set(x+(gun?-.35:(i-1)*.29),y+(gun?.062:.05),z);
@@ -17,20 +42,7 @@ function workbench(scene) {
     root.scale.setScalar(1.65);
     if(gun) pistol(root);
     else magazine(root);
-    const parts=[],outline=group(root);
-    root.traverse(m=>{if(m.isMesh) parts.push(m);});
-    root.updateMatrixWorld(true);
-    const inverse=root.matrixWorld.clone().invert();
-    for(const part of parts) {
-      const shell=new T.Mesh(part.geometry,white);
-      shell.applyMatrix4(inverse.clone().multiply(part.matrixWorld));
-      part.geometry.computeBoundingBox();
-      const size=part.geometry.boundingBox.getSize(new V());
-      for(const axis of ['x','y','z']) shell.scale[axis]+=.009/size[axis];
-      outline.add(shell);
-    }
-    outline.visible=false;
-    items.push({root,gun,parts,outline});
+    items.push(pickup(root,gun));
   }
   return items;
 }
@@ -74,7 +86,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   const sightOffset=new T.Vector2();
   let handling=new Handling();
   const busy=()=>bar.drink.active||player.impact||player.climb||player.onWall;
-  const dropped=items[0],falling=[];
+  let held=null,cards=0;
+  const falling=[];
   const downRay=new T.Raycaster(),vertical=new V(0,-1,0);
   function toss(root,isGun) {
     camera.updateMatrixWorld();
@@ -86,19 +99,32 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     downRay.set(origin,dir);
     const clearance=downRay.intersectObjects(solids,false)[0]?.distance??2;
     origin.addScaledVector(dir,T.MathUtils.clamp(clearance-.26,0,isGun?.86:.56));
+    fall(root,isGun?held:null,origin,camera.rotation.y+.7);
+  }
+  function fall(root,item,origin,yaw) {
     downRay.set(origin,vertical);
     const floor=downRay.intersectObjects(solids,false)[0];
     const end=floor?.point.clone()??new V(origin.x,0,origin.z);
     const normal=floor?floor.face.normal.clone().transformDirection(floor.object.matrixWorld):new V(0,1,0);
-    end.addScaledVector(normal,isGun?.064:.042);
+    end.addScaledVector(normal,item?.card ? .012 : item?.gun ? .064 : .042);
     root.position.copy(origin);
     root.rotation.set(.25,camera.rotation.y,.28);
     const target=new T.Quaternion().setFromUnitVectors(new V(0,1,0),normal)
-      .multiply(new T.Quaternion().setFromEuler(new T.Euler(0,camera.rotation.y+.7,Math.PI/2,'YXZ')));
-    scene.add(root);
-    falling.push({root,end,target,start:root.quaternion.clone(),age:0,speed:1,isGun});
+      .multiply(new T.Quaternion().setFromEuler(new T.Euler(0,yaw,item?.card ? 0 : Math.PI/2,'YXZ')));
+    if(!root.parent) scene.add(root);
+    falling.push({root,end,target,start:root.quaternion.clone(),age:0,speed:1,item});
   }
   function gravity(dt) {
+    while(wing.loot.length) {
+      const {position,gun,card}=wing.loot.pop();
+      const root=group(lobby);
+      if(card) accessCard(root);
+      else {
+        pistol(root);
+        root.scale.setScalar(1.65);
+      }
+      fall(root,pickup(root,gun,card),position,Math.random()*Math.PI*2);
+    }
     for(let i=falling.length-1;i>=0;i--) {
       const f=falling[i];
       f.age+=dt;
@@ -108,7 +134,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       if(f.root.position.y<=f.end.y) {
         f.root.position.copy(f.end);
         f.root.quaternion.copy(f.target);
-        if(f.isGun) items.push(dropped);
+        if(f.item) items.push(f.item);
         falling.splice(i,1);
       }
     }
@@ -133,6 +159,12 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     if(selected && ray.intersectObjects(solids,false)[0]?.distance<distance) selected=null;
     for(const item of items) item.outline.visible=item===selected;
   }
+  function release() {
+    held.rounds=rounds;
+    held.outline.visible=false;
+    toss(held.root,true);
+    held=null;
+  }
   function key(code) {
     if(busy()||action) return;
     if(code==='KeyE') {
@@ -141,7 +173,10 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       burst();
       selected.root.removeFromParent();
       items.splice(items.indexOf(selected),1);
-      if(selected.gun) {
+      if(selected.card) cards++;
+      else if(selected.gun) {
+        if(held) release();
+        held=selected;
         armed=true;
         dot.hidden=true;
         rounds=selected.rounds??capacity;
@@ -149,9 +184,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       selected=null;
     } else if(armed) {
       if(code==='KeyG') {
-        dropped.rounds=rounds;
-        dropped.outline.visible=false;
-        toss(dropped.root,true);
+        release();
         armed=aim=false;
         lift=ads=0;
         handling=new Handling();
@@ -365,7 +398,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     renderer.render(view,lens);
     renderer.autoClear=true;
   }
-  return {key,update,fire,draw,focus:select,
+  return {key,update,fire,draw,focus:select,get accessCards(){return cards;},
     aim(value){aim=value;}
   };
 }

@@ -257,5 +257,5 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
-  return {push,focus,press,hit,update,respawn,hearShot:guards.hearShot,get combat(){return guards.agents.some(g=>g.hp && g.state==="chase");},get dead(){return hp.value===0;}};
+  return {push,focus,press,hit,update,respawn,loot:impacts.loot,hearShot:guards.hearShot,get combat(){return guards.agents.some(g=>g.hp && g.state==="chase");},get dead(){return hp.value===0;}};
 }

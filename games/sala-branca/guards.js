@@ -13,7 +13,7 @@ export function createGuards(scene,solids,player) {
     const home=new V(x,0,z);
     model.root.position.copy(home);
     const facing=Math.atan2(x-gates[room].x,z-gates[room].z);
-    return {...model,room,home,facing,hp:1,crawl:0,disarmed:false};
+    return {...model,accessCard:style===0 || style===3,room,home,facing,hp:1,crawl:0,disarmed:false};
   });
   // O som revela só a origem do disparo. A confirmação ainda depende da visão.
   function hearShot(origin) {

@@ -50,7 +50,7 @@ function stain(mesh,point,radius,growth,head) {
 
 export function guardImpacts(scene) {
   const falls=guardFalls(),trails=bloodTrails(scene),growth=new Map();
-  const drops=[],guns=[];
+  const drops=[],loot=[];
   const particle=new T.Object3D();
   const blood=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
     new T.MeshStandardMaterial({color:0x951321,roughness:.53}),480);
@@ -59,13 +59,8 @@ export function guardImpacts(scene) {
   scene.add(blood);
 
   function dropGun(g) {
-    const item=g.gun.clone();
-    item.children.at(-1).visible=false;
-    item.visible=true;
-    g.gun.getWorldPosition(item.position);
-    g.gun.getWorldQuaternion(item.quaternion);
-    scene.add(item);
-    guns.push({item,vy:1.1});
+    if(g.disarmed) return;
+    loot.push({position:g.gun.getWorldPosition(new T.Vector3()),gun:true});
     g.gun.visible=false;
     g.disarmed=true;
     g.lock=null;
@@ -83,6 +78,11 @@ export function guardImpacts(scene) {
         stain(m,contact.point,radius,growth,head);
     });
     if(head || zone==='chest') {
+      dropGun(g);
+      if(g.accessCard) {
+        loot.push({position:g.root.localToWorld(new T.Vector3(.29,.95,.06)),card:true});
+        g.accessCard=false;
+      }
       g.hp=0;
       if(head) {
         const inside=new T.Mesh(new T.SphereGeometry(1,16,12),
@@ -119,13 +119,6 @@ export function guardImpacts(scene) {
       mark.w=.055+(state.radius-.055)*Math.sqrt(t);
       if(t===1) growth.delete(mark);
     }
-    for(const gun of guns) {
-      if(gun.item.position.y<=.036) continue;
-      gun.vy-=dt*9.81;
-      gun.item.position.y=Math.max(.036,gun.item.position.y+gun.vy*dt);
-      gun.item.rotation.z+=dt*7;
-      if(gun.item.position.y===.036) gun.item.rotation.set(0,.65,Math.PI/2);
-    }
     if(!drops.length) return;
     let n=0;
     for(const drop of drops) {
@@ -147,5 +140,5 @@ export function guardImpacts(scene) {
     blood.instanceMatrix.needsUpdate=true;
 
   }
-  return {hit,update};
+  return {hit,update,loot};
 }
