@@ -327,7 +327,7 @@ addEventListener('keydown',e=>{
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
     if (!player.startSlide()) crouch=!crouch;
   }
-  if(!e.repeat && !(e.code==="KeyE" && (shuttle.press()||bar.press()||mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
+  if(!e.repeat && !(e.code==="KeyE" && (focusDoor(true)||shuttle.press()||bar.press()||mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -405,6 +405,6 @@ addEventListener('mousedown',e=>{
   if(!panel.hidden) return;
   if(shuttle.dead) return;
   if(e.button===2) weapon.aim(true);
-  if(e.button===0 && !focusDoor(true) && !shuttle.press() && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
+  if(e.button===0 && !shuttle.press() && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
 });
 addEventListener('mouseup',e=>{if(e.button===2) weapon.aim(false);});
