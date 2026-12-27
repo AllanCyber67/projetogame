@@ -19,24 +19,27 @@ export function createWind() {
     effects=createEffects(audio,noise);
   }
   const duration=.27;
+  let remaining=0;
   const cuts=[];
   function arc() {
     remaining=duration;
     cuts.length=0;
     // Um só desenho por salto para os traços não piscarem entre quadros.
-    const rotation=Math.random()*Math.PI*2;
-    for(let i=0;i<13;i++) {
-      const angle=rotation+(i+Math.random()*.65)*Math.PI*2/13;
-      const radius=.84+Math.random()*.22;
-      for(let j=0;j<5;j++) {
-        cuts.push({angle:angle+Math.random()*.32,radius:radius+Math.random()*.21,
-          length:j===0 ? .28+Math.random()*.27:.06+Math.random()*.23,
-          width:j===0 ? .023:.004+Math.random()*.009,
-          drift:Math.random()*.09,opacity:j===0?1:.35+Math.random()*.55});
+    const offset=Math.random()*Math.PI*2;
+    const sectors=24;
+    for(let i=0;i<sectors;i++) {
+      for(let j=0;j<6;j++) {
+        const main=j===0;
+        cuts.push({
+          angle:offset+(i+Math.random())*Math.PI*2/sectors,
+          radius:main ? .92+Math.random()*.16 : .63+Math.random()*.84,
+          length:main ? .14+Math.random()*.21 : .045+Math.random()*.15,
+          width:main ? .016 : .003+Math.random()*.006,
+          opacity:main ? .95 : .32+Math.random()*.48
+        });
       }
     }
   }
-  let remaining=0;
   function update(speed,dt) {
     const target=Math.min(1,Math.max(0,(speed-9.5)/1.3));
     if (!target && !level && !remaining) {
@@ -64,12 +67,12 @@ export function createWind() {
       ctx.fillStyle='#f0fbff';
       for(const cut of cuts) {
         const r=radius*cut.radius;
-        const a=cut.angle+.33*t,span=cut.length*(1-.42*t);
+        const a=cut.angle,span=cut.length*(1-.42*t);
         const start=a-span/2,end=a+span/2;
-        const tip=r*(1+cut.drift);
-        const mid=(r+tip)*(.5+span*span/16);
+        // Ambas as pontas mantêm o mesmo raio durante a expansão.
+        const mid=r*(2-Math.cos(span/2));
         const width=cut.width*Math.min(w,h);
-        const x=tip*Math.cos(end),y=tip*Math.sin(end);
+        const x=r*Math.cos(end),y=r*Math.sin(end);
         // Duas curvas que se encontram nas pontas, como um reflexo de lâmina.
         ctx.globalAlpha=.82*alpha*cut.opacity;
         ctx.beginPath();
