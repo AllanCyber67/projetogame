@@ -18,7 +18,7 @@ export function createWind() {
     for (let i=0;i<samples.length;i++) samples[i]=2*Math.random()-1;
     effects=createEffects(audio,noise);
   }
-  const duration=.43;
+  const duration=.62;
   let remaining=0;
   function update(speed,dt) {
     const target=Math.min(1,Math.max(0,(speed-9.5)/1.3));
@@ -34,25 +34,25 @@ export function createWind() {
     const w=innerWidth/2,h=innerHeight/2;
     if(remaining>0) {
       remaining=Math.max(0,remaining-dt);
-      const t=1-remaining/duration,alpha=Math.sin(Math.PI*t);
-      const radius=.61+.53*(1-(1-t)**2);
-      // Dois arcos finos se expandem para fora da visão periférica.
+      const t=1-remaining/duration,alpha=Math.sin(Math.PI*t)**.65;
+      const radius=.57+.51*(1-(1-t)**1.5);
+      // Arcos com rastro se expandem para fora da visão periférica.
       ctx.save();
       ctx.translate(w,h);
       ctx.scale(w,h);
       for(const side of [-1,1]) {
         ctx.save();
         ctx.scale(side,1);
-        const fade=ctx.createLinearGradient(0,-.49,0,.49);
+        const fade=ctx.createLinearGradient(0,-.74,0,.74);
         fade.addColorStop(0,'transparent');
-        fade.addColorStop(.5,'rgba(235,249,255,'+.44*alpha+')');
+        fade.addColorStop(.5,'rgba(235,249,255,'+.88*alpha+')');
         fade.addColorStop(1,'transparent');
         ctx.strokeStyle=fade;
-        for(const offset of [0,.038]) {
-          ctx.globalAlpha=offset ? .4 : 1;
-          ctx.lineWidth=offset ? .003 : .006;
+        for(const [offset,width,opacity] of [[0,.047,.16],[0,.013,1],[.046,.006,.68]]) {
+          ctx.globalAlpha=opacity;
+          ctx.lineWidth=width;
           ctx.beginPath();
-          ctx.arc(0,0,radius-offset,-.93,.93);
+          ctx.arc(0,0,radius-offset,-1.35,1.35);
           ctx.stroke();
         }
         ctx.restore();
