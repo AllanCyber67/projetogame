@@ -4,10 +4,9 @@ import {liftDrive} from './elevator.js';
 import {pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
-import {highRoute,gates,lift,missionHall,standardRooms} from './room.js';
+import {atriumZ,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
 import {Player,tick} from './motion.js';
-import {doorDrive} from './entrance.js';
-import {streetZ,landingY,entranceDoors} from './room.js';
+import {deskDoor} from './entrance.js';
 
 export function check() {
   function assert(ok,label) {
@@ -16,34 +15,35 @@ export function check() {
   function walk(p,n,input) {
     for(let i=0;i<n;i++) p.step(input);
   }
-  // Três faixas na escada, patamar plano e passagem à direita do vidro.
-  for(const x of [-14,0,11,20]) {
-    const p=Object.assign(new Player(),{x,z:streetZ+9});
-    for(const [end,y] of [[4,.8],[3,.8],[-2,landingY]]) {
-      const target=streetZ+end;
-      for(let i=0;i<300 && p.z>target;i++) p.step({z:-1});
-      assert(p.z<=target && Math.abs(p.y-y)<.001,'patamar ou degraus da firma');
-    }
-    if(x>=11) {
-      walk(p,780,{z:-1});
-      assert(p.z<streetZ-23 && p.grounded,'passarela lateral');
-    }
+  // Átrio: balcão fechado, acesso por salto e escada inacessível.
+  for(const z of [0,4,-4,5.8,-5.8]) {
+    const p=Object.assign(new Player(),{x:17,z:atriumZ+z});
+    walk(p,240,{x:1});
+    assert(p.x<22 && p.y===0,'entrada lateral pelo balcão');
   }
-  // Da calçada à recepção, com passagem nas duas direções.
-  {
-    const p=Object.assign(new Player(),{x:3.75,y:.14,z:streetZ+24.5});
-    const advance=doorDrive();
-    for(const z of [-1,1]) {
-      for(let n=0;n<2000;n++) {
-        p.step({z,run:z<0,fz:z});
-        advance(p,tick);
-        assert(!p.impact,'colisão na entrada da firma');
-        if(z<0?p.z<streetZ-16:p.z>streetZ+23) break;
-      }
-      assert(z<0?p.y===landingY && p.z<streetZ-16:p.y===.14 && p.z>streetZ+23,'travessia da rua');
-    }
-    assert(entranceDoors[0].offset===-1,'porta de vidro não fechou');
+  const visitor=Object.assign(new Player(),{x:18,z:atriumZ});
+  visitor.step({x:1,jump:true});
+  walk(visitor,160,{x:1});
+  assert(visitor.x>21.3 && visitor.y===0,'salto do balcão');
+  const swing=deskDoor();
+  let turn=0;
+  for(let i=0;i<120;i++) {
+    visitor.step({x:1});
+    turn=Math.max(turn,swing(visitor,tick));
   }
+  assert(turn>1 && visitor.x>25,'porta de empurrar');
+  walk(visitor,90,{});
+  for(let i=0;i<240;i++) swing(visitor,tick);
+  assert(Math.abs(swing(visitor,tick))<.01,'fechamento da porta');
+  let reverse=0;
+  for(let i=0;i<142;i++) {
+    visitor.step({x:-1});
+    reverse=Math.min(reverse,swing(visitor,tick));
+  }
+  assert(reverse< -1 && visitor.x<24,'retorno pela porta');
+  const rear=Object.assign(new Player(),{z:atriumZ+15.5});
+  walk(rear,360,{z:1});
+  assert(rear.z<atriumZ+24 && rear.y===0,'limite da descida');
   for (const [x,z] of [[1,0],[-1,0],[0,1]]) {
     const p=new Player();
     walk(p,120,{x,z,run:true});

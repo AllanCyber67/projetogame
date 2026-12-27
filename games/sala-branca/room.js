@@ -360,67 +360,33 @@ for(const s of [-1,1]) display(-11.26,z+s*2,.76,.085,levels[2],levels[2]-levels[
 export const coolers={x:-10.32,centers:[-87.02,-88.64,-90.26]};
 for(const z of coolers.centers) display(coolers.x,z,1.08,1.52,2.68,2.68);
 
-// Fase 1 em uma faixa independente do mapa. O antigo bar permanece reservado.
-export const streetZ=-220, entranceDoors=[];
-function exterior(x,z,w,d,top,base=0,stairs=false) {
-  add(x,streetZ+z+d/2,w,d,top,top-base,0,!stairs,stairs);
-  const p=pieces.at(-1);
-  p.display=p.exterior=true;
-  return p;
+// Átrio da campanha. Coordenadas locais centradas no vão aberto.
+export const atriumZ=-220;
+export function deskBounds(z) {
+  const d=Math.max(0,Math.abs(z)-3);
+  return [22.5-Math.sqrt(Math.max(0,9-d*d)),22.5-Math.sqrt(Math.max(0,2.25-d*d))];
 }
-exterior(0,14,48,12,0,-1);
-exterior(0,23,48,6,.14,-1);
-export const landingY=1.44, approachSteps=[],railXs=[-10,5],parapets=[];
-export const flights=[{front:8,count:5,depth:.6,base:0},{front:2,count:4,depth:.75,base:.8}];
-for(const {front,count,depth,base} of flights) {
-  for(let i=0;i<count;i++) {
-    const z=front-(i+.5)*depth, y=base+.16*(i+1);
-    approachSteps.push(exterior(3,z,42,depth,y,-1,true));
-    for(const x of railXs) exterior(x,z,.085,depth,y+.94,y);
+function atriumBox(x,z,w,d,top,base=0) {
+  add(x,atriumZ+z+d/2,w,d,top,top-base,0,true);
+  pieces.at(-1).display=true;
+}
+atriumBox(0,0,48,48,0,-1);
+atriumBox(0,-24.5,48,1,ceiling);
+atriumBox(-24.5,0,1,48,ceiling);
+atriumBox(0,24.5,48,1,ceiling);
+for(const s of [-1,1]) {
+  atriumBox(24.25,s*12.33,.5,23.34,ceiling);
+  atriumBox(26,s*1.75,4,.5,3);
+  // Retornos curvos sem bloquear a faixa livre atrás do balcão.
+  for(let i=0;i<24;i++) {
+    const z=3+(i+.5)/8;
+    const [from,to]=deskBounds(z);
+    const end=z>4.5 ? 24 : to;
+    atriumBox((from+end)/2,s*z,end-from,.125,.91);
   }
 }
-approachSteps.push(exterior(3,3.5,42,3,.8,-1,true));
-exterior(2,-14,40,26,landingY,-1);
-exterior(-1,-27.25,34,.5,18);
-exterior(0,26.25,48,.5,18);
-for(const side of [-1,1]) exterior(side*24.25,17,.5,18,18);
-exterior(-18.25,-9.5,.5,35,18);
-exterior(22.25,-14,.5,26,18);
-exterior(24.25,3.5,.5,9,18);
-exterior(14.5,-27.25,15,.5,18);
-
-exterior(-1,-16,34,22,10,8.4);
-exterior(-8.5,-11,19,.15,8.4);
-exterior(7,-22,.15,10,8.4);
-exterior(-12,-21.5,12,.65,8.4);
-exterior(1,-24.4,8.6,1.5,2.58,landingY);
-for(const z of [-14,-18]) exterior(-17.5,z,1,1,8.4);
-
-function angled(x,z,length,depth,angle,top,base) {
-  const p=exterior(x,z,length,depth,top,base);
-  p.angle=angle;
-  p.cos=Math.cos(angle);
-  p.sin=Math.sin(angle);
-  movePanel(p,x,z);
-  return p;
-}
-export function movePanel(p,x,z) {
-  p.x=x;
-  p.centerZ=streetZ+z;
-  const w=(Math.abs(p.cos)*p.width+Math.abs(p.sin)*p.depth)/2;
-  const d=(Math.abs(p.sin)*p.width+Math.abs(p.cos)*p.depth)/2;
-  p.left=x-w; p.right=x+w;
-  p.back=p.centerZ-d; p.front=p.centerZ+d;
-}
-const diagonal=Math.PI/4;
-for(const s of [-1,1]) {
-  const offset=s*(1+1.5*Math.SQRT2)*Math.SQRT1_2;
-  angled(4+offset,-14-offset,3*Math.SQRT2-2,.15,diagonal,8.4,landingY);
-  entranceDoors.push(angled(4+s*Math.SQRT1_2+.1,-14-s*Math.SQRT1_2+.1,2,.11,diagonal,5.2,landingY));
-}
-angled(4,-14,4,.15,diagonal,8.4,5.2);
-parapets.push(angled(-18,-1.5,19.4,.54,Math.PI/2,2.08,0),
-  angled(23,3.5,Math.hypot(9,2)+.5,.54,-Math.atan2(9,2),2.08,0),
-  angled(22,-14,26,.54,Math.PI/2,2.08,0),
-  angled(14.5,-27,15,.54,0,2.08,0));
-exterior(-21,7.87,6,.26,2.08);
+atriumBox(20.25,0,1.5,6,.91);
+atriumBox(24.25,0,.5,1.32,ceiling,2.65);
+atriumBox(26,0,4,3,0,-1);
+atriumBox(28,0,.5,3,3);
+atriumBox(26,0,4,3,3.5,3);

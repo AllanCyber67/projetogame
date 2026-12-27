@@ -1,7 +1,7 @@
 import {corridorUtilities} from "./atelier.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {streetZ,campaignX,corridorHeight,receptionHeight,missionHall,standardRooms} from './room.js';
+import {atriumZ,campaignX,corridorHeight,receptionHeight,missionHall,standardRooms} from './room.js';
 
 const steel=0x344555, amber=0xe99831;
 function sign(parent,text,x,y,z,width) {
@@ -65,7 +65,7 @@ export function campaign(scene,lobby,strip,player,camera,teleport) {
     const y=camera.position.y+distance*dir.y;
     if(distance<0 || distance>3 || y<0 || y>3.65 ||
        Math.abs(camera.position.x+distance*dir.x-door.x)>1.75) return false;
-    teleport(0,streetZ+24.5);
+    teleport(0,atriumZ+15.5);
     return true;
   }
   return {press};
