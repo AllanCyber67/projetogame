@@ -1,4 +1,4 @@
-import {campaignLift} from './campaign-lift.js';
+import {campaignLift} from './campaign-lift.js?v=2';
 import {createEntrance} from './entrance.js?v=21a1a49';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";

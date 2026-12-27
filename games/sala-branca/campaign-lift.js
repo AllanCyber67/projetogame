@@ -12,33 +12,16 @@ function slab(parent,x,y,z,w,h,d,color) {
   return m;
 }
 
-function display(parent,x,y,z,w,h,angle,grid=false) {
-  const canvas=document.createElement('canvas');
-  canvas.width=512; canvas.height=grid?1024:128;
-  const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);
-  map.colorSpace=T.SRGBColorSpace;
-  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
-  m.rotation.y=angle;
-  m.position.set(x,y,z);
-  parent.add(m);
-  let previous;
-  return value=>{
-    if(value===previous) return;
-    previous=value;
-    ctx.fillStyle='#242420'; ctx.fillRect(0,0,512,canvas.height);
-    ctx.textAlign='center';
-    ctx.fillStyle='#ffb66f'; ctx.font='bold 88px monospace';
-    ctx.fillText(value,256,97);
-    if(grid) for(let i=0;i<60;i++) {
-      const u=56+100*(i%5),v=184+73*Math.floor(i/5);
-      ctx.beginPath(); ctx.arc(u,v,32,0,Math.PI*2);
-      ctx.fillStyle=i===0?'#a23622':'#494944'; ctx.fill();
-      ctx.strokeStyle='#b39974'; ctx.lineWidth=3; ctx.stroke();
-      ctx.font='bold 20px monospace'; ctx.fillStyle='#fff0cd';
-      ctx.fillText(1280-i,u,v+7);
-    }
-    map.needsUpdate=true;
-  };
+function door(parent,s,x) {
+  const leaf=new T.Group();
+  leaf.position.set(x,0,s*.85);
+  parent.add(leaf);
+  slab(leaf,0,1.6,0,.18,3.2,1.7,steel);
+  for(const side of [-1,1]) {
+    slab(leaf,side*.096,1.6,0,.014,2.98,1.54,stone);
+    slab(leaf,side*.107,1.6,-s*.79,.01,3.2,.045,coal);
+  }
+  return leaf;
 }
 
 function station(site,z) {
@@ -48,29 +31,31 @@ function station(site,z) {
   for(const s of [-1,1]) {
     slab(frame,-35.88,1.71,s*1.98,.24,3.42,.56,steel);
     slab(frame,-35.746,1.71,s*1.75,.035,3.42,.06,brass);
-    if(z<0) slab(frame,-35.94,1.6,s*.85,.11,3.2,1.69,steel);
+    if(z<0) door(frame,s,-35.88);
   }
-  slab(frame,-35.88,3.38,0,.25,.36,4.52,coal);
-  const read=display(frame,-35.748,3.38,0,1.05,.26,Math.PI/2);
-  read(z>0?'▼ 018':'— —');
-  slab(frame,-35.73,1.35,1.98,.09,.7,.38,brass);
-  slab(frame,-35.67,1.35,1.98,.04,.64,.33,coal);
+  slab(frame,-35.88,3.38,0,.25,.36,4.52,steel);
+  const plate=new T.Group();
+  plate.position.set(-35.76,1.35,1.98);
+  plate.scale.setScalar(.36);
+  frame.add(plate);
+  slab(plate,.04,0,0,.09,.7,.38,brass);
+  slab(plate,.1,0,0,.04,.64,.33,coal);
   const ring=new T.MeshBasicMaterial({color:0x692f25});
   const outline=new T.MeshBasicMaterial({color:0xffffff});
   function disk(r,x,material) {
     const m=new T.Mesh(new T.CylinderGeometry(r,r,.023,40),material);
     m.rotation.z=Math.PI/2;
-    m.position.set(x,1.35,1.98);
-    frame.add(m);
+    m.position.set(x,0,0);
+    plate.add(m);
     return m;
   }
-  const focus=disk(.157,-35.637,outline);
+  const focus=disk(.157,.135,outline);
   focus.visible=false;
-  disk(.134,-35.62,ring);
-  disk(.107,-35.604,new T.MeshStandardMaterial({color:brass}));
-  for(const s of [-1,1]) slab(frame,-35.586,1.35,1.98+s*.029,.013,.016,.08,coal).rotation.x=s*.72;
-  slab(frame,-35.642,1.58,1.98,.02,.026,.17,ring);
-  return {read,focus,z,light:on=>ring.color.setHex(on?0xff2915:0x692f25)};
+  disk(.134,.159,ring);
+  disk(.107,.183,new T.MeshStandardMaterial({color:brass}));
+  for(const s of [-1,1]) slab(plate,.2,0,s*.029,.013,.016,.08,coal).rotation.x=s*.72;
+  slab(plate,.13,.23,0,.02,.026,.17,ring);
+  return {focus,z,light:on=>ring.color.setHex(on?0xff2915:0x692f25)};
 }
 
 function cabin(car) {
@@ -88,23 +73,11 @@ function cabin(car) {
   for(const s of [-1,1]) {
     slab(car,-38,1.6,s*1.8,4,3.2,.2,coal);
     for(let j=0;j<4;j++) slab(car,-36.5-j,1.6,s*1.68,.97,3.04,.04,stone);
-    slab(car,-38,.88,s*1.58,3.48,.065,.06,brass);
-    slab(car,-39.86,1.6,s*1.56,.06,3,.044,glow);
-    const leaf=new T.Group();
-    car.add(leaf);
-    slab(leaf,-36.12,1.6,0,.18,3.2,1.7,steel);
-    for(const side of [-1,1]) {
-      slab(leaf,-36.12+side*.096,1.6,0,.014,2.98,1.54,stone);
-      slab(leaf,-36.12+side*.107,1.6,-s*.79,.01,3.2,.045,coal);
-    }
-    doors.push(leaf);
+    doors.push(door(car,s,-36.12));
   }
-  slab(car,-37.08,1.63,-1.62,.84,1.56,.08,brass);
-  const read=display(car,-37.08,1.63,-1.577,.76,1.48,0,true);
-  read('0000');
-  const rear=display(car,-39.93,2.15,0,1.14,.285,Math.PI/2);
-  rear('0000');
-  return {read(n){read(n);rear(n);},open(t){
+  lamp.visible=false;
+  return {open(t){
+    if(t>0) lamp.visible=true;
     doors.forEach((m,i)=>m.position.z=(2*i-1)*(.85+1.71*t));
   }};
 }
@@ -121,28 +94,7 @@ function landing(parent) {
   }
 }
 
-function vapor(car) {
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=64;
-  const ctx=canvas.getContext('2d'),fog=ctx.createRadialGradient(32,32,0,32,32,32);
-  fog.addColorStop(0,'white'); fog.addColorStop(1,'transparent');
-  ctx.fillStyle=fog; ctx.fillRect(0,0,64,64);
-  const map=new T.CanvasTexture(canvas);
-  const puffs=Array.from({length:20},()=>{
-    const puff=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}));
-    puff.visible=false;
-    car.add(puff);
-    return puff;
-  });
-  return t=>puffs.forEach((p,i)=>{
-    const u=(t-(i%5)*.13)/1.38;
-    p.visible=u>0 && u<1;
-    if(!p.visible) return;
-    p.material.opacity=.14*Math.sin(Math.PI*u);
-    p.scale.setScalar(.22+u*.98);
-    p.position.set((i%4<2?-36.55:-39.53)+.21*Math.sin(i+u*4),.08+u*1.15,(i%2?1:-1)*(1.42-.38*u));
-  });
-}
+const floorSeconds=3, startup=1.2, riseSeconds=4.8;
 
 export function campaignLift(scene,site,camera,player,sound) {
   const stations=[station(site,4),station(site,-4)];
@@ -151,11 +103,12 @@ export function campaignLift(scene,site,camera,player,sound) {
   upper.position.set(0,0,arrivalZ+4);
   scene.add(car,upper);
   upper.visible=false;
-  const controls=cabin(car),mist=vapor(car);
+  const controls=cabin(car);
   controls.open(0);
   const black=document.createElement('aside');
   black.style.cssText='position:fixed;inset:0;background:black;opacity:0;pointer-events:none;z-index:1';
   document.body.append(black);
+  const floors=3+Math.floor(Math.random()*3);
   const ray=new T.Raycaster();
   let state='idle',time=0,flash=0,arrived=false;
   function target() {
@@ -163,10 +116,10 @@ export function campaignLift(scene,site,camera,player,sound) {
     camera.updateMatrixWorld();
     ray.setFromCamera({x:0,y:0},camera);
     if(ray.ray.direction.x>=0) return;
-    const distance=(-35.6-camera.position.x)/ray.ray.direction.x;
+    const distance=(-35.69-camera.position.x)/ray.ray.direction.x;
     if(distance<0 || distance>3) return;
     const point=ray.ray.at(distance,new T.Vector3());
-    return stations.find(s=>Math.abs(point.z-atriumZ-s.z-1.98)<.195 && Math.abs(point.y-1.35)<.35);
+    return stations.find(s=>Math.abs(point.z-atriumZ-s.z-1.98)<.105 && Math.abs(point.y-1.35)<.16);
   }
   function change(next,effect) {
     time=0;
@@ -187,8 +140,9 @@ export function campaignLift(scene,site,camera,player,sound) {
     stations[1].light(flash>0);
     stations[0].light(state==='calling'||state==='waiting');
     if(state==='calling') {
-      stations[0].read('▼ '+String(Math.round(18*(1-ease(time/1.95)))).padStart(3,'0'));
-      if(time>=2) change('waiting','chime');
+      const travel=time-startup;
+      if(travel>=0 && travel<floors*floorSeconds && travel%floorSeconds<dt) sound('motor');
+      if(travel>=floors*floorSeconds) change('waiting','chime');
     } else if(state==='waiting' && time>.42) change('opening','doors');
     else if(state==='opening') {
       controls.open(ease(time/.64));
@@ -203,10 +157,8 @@ export function campaignLift(scene,site,camera,player,sound) {
       controls.open(1-ease(time/.64));
       if(time>=.64) change('rising','motor');
     } else if(state==='rising') {
-      mist(time);
-      controls.read('▲ '+String(Math.round(1280*ease(time/2.6))).padStart(4,'0'));
-      black.style.opacity=ease((time-1.25)/1.15);
-      if(time>=2.6) {
+      black.style.opacity=ease((time-1.15)/3.3);
+      if(time>=riseSeconds) {
         // Troca de cenário sob o preto, preservando posição e olhar na cabine.
         const dz=arrivalZ-atriumZ;
         player.z+=dz;
@@ -235,7 +187,7 @@ export function campaignLift(scene,site,camera,player,sound) {
     const selected=target();
     for(const s of stations) s.focus.visible=s===selected;
     if(state==='rising') {
-      const shake=.014*Math.sin(Math.PI*time/2.6);
+      const shake=(.019*Math.exp(-time*1.7)+.005)*ease(time/.14);
       camera.position.y+=shake*(Math.sin(time*49)+.48*Math.sin(time*77));
       camera.rotation.z+=shake*.33*Math.sin(time*32);
     }
