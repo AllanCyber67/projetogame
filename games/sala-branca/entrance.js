@@ -41,7 +41,7 @@ export function createEntrance(scene,solids) {
     materials.set(color,new T.MeshBasicMaterial({color}));
     return color;
   }
-  const warm=lit(0xffecc4),ice=lit(0xc0f6ff),gold=lit(0xffb65b);
+  const warm=lit(0xffecc4),gold=lit(0xffb65b);
   const dark=0x1d293b,metal=0x566578,white=0xe0dfd6;
   function lamp(x,y,z,color,intensity,range) {
     const l=new T.PointLight(color,intensity,range,1.6);
@@ -69,31 +69,57 @@ export function createEntrance(scene,solids) {
     mesh.rotation.y=angle;
     site.add(mesh);
   }
+  // As alas continuam além da recepção, com recuos entre os volumes.
+  function wing(x,z,width,depth) {
+    const mid=z-depth/2;
+    tower(x,z,width,0);
+    for(const side of [-1,1]) {
+      const edge=x+side*width/2;
+      tower(edge,mid,depth,0,side*Math.PI/2);
+      block(edge,4.2,mid,.32,8.4,depth,metal);
+      for(let i=1;i<depth;i+=3.2)
+        block(edge,64,z-i,.65,128,.21,metal);
+    }
+    block(x,1.5,z+.08,width,3,.36,metal);
+    block(x,7.86,z+.27,width,1.12,.85,dark);
+    block(x,3.2,z+.23,width,.24,.6,dark);
+    const bays=Math.round(width/3.15);
+    for(let i=0;i<=bays;i++) {
+      const px=x-width/2+i*width/bays;
+      block(px,64,z+.13,.28,128,.64,metal);
+      block(px,4.2,z+.32,.56,8.4,.83,metal);
+    }
+    block(x,8.8,mid,width,.8,depth,dark);
+  }
+  wing(-28,-11,20,31);
+  wing(-46,-16,16,26);
+  wing(14.5,-31,15,11);
+  wing(29,-36,14,6);
   tower(-8.5,-11,19,8);
   tower(4,-14,6*Math.SQRT2,8,Math.PI/4);
-  tower(7,-22,10,8,Math.PI/2);
+  tower(7,-24,14,8,Math.PI/2);
   tower(0,26.6,100,0,Math.PI);
   for(const s of [-1,1]) {
     tower(s*32,-46,64,0);
     tower(s*61,-10,80,0,-s*Math.PI/2);
     const edge=s<0?-18:24;
     block(edge,1.06,8.22,.48,2.12,.1,metal);
-    block(edge,1.1,8.28,.052,1.72,.025,warm);
   }
   block(-21,1.04,7.87,6,2.08,.26,metal);
   block(-18.14,5,-19,.28,10,16,metal);
+  block(7,4.2,-29,.32,8.4,4,metal);
   // A rua continua além das muretas baixas, ao redor da esquina.
   block(0,-.19,-19,124,.26,54,0x263346);
   for(const x of [-23,27]) for(let z=-39;z<8;z+=5)
     block(x,-.05,z,.11,.015,2.5,metal);
   for(let i=0;i<=6;i++) block(1-i*3.15,72,-10.95,.26,128,.7,metal);
-  for(let i=0;i<4;i++) block(7,72,-17-i*3,.64,128,.28,metal);
+  for(let i=0;i<5;i++) block(7,72,-17-i*3,.64,128,.28,metal);
   const corner=new T.Group();
   corner.position.set(4,0,-14);
   corner.rotation.y=Math.PI/4;
   site.add(corner);
   block(0,72,.04,6.5,128,.16,dark,corner);
-  for(const s of [-1,1]) block(3.26*s,72,.15,.06,128,.09,ice,corner);
+  for(const s of [-1,1]) block(3.26*s,72,.15,.06,128,.09,metal,corner);
   function crest(x,y,z,scale,color,parent=site) {
     for(let i=-1;i<=1;i++) {
       const blade=block(x+i*.47*scale,y+i*.18*scale,z,.26*scale,1.1*scale,.09,color,parent);
@@ -103,8 +129,7 @@ export function createEntrance(scene,solids) {
   crest(0,12.6,.22,1.7,warm,corner);
   block(-1,8.8,-16,34,.8,22,dark);
   block(-1,8.32,-8,34,.15,6,metal);
-  block(-1,8.2,-5.12,34,.065,.1,warm);
-  for(let i=-6;i<=6;i++) block(i*2.5-1,8.21,-8,.11,.05,5.55,warm);
+  for(let i=-2;i<=2;i++) block(i*6-1,8.21,-8,.42,.05,.42,warm);
   for(const s of [-1,1]) lamp(s*6,4,-6,0xffdfad,42,12);
 
   // Dois lances separados por um patamar de três metros.
@@ -117,14 +142,13 @@ export function createEntrance(scene,solids) {
     for(let i=0;i<pos.count;i++) if(pos.getX(i)>0)
       pos.setX(i,.5+pos.getZ(i)*p.depth*2/9/(end+18));
     block((end-18)/2,p.top-.035,p.front-streetZ+.004,end+17.6,.015,.01,0xb8b9b7);
-    for(const x of [-17.1,end-.9]) block(x,p.top-.083,p.front-streetZ+.01,.78,.028,.02,warm);
   }
   for(const p of parapets) {
     const z=p.centerZ-streetZ;
     block(p.x,p.top/2,z,p.width,p.top,p.depth,dark).rotation.y=p.angle;
-    block(p.x,p.top,z,p.width,.03,.24,warm).rotation.y=p.angle;
+    block(p.x,p.top,z,p.width,.06,.56,metal).rotation.y=p.angle;
   }
-  for(const z of [-7,-19]) lamp(19,4,z,0xafdafe,26,10);
+  for(const z of [-7,-19]) lamp(19,4,z,0xc2ccde,9,10);
   for(const x of railXs) lamp(x,2.35,1,0xffe6bc,5,6);
   for(const x of railXs) for(const {front,count,depth,base} of flights) {
     const length=count*depth,rise=count*.16;
@@ -133,7 +157,7 @@ export function createEntrance(scene,solids) {
       block(x,y+.46,z,.075,.92,.075,metal);
       block(x,y+.03,z,.19,.06,.19,dark);
     }
-    for(const [h,w,c] of [[.54,.045,metal],[.98,.104,dark],[1.036,.038,warm]]) {
+    for(const [h,w,c] of [[.54,.045,metal],[.98,.104,dark]]) {
       block(x,base+rise/2+h,front-length/2,w,w,Math.hypot(length,rise),c).rotation.x=Math.atan2(rise,length);
     }
   }
@@ -143,11 +167,10 @@ export function createEntrance(scene,solids) {
   block(-5.5,5,-27.15,25,8,.3,0x878783);
   for(let i=-14;i<=18;i++) block(i*1.2,1.442,-14,.013,.003,26,metal);
   for(let i=0;i<22;i++) block(2,1.442,-1.5-i*1.2,40,.003,.013,metal);
-  for(let i=0;i<6;i++) block(-5.5,8.37,-12-i*2.6,24,.05,.52,warm);
+  for(let i=0;i<3;i++) block(-5.5,8.37,-13-i*5,21,.05,.28,warm);
   for(const z of [-14,-18]) block(-17.5,4.92,z,1,6.96,1,white);
   block(-12,4.92,-21.5,12,6.96,.65,white);
   for(let i=0;i<35;i++) block(-17.8+i*.34,4.92,-21.14,.11,6.96,.08,metal);
-  block(-6.12,4.92,-21.13,.055,6.88,.1,warm);
   for(const x of [-15,-9.6]) {
     block(x,3.53,-26.92,4.4,4.2,.14,dark);
     for(const j of [-1,1]) block(x+j*.86,3.25,-26.81,1.69,3.6,.1,metal);
@@ -159,7 +182,6 @@ export function createEntrance(scene,solids) {
   lamp(11,5,-18,0x9bd7ff,40,13);
   block(1,2,-24.4,8.6,1.12,1.5,0xb5713f);
   block(1,2.54,-24.4,8.68,.12,1.56,white);
-  block(1,1.62,-23.64,8.45,.06,.02,warm);
   for(const x of [-1.4,3.4]) block(x,2.8,-24.4,.77,.43,.09,metal);
   block(1,4.9,-26.8,10,7,.3,dark);
   crest(1,4.85,-26.55,1.65,gold);
