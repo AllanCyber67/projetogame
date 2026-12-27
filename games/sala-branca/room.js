@@ -359,3 +359,32 @@ for(const level of levels.slice(1)) display(-11.26,z,.76,12,level,.09);
 for(const s of [-1,1]) display(-11.26,z+s*2,.76,.085,levels[2],levels[2]-levels[0]);
 export const coolers={x:-10.32,centers:[-87.02,-88.64,-90.26]};
 for(const z of coolers.centers) display(coolers.x,z,1.08,1.52,2.68,2.68);
+
+// Fase 1 em uma faixa independente do mapa. O antigo bar permanece reservado.
+export const streetZ=-220, entranceDoors=[];
+function exterior(x,z,w,d,top,base=0,stairs=false) {
+  add(x,streetZ+z+d/2,w,d,top,top-base,0,!stairs,stairs);
+  const p=pieces.at(-1);
+  p.display=p.exterior=true;
+  return p;
+}
+exterior(0,10,48,12,0,-1);
+exterior(0,19,48,6,.14,-1);
+export const stairsCount=9, landingY=stairsCount*.16;
+for(let i=0;i<stairsCount;i++) exterior(0,3.5-i,15,1,(i+1)*.16,-1,true);
+exterior(0,-16,36,22,landingY,-1);
+exterior(0,-27.25,36,.5,10);
+exterior(0,22.25,48,.5,18);
+exterior(0,-16,36,22,10,8.4);
+exterior(0,-8,4,.2,8.4,5.2);
+exterior(0,-16,6,1.6,2.56,landingY);
+for(const side of [-1,1]) {
+  exterior(side*24.25,13,.5,18,18);
+  exterior(side*18.25,-16,.5,22,16);
+  exterior(side*15.75,-.5,16.5,9,landingY,-1);
+  exterior(side*21,-5.25,6,.5,20);
+  exterior(side*10,-8,16,.2,8.4);
+  exterior(side*8,-2,1,12,1.97);
+  for(const z of [-12,-20]) exterior(side*9,z,1.4,1.4,8.4);
+  entranceDoors.push(exterior(side,-7.84,2,.15,5.2,landingY));
+}

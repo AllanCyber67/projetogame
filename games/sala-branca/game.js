@@ -1,3 +1,4 @@
+import {createEntrance} from './entrance.js';
 import {createBar} from "./bar.js";
 import {showroom} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -160,6 +161,7 @@ arrow(-3.25,45,-8.1,Math.PI);
 arrow(-3.25,53,13.5,-Math.PI/2);
 arrow(13,61,13.5,0);
 arrow(13,69,-11.5,0);
+const entrance=createEntrance(scene,solids);
 const wind=createWind();
 const player=new Player();
 const elevator=createElevator(lobby,solids,camera,player,wind.burst);
@@ -173,8 +175,8 @@ const keys=new Set();
 let crouch=false;
 let yaw=0,pitch=-.18,jump=0,last=0,elapsed=0;
 const mission=campaign(missionSet,lobby,strip,player,camera,(x,z)=>{
-  Object.assign(player,new Player(),{x,z});
-  yaw=0; pitch=-.04; bob=recline=flex=landing=0;
+  Object.assign(player,new Player(),{x,z,y:.14,eye:1.67});
+  yaw=0; pitch=.075; bob=recline=flex=landing=0;
   crouch=false; jump=0;
   weapon.aim(false);
 });
@@ -183,13 +185,15 @@ buildStrips(missionSet,strips.filter(p=>p.z< -29));
 function draw(dt=0) {
   const inCorridor=player.z < -29;
   lobby.visible=!inCorridor;
-  missionSet.visible=inCorridor;
+  const outside=player.z< -170;
+  missionSet.visible=inCorridor && !outside;
   const inside=T.MathUtils.smoothstep(-player.z,69.4,71.2)*
     T.MathUtils.smoothstep(player.z,front-1.6,front+.4);
   ambient.intensity=2.22-1.76*inside;
   light.intensity=1.12-.99*inside;
   ambient.color.setHex(inCorridor ? 0xfff8ea : 0xf6faff);
   ambient.groundColor.setHex(inCorridor ? 0xe8e5de : 0xd8e0ef);
+  entrance.light(outside,ambient,light);
   body.draw(player,yaw,pitch,flex);
   const hit=player.impact;
   const bounce=player.bounce;
@@ -215,7 +219,8 @@ function draw(dt=0) {
     wing.focus();
     elevator.focus();
   }
-  bar.drink.world(renderer,scene);
+  if(outside) entrance.draw(renderer,camera,dt);
+  else bar.drink.world(renderer,scene);
   if(panel.hidden) bar.drink.draw(renderer);
   if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
 }
@@ -344,7 +349,8 @@ function frame(now) {
       crouch,jump:launch,edgeLaunch:launch && !grounded
     });
     wing.push(player,tick);
-    bar.step(x,z,tick);
+    if(player.z< -170) entrance.step(player,tick);
+    else bar.step(x,z,tick);
     elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;
     const leftSupport=body.phase<Math.PI;
@@ -366,7 +372,7 @@ function frame(now) {
   }
   wing.update(dt,yaw);
   soundtrack(dt);
-  if(player.z<=-69) bar.sync();
+  if(player.z<=-69 && player.z> -170) bar.sync();
   wind.slide(player.slide && player.grounded && !player.impact ? player.speed : 0);
   wind.update(player.impact ? 0:player.speed,dt);
   draw(dt);

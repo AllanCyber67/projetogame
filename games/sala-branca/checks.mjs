@@ -5,7 +5,9 @@ import {pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
 import {highRoute,gates,lift,missionHall,standardRooms} from './room.js';
-import {Player} from './motion.js';
+import {Player,tick} from './motion.js';
+import {doorDrive} from './entrance.js';
+import {streetZ,landingY,entranceDoors} from './room.js';
 
 export function check() {
   function assert(ok,label) {
@@ -13,6 +15,21 @@ export function check() {
   }
   function walk(p,n,input) {
     for(let i=0;i<n;i++) p.step(input);
+  }
+  // Da calçada à recepção, com passagem nas duas direções.
+  {
+    const p=Object.assign(new Player(),{y:.14,z:streetZ+20.5});
+    const advance=doorDrive();
+    for(const z of [-1,1]) {
+      for(let n=0;n<1400;n++) {
+        p.step({z,run:z<0,fz:z});
+        advance(p,tick);
+        assert(!p.impact,'colisão na entrada da firma');
+        if(z<0?p.z<streetZ-13:p.z>streetZ+19) break;
+      }
+      assert(z<0?p.y===landingY && p.z<streetZ-13:p.y===.14 && p.z>streetZ+19,'travessia da rua');
+    }
+    assert(entranceDoors[0].right===0,'porta de vidro não fechou');
   }
   for (const [x,z] of [[1,0],[-1,0],[0,1]]) {
     const p=new Player();
