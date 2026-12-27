@@ -1,3 +1,4 @@
+import {guardFalls} from './guard-fall.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 
 export function impactZone(object) {
@@ -7,7 +8,41 @@ export function impactZone(object) {
   return 'chest';
 }
 
+// Coordenadas locais mantêm a mancha presa à roupa durante as animações.
+function stain(mesh,point,radius) {
+  const local=mesh.worldToLocal(point.clone());
+  const scale=mesh.getWorldScale(new T.Vector3());
+  if(!mesh.userData.stains) {
+    const marks=mesh.userData.stains=Array.from({length:4},()=>new T.Vector4(0,0,0,0));
+    mesh.material=mesh.material.clone();
+    mesh.material.onBeforeCompile=shader=>{
+      shader.uniforms.marks={value:marks};
+      shader.uniforms.partScale={value:scale};
+      shader.vertexShader='varying vec3 clothPoint;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\n clothPoint=position;');
+      shader.fragmentShader=`
+        varying vec3 clothPoint;
+        uniform vec4 marks[4];
+        uniform vec3 partScale;
+      `+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        for(int i=0;i<4;i++){
+          if(marks[i].w<=0.) continue;
+          vec3 q=(clothPoint-marks[i].xyz)*partScale/marks[i].w;
+          float d=length(q)+.13*sin(13.*q.x+5.*q.z)*cos(10.*q.y-9.*q.z)
+            +.085*sin(21.*q.y+32.*q.x);
+          vec3 red=mix(vec3(.055,.001,.003),vec3(.32,.008,.012),smoothstep(.2,.85,d));
+          diffuseColor.rgb=mix(diffuseColor.rgb,red,1.-smoothstep(.76,1.05,d));
+        }
+      `);
+    };
+  }
+  const marks=mesh.userData.stains;
+  marks.unshift(marks.pop().set(local.x,local.y,local.z,radius));
+}
+
 export function guardImpacts(scene) {
+  const falls=guardFalls();
   const drops=[],guns=[];
   const particle=new T.Object3D();
   const blood=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
@@ -33,9 +68,17 @@ export function guardImpacts(scene) {
   function hit(g,contact,direction) {
     const zone=impactZone(contact.object);
     const head=zone==='head';
+    const radius=zone==='chest' ? .115 : .072;
+    g.root.updateMatrixWorld(true);
+    g.root.traverse(m=>{
+      if(!m.isMesh || m===g.shadow || m.parent===g.gun || m===g.flash) return;
+      if(m===contact.object || new T.Box3().setFromObject(m).distanceToPoint(contact.point)<radius)
+        stain(m,contact.point,radius);
+    });
     if(head || zone==='chest') {
       g.hp=0;
       g.head.visible=!head;
+      falls.start(g,direction,contact.point);
       g.flash.visible=g.tracer.visible=false;
     } else if(zone==='gunArm' && !g.disarmed) dropGun(g);
     else if(zone==='leftLeg' || zone==='rightLeg') {
@@ -53,6 +96,7 @@ export function guardImpacts(scene) {
   }
 
   function update(dt) {
+    falls.update(dt);
     for(const gun of guns) {
       if(gun.item.position.y<=.036) continue;
       gun.vy-=dt*9.81;

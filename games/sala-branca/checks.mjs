@@ -734,6 +734,7 @@ import {guardImpacts,impactZone} from './guard-impact.js';
     const contact=ray.intersectObject(g.root,true).find(h=>h.object.parent!==g.gun);
     if(!contact || impactZone(contact.object)!==expected) throw Error(expected);
     impacts.hit(g,contact,dir);
+    if(!contact.object.userData.stains?.length) throw Error('Impacto sem mancha');
   }
   shoot(b,0,1.71,'head');
   shoot(c,0,1.32,'chest');
@@ -757,4 +758,20 @@ import {guardImpacts,impactZone} from './guard-impact.js';
   impacts.hit(a,{object:arm,point:arm.getWorldPosition(new Three.Vector3())},new Three.Vector3(0,0,1));
   simulate();
   if(!a.disarmed || shots!==count) throw Error('Disparo após perder a pistola');
+}
+
+// A direção da queda depende do disparo, mesmo com o guarda virado de lado.
+import {guardFalls} from './guard-fall.js';
+for(const [x,z,wall] of [[1,0],[-1,0],[0,1],[0,-1],[0,1,true]]) {
+  const falls=guardFalls(),root=new Three.Group();
+  root.rotation.y=Math.PI/2;
+  root.position.set(0,0,wall?40.7:36);
+  const start=root.position.clone();
+  const direction=new Three.Vector3(x,0,z);
+  falls.start({root,head:{visible:true}},direction,start.clone().setY(1.32));
+  for(let i=0;i<120;i++) falls.update(1/60);
+  const center=root.localToWorld(new Three.Vector3(0,.91,0));
+  if(wall && center.z>=41.4) throw Error('Corpo atravessou cobertura');
+  if(!wall && (center.y>.32 || center.sub(start).dot(direction)<.5))
+    throw Error('Queda não acompanhou o disparo');
 }

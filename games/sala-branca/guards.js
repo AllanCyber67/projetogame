@@ -53,9 +53,6 @@ export function createGuards(scene,solids,player) {
       g.tracer.visible=g.flash.visible=!!g.hp && g.recoil>.076;
       if(!g.hp) {
         g.shadow.visible=false;
-        if(g.crawl>.5) continue;
-        g.root.rotation.x=approach(g.root.rotation.x,-Math.PI/2,dt*4);
-        pos.y=.16*Math.abs(Math.sin(g.root.rotation.x));
         continue;
       }
       const prone=g.legs.size===2;
