@@ -204,7 +204,22 @@ panel(0,-81.5,22,.4,22,rh+.2);
 export const missionHall={half:3.6,front:-92.5,back:-133.5};
 const {half,front,back}=missionHall;
 const length=front-back;
-panel(0,(front+back)/2,2*half,1,length,-.5);
+// Recortes no piso da sala 3. Cada vão deixa uma passagem lateral.
+missionHall.holes=[];
+let edge=front;
+for(const [distance,x,width] of [[10,-.65,4.1],[20,.9,4.4],[32,0,3.8]]) {
+  const z=front-distance,depth=1.5,lip=z+depth/2;
+  panel(0,(edge+lip)/2,2*half,1,edge-lip,-.5);
+  for(const side of [-1,1]) {
+    const w=half-width/2-side*x;
+    panel(side*(half-w/2),z,w,1,depth,-.5);
+  }
+  const hole=panel(x,z,width,.86,depth,-.57,0x536571);
+  hole.tripHazard=true;
+  missionHall.holes.push(hole);
+  edge=z-depth/2;
+}
+panel(0,(edge+back)/2,2*half,1,edge-back,-.5);
 panel(0,(front+back)/2,2*half,.4,length,h+.2);
 // Distâncias medidas a partir da saída do corredor das missões.
 export const tutorial={

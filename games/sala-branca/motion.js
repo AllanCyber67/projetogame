@@ -470,11 +470,15 @@ export class Player {
     if (this.impact || (this.grounded && !this.bounce && progress<=epsilon)) this.sprintTime=0;
     else if (sprint && this.grounded) this.sprintTime=Math.min(3.2,time+tick);
 
-    let support=-Infinity;
-    for (const {floor} of contacts(this.x,this.z)) {
-      if (floor<=this.y+epsilon) support=Math.max(support,floor);
+    let support=-Infinity,tripHazard=false;
+    for (const {floor,piece} of contacts(this.x,this.z)) {
+      if (floor<=this.y+epsilon && floor>support) {
+        support=floor;
+        tripHazard=piece.tripHazard;
+      }
     }
     const next=this.y+Math.min(0,this.velocity*tick);
+    const enteringHole=tripHazard && this.y>support+epsilon;
     if ((!tripped && next<=support) || (this.grounded && this.y-support<=.201)) {
       this.jumping=false;
       this.y=support;
@@ -483,6 +487,14 @@ export class Player {
     } else {
       this.grounded=false;
       this.y=next;
+    }
+    if(enteringHole && this.grounded && !this.impact && !slide && !this.bend) {
+      const speed=Math.hypot(vx,vz);
+      if(speed>.1) {
+        this.knockDown(true,1,Math.min(1,.35+speed/14),vx/speed,vz/speed,
+          Math.min(7,speed*.85),0,0,fx,fz);
+        this.impact.trip=true;
+      }
     }
     if (!this.grounded && !this.impact && !slide && !this.slideCarry && !this.bounce) {
       if (!this.airMotion) {

@@ -667,6 +667,16 @@ export function corridorUtilities(scene,height,hall) {
   run(2.62,28,34,.122);
   run(-2.95,31,39,.224);
   linearGrille(mount(fixtures,0,0,-67.8));
+  for(const [side,distance] of [[-1,6],[1,15],[-1,26]]) {
+    const frame=mount(fixtures,side*hall.half,0,hall.front-distance);
+    frame.rotation.y=-side*Math.PI/2;
+    relief(frame);
+  }
+  for(const distance of [4,37]) linearGrille(mount(fixtures,0,0,hall.front-distance));
+  for(const hole of hall.holes) {
+    for(const z of [hole.front+.035,hole.back-.035])
+      box(fixtures,steel,hole.width,.008,.07,hole.x,.005,z);
+  }
   batchBoxes(fixtures);
 }
 

@@ -60,7 +60,15 @@ const tiles=[];
 for(let x=-3;x<=3;x+=2) tiles.push(x,0,-30,x,0,-70.5);
 for(let z=-30;z>=-70;z-=2) tiles.push(-3,0,z,3,0,z);
 const {front,back,half}=missionHall;
-for(let x=-3;x<=3;x+=2) tiles.push(x,0,front,x,0,back);
+for(let x=-3;x<=3;x+=2) {
+  let from=front;
+  for(const hole of missionHall.holes) {
+    if(x<hole.left || x>hole.right) continue;
+    tiles.push(x,0,from,x,0,hole.front);
+    from=hole.back;
+  }
+  tiles.push(x,0,from,x,0,back);
+}
 for(let z=front-1;z>back;z-=2) tiles.push(-half,0,z,half,0,z);
 const tileGeometry=new T.BufferGeometry();
 tileGeometry.setAttribute("position",new T.Float32BufferAttribute(tiles,3));

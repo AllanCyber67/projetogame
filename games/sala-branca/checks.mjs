@@ -3,7 +3,7 @@ import {liftDrive} from './elevator.js';
 import {pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
-import {highRoute,gates,lift,tutorial} from './room.js';
+import {highRoute,gates,lift,tutorial,missionHall} from './room.js';
 import {Player} from './motion.js';
 
 export function check() {
@@ -676,4 +676,19 @@ for(const kind of ['glass','goblet','bottle','redWine','whiteWine','gin','soda']
     if(Math.abs(p.y-height)>.01) throw Error('Escalada incompleta');
   }
   advance(tutorial.length-1);
+}
+
+// Sala 3: a borda ainda sustenta os pés, mas o fundo provoca tropeço.
+for(const hole of missionHall.holes) {
+  for(const run of [false,true]) for(const jump of [false,true]) {
+    const p=Object.assign(new Player(),{z:hole.front+4});
+    let jumped=false;
+    for(let i=0;i<280 && !p.impact && p.z>hole.back-.5;i++) {
+      const takeoff=jump && !jumped && p.z<=hole.front+.24;
+      p.step({z:-1,run,jump:takeoff});
+      jumped ||= takeoff;
+    }
+    if(jump ? p.impact || p.z>hole.back-.5 : !p.impact?.trip)
+      throw Error('Falha no vão raso da sala 3');
+  }
 }
