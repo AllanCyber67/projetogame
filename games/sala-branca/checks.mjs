@@ -1,3 +1,4 @@
+import {palm} from './palm.js';
 import {observe,patrolRoute,combatStep,coverSpot} from "./guard-ai.js";
 import {barPhysics} from "./bar-physics.js";
 import {liftDrive} from './elevator.js';
@@ -11,6 +12,17 @@ import {deskDoor} from './entrance.js';
 export function check() {
   function assert(ok,label) {
     if (!ok) throw Error(label);
+  }
+  // Cada aresta da palma fundida deve ser compartilhada por duas faces.
+  for(const side of [-1,1]) for(const open of [true,false]) {
+    const geometry=palm(side,open),faces=geometry.index.array,edges=new Map();
+    assert(geometry.attributes.position.array.every(Number.isFinite),'vértices da luva');
+    for(let i=0;i<faces.length;i+=3) for(let j=0;j<3;j++) {
+      const a=faces[i+j],b=faces[i+(j+1)%3];
+      const key=Math.min(a,b)*geometry.attributes.position.count+Math.max(a,b);
+      edges.set(key,(edges.get(key)??0)+1);
+    }
+    assert([...edges.values()].every(n=>n===2),'palma e polegar sem frestas');
   }
   function walk(p,n,input) {
     for(let i=0;i<n;i++) p.step(input);

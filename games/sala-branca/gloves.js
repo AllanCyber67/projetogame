@@ -1,3 +1,4 @@
+import {palm} from './palm.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {forearm,fabric,gloveCloth,gripLeather} from './outfit.js';
 
@@ -27,6 +28,24 @@ function weave(color,ribbed=false) {
   return new T.MeshStandardMaterial({color,roughness:.82,map,bumpMap:map,bumpScale:.001});
 }
 const knit=weave(0x69696c),elastic=weave(0x49494c,true);
+// Projeção em três planos locais para manter a trama sem polos no polegar.
+const continuous=knit.clone();
+continuous.bumpMap=null;
+continuous.onBeforeCompile=shader=>{
+  const vary='varying vec3 clothPoint,clothNormal;\n';
+  shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    clothPoint=position*10.;
+    clothNormal=normal;
+  `);
+  shader.fragmentShader=vary+shader.fragmentShader.replace('#include <map_fragment>',`
+    vec3 weight=pow(abs(normalize(clothNormal)),vec3(4.));
+    weight/=weight.x+weight.y+weight.z;
+    diffuseColor.rgb*=texture2D(map,clothPoint.yz).rgb*weight.x
+      +texture2D(map,clothPoint.xz).rgb*weight.y
+      +texture2D(map,clothPoint.xy).rgb*weight.z;
+  `);
+};
 function mesh(parent,geometry,color) {
   const m=new T.Mesh(geometry,color===gloveCloth?knit:color===gripLeather?elastic:fabric(color));
   parent.add(m);
@@ -68,15 +87,15 @@ function seam(parent,points) {
 }
 
 // A malha segue a curva das falanges. As duas pregas estreitam o tecido.
-function digit(parent,points,r,thumb=false) {
+function digit(parent,points,r) {
   const path=curve(points),steps=36,n=12;
   const g=new T.TubeGeometry(path,steps,1,n);
   const pos=g.attributes.position,p=new V();
   for(let j=0;j<=steps;j++) {
     const t=j/steps,center=path.getPointAt(t);
     const fold=x=>Math.exp(-(((t-x)/.026)**2));
-    const taper=1.08-.24*t-.09*fold(.43)-(thumb?0:.08*fold(.71));
-    const tip=t===1 ? 0 : Math.sqrt(1-Math.max(0,(t-.84)/.16)**2);
+    const taper=1.08-.24*t-.09*fold(.43)-.08*fold(.71);
+    const tip=t===0 ? 0 : t===1 ? 0 : Math.sqrt(1-Math.max(0,(t-.84)/.16)**2);
     for(let k=0;k<=n;k++) {
       const i=j*(n+1)+k;
       p.fromBufferAttribute(pos,i).sub(center).multiplyScalar(r*taper*tip).add(center);
@@ -92,16 +111,7 @@ export function glove(parent,side,open=false) {
   parent.add(root);
   const x=side*.052;
   root.userData.wrist=new V(x,-.118,.07);
-  loft(root,gloveCloth,[
-    [-.019,side*.04,-.089,0,0],[-.012,side*.04,-.09,.016,.034],
-    [.003,side*.039,-.091,.024,.044],[.024,side*.038,-.093,.027,.047],
-    [.043,side*.04,-.097,.028,.045],[.058,side*.047,-.107,.029,.041],
-    [.072,x,-.118,.03,.035],[.083,x,-.118,.023,.026],[.088,x,-.118,0,0]
-  ]);
-  for(const edge of [-1,1]) seam(root,[
-    [side*.059,-.091+edge*.021,.003],[side*.061,-.093+edge*.025,.025],
-    [side*.063,-.098+edge*.025,.045],[side*.072,-.114+edge*.021,.067]
-  ]);
+  root.add(new T.Mesh(palm(side,open),continuous));
   // Reforço flexível sobre os nós dos dedos e costura do dorso.
   const guard=loft(root,gripLeather,[
     [-.009,.051,-.091,0,0],[.001,.053,-.091,.01,.035],
@@ -124,21 +134,9 @@ export function glove(parent,side,open=false) {
       [.002,spread*.65,-length*.69],[-.004,spread,-length]] :
       [[0,0,0],[.001,0,-reach*.49],[-.006,0,-reach*.86],
        [-.026,0,-reach],[-.046,spread*.25,-reach+.005],[-.055,spread*.4,-reach+.02]];
+    points.unshift([0,0,.014]);
     digit(finger,points.map(([a,b,c])=>[side*a,b,c]),r);
   }
-  if(!open && side>0) {
-    // Volume tenar entre a base do polegar e a palma, atrás da empunhadura.
-    loft(root,gloveCloth,[
-      [.039,.031,-.091,0,0],[.05,.027,-.088,.028,.033],
-      [.065,.019,-.088,.037,.04],[.078,.021,-.092,.034,.035],
-      [.087,.026,-.096,.023,.025],[.093,.029,-.098,0,0]
-    ]);
-  }
-  const thumb=open?[[.031,-.083,.048],[.018,-.053,.022],[.012,-.029,-.008],[.006,-.015,-.036]]:
-    side>0?[[.029,-.087,.069],[.006,-.07,.069],[-.023,-.064,.061],
-      [-.036,-.06,.036],[-.038,-.057,-.008]]:
-    [[.043,-.083,.042],[.024,-.063,.043],[.002,-.049,.034],[-.027,-.043,.024],[-.038,-.043,-.02]];
-  digit(root,thumb.map(([a,b,c])=>[side*a,b,c]),.0155,true);
   return root;
 }
 
