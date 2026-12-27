@@ -203,7 +203,7 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
     frame.matrixAutoUpdate=false;
     frame.matrix.makeTranslation(x,0,z)
       .multiply(new T.Matrix4().makeRotationY(yaw))
-      .multiply(new T.Matrix4().makeShear(0,gx,0,0,0,-gz))
+      .multiply(new T.Matrix4().makeShear(gx,0,0,0,0,-gz))
       .multiply(new T.Matrix4().makeTranslation(-x,0,-z));
     frame.add(...group.children);
     group.add(frame);
@@ -247,7 +247,7 @@ function buildRuins(makeBox,{white,grey,ink,floor,steel,plinth},islands) {
     const {x,width,depth,thickness,riseX,riseZ,yaw}=piece;
     const mesh=box(x,top-thickness/2,z,width,thickness,depth,color);
     mesh.geometry=new T.BoxGeometry(width,thickness,depth).applyMatrix4(
-      new T.Matrix4().makeShear(0,riseX,0,0,0,-riseZ));
+      new T.Matrix4().makeShear(riseX,0,0,0,0,-riseZ));
     mesh.scale.setScalar(1);
     mesh.rotation.y=yaw;
     return mesh;
@@ -322,14 +322,47 @@ function buildRuins(makeBox,{white,grey,ink,floor,steel,plinth},islands) {
   }
 }
 
+// O centro de massa inclui os degraus e anexos da mesma passarela.
+function balancePoints(islands) {
+  const points=islands.map(()=>({x:0,z:0,area:0,gx:0,gz:0,vx:0,vz:0}));
+  for(const {piece,island,width,depth} of ruins) {
+    if(!island) continue;
+    const b=points[island],area=width*depth;
+    b.x+=piece.x*area;
+    b.z+=piece.cz*area;
+    b.area+=area;
+  }
+  for(const b of points.slice(1)) {
+    b.x/=b.area;
+    b.z/=b.area;
+    b.radius=Math.sqrt(b.area)/2;
+  }
+  return points;
+}
+
+function lean(b,player,active,dt) {
+  const dx=active ? player.x-b.x : 0,dz=active ? player.z-b.z : 0;
+  const distance=Math.hypot(dx,dz);
+  // Limita o desnível nas passarelas compridas e o ângulo nos pisos curtos.
+  const gain=Math.min(.16,.26/b.radius)/Math.max(distance,b.radius);
+  const omega=active?11:7,decay=Math.exp(-omega*dt);
+  const ex=b.gx+dx*gain,ez=b.gz+dz*gain;
+  const ax=b.vx+omega*ex,az=b.vz+omega*ez;
+  b.gx+=(ex+ax*dt)*decay-ex;
+  b.gz+=(ez+az*dt)*decay-ez;
+  b.vx=(b.vx-omega*ax*dt)*decay;
+  b.vz=(b.vz-omega*az*dt)*decay;
+  if(!active && Math.abs(b.gx)+Math.abs(b.gz)+Math.abs(b.vx)+Math.abs(b.vz)<1e-6)
+    b.gx=b.gz=b.vx=b.vz=0;
+}
+
 // Atualiza o apoio antes da física. Cada lance de escada acompanha a sua laje.
 export function floatRuins(islands,drift=[]) {
   let time=0,loaded=0,rest=0;
   const delta=new Float64Array(islands.length);
   const speed=new Float64Array(islands.length);
-  const area=new Float64Array(islands.length);
-  for(const r of ruins) area[r.island]+=r.width*r.depth;
-  const sink=area.map(m=>.50+.52*Math.exp(-m/13));
+  const balance=balancePoints(islands);
+  const sink=balance.map(b=>.50+.52*Math.exp(-b.area/13));
   return (player,dt)=>{
     time+=dt;
     for(const {pivot,x,y,z} of drift) {
@@ -338,13 +371,14 @@ export function floatRuins(islands,drift=[]) {
       pivot.position.set(x+.34*Math.cos(time*.39+z),y+.46*Math.sin(time*.68+x),z);
     }
     const climb=player.climb;
-    let support=climb?.island;
+    let support=climb?.island,footing;
     if(player.grounded && !climb) {
       for(const {piece,island} of ruins) {
         if(!island) continue;
         const hit=contact(piece,player.x,player.z);
         if(hit && Math.abs(player.y-hit.floor)<1e-6) {
           support=island;
+          footing=piece;
           break;
         }
       }
@@ -371,22 +405,34 @@ export function floatRuins(islands,drift=[]) {
         speed[id]=0;
       }
       pos.y+=delta[id];
+      const b=balance[id],group=islands[id];
+      // Mantém o plano de agarrada até os pés assumirem o peso.
+      if(climb?.island!==id) lean(b,player,id===loaded,dt);
+      if(group.matrix) {
+        group.matrixAutoUpdate=false;
+        group.matrix.makeShear(b.gx,0,0,0,0,b.gz)
+          .setPosition(0,pos.y-b.gx*b.x-b.gz*(b.z-arrivalZ),0);
+        group.matrixWorldNeedsUpdate=true;
+      }
     }
-    for(const {piece,top,island} of ruins) {
+    for(const {piece,top,island,baseX,baseSlope} of ruins) {
       if(!island) continue;
-      // Uma laje que sobe pode cruzar os pés antes do próximo passo da física.
       const hit=!support && contact(piece,player.x,player.z);
-      const dy=delta[island];
-      if(hit && hit.floor<=player.y && hit.floor+dy>player.y) {
-        player.y=hit.floor+dy;
-      } else if(hit && hit.ceiling>=player.y+player.height && hit.ceiling+dy<player.y+player.height) {
-        player.y=hit.ceiling+dy-player.height;
+      const b=balance[island];
+      piece.gradeX=baseX+b.gx;
+      piece.slope=baseSlope-b.gz;
+      piece.top=top+islands[island].position.y+b.gx*(piece.x-b.x)+b.gz*(piece.cz-b.z);
+      if(!hit) continue;
+      const next=contact(piece,player.x,player.z);
+      if(hit.floor<=player.y && next.floor>player.y) {
+        player.y=next.floor;
+      } else if(hit.ceiling>=player.y+player.height && next.ceiling<player.y+player.height) {
+        player.y=next.ceiling-player.height;
         player.velocity=Math.min(0,player.velocity);
       }
-      piece.top=top+islands[island].position.y;
     }
     if(!support) return;
-    const dy=delta[support];
+    const dy=footing ? contact(footing,player.x,player.z).floor-player.y : delta[support];
     player.y+=dy;
     player.eye+=dy;
     if(climb) {

@@ -58,7 +58,7 @@ export function check() {
     assert(!edges.length && runner.x>=29 && runner.grounded,'chegada à recepção');
   }
   // As mãos, os pés e a colisão seguem a mesma ilha durante a escalada.
-  const islands=Array.from({length:1+Math.max(...ruins.map(r=>r.island))},()=>({position:{y:0}}));
+  const islands=Array.from({length:1+Math.max(...ruins.map(r=>r.island))},()=>new Three.Group());
   const float=floatRuins(islands);
   const support=id=>ruins.find(r=>r.island===id).piece;
   const explorer=Object.assign(new Player(),{x:-8,z:arrivalZ+1,y:contact(support(2),-8,arrivalZ+1).floor});
@@ -78,7 +78,7 @@ export function check() {
     explorer.step({});
     assert(Math.abs(explorer.y-contact(support(5),explorer.x,explorer.z).floor)<1e-6,'apoio acompanha a oscilação');
   }
-  assert(landing-explorer.y>.6 && landing-explorer.y<.7,'laje cede e estabiliza');
+  assert(landing-explorer.y>.7 && landing-explorer.y<.92,'laje cede e estabiliza');
   const held=support(5).top,standingY=explorer.y;
   for(let i=0;i<120;i++) float(explorer,tick);
   assert(held===support(5).top,'peso interrompe levitação');
@@ -86,19 +86,52 @@ export function check() {
   explorer.x=0; // Fora da projeção da laje ao soltar.
   for(let i=0;i<240;i++) float(explorer,tick);
   assert(Math.abs(held-support(5).top)>.01 && explorer.y===standingY,'laje solta sem arrastar jogador');
-  for(const r of ruins) r.piece.top=r.top;
+  for(const r of ruins) if(r.island) Object.assign(r.piece,{top:r.top,gradeX:r.baseX,slope:r.baseSlope});
   // Em repouso, um fragmento fino cede mais que uma passarela inteira.
   for(const id of [1,10]) {
-    const groups=islands.map(()=>({position:{y:0}}));
+    const groups=islands.map(()=>new Three.Group());
     const update=floatRuins(groups),p=support(id);
     const rider=Object.assign(new Player(),{x:p.x,z:p.cz,y:contact(p,p.x,p.cz).floor});
     const start=rider.y;
     update(rider,tick);
     assert(start-rider.y<.002,'entrada suave no apoio');
     for(let i=0;i<420;i++) update(rider,tick);
-    const drop=start-rider.y;
+    const drop=-groups[id].position.y;
     assert(id===1 ? drop>.5 && drop<.55 : drop>.85 && drop<.95,'peso por área');
-    for(const r of ruins) r.piece.top=r.top;
+    for(const r of ruins) if(r.island) Object.assign(r.piece,{top:r.top,gradeX:r.baseX,slope:r.baseSlope});
+  }
+  // Cruza a diagonal da laje, comparando o plano visual e a colisão a cada passo.
+  {
+    const groups=islands.map(()=>new Three.Group()),update=floatRuins(groups);
+    const r=ruins.find(q=>q.island===5),p=r.piece;
+    const rider=Object.assign(new Player(),{x:p.x-1.32,z:p.cz-1.32});
+    rider.y=contact(p,rider.x,rider.z).floor;
+    function advance(input={}) {
+      update(rider,tick);
+      rider.step(input);
+      const {x,z,y}=rider;
+      const base=r.top+r.baseX*(x-p.x)-r.baseSlope*(z-p.cz);
+      const visual=new Three.Vector3(x,base,z-arrivalZ).applyMatrix4(groups[5].matrix);
+      assert(Math.abs(visual.y-surface(p,z,x))<1e-7,'malha acompanha o plano inclinado');
+      assert(rider.grounded && Math.abs(contact(p,x,z).floor-y)<1e-6,'apoio na diagonal');
+    }
+    for(let i=0;i<240;i++) advance();
+    assert(p.gradeX>r.baseX+.05 && p.slope<r.baseSlope-.05,'peso na primeira quina');
+    for(let i=0;i<180 && rider.x<p.x+1.3;i++) advance({x:1,z:1});
+    for(let i=0;i<200;i++) advance();
+    assert(p.gradeX<r.baseX-.05 && p.slope>r.baseSlope+.05,'peso muda para a outra quina');
+    rider.x=p.x;
+    rider.z=p.cz;
+    rider.y=contact(p,p.x,p.cz).floor;
+    for(let i=0;i<240;i++) advance();
+    assert(Math.hypot(p.gradeX-r.baseX,p.slope-r.baseSlope)<1e-6,'centro sem torque');
+    for(let i=0;i<80;i++) advance({x:-1,z:-1});
+    assert(p.gradeX>r.baseX && p.slope<r.baseSlope,'inversão da caminhada');
+    rider.x=0;
+    rider.grounded=false;
+    for(let i=0;i<400;i++) update(rider,tick);
+    assert(p.gradeX===r.baseX && p.slope===r.baseSlope,'retorno à inclinação original');
+    for(const q of ruins) if(q.island) Object.assign(q.piece,{top:q.top,gradeX:q.baseX,slope:q.baseSlope});
   }
   // Cada face usa seu próprio plano, inclusive na aproximação em declive.
   for(const {piece:p,island} of ruins.filter(r=>r.island>=5)) {

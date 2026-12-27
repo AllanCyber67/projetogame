@@ -536,6 +536,12 @@ for(const [id,yaw,riseX,riseZ] of [
   orient(p,yaw,riseX,riseZ);
 }
 
+// Referência fixa para aplicar o peso sem acumular inclinação entre quadros.
+for(const r of ruins) if(r.island) {
+  r.baseX=r.piece.gradeX;
+  r.baseSlope=r.piece.slope;
+}
+
 function orient(p,yaw,riseX,riseZ) {
   const c=Math.cos(yaw),s=Math.sin(yaw);
   Object.assign(p,{yaw,cz:p.front-p.depth/2,riseX,riseZ,
