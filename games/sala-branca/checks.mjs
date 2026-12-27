@@ -73,6 +73,7 @@ export function check() {
   }
   assert(grabbed && explorer.grounded,'escalada do desvio');
   const landing=explorer.y;
+  assert(explorer.landingDrop===0,"escalada sem impacto de queda");
   for(let i=0;i<600;i++) {
     float(explorer,tick);
     explorer.step({});
@@ -99,6 +100,30 @@ export function check() {
     const drop=-groups[id].position.y;
     assert(id===1 ? drop>.5 && drop<.55 : drop>.85 && drop<.95,'peso por área');
     for(const r of ruins) if(r.island) Object.assign(r.piece,{top:r.top,gradeX:r.baseX,slope:r.baseSlope});
+  }
+  // A mesma aterrissagem em lajes de tamanhos diferentes, sem variar a fase.
+  function compression(id,height) {
+    const groups=islands.map(()=>new Three.Group());
+    const update=floatRuins(groups),p=support(id);
+    const y=contact(p,p.x,p.cz).floor;
+    const rider=Object.assign(new Player(),{x:p.x,z:p.cz,y:y+height,grounded:false});
+    for(let i=0;i<240 && !rider.grounded;i++) rider.step({});
+    assert(Math.abs(rider.landingDrop-height)<1e-5,'altura até o contato');
+    let peak=0;
+    for(let i=0;i<420;i++) {
+      update(rider,tick);
+      rider.step({});
+      assert(rider.grounded && Math.abs(rider.y-contact(p,p.x,p.cz).floor)<1e-6,'acompanha o retorno');
+      peak=Math.max(peak,-groups[id].position.y);
+    }
+    const rest=-groups[id].position.y;
+    for(const q of ruins) if(q.island) Object.assign(q.piece,{top:q.top,gradeX:q.baseX,slope:q.baseSlope});
+    return {peak,rest};
+  }
+  for(const id of [4,10]) {
+    const step=compression(id,.08),jump=compression(id,.95),fall=compression(id,4);
+    assert(jump.peak>step.peak+.035 && fall.peak>jump.peak+.1,'impacto cresce com a altura');
+    assert(Math.abs(step.rest-fall.rest)<.001,'peso final independe da altura');
   }
   // Cruza a diagonal da laje, comparando o plano visual e a colisão a cada passo.
   {

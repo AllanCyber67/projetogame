@@ -124,6 +124,7 @@ export class Player {
   }
   jumping=false;
   drop=0;
+  landingDrop=0;
   gravity=15.5;
   sprintTime=0;
   slide=null;
@@ -288,6 +289,7 @@ export class Player {
   }
 
   step({x=0,z=0,run=false,crouch=false,jump=false,edgeLaunch=false,grab=false,fx=0,fz=-1}) {
+    this.landingDrop=0;
     this.boostedLaunch=false;
     this.clock+=tick;
     this.stride=Math.max(0,this.stride-tick);
@@ -499,6 +501,8 @@ export class Player {
     }
     const next=this.y+Math.min(0,this.velocity*tick);
     if ((this.velocity<=0 && next<=support) || (this.grounded && this.y-support<=.201)) {
+      // Distância desde o ápice, antes de zerar a queda. Escalar não passa aqui.
+      if(airborne) this.landingDrop=this.drop+Math.max(0,oldY-support);
       this.jumping=false;
       this.y=support;
       this.velocity=0;

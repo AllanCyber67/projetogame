@@ -344,7 +344,7 @@ function lean(b,player,active,dt) {
   const dx=active ? player.x-b.x : 0,dz=active ? player.z-b.z : 0;
   const distance=Math.hypot(dx,dz);
   // Limita o desnível nas passarelas compridas e o ângulo nos pisos curtos.
-  const gain=Math.min(.16,.26/b.radius)/Math.max(distance,b.radius);
+  const gain=(.305/(b.radius+.32))/Math.max(distance,b.radius);
   const omega=active?11:7,decay=Math.exp(-omega*dt);
   const ex=b.gx+dx*gain,ez=b.gz+dz*gain;
   const ax=b.vx+omega*ex,az=b.vz+omega*ez;
@@ -360,6 +360,7 @@ function lean(b,player,active,dt) {
 export function floatRuins(islands,drift=[]) {
   let time=0,loaded=0,rest=0;
   const delta=new Float64Array(islands.length);
+  const pulses=islands.map(()=>({age:0,depth:0,offset:0}));
   const speed=new Float64Array(islands.length);
   const balance=balancePoints(islands);
   const sink=balance.map(b=>.50+.52*Math.exp(-b.area/13));
@@ -388,6 +389,14 @@ export function floatRuins(islands,drift=[]) {
     if(weight && weight!==loaded) {
       rest=Math.max(-.22,islands[weight].position.y)-sink[weight];
       speed[weight]=Math.min(0,speed[weight]);
+      // A compressão extra cresce com a queda e cede mais nas lajes leves.
+      // Limita quedas extremas e ignora pequenos desníveis entre degraus.
+      const height=Math.max(0,(player.landingDrop || 0)-.12);
+      if(height>0) {
+        const pulse=pulses[weight];
+        pulse.depth=1.55*sink[weight]*Math.tanh(.58*Math.sqrt(height));
+        pulse.age=0;
+      }
     }
     loaded=weight;
     for(let id=1;id<islands.length;id++) {
@@ -396,13 +405,24 @@ export function floatRuins(islands,drift=[]) {
         (id<5 ? .15 : .22)*Math.sin(time*(1.05+.11*id)+id*2.1);
       // Amortecimento crítico. Preserva a velocidade na saída, sem rebote.
       const omega=id===loaded ? 5.2 : 4.1;
-      const error=pos.y-target,decay=Math.exp(-omega*dt);
+      const pulse=pulses[id];
+      const error=pos.y+pulse.offset-target,decay=Math.exp(-omega*dt);
       const driftRate=speed[id]+omega*error;
       delta[id]=(error+driftRate*dt)*decay-error;
       speed[id]=(speed[id]-omega*driftRate*dt)*decay;
       if(Math.abs(error)+Math.abs(speed[id])<.0001) {
         delta[id]=-error;
         speed[id]=0;
+      }
+      // Pulso independente do afundamento estático, com velocidade inicial nula.
+      // O máximo ocorre após 210 ms e o retorno continua mesmo depois da saída.
+      if(pulse.depth) {
+        pulse.age+=dt;
+        const t=pulse.age/.21;
+        const offset=t<7 ? pulse.depth*(t*Math.exp(1-t))**3 : 0;
+        delta[id]+=pulse.offset-offset;
+        pulse.offset=offset;
+        if(!offset) pulse.depth=0;
       }
       pos.y+=delta[id];
       const b=balance[id],group=islands[id];
