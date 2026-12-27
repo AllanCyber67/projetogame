@@ -372,6 +372,11 @@ function frame(now) {
   draw(dt);
 }
 requestAnimationFrame(frame);
+addEventListener('wheel',e=>{
+  if(!panel.hidden || wing.dead || e.ctrlKey) return;
+  e.preventDefault();
+  weapon.cycle(e.deltaY);
+},{passive:false});
 addEventListener('contextmenu',e=>{if(panel.hidden) e.preventDefault();});
 addEventListener('mousedown',e=>{
   if(!panel.hidden) return;

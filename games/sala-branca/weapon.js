@@ -66,6 +66,14 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   const silencer=suppressor(gun.root);
   silencer.position.set(0,.021,-.196);
   let hasSilencer=false,suppressed=false;
+  const cardView=group(grip),spareView=magazine(grip),looseView=suppressor(grip);
+  accessCard(cardView);
+  cardView.rotation.x=1.22;
+  cardView.position.set(-.056,-.013,-.035);
+  spareView.root.rotation.y=-1.1;
+  spareView.root.position.set(.01,-.035,-.018);
+  looseView.rotation.x=Math.PI/2;
+  looseView.position.set(.01,-.126,-.018);
   const right=glove(grip,1),left=glove(rig,-1);
   const arms=[sleeve(view),sleeve(view)];
   const flash=new T.PointLight(0xffad42,0,.9);
@@ -167,6 +175,25 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     if(selected && ray.intersectObjects(solids,false)[0]?.distance<distance) selected=null;
     for(const item of items) item.outline.visible=item===selected;
   }
+  let slot='empty',lastScroll=-Infinity;
+  function equip(next) {
+    slot=next;
+    armed=slot==='gun';
+    aim=false;
+    lift=ads=0;
+    dot.hidden=armed;
+  }
+  function cycle(direction) {
+    if(busy() || action || !direction || (Math.abs(direction)<50 && performance.now()-lastScroll<110)) return;
+    const slots=['empty'];
+    if(held) slots.push('gun');
+    if(cards) slots.push('card');
+    if(spare.length) slots.push('magazine');
+    if(hasSilencer && (!held || !suppressed)) slots.push('silencer');
+    if(slots.length===1) return;
+    lastScroll=performance.now();
+    equip(slots[(slots.indexOf(slot)+Math.sign(direction)+slots.length)%slots.length]);
+  }
   function release() {
     held.rounds=rounds;
     held.outline.visible=false;
@@ -186,8 +213,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       else if(selected.gun) {
         if(held) release();
         held=selected;
-        armed=true;
-        dot.hidden=true;
+        equip('gun');
         rounds=selected.rounds??capacity;
       } else spare.push(capacity);
       selected=null;
@@ -198,10 +224,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       }
       if(code==='KeyG') {
         release();
-        armed=aim=false;
-        lift=ads=0;
+        equip('empty');
         handling=new Handling();
-        dot.hidden=false;
+
       }
       if(code==='KeyQ'||(code==='KeyR'&&Math.max(...spare)>rounds)) {
         action=code;
@@ -281,7 +306,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     if(t===1) action='';
 
     const approach=(v,target)=>T.MathUtils.lerp(v,+target,1-Math.exp(-16*dt));
-    lift=approach(lift,armed);
+    const carrying=!armed && slot!=='empty';
+    lift=approach(lift,armed || carrying);
     const {phase}=gait;
     const {kick,glide,air,lagX,lagY,twist,age}=handling;
     const steps=player.slide?0:1-glide;
@@ -369,6 +395,14 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     left.userData.indexFinger.rotation.x=-.09-.23*(1-lift);
     grip.rotation.x+=pump*.31;
     grip.rotation.z-=pump*.14;
+    cardView.visible=slot==='card';
+    looseView.visible=slot==='silencer';
+    spareView.root.visible=slot==='magazine';
+    if(spareView.root.visible) spareView.fill(Math.max(...spare));
+    if(carrying) {
+      grip.position.x+=.105*lift;
+      grip.rotation.y+=.24*lift;
+    }
     gun.root.visible=mag.root.visible=armed;
     gun.slide.position.z=.045*(1-ease(age,.026,.095));
     const flashTime=firstFlash?Math.min(age,.025):age;
@@ -396,6 +430,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     left.rotateY(.32*lift);
     left.rotateZ(-.25*lift);
     left.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(0,0,-.23)),inspect);
+    if(carrying) left.position.copy(rest(-1));
     const elbow=.35+.14*pace*(1-inspect);
     connectArm(arms[0],left,new V(-elbow,-.47,.05));
     connectArm(arms[1],right,new V(elbow,-.47,.05));
@@ -412,7 +447,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     renderer.render(view,lens);
     renderer.autoClear=true;
   }
-  return {key,update,fire,draw,focus:select,get accessCards(){return cards;},
-    aim(value){aim=value;}
+  return {key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
+    aim(value){aim=armed && value;}
   };
 }
