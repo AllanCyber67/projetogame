@@ -117,7 +117,9 @@ for (const [x,z,y] of [[-4.55,14.85,53],[14.55,14.85,61],[10.4,-12.6,69],
   planters.push({x,z,y});
 }
 
-export const surface = (p,z) => p.top+p.slope*(p.front-z);
+export const surface = (p,z,x=p.x) => p.yaw
+  ? p.top+p.gradeX*(x-p.x)-p.slope*(z-p.cz)
+  : p.top+p.slope*(p.front-z);
 
 // Bancada ao lado do ponto de entrada, com vão livre entre os pés.
 export const bench={x:-1.85,z:14.7,y:.94};
@@ -485,30 +487,51 @@ slab(24,26.3,-7,4,0);
 
 // Desvio opcional. O primeiro bloco pede uma escalada a partir da laje central.
 island=5;
-slab(-10,-6,-2.5,4,3.06,2.55);
+slab(-10,-6,-2.83,4,2.94,2.55);
 island=6;
-slab(-10,-6,-8,3.6,3.32,1.48);
+slab(-10,-6,-8,3.6,3.22,1.48);
 island=7;
-slab(-4.8,-1,-8,3.8,5.32,2.6);
+slab(-4.9,-1.1,-8,3.8,5.16,2.6);
 
 // Fragmentos estreitos e um pilar tombado no desvio oposto.
 island=8;
 slab(15.4,17.6,7.9,1.9,.14,.22);
 island=9;
-slab(15.6,17.4,12.6,4,.32,.72);
-ruins.at(-1).piece.slope=.29;
+slab(15.6,17.4,12.6,4,.9,.72);
 island=10;
 slab(11.4,13.4,13.9,1.65,1.6,.19);
 island=11;
 slab(7.5,9.7,13,1.7,1.3,.23);
 
+// Inclinações locais em X e -Z, giradas junto com o contorno da peça.
+for(const [id,yaw,riseX,riseZ] of [
+  [5,.13,.12,.06],[6,-.29,-.09,.15],[7,.21,.14,-.09],
+  [8,-.24,.08,-.08],[9,.16,.04,.29],[10,.36,-.12,.06],[11,-.33,.12,-.11]
+]) {
+  const r=ruins.find(q=>q.island===id),p=r.piece;
+  orient(p,yaw,riseX,riseZ);
+}
+
+function orient(p,yaw,riseX,riseZ) {
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  Object.assign(p,{yaw,cz:p.front-p.depth/2,riseX,riseZ,
+    gradeX:c*riseX-s*riseZ,slope:s*riseX+c*riseZ,
+    bound:Math.hypot(p.width,p.depth)/2,
+    faces:[[c,-s,p.width/2],[-c,s,p.width/2],[s,c,p.depth/2],[-s,-c,p.depth/2]]});
+}
+
 // Escombros diante da porta inativa, à esquerda de quem sai da cabine.
 export const debris=[
   [-34.6,-4.35,2.3,2.8,1.18],[-34.94,-2.48,1.45,1.02,.74],
   [-32.96,-4.76,1.02,1.53,.56],[-34.98,-4.7,1.46,1.7,2.12],
-  [-33.35,-3.32,.64,.69,.36]
-];
-for(const [x,z,w,d,h] of debris) {
-  add(x,arrivalZ+z+d/2,w,d,h,h);
-  pieces.at(-1).display=true;
-}
+  [-33.35,-3.32,.64,.69,.36],
+  [-33.4,-5.58,4.2,.56,1.395,.51,.24,-.51],
+  [-33.7,-2.91,3.45,.56,1.075,.51,-.42,-.39]
+].map(([x,z,w,d,h,thickness,yaw,grade])=>{
+  add(x,arrivalZ+z+d/2,w,d,h,thickness ?? (h>2?h-1.18:h));
+  const p=pieces.at(-1);
+  p.display=true;
+  p.beam=!!thickness;
+  orient(p,yaw ?? .32*Math.cos(z*9),grade ?? (h>2?.32:.17*Math.sin(z*8)),.21*Math.sin(x*7));
+  return p;
+});

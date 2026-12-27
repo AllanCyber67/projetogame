@@ -5,7 +5,8 @@ import {liftDrive} from './elevator.js';
 import {pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
-import {ruins,arrivalZ,liftStops,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
+import {contact} from "./footprint.js";
+import {surface,ruins,arrivalZ,liftStops,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
 import {Player,tick} from './motion.js';
 import {deskDoor,floatRuins} from './entrance.js';
 
@@ -67,7 +68,7 @@ export function check() {
     explorer.step({z:-1,grab:true,jump:i===0});
     if(explorer.climb) {
       grabbed=true;
-      assert(explorer.climb.hands.every(h=>Math.abs(h.y-support(5).top)<1e-6),'mãos na laje móvel');
+      assert(explorer.climb.hands.every(h=>Math.abs(h.y-surface(support(5),h.z,h.x))<1e-6),'mãos na laje móvel');
     } else if(grabbed) break;
   }
   assert(grabbed && explorer.grounded,'escalada do desvio');
@@ -75,16 +76,39 @@ export function check() {
   for(let i=0;i<600;i++) {
     float(explorer,tick);
     explorer.step({});
-    assert(Math.abs(explorer.y-support(5).top)<1e-6,'apoio acompanha a oscilação');
+    assert(Math.abs(explorer.y-contact(support(5),explorer.x,explorer.z).floor)<1e-6,'apoio acompanha a oscilação');
   }
-  assert(Math.abs(explorer.y-landing+.14)<.001,'laje cede e estabiliza');
-  const held=explorer.y;
+  assert(Math.abs(explorer.y-landing+.30)<.001,'laje cede e estabiliza');
+  const held=support(5).top,standingY=explorer.y;
   for(let i=0;i<120;i++) float(explorer,tick);
   assert(held===support(5).top,'peso interrompe levitação');
   explorer.grounded=false;
+  explorer.x=0; // Fora da projeção da laje ao soltar.
   for(let i=0;i<240;i++) float(explorer,tick);
-  assert(Math.abs(held-support(5).top)>.01 && explorer.y===held,'laje solta sem arrastar jogador');
+  assert(Math.abs(held-support(5).top)>.01 && explorer.y===standingY,'laje solta sem arrastar jogador');
   for(const r of ruins) r.piece.top=r.top;
+  // Cada face usa seu próprio plano, inclusive na aproximação em declive.
+  for(const {piece:p,island} of ruins.filter(r=>r.piece.yaw)) {
+    for(const [dx,dz,half] of p.faces) {
+      const x=p.x-dx*(half+.5),z=p.cz-dz*(half+.5);
+      const y=surface(p,z+.5*dz,x+.5*dx)-1.22;
+      const a=Object.assign(new Player(),{x,z,y,grounded:false});
+      a.tryGrab(dx,dz);
+      assert(a.climb?.piece===p,'agarre na face inclinada '+island);
+      walk(a,106,{});
+      assert(a.grounded && Math.abs(contact(p,a.x,a.z).floor-a.y)<1e-6,'apoio após escalada '+island);
+    }
+  }
+  for(const id of [1,2,5,8,9,10,11]) {
+    const p=support(id),x=p.x,z=p.front-p.depth/2;
+    const {floor,ceiling}=contact(p,x,z);
+    const falling=Object.assign(new Player(),{x,z,y:floor+.04,velocity:-32,grounded:false});
+    falling.step({});
+    assert(falling.grounded && falling.y===floor,'queda sobre laje '+id);
+    const rising=Object.assign(new Player(),{x,z,y:ceiling-1.66,velocity:7,grounded:false});
+    rising.step({});
+    assert(Math.abs(rising.y+rising.height-ceiling)<1e-6,'teto da laje '+id);
+  }
   const missedGap=Object.assign(new Player(),{x:-24,z:arrivalZ+4});
   walk(missedGap,24,{x:1});
   walk(missedGap,200,{});

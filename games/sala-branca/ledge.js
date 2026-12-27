@@ -7,15 +7,15 @@ export function ledges(player,fx,fz,radius) {
   const candidates=[];
   for (const p of pieces) {
     if (p.shell) continue;
-    for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    for (const [dx,dz,halfDepth] of p.faces || [[1,0],[-1,0],[0,1],[0,-1]]) {
       const facing=dx*fx+dz*fz;
       if (facing<.35 || (p.stairs && !(p.stairsX ? dz : dx))) continue;
-      const depth=dx?p.width:p.depth;
+      const depth=halfDepth ? 2*halfDepth : dx?p.width:p.depth;
       if (depth<.8) continue;
       const gap=(p.x-player.x)*dx+(p.front-p.depth/2-player.z)*dz-depth/2;
-      if (gap<radius-1e-6 || gap>.55) continue;
+      if (gap<radius-1e-6 || gap>.55+(p.yaw ? .1 : 0)) continue;
       const lateral=(player.z-p.front+p.depth/2)*dx-(player.x-p.x)*dz;
-      const half=(dx?p.depth:p.width)/2;
+      const half=(depth===p.width?p.depth:p.width)/2;
       if (Math.abs(lateral)>half+(p.stairs?0:.36)) continue;
       const point=(u,v)=>({
         x:player.x+dx*(gap+v)-dz*(u-lateral),
@@ -40,7 +40,7 @@ export function ledges(player,fx,fz,radius) {
         const {x,z}=point(u,v);
         const piece=p.stairs?pieces.find(q=>q.stairs && x>=q.left && x<=q.right && z>=q.back && z<=q.front):p;
         if (!piece) return null;
-        return {x,z,y:surface(piece,z),slope:piece.slope,nx,nz};
+        return {x,z,y:surface(piece,z,x),gradeX:piece.gradeX||0,slope:piece.slope,nx,nz};
       }
       const hands=[support(-1,true),support(1,true)];
       const feet=[support(-1,false),support(1,false)];
@@ -48,7 +48,7 @@ export function ledges(player,fx,fz,radius) {
         Math.hypot(h.x-player.x,h.z-player.z)>.94) || feet.includes(null)) continue;
       const end=point(center,.43);
       const lower=feet[0].y===feet[1].y?-sign:feet[0].y<feet[1].y?-1:1;
-      candidates.push({island:p.island,hands,feet,lower,end,gap,dx,dz,
+      candidates.push({piece:p,island:p.island,hands,feet,lower,end,gap,dx,dz,
         score:gap+.4*(1-facing)+Math.abs(center-lateral)});
     }
   }

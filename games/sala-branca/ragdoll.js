@@ -1,4 +1,5 @@
 import {Vector3} from '../novo-jogo/vendor/three.module.js';
+import {contact as footprint} from './footprint.js';
 import {pieces,surface} from './room.js';
 
 const random=()=>2*Math.random()-1;
@@ -7,6 +8,20 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // Resolve cada junta contra a superfície local da peça, inclusive por baixo.
 function contact(q,r) {
   for (const p of pieces) {
+    if(p.yaw) {
+      const hit=footprint(p,q.x,q.z,r);
+      if(!hit || q.y-r>=hit.floor || q.y+r<=hit.ceiling) continue;
+      let dy=hit.floor+r-q.y;
+      if(q.y-hit.ceiling+r<dy) dy=hit.ceiling-r-q.y;
+      let push=null,depth=Math.abs(dy);
+      for(const [nx,nz,half] of p.faces) {
+        const dist=half+r*(Math.abs(nx)+Math.abs(nz))-(q.x-p.x)*nx-(q.z-p.cz)*nz;
+        if(dist<depth) { depth=dist; push=[nx,nz]; }
+      }
+      if(push) {q.x+=depth*push[0];q.z+=depth*push[1];}
+      else q.y+=dy;
+      continue;
+    }
     if (q.x+r<=p.left || q.x-r>=p.right || q.z+r<=p.back || q.z-r>=p.front) continue;
     const top=surface(p,clamp(q.z,p.back,p.front));
     const dy=top+r-q.y,under=q.y-top+p.thickness+r;

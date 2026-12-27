@@ -1,5 +1,6 @@
 import {glove,sleeve,connectArm} from './gloves.js';
 import {trainer,trouser} from './outfit.js';
+import {contact} from './footprint.js';
 import {pieces,surface,wall} from './room.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {smooth,tick} from './motion.js';
@@ -106,7 +107,7 @@ export function createBody(scene) {
         const index=side>0?1:0;
         const lead=c && c.lower===side;
         const plant=c?smooth((c.t-(lead ? .52:.69))/.24):0;
-        let slope=0;
+        let slope=0,gradeX=0;
         if (c) {
           const f=c.feet[index];
           const x=f.x-p.x,z=f.z-p.z;
@@ -116,20 +117,22 @@ export function createBody(scene) {
           foot.position.y=clearance*smooth((c.t-(lead ? .31:.47))/.2)*
             (1-smooth((c.t-(lead ? .69:.84))/.11))+(f.y-c.top)*plant;
           slope=f.slope*plant;
+          gradeX=f.gradeX*plant;
         } else if (p.grounded) {
           const x=p.x+cos*foot.position.x+sin*foot.position.z;
           const z=p.z-sin*foot.position.x+cos*foot.position.z;
           for (const q of pieces) {
-            if ((!q.stairs && !q.slope) || x<q.left || x>q.right || z<q.back || z>q.front) continue;
-            const offset=surface(q,z)-p.y;
+            if ((!q.stairs && !q.slope && !q.yaw) || !contact(q,x,z,.001)) continue;
+            const offset=surface(q,z,x)-p.y;
             if (Math.abs(offset)<.3) {
               foot.position.y+=offset;
               slope=q.slope;
+              gradeX=q.gradeX||0;
             }
           }
         }
-        foot.rotation.x+=Math.atan(slope*cos);
-        foot.rotation.z+=Math.atan(slope*sin);
+        foot.rotation.x+=Math.atan(slope*cos-gradeX*sin);
+        foot.rotation.z+=Math.atan(slope*sin+gradeX*cos);
         const ankle=foot.position.clone().add(new T.Vector3(0,.09,.05));
         const knee=new T.Vector3(side*.114+lateral*.071+(c?c.lower*.08*tuck:0),
           Math.max(.52-.55*flex-.17*p.bend+.2*tuck+drive*(.065+.105*run),ankle.y+.19),
@@ -175,8 +178,8 @@ export function createBody(scene) {
         const retreat=(1-reach)*.24+release*.13;
         hand.position.set(h.x-h.nx*retreat,h.y+.037+.16*(1-reach)+release*.26,
           h.z-h.nz*retreat);
-        hand.rotation.set(Math.atan(h.slope*h.nz*-1)-(1-reach)*.8,
-          Math.atan2(-h.nx,-h.nz),-Math.atan(h.slope*h.nx),'YXZ');
+        hand.rotation.set(Math.atan(h.gradeX*h.nx-h.slope*h.nz)-(1-reach)*.8,
+          Math.atan2(-h.nx,-h.nz),-Math.atan(h.slope*h.nx+h.gradeX*h.nz),'YXZ');
         const elbow=new T.Vector3(p.x+side*.28*cos+.24*sin,
           p.eye-.33,p.z-side*.28*sin+.24*cos);
         connectArm(arm,palm,elbow);

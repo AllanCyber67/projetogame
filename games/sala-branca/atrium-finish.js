@@ -15,20 +15,23 @@ export function finishes(origin=atriumZ) {
     material.customProgramCacheKey=()=>origin+(stone?'stone':'trim');
     material.onBeforeCompile=s=>{
       s.uniforms.grain={value:grain};
-      s.vertexShader='varying vec3 localPoint; varying vec3 axis;\n'+s.vertexShader.replace('#include <project_vertex>',`
+      s.vertexShader='varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         vec4 point=vec4(transformed,1.);
         #ifdef USE_INSTANCING
           point=instanceMatrix*point;
+          texPoint=point.xyz;
+        #else
+          texPoint=position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));
         #endif
         localPoint=(modelMatrix*point).xyz-vec3(0.,0.,${origin.toFixed(1)});
         axis=abs(objectNormal);
       `);
-      s.fragmentShader='uniform sampler2D grain; varying vec3 localPoint; varying vec3 axis;\n'+s.fragmentShader;
+      s.fragmentShader='uniform sampler2D grain; varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.fragmentShader;
       if(stone) s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         bool flatFace=axis.y>.8;
-        vec2 uv=flatFace?localPoint.xz:(axis.x>.8?localPoint.zy:localPoint.xy);
+        vec2 uv=flatFace?texPoint.xz:(axis.x>.8?texPoint.zy:texPoint.xy);
         vec2 grid=uv/(flatFace?vec2(3.,2.):vec2(2.,4.));
         vec2 edge=abs(fract(grid+.5)-.5);
         vec2 joint=smoothstep(vec2(.001),vec2(.003)+fwidth(grid),edge);

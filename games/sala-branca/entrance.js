@@ -1,6 +1,7 @@
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {surface,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
+import {contact} from './footprint.js';
+import {arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
 import {pushLeaf} from './doors.js';
 
 export function deskDoor(origin=atriumZ) {
@@ -222,10 +223,26 @@ function buildRuins(makeBox,{white,grey,ink,floor,steel,plinth},islands) {
     box(0,-80,s*36.5,74,160,1,white);
     box(s*36.5,-80,0,1,160,72,white);
   }
-  for(const [x,z,w,d,h] of debris) {
-    const base=h>2?1.18:0;
-    const block=box(x,(h+base)/2,z,w,h-base,d,h>2 || w<1.1 ? plinth : white);
-    block.rotation.set(.21*Math.sin(x*7),.32*Math.cos(z*9),h>2?.32:.17*Math.sin(z*8));
+  function tilted(piece,z,top,color) {
+    const {x,width,depth,thickness,riseX,riseZ,yaw}=piece;
+    const mesh=box(x,top-thickness/2,z,width,thickness,depth,color);
+    mesh.geometry=new T.BoxGeometry(width,thickness,depth).applyMatrix4(
+      new T.Matrix4().makeShear(0,riseX,0,0,0,-riseZ));
+    mesh.scale.setScalar(1);
+    mesh.rotation.y=yaw;
+    return mesh;
+  }
+  for(const piece of debris) {
+    const {x,width:w,depth:d,top:h}=piece,z=piece.cz-arrivalZ;
+    const block=tilted(piece,z,h,h>2 || w<1.1 ? plinth : white);
+    if(piece.beam) {
+      for(const offset of [-.17,.17]) {
+        const rod=box(x,block.position.y,z,(w+.52)*Math.hypot(1,piece.riseX),.04,.04,ink);
+        rod.rotation.set(0,piece.yaw,Math.atan(piece.riseX),'YXZ');
+        rod.translateZ(offset);
+      }
+      continue;
+    }
     for(let i=-1;i<=1;i++) {
       const length=.41+.16*Math.cos(x+i);
       const angle=.55+i*.32;
@@ -236,16 +253,6 @@ function buildRuins(makeBox,{white,grey,ink,floor,steel,plinth},islands) {
     }
   }
   box(0,5,36.5,20,10,1,white);
-  // Colunas apoiadas na pilha, com as pontas inferiores junto ao piso.
-  for(const [x,y,z,length,roll,yaw] of [[-33.4,1.14,-5.58,4.2,-.51,.24],[-33.7,.82,-2.91,3.45,-.39,-.42]]) {
-    const beam=box(x,y,z,length,.51,.56,white);
-    beam.rotation.set(.14,yaw,roll,'YXZ');
-    for(const offset of [-.17,.17]) {
-      const rod=box(x,y,z,length+.52,.04,.04,ink);
-      rod.quaternion.copy(beam.quaternion);
-      rod.translateZ(offset);
-    }
-  }
   // Os fragmentos se mantêm nas laterais para deixar o meio da rota livre.
   for(const [x,edge,width,y,sign,id] of [[-26,.55,4,0,-1,0],[-7.8,6.25,4.7,.96,1,2],
       [4.5,-2.05,4,.96,-1,3],[18.25,2.85,6,0,1,4],[28.5,-2.85,4,0,-1,0]]) {
@@ -259,11 +266,8 @@ function buildRuins(makeBox,{white,grey,ink,floor,steel,plinth},islands) {
   }
   for(const {x,z,width,depth,top,thickness,step,island,piece} of ruins) {
     group=islands[island];
-    if(piece.slope) {
-      const beam=box(x,top+(depth*piece.slope-thickness)/2,z,width,thickness,depth,white);
-      beam.geometry=new T.BoxGeometry(width,thickness,depth).applyMatrix4(
-        new T.Matrix4().makeShear(0,0,0,0,0,-piece.slope));
-      beam.scale.setScalar(1);
+    if(piece.yaw) {
+      tilted(piece,z,top,white);
       continue;
     }
     box(x,top-thickness/2,z,width,thickness,depth,white);
@@ -312,10 +316,9 @@ export function floatRuins(islands,drift=[]) {
     let support=climb?.island;
     if(player.grounded && !climb) {
       for(const {piece,island} of ruins) {
-        if(!island || player.x+.32<=piece.left || player.x-.32>=piece.right ||
-            player.z+.32<=piece.back || player.z-.32>=piece.front) continue;
-        const height=surface(piece,Math.max(piece.back,player.z-.32));
-        if(Math.abs(player.y-height)<1e-6) {
+        if(!island) continue;
+        const hit=contact(piece,player.x,player.z);
+        if(hit && Math.abs(player.y-hit.floor)<1e-6) {
           support=island;
           break;
         }
@@ -323,18 +326,28 @@ export function floatRuins(islands,drift=[]) {
     }
     // Guarda a altura no contato para afundar mesmo no ponto baixo do ciclo.
     const weight=climb?0:support || 0;
-    if(weight && weight!==loaded) rest=Math.max(-.36,islands[weight].position.y-.14);
+    if(weight && weight!==loaded) rest=Math.max(-.52,islands[weight].position.y-.30);
     loaded=weight;
     for(let id=1;id<islands.length;id++) {
       const pos=islands[id].position;
       const target=id===loaded ? rest :
         (id<5 ? .15 : .22)*Math.sin(time*(1.05+.11*id)+id*2.1);
       const gap=target-pos.y;
-      delta[id]=Math.abs(gap)<.0001 ? gap : gap*(1-Math.exp(-dt*(id===loaded?15:4)));
+      delta[id]=Math.abs(gap)<.0001 ? gap : gap*(1-Math.exp(-dt*(id===loaded?8:3)));
       pos.y+=delta[id];
     }
     for(const {piece,top,island} of ruins) {
-      if(island) piece.top=top+islands[island].position.y;
+      if(!island) continue;
+      // Uma laje que sobe pode cruzar os pés antes do próximo passo da física.
+      const hit=!support && contact(piece,player.x,player.z);
+      const dy=delta[island];
+      if(hit && hit.floor<=player.y && hit.floor+dy>player.y) {
+        player.y=hit.floor+dy;
+      } else if(hit && hit.ceiling>=player.y+player.height && hit.ceiling+dy<player.y+player.height) {
+        player.y=hit.ceiling+dy-player.height;
+        player.velocity=Math.min(0,player.velocity);
+      }
+      piece.top=top+islands[island].position.y;
     }
     if(!support) return;
     const dy=delta[support];
@@ -343,6 +356,7 @@ export function floatRuins(islands,drift=[]) {
     if(climb) {
       climb.y+=dy;
       climb.top+=dy;
+      climb.peak+=dy;
       for(const h of climb.hands) h.y+=dy;
       for(const f of climb.feet) f.y+=dy;
     }

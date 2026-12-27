@@ -1,4 +1,5 @@
 import {Ragdoll} from './ragdoll.js';
+import {contact} from './footprint.js';
 import {ledges} from './ledge.js';
 import {pieces, surface, wall} from './room.js';
 
@@ -8,14 +9,15 @@ const radius=.32, standing=1.65, low=.96, epsilon=1e-7;
 
 // Volume de contato de base quadrada. Calcula os extremos da laje
 // apenas no trecho sob o corpo, inclusive nas pontas das rampas.
+function contactsAtPoint(x,z,y,height) {
+  return pieces.some(p=>contact(p,x,z,.0001) &&
+    surface(p,z,x)>y+.201 && surface(p,z,x)-p.thickness<y+height);
+}
 function contacts(x,z) {
   const hits=[];
   for (const p of pieces) {
-    if (x+radius<=p.left || x-radius>=p.right ||
-        z+radius<=p.back || z-radius>=p.front) continue;
-    const a=surface(p,Math.max(p.back,z-radius));
-    const b=surface(p,Math.min(p.front,z+radius));
-    hits.push({piece:p,floor:Math.max(a,b),ceiling:Math.min(a,b)-p.thickness});
+    const hit=contact(p,x,z,radius);
+    if(hit) hits.push(hit);
   }
   return hits;
 }
@@ -77,14 +79,14 @@ export class Player {
       if (ceiling>=this.y+this.height-epsilon || floor<=this.y+epsilon) continue;
       // A rampa pode alcançar os pés antes do ápice. Só aceita a subida
       // real da superfície neste passo, nunca a face lateral da laje.
-      const rampLanding=axis==='z' && delta*piece.slope<0 &&
-        floor-this.y<=-delta*piece.slope+epsilon;
+      const rise=delta*(axis==='z'?-piece.slope:piece.gradeX||0);
+      const rampLanding=rise>0 && floor-this.y<=rise+epsilon;
       // Retoma a passada ao alcançar o próximo piso de cima, se o degrau
       // imediatamente anterior já estiver sob os pés.
       const stairLanding=piece.stairs && axis==='z' && delta<0 &&
         this.velocity*tick<=-delta*.36 && hits.some(h=>h.piece.stairs &&
           h.floor<=this.y+epsilon && Math.abs(h.floor+.18-floor)<epsilon);
-      if (assist && !piece.stairs && !piece.shell && !piece.slope && floor-this.y<=footAssist) {
+      if (assist && !piece.stairs && !piece.shell && (!piece.slope || piece.yaw) && floor-this.y<=footAssist) {
         stepUp=true;
       } else if ((!this.grounded && !rampLanding && !stairLanding) || floor-this.y>.201) return piece;
       feet=Math.max(feet,floor);
@@ -204,8 +206,7 @@ export class Player {
     const blocked=offset=>{
       const x=this.x+(blockX ? vx*tick-Math.sign(nx)*edge : offset);
       const z=this.z+(blockZ ? vz*tick-Math.sign(nz)*edge : offset);
-      return pieces.some(p=>x>=p.left && x<=p.right && z>=p.back && z<=p.front &&
-        surface(p,z)>this.y+.201 && surface(p,z)-p.thickness<this.y+this.height);
+      return contactsAtPoint(x,z,this.y,this.height);
     };
     const left=blocked(-.24),right=blocked(.24);
     const corner=(blockX && blockZ) || !left || !right;
@@ -239,15 +240,17 @@ export class Player {
       const floor=Math.max(...feet.map(f=>f.y));
       // O corpo precisa passar acima do ponto mais alto sob a base inteira.
       const top=Math.max(...contacts(end.x,end.z).map(h=>
-        h.floor<=floor+.22 ? h.floor : -Infinity));
+        h.piece===plan.piece || h.floor<=floor+.22 ? h.floor : -Infinity));
       if (top-this.y<=waist || top<floor-epsilon || top-this.y>1.7) continue;
       if (contacts(this.x,this.z).some(h=>h.floor>this.y+epsilon &&
           h.ceiling<top+standing)) continue;
-      let clear=true;
+      let clear=true,peak=top;
       for (let i=0;i<=48;i++) {
         const x=this.x+(end.x-this.x)*i/48;
         const z=this.z+(end.z-this.z)*i/48;
-        if (contacts(x,z).some(h=>h.floor>top+epsilon && h.ceiling<top+standing)) {
+        const hits=contacts(x,z);
+        for(const h of hits) if(h.piece===plan.piece) peak=Math.max(peak,h.floor);
+        if (hits.some(h=>h.floor>top+epsilon && h.piece!==plan.piece && h.ceiling<peak+standing)) {
           clear=false;
           break;
         }
@@ -261,7 +264,7 @@ export class Player {
       this.bounce=null;
       this.drop=0;
       this.slideCarry=null;
-      this.climb={...plan,x:this.x,y:this.y,z:this.z,top,t:0};
+      this.climb={...plan,x:this.x,y:this.y,z:this.z,top,peak,t:0};
       this.velocity=0;
       this.jumping=false;
       return;
@@ -273,9 +276,10 @@ export class Player {
     c.t=Math.min(1,c.t+tick/.88);
     const lift=smooth((c.t-.14)/.52);
     const advance=smooth((c.t-.66)/.34);
-    this.y=c.y+(c.top-c.y)*lift;
+    this.y=c.y+(c.peak-c.y)*lift-(c.peak-c.top)*smooth((c.t-.94)/.06);
     this.x=c.x+(c.end.x-c.x)*advance;
     this.z=c.z+(c.end.z-c.z)*advance;
+    if(advance) this.y=Math.max(this.y,contact(c.piece,this.x,this.z)?.floor ?? -Infinity);
     this.eye=this.y+1.53-.54*Math.sin(Math.PI*c.t)**2;
     if (c.t===1) {
       this.climb=null;
@@ -355,10 +359,15 @@ export class Player {
       this.jumping=true;
       this.velocity=5.5;
       // Conserva o impulso da subida rápida, independente do tempo de tecla.
-      const uphill=previous ? Math.max(0,-previous.z*previous.speed) : 0;
-      if (uphill>8 && contacts(this.x,this.z).some(h=>
-        (h.piece.slope || h.piece.stairs) && Math.abs(h.floor-this.y)<epsilon)) {
-        this.velocity+=(uphill-8)*.5;
+      if(previous && previous.speed>8) {
+        for(const {piece:p,floor} of contacts(this.x,this.z)) {
+          if(Math.abs(floor-this.y)>=epsilon || !(p.slope || p.gradeX || p.stairs)) continue;
+          const gx=p.gradeX||0,gz=-p.slope;
+          const grade=Math.hypot(gx,gz);
+          const along=grade ? (previous.x*gx+previous.z*gz)/grade : -previous.z;
+          this.velocity+=Math.max(0,along*previous.speed-8)*.5;
+          break;
+        }
       }
       this.grounded=false;
     }
@@ -489,7 +498,7 @@ export class Player {
       if (floor<=this.y+epsilon) support=Math.max(support,floor);
     }
     const next=this.y+Math.min(0,this.velocity*tick);
-    if ((!tripped && next<=support) || (this.grounded && this.y-support<=.201)) {
+    if ((this.velocity<=0 && next<=support) || (this.grounded && this.y-support<=.201)) {
       this.jumping=false;
       this.y=support;
       this.velocity=0;
