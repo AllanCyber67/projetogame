@@ -32,7 +32,7 @@ export function createEntrance(scene,solids,tree) {
   const H=atriumHeight;
   box(0,-.5,0,72,1,72,floor);
   box(0,H/2,-36.5,74,H,1,white);
-  box(-36.5,H/2+1.6,4,1,H-3.2,3.4,white);
+  box(-36.5,H/2+1.6,0,1,H-3.2,72,white);
   box(-36.5,1.6,-16.85,1,3.2,38.3,white);
   box(-36.5,1.6,20.85,1,3.2,30.3,white);
   box(0,H/2+5,36.5,74,H-10,1,white);
