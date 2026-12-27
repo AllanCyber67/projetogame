@@ -833,6 +833,17 @@ for(const crawl of [0,1]) {
   }
   advance(180);
   if(shots.length || guard.memory.last) throw Error('Guarda enxergou pelas costas');
+  const source=new Three.Vector3(player.x,player.eye,player.z);
+  squad.hearShot(source);
+  source.z=0;
+  advance(6);
+  if(guard.state!=='inspect' || guard.memory.last.z!==39 || !guard.draw ||
+     guard.exposed || shots.length || squad.agents[2].memory.last)
+    throw Error('Investigação do disparo incorreta');
+  advance(90);
+  if(guard.state!=='chase' || !shots.length) throw Error('Guarda ignorou tiro atrás dele');
+  squad.reset();
+  shots.length=0;
   player.z=34.5;
   advance(6);
   if(!guard.aim || guard.cover) throw Error('Guarda demorou a mirar');

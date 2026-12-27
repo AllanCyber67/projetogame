@@ -166,6 +166,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   function fire() {
     if(!armed||busy()||action||handling.cooldown) return;
     if(!rounds) return burst();
+    wing.hearShot(camera.position);
     burst(true);
     firstFlash=true;
     rounds--;

@@ -15,6 +15,17 @@ export function createGuards(scene,solids,player) {
     const facing=Math.atan2(x-gates[room].x,z-gates[room].z);
     return {...model,room,home,facing,hp:1,crawl:0,disarmed:false};
   });
+  // O som revela só a origem do disparo. A confirmação ainda depende da visão.
+  function hearShot(origin) {
+    for(const g of agents) {
+      if(!g.hp || g.visible || g.memory.confirmed) continue;
+      const ear=g.head.getWorldPosition(new V());
+      const range=ear.distanceTo(origin);
+      if(range>24 || (range>12 && !clear(ear,origin))) continue;
+      g.memory.last={x:origin.x,z:origin.z};
+      g.memory.remaining=6;
+    }
+  }
   function reset() {
     for(const g of agents) {
       if(!g.hp) continue;
@@ -176,5 +187,5 @@ export function createGuards(scene,solids,player) {
       damage(origin,target.distanceTo(point)<.48 && clear(origin,target),lethal);
     }
   }
-  return {agents,reset,update};
+  return {agents,reset,update,hearShot};
 }

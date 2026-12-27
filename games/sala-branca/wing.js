@@ -221,6 +221,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
         beam.material.color.set(b.delay<=0?0xffdd88:red);
         if(b.delay<=0 && !b.fired) {
           b.fired=true;
+          guards.hearShot(origin);
           burst(true,distance);
           if(head.distanceTo(b.lock)<.55) {
             hp.hit();
@@ -240,6 +241,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       } else b.fired=false;
     }
     guards.update(dt,clock,hp.value,(origin,landed,headshot)=>{
+      guards.hearShot(origin);
       burst(true,origin.distanceTo(camera.position));
       if(!landed || !hp.value || player.impact) return;
       if(headshot) { hp.value=0; burst('head'); }
@@ -255,5 +257,5 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
-  return {push,focus,press,hit,update,respawn,get combat(){return guards.agents.some(g=>g.hp && g.state==="chase");},get dead(){return hp.value===0;}};
+  return {push,focus,press,hit,update,respawn,hearShot:guards.hearShot,get combat(){return guards.agents.some(g=>g.hp && g.state==="chase");},get dead(){return hp.value===0;}};
 }
