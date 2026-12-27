@@ -1,7 +1,7 @@
-import {createSluice} from './sluice.js?v=gravity2';
+import {createSluice} from './sluice.js?v=pulse3';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=gravity2';
-import {createEntrance} from './entrance.js?v=gravity2';
+import {campaignLift} from './campaign-lift.js?v=pulse3';
+import {createEntrance} from './entrance.js?v=pulse3';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -363,7 +363,7 @@ function frame(now) {
     entrance.float?.(player,tick);
     sluice?.step(player,tick);
     const input={
-      lowGravity:sluice?.activeAt(player),
+      updraft:sluice?.activeAt(player),
       x:move.x*Math.cos(yaw)+move.z*Math.sin(yaw),
       z:move.z*Math.cos(yaw)-move.x*Math.sin(yaw),
       run:!move.idle && (move.trot||keys.has('ShiftLeft')||keys.has('ShiftRight')),

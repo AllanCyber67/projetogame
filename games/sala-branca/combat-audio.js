@@ -56,7 +56,15 @@ export function createEffects(ctx,noise) {
       return;
     }
     if(kind==='lock') {
-      layer(t,1.32,.32,105,38,true);
+      layer(t,1.85,.61,112,33,true);
+      layer(t,1.24,.7,480,72);
+      for(let i=1;i<=8;i++) {
+        const delay=.165*i+.013*(i%3), power=.46*Math.pow(.73,i);
+        const pan=i%2?.68:-.68;
+        layer(t+delay,1.32,power,1450/(1+i*.32),98,false,pan);
+        layer(t+delay,1.6,power*.5,87,48,true,-pan);
+        layer(t+delay+.06,1.25,power*.11,226,218,true,pan);
+      }
       layer(t,.91,.52,2350,113);
       layer(t+.085,.52,.25,960,140);
       layer(t+.1,1.2,.037,415,395,true);

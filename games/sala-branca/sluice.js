@@ -5,6 +5,60 @@ import {fieldPulse} from './atrium-finish.js';
 const travel=6.4, inset=3, half=14;
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 
+// Chapa estampada com rebites, juntas e relevos alternados.
+function plateMap() {
+  const n=256,data=new Uint8Array(n*n*4);
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++) {
+    const a=x%32-16,b=y%32-16;
+    const flip=((x>>5)+(y>>5))%2?1:-1;
+    const u=a+flip*b,v=a-flip*b;
+    const edge=Math.min(x,y,n-1-x,n-1-y);
+    const bolt=Math.hypot(Math.min(x,n-x)-11,Math.min(y,n-y)-11);
+    let c=88+Math.random()*21;
+    if(edge<3) c=25;
+    else if(edge<5) c=145;
+    else if(bolt<6) c=bolt>4?26:145;
+    else if(edge>17 && Math.abs(u)+4*Math.abs(v)<19) c+=v>0?62:-40;
+    data.set([c,c+2,c+3,255],4*(y*n+x));
+  }
+  const tex=new T.DataTexture(data,n,n);
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;
+  tex.generateMipmaps=true;
+  tex.minFilter=T.LinearMipMapLinearFilter;
+  tex.magFilter=T.LinearFilter;
+  tex.needsUpdate=true;
+  return tex;
+}
+
+// Nuvens translúcidas com bordas irregulares, iluminadas pelo pó claro.
+function vapor(site) {
+  const n=128,data=new Uint8Array(n*n*4);
+  for(let i=0;i<n*n;i++) {
+    const x=(i%n-64)/64,y=((i>>7)-64)/64;
+    let d=1-Math.hypot(x,y);
+    for(let f=5;f<90;f*=2) d+=Math.sin(x*f+Math.sin(y*f))*Math.cos(y*f-x)/f;
+    data.set([255,255,255,255*clamp(d,0,1)**1.65],i*4);
+  }
+  const map=new T.DataTexture(data,n,n);
+  map.magFilter=T.LinearFilter;
+  map.needsUpdate=true;
+  const clouds=Array.from({length:64},()=>{
+    const sprite=new T.Sprite(new T.SpriteMaterial({map,color:0xd3caba,transparent:true,depthWrite:false}));
+    site.add(sprite);
+    return sprite;
+  });
+  return (time,gap,power)=>clouds.forEach((m,i)=>{
+    m.visible=power>0;
+    if(!m.visible) return;
+    const age=(time*.43+i*.618)%1;
+    m.position.set(38.2+27.6*((i*.75487)%1)+.36*Math.sin(time+i),.06+age*1.85,
+      (i%2?1:-1)*(gap-.26-age*.94));
+    m.scale.setScalar(1.4+age*2.5);
+    m.material.rotation=i+time*.31*(i%2?1:-1);
+    m.material.opacity=power*.46*Math.sin(Math.PI*age);
+  });
+}
+
 // O vão central e os dois nichos ficam livres mesmo com a prensa travada.
 export function createSluice(site,camera,sound=()=>{}) {
   const cube=new T.BoxGeometry();
@@ -77,20 +131,35 @@ export function createSluice(site,camera,sound=()=>{}) {
     pieces.push(solid,...corners);
     return {sign,panel,wall,solid,corners,arm,outline,lamp};
   });
-  const xyz=new T.BufferAttribute(new Float32Array(360*3),3);
-  const dust=new T.Points(new T.BufferGeometry().setAttribute('position',xyz),
-    new T.PointsMaterial({color:0xd4c7ad,size:.047,transparent:true,depthWrite:false}));
-  site.add(dust);
-  dust.frustumCulled=false;
-  let state,progress,time;
+  const steel=plateMap();
+  const deck=part(site,52,-.024,0,28,.05,5.2,iron);
+  steel.repeat.set(20,4);
+  deck.material=new T.MeshStandardMaterial({map:steel,bumpMap:steel,bumpScale:.018,
+    color:0x86817a,metalness:.48,roughness:.59,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  for(const side of sides) {
+    const lining=steel.clone();
+    lining.repeat.set(2,15);
+    for(const mesh of side.wall.children) if(mesh.scale.x===3.58) {
+      mesh.material=deck.material.clone();
+      mesh.material.map=mesh.material.bumpMap=lining;
+    }
+  }
+  const smoke=vapor(site);
+  const signal=new T.MeshBasicMaterial({color:0x222222});
+  for(const sign of [-1,1]) {
+    part(site,119.35,5,sign*10.52,.23,2.8,.48,black);
+    part(site,119.22,5,sign*10.52,.06,2.56,.27,rim).material=signal;
+    part(site,68.08,3.5,sign*3.55,.12,1.7,.22,rim).material=signal;
+  }
+  let state,progress,time,remaining,tail;
   // Só as quinas avançam meio metro além da chapa principal.
   function clearance(corner) {
-    return Math.max(0,(inset+.5)*(1-progress)-(corner?.5:0));
+    return Math.max(0,inset*(1-progress)-(corner ? .5 : 0));
   }
   function sync(dt) {
     const gap=inset*(1-progress);
     for(const s of sides) {
-      s.wall.position.z=s.sign*(gap+.50*gap/inset);
+      s.wall.position.z=s.sign*gap;
       for(const b of [s.solid,...s.corners]) {
         b.back=arrivalZ+s.sign*clearance(b!==s.solid)-(s.sign<0?3:0);
         b.front=b.back+3;
@@ -98,17 +167,13 @@ export function createSluice(site,camera,sound=()=>{}) {
       s.arm.rotation.z+=((s.on?.78:-.78)-s.arm.rotation.z)*(1-Math.exp(-14*dt));
       s.lamp.material.emissive.setHex(s.on?0xffaa32:0x261502);
     }
-    dust.visible=state==='closing'||state==='opening';
-    if(!dust.visible) return;
-    dust.material.opacity=.58*Math.min(1,time*4);
-    for(let i=0;i<xyz.count;i++) {
-      const t=(time*.49+i*.618)%1;
-      xyz.setXYZ(i,38.1+27.8*((i*.75487)%1),.03+t*(1.2+Math.sin(i*5)),(i%2?1:-1)*(gap-t*.85));
-    }
-    xyz.needsUpdate=true;
+    const moving=state==='closing'||state==='opening';
+    smoke(time,gap,moving?Math.min(1,time*2):Math.min(1,tail));
+    const flash=remaining>1e-6 && (remaining>1.2 || Math.floor(remaining*9)%2===0);
+    signal.color.setHex(flash?0xffffff:0x24282a);
   }
   function reset() {
-    state='ready';progress=time=0;fieldPulse.value=0;
+    state='ready';progress=time=remaining=tail=0;fieldPulse.value=0;
     for(const s of sides) {s.on=false;s.arm.rotation.z=-.78;}
     sync(0);
   }
@@ -134,6 +199,8 @@ export function createSluice(site,camera,sound=()=>{}) {
   }
   function step(p,dt) {
     time+=dt;
+    remaining=Math.max(0,remaining-dt);
+    tail=Math.max(0,tail-dt);
     fieldPulse.value=Math.max(0,fieldPulse.value-dt);
     if(state==='closing') {
       const phase=clamp((time-.65)/travel,0,1);
@@ -146,7 +213,9 @@ export function createSluice(site,camera,sound=()=>{}) {
       }
       if(progress===1) {
         state=p.x>=66.32 && p.y>=-3?'sealed':'opening';
-        fieldPulse.value=state==='sealed'?.65:0;
+        remaining=state==='sealed'?5:0;
+        tail=1.6;
+        fieldPulse.value=remaining ? .65 : 0;
         sound('lock');
       }
     } else if(state==='opening') {
@@ -157,7 +226,12 @@ export function createSluice(site,camera,sound=()=>{}) {
   }
   function view() {
     focus();
-    if(dust.visible) {
+    if(tail>1.1) {
+      const kick=(tail-1.1)*.065;
+      camera.rotation.z+=kick*Math.sin(time*55);
+      camera.position.y+=kick*Math.sin(time*87);
+    }
+    if(state==='closing'||state==='opening') {
       const a=(.006+.019*progress)*Math.min(1,time*3);
       camera.position.y+=a*(Math.sin(time*43)+.43*Math.sin(time*71));
       camera.rotation.z+=a*.34*Math.sin(time*32);
@@ -165,7 +239,7 @@ export function createSluice(site,camera,sound=()=>{}) {
   }
 
   function activeAt(p) {
-    return state==='sealed' && p.x>=66.32 && Math.abs(p.z-arrivalZ)<44;
+    return remaining>1e-6 && p.x>=66.32 && Math.abs(p.z-arrivalZ)<44;
   }
   return {step,view,reset,activeAt,press:()=>focus(true),get state(){return state;}};
 }

@@ -123,22 +123,32 @@ export function check() {
     assert(press.state==='ready','proteção contra esmagamento');
     p.x=33;
     pull(1);pull(-1);
-    for(let i=0;i<960;i++) {
+    let peak=0,frames=0;
+    for(let i=0;i<1800;i++) {
       press.step(p,tick);
-      p.step({lowGravity:press.activeAt(p),...(i>150 && p.x<71?{x:1,fx:1,fz:0,run:true}:{})});
+      const updraft=press.activeAt(p);
+      if(updraft) frames++;
+      p.step({updraft,...(i>150 && p.x<71?{x:1,fx:1,fz:0,run:true}:{})});
+      peak=Math.max(peak,p.y);
+      if(i===960) {
+        assert(updraft && p.x>68 && p.y>.4,'subida automática');
+        assert(!press.activeAt({x:34,z:arrivalZ}),'gravidade preservada no átrio');
+      }
+      if(i===1500) assert(!updraft && p.velocity<0,'retorno da gravidade');
     }
-    assert(press.state==='sealed' && p.x>68 && p.grounded,'ativação sem voo automático');
-    assert(!press.activeAt({x:34,z:arrivalZ}),'gravidade preservada no átrio');
-    const leap=Object.assign(new Player(),{x:73,z:arrivalZ});
-    let peak=0;
-    for(let i=0;i<1050;i++) {
-      leap.step({lowGravity:press.activeAt(leap),jump:i===0});
-      peak=Math.max(peak,leap.y);
-      if(i===700) assert(leap.velocity<0 && leap.y>8,'descida lenta');
-    }
-    assert(peak>10 && peak<12 && leap.grounded && !leap.impact,'salto lunar e aterrissagem');
-    walk(leap,400,{x:-1,lowGravity:true});
-    assert(leap.x>=66.32 && leap.x<66.4,'vedação da saída');
+    assert(frames===600 && peak>10 && peak<12 && p.grounded && !p.impact,'cinco segundos e pouso');
+    walk(p,400,{x:-1});
+    assert(p.x>=66.32 && p.x<66.4,'vedação da saída');
+    const runner=Object.assign(new Player(),{x:73,z:arrivalZ});
+    const dash={updraft:true,run:true,x:1,fx:1,fz:0};
+    runner.step({});
+    runner.step({updraft:true});
+    walk(runner,410,dash);
+    assert(runner.airMotion.x>10,'acelera até a corrida máxima no ar');
+    walk(runner,25,{...dash,x:-1,fx:-1});
+    assert(runner.airMotion.x>0 && runner.airMotion.x<9,'freia antes de inverter');
+    walk(runner,110,{...dash,x:-1,fx:-1});
+    assert(runner.airMotion.x<0,'inverte o movimento');
     press.reset();
     pieces.length=count;
   }

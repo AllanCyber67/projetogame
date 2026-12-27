@@ -36,13 +36,14 @@ export class Player {
   airMotion=null;
   boostedLaunch=false;
 
-  steerInAir(vx,vz) {
+  steerInAir(vx,vz,updraft) {
     // Referencial do mundo: virar a câmera não gira o impulso de saída.
     const a=this.airMotion;
     const dx=vx-a.x,dz=vz-a.z;
     const change=Math.hypot(dx,dz);
     const braking=Math.hypot(vx,vz)<epsilon;
-    const limit=(braking ? .45 : 2.6)*tick;
+    if(updraft) a.maxSpeed=Math.max(10.8,a.maxSpeed);
+    const limit=(updraft ? (braking?6:13) : (braking?.45:2.6))*tick;
     const fraction=Math.min(1,limit/Math.max(epsilon,change));
     a.x+=dx*fraction;
     a.z+=dz*fraction;
@@ -288,7 +289,7 @@ export class Player {
     }
   }
 
-  step({lowGravity=false,x=0,z=0,run=false,crouch=false,jump=false,edgeLaunch=false,grab=false,fx=0,fz=-1}) {
+  step({updraft=false,x=0,z=0,run=false,crouch=false,jump=false,edgeLaunch=false,grab=false,fx=0,fz=-1}) {
     this.landingDrop=0;
     this.boostedLaunch=false;
     this.clock+=tick;
@@ -399,7 +400,7 @@ export class Player {
       vz=speed*(previous.z*Math.cos(turn)+previous.x*Math.sin(turn));
     }
     // Freia até o ritmo solicitado, inclusive ao soltar só o Shift.
-    if (previous && (!run || !length) && !crouch && !hit && !slide) {
+    if (!updraft && previous && (!run || !length) && !crouch && !hit && !slide) {
       const dx=previous.x*previous.speed-vx,dz=previous.z*previous.speed-vz;
       const delta=Math.hypot(dx,dz);
       const brake=length && dx*vx+dz*vz>0 ? Math.min(19,(previous.speed-3.4)/.18) : 19;
@@ -412,7 +413,7 @@ export class Player {
       }
     }
     if (this.airMotion && !slide && !this.slideCarry && !this.bounce && !hit) {
-      this.steerInAir(vx,vz);
+      this.steerInAir(vx,vz,updraft);
       vx=this.airMotion.x;
       vz=this.airMotion.z;
     }
@@ -454,8 +455,12 @@ export class Player {
     }
     // Na subida do salto, resolve primeiro a altura disponível sob o teto.
     // Quedas longas ganham aceleração sem alterar o arco do salto normal.
-    this.gravity=lowGravity ? 1.35 : 15.5+12.5*smooth((this.drop-1.25)/4);
+    this.gravity=updraft ? -1.55 : 15.5+12.5*smooth((this.drop-1.25)/4);
     this.velocity-=this.gravity*tick;
+    if(updraft && this.velocity>0) {
+      this.grounded=false;
+      if(this.velocity>2.65) this.velocity=Math.max(2.65,this.velocity-8*tick);
+    }
     if (this.velocity>0) {
       let ceiling=Infinity;
       for (const h of contacts(this.x,this.z)) {
@@ -490,10 +495,10 @@ export class Player {
       this.collide(vx,vz,blockX,blockZ,fx,fz);
     }
 
-    // Só acumula corrida com avanço real no chão. O salto conserva o ritmo.
+    // O campo permite acelerar no ar enquanto houver avanço.
     const progress=(this.x-startX)*fx+(this.z-startZ)*fz;
     if (this.impact || (this.grounded && !this.bounce && progress<=epsilon)) this.sprintTime=0;
-    else if (sprint && this.grounded) this.sprintTime=Math.min(3.2,time+tick);
+    else if (sprint && (this.grounded || (updraft && progress>epsilon))) this.sprintTime=Math.min(3.2,time+tick);
 
     let support=-Infinity;
     for (const {floor} of contacts(this.x,this.z)) {
@@ -517,14 +522,14 @@ export class Player {
       }
       // Conserva a corrida durante a subida junto a uma borda, mas não
       // acumula força pressionando uma parede durante a descida.
-      if (this.velocity<=0) {
+      if (updraft || this.velocity<=0) {
         if (blockX) this.airMotion.x=0;
         if (blockZ) this.airMotion.z=0;
       }
     }
     if (this.grounded || this.velocity>=0) this.drop=0;
     else this.drop+=Math.max(0,oldY-this.y);
-    if (!lowGravity && this.drop>12 && !this.impact) {
+    if (!updraft && this.drop>12 && !this.impact) {
       const side=Math.sign(fx*vz-fz*vx) || (Math.random()<.5 ? -1:1);
       this.knockDown(false,side,1,-fz*side,fx*side,0,vx,vz,fx,fz);
     }
