@@ -123,19 +123,22 @@ export function check() {
     assert(press.state==='ready','proteção contra esmagamento');
     p.x=33;
     pull(1);pull(-1);
-    const idle={x:0,y:0,z:0};
     for(let i=0;i<960;i++) {
       press.step(p,tick);
-      if(!press.drift(p,idle,tick)) p.step(i>150 && p.x<71?{x:1,fx:1,fz:0,run:true}:{});
+      p.step({lowGravity:press.activeAt(p),...(i>150 && p.x<71?{x:1,fx:1,fz:0,run:true}:{})});
     }
-    assert(press.state==='sealed' && p.x>68 && p.y>.5,'corrida e início da flutuação');
-    assert(!press.drift({x:34,z:arrivalZ},idle,tick),'gravidade preservada no átrio');
-    for(let i=0;i<500;i++) press.drift(p,{...idle,x:-1},tick);
-    assert(p.x>=66.32 && p.x<66.4,'vedação da saída');
-    for(let i=0;i<240;i++) press.drift(p,{...idle,y:1},tick);
-    assert(p.y>9,'subida livre');
-    for(let i=0;i<500;i++) press.drift(p,{...idle,y:-1},tick);
-    assert(p.y>=0 && p.y<.06,'contato com o piso');
+    assert(press.state==='sealed' && p.x>68 && p.grounded,'ativação sem voo automático');
+    assert(!press.activeAt({x:34,z:arrivalZ}),'gravidade preservada no átrio');
+    const leap=Object.assign(new Player(),{x:73,z:arrivalZ});
+    let peak=0;
+    for(let i=0;i<1050;i++) {
+      leap.step({lowGravity:press.activeAt(leap),jump:i===0});
+      peak=Math.max(peak,leap.y);
+      if(i===700) assert(leap.velocity<0 && leap.y>8,'descida lenta');
+    }
+    assert(peak>10 && peak<12 && leap.grounded && !leap.impact,'salto lunar e aterrissagem');
+    walk(leap,400,{x:-1,lowGravity:true});
+    assert(leap.x>=66.32 && leap.x<66.4,'vedação da saída');
     press.reset();
     pieces.length=count;
   }

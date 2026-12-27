@@ -46,6 +46,22 @@ export function createEffects(ctx,noise) {
   function burst(kind,distance=0) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=1/(1+.055*distance);
+    if(kind==='grind') {
+      // Fatias sobrepostas acompanham a velocidade e param junto com a simulação.
+      const speed=distance;
+      layer(t,.71,.16+.17*speed,440+speed*910,155+speed*450);
+      layer(t,.49,.064+speed*.056,54+speed*31,44+speed*30,true);
+      layer(t+.035,.25,.012+speed*.024,310*pitch,288*pitch,true);
+      if(speed>.45) layer(t+.09,.31,.12*speed,1900,230);
+      return;
+    }
+    if(kind==='lock') {
+      layer(t,1.32,.32,105,38,true);
+      layer(t,.91,.52,2350,113);
+      layer(t+.085,.52,.25,960,140);
+      layer(t+.1,1.2,.037,415,395,true);
+      return;
+    }
     if(kind==='call') {
       layer(t,.075,.14,2600,620);
       layer(t+.035,.16,.033,840,820,true);

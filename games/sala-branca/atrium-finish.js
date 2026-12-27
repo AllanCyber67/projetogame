@@ -1,6 +1,8 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {atriumZ} from './room.js';
 
+export const fieldPulse={value:0};
+
 // Textura contínua em metros, inclusive nas peças instanciadas.
 export function finishes(origin=atriumZ) {
   const data=new Uint8Array(256*256);
@@ -14,6 +16,7 @@ export function finishes(origin=atriumZ) {
     const material=new T.MeshStandardMaterial({color,roughness:.86});
     material.customProgramCacheKey=()=>origin+':'+stone;
     material.onBeforeCompile=s=>{
+      s.uniforms.fieldPulse=fieldPulse;
       s.uniforms.grain={value:grain};
       s.vertexShader='varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
@@ -27,7 +30,7 @@ export function finishes(origin=atriumZ) {
         localPoint=(modelMatrix*point).xyz-vec3(0.,0.,${origin.toFixed(1)});
         axis=abs(objectNormal);
       `);
-      s.fragmentShader='uniform sampler2D grain; varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.fragmentShader;
+      s.fragmentShader='uniform float fieldPulse; uniform sampler2D grain; varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.fragmentShader;
       if(stone) s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         bool flatFace=axis.y>.8;
@@ -50,6 +53,17 @@ export function finishes(origin=atriumZ) {
       `);
       if(stone==='smooth') s.fragmentShader=s.fragmentShader.replace('diffuseColor.rgb*=tone;',`
         vec2 plane=abs(axis.y)>.8 ? localPoint.xz : vec2(localPoint.x+localPoint.z,localPoint.y);
+        if(axis.y<.2 && localPoint.x>=35.9) {
+          vec2 face=vec2(axis.x>.8?localPoint.z:localPoint.x,localPoint.y);
+          float course=floor(face.y/2.4);
+          float width=2.4+1.2*mod(course,3.);
+          vec2 cell=vec2((face.x+1.2*mod(course,2.))/width,face.y/2.4);
+          vec2 seam=abs(fract(cell+.5)-.5)*vec2(width,2.4);
+          vec2 lines=smoothstep(vec2(.003),vec2(.014)+fwidth(face),seam);
+          float slab=texture2D(grain,(floor(cell)+.5)/256.).r;
+          float blend=.4+.6*smoothstep(.45,1.5,mottling);
+          diffuseColor.rgb*=mix(1.,(.92+.16*slab)*mix(.48,1.,min(lines.x,lines.y)),blend);
+        }
         float streak=texture2D(grain,plane*vec2(.09,.0016)).r;
         diffuseColor.rgb*=.98+.32*(pores-.5)+.18*(mottling-1.)+.19*(streak-.5);
       `);
@@ -96,10 +110,18 @@ export function finishes(origin=atriumZ) {
           float chamber=smoothstep(36.,68.,localPoint.x);
           float corridor=smoothstep(35.,41.,localPoint.x)*(1.-smoothstep(63.,70.,localPoint.x));
           outgoingLight*=1.-.64*corridor;
-          float wash=smoothstep(0.,48.,localPoint.y);
-          vec3 skylight=vec3(.19,.30,.43);
-          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.32,.44,.64)
-            +skylight*(.008+.12*wash),chamber);
+          // Luz difusa sem contribuição do sol ou de seu mapa de sombras.
+          vec3 skylight=vec3(.001,.0015,.003);
+          float fill=.58+.42*axis.y+.16*axis.x;
+          vec3 dim=diffuseColor.rgb*vec3(.108,.14,.185)*fill;
+          outgoingLight=mix(outgoingLight,dim,chamber);
+          if(fieldPulse>0. && chamber>.0) {
+            float frame=floor(fieldPulse*28.);
+            float line=floor(gl_FragCoord.y/7.);
+            float band=texture2D(grain,vec2(line,frame)/256.).r;
+            float strength=chamber*smoothstep(0.,.5,fieldPulse);
+            outgoingLight+=strength*(.006+step(.89,band)*vec3(.012,.031,.044));
+          }
           ${stone==='metal'?`
           float shine=dot(normalize(vViewPosition),normalize(vec3(.28,.78,.54)));
           outgoingLight+=vec3(.065,.081,.096)*pow(max(0.,shine),4.)+vec3(.013,.016,.019);

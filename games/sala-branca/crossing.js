@@ -86,7 +86,7 @@ export function buildCrossing(site,box,stone,H,finish) {
       box(120,H/2-20,z,4,H+40,1.38,stone);
     }
   }
-  const sky=new T.Mesh(new T.PlaneGeometry(54,56),new T.MeshBasicMaterial({color:new T.Color(.19,.30,.43)}));
+  const sky=new T.Mesh(new T.PlaneGeometry(54,56),new T.MeshBasicMaterial({color:new T.Color(.001,.0015,.003)}));
   sky.rotation.x=Math.PI/2;
   sky.position.set(95,110,0);
   site.add(sky);

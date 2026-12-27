@@ -288,7 +288,7 @@ export class Player {
     }
   }
 
-  step({x=0,z=0,run=false,crouch=false,jump=false,edgeLaunch=false,grab=false,fx=0,fz=-1}) {
+  step({lowGravity=false,x=0,z=0,run=false,crouch=false,jump=false,edgeLaunch=false,grab=false,fx=0,fz=-1}) {
     this.landingDrop=0;
     this.boostedLaunch=false;
     this.clock+=tick;
@@ -454,7 +454,7 @@ export class Player {
     }
     // Na subida do salto, resolve primeiro a altura disponível sob o teto.
     // Quedas longas ganham aceleração sem alterar o arco do salto normal.
-    this.gravity=15.5+12.5*smooth((this.drop-1.25)/4);
+    this.gravity=lowGravity ? 1.35 : 15.5+12.5*smooth((this.drop-1.25)/4);
     this.velocity-=this.gravity*tick;
     if (this.velocity>0) {
       let ceiling=Infinity;
@@ -524,7 +524,7 @@ export class Player {
     }
     if (this.grounded || this.velocity>=0) this.drop=0;
     else this.drop+=Math.max(0,oldY-this.y);
-    if (this.drop>12 && !this.impact) {
+    if (!lowGravity && this.drop>12 && !this.impact) {
       const side=Math.sign(fx*vz-fz*vx) || (Math.random()<.5 ? -1:1);
       this.knockDown(false,side,1,-fz*side,fx*side,0,vx,vz,fx,fz);
     }

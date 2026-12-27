@@ -1,7 +1,7 @@
-import {createSluice} from './sluice.js';
+import {createSluice} from './sluice.js?v=gravity2';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=press1';
-import {createEntrance} from './entrance.js?v=press1';
+import {campaignLift} from './campaign-lift.js?v=gravity2';
+import {createEntrance} from './entrance.js?v=gravity2';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -363,17 +363,17 @@ function frame(now) {
     entrance.float?.(player,tick);
     sluice?.step(player,tick);
     const input={
-      y:Number(keys.has("Space"))-Number(keys.has("ControlLeft")||keys.has("ControlRight")),
+      lowGravity:sluice?.activeAt(player),
       x:move.x*Math.cos(yaw)+move.z*Math.sin(yaw),
       z:move.z*Math.cos(yaw)-move.x*Math.sin(yaw),
       run:!move.idle && (move.trot||keys.has('ShiftLeft')||keys.has('ShiftRight')),
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump:launch,edgeLaunch:launch && !grounded
     };
-    if(!sluice?.drift(player,input,tick)) player.step(input);
+    player.step(input);
     if(player.boostedLaunch && !player.impact) wind.arc();
     wing.push(player,tick);
-    if(player.z< -170) { entrance.step(player,tick); shuttle.step(tick,sluice?.state==="sealed"); }
+    if(player.z< -170) { entrance.step(player,tick); shuttle.step(tick); }
     else bar.step(x,z,tick);
     elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;
