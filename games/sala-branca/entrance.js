@@ -1,6 +1,6 @@
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {arrivalZ,ruins,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
+import {arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
 import {pushLeaf} from './doors.js';
 
 export function deskDoor(origin=atriumZ) {
@@ -91,8 +91,17 @@ export function createEntrance(scene,solids,tree,upper=false) {
     pot.scale.setScalar(1.77);
     site.add(pot);
   }
+  const islands=[site];
   if(upper) {
-    buildRuins(box,{white,grey,ink,floor,steel});
+    for(const {island} of ruins) if(!islands[island]) {
+      islands[island]=new T.Group();
+      site.add(islands[island]);
+    }
+    buildRuins(box,{white,grey,ink,floor,steel,plinth},islands);
+    const skyLight=new T.Mesh(new T.PlaneGeometry(76,76),new T.MeshBasicMaterial({color:0xfff7e0}));
+    skyLight.rotation.x=Math.PI/2;
+    skyLight.position.y=118;
+    site.add(skyLight);
   } else {
     for(const {z,y} of stairRun) {
       box(0,y-.2,z,20,.4,.8,floor);
@@ -149,19 +158,19 @@ export function createEntrance(scene,solids,tree,upper=false) {
   const swing=deskDoor(origin);
 
   // Lotes estáticos independentes da folha móvel.
-  for(const material of paints.values()) {
-    const parts=site.children.filter(m=>m.material===material);
+  for(const group of islands) for(const material of paints.values()) {
+    const parts=group.children.filter(m=>m.material===material);
     if(parts.length<2) continue;
     const batch=new T.InstancedMesh(cube,material,parts.length);
     parts.forEach((m,i)=>{
       m.updateMatrix();
       batch.setMatrixAt(i,m.matrix);
-      site.remove(m);
+      group.remove(m);
     });
     batch.castShadow=batch.receiveShadow=true;
-    site.add(batch);
+    group.add(batch);
   }
-  const sky=new T.Color(0xfff7e0);
+  const sky=new T.Color(upper?0x000000:0xfff7e0);
   function light(active,ambient,sun,renderer) {
     if(active!==site.visible) {
       site.visible=active;
@@ -182,14 +191,16 @@ export function createEntrance(scene,solids,tree,upper=false) {
     ambient.intensity=1.18;
     sun.intensity=3.8;
   }
-  return {site,light,step(p,dt) {
+  return {site,light,float:upper?floatRuins(islands):null,step(p,dt) {
     pivot.rotation.y=swing(p,dt);
     pivot.updateMatrixWorld();
   }};
 }
 
 // O poço continua além do alcance da câmera. A névoa encobre as extremidades.
-function buildRuins(box,{white,grey,ink,floor,steel}) {
+function buildRuins(makeBox,{white,grey,ink,floor,steel,plinth},islands) {
+  let group=islands[0];
+  const box=(...args)=>makeBox(...args,group);
   for(const s of [-1,1]) {
     box(0,-80,s*36.5,74,160,1,white);
     box(s*36.5,-80,0,1,160,72,white);
@@ -197,13 +208,19 @@ function buildRuins(box,{white,grey,ink,floor,steel}) {
       box(i,-52,s*35.92,6,104,.15,ink);
       box(s*35.92,-52,i,.15,104,6,ink);
     }
-    // Fragmentos de galerias nos níveis inferiores.
-    for(let i=0;i<4;i++) {
-      const y=-42-13*i;
-      const z=s*(9+i*3);
-      box(s*25,y,z,22,2.2,6,white);
-      box(s*25,y-1.25,z,22,.3,6.1,grey);
-      box(-z,y-8,s*23,7,1.8,26,white);
+  }
+  for(const [x,z,w,d,h] of debris) {
+    const base=h>2?1.18:0;
+    const block=box(x,(h+base)/2,z,w,h-base,d,h>2 || w<1.1 ? plinth : white);
+    block.rotation.y=.09*Math.sin(z*9);
+    block.rotation.z=h>2 ? .12 : -.052;
+    for(let i=-1;i<=1;i++) {
+      const length=.41+.16*Math.cos(x+i);
+      const angle=.55+i*.32;
+      const tipX=x+w*.45,tipY=h-.22,tipZ=z+i*d*.32;
+      const dx=length*Math.sin(angle),dy=length*Math.cos(angle);
+      box(tipX+dx/2,tipY+dy/2,tipZ,.029,length,.029,ink).rotation.z=-angle;
+      box(tipX+dx+.14,tipY+dy,tipZ,.29,.029,.029,ink);
     }
   }
   box(0,5,36.5,20,10,1,white);
@@ -212,8 +229,9 @@ function buildRuins(box,{white,grey,ink,floor,steel}) {
     for(let y=-4;y>-94;y-=12) box(x,y,z,4.15,.19,4.15,grey);
   }
   // Os fragmentos se mantêm nas laterais para deixar o meio da rota livre.
-  for(const [x,edge,width,y,sign] of [[-26,.55,4,0,-1],[-7.8,6.25,4.7,.96,1],
-      [4.5,-2.05,4,.96,-1],[18.25,2.85,6,0,1],[28.5,-2.85,4,0,-1]]) {
+  for(const [x,edge,width,y,sign,id] of [[-26,.55,4,0,-1,0],[-7.8,6.25,4.7,.96,1,2],
+      [4.5,-2.05,4,.96,-1,3],[18.25,2.85,6,0,1,4],[28.5,-2.85,4,0,-1,0]]) {
+    group=islands[id];
     for(let i=0;i<18;i++) {
       const w=.06+.22*Math.sin(i*7.1+x)**4;
       const piece=box(x+width*.46*Math.sin(i*4.8),y+.012,edge-sign*(.17+.46*Math.cos(i*3.32)**2),
@@ -221,7 +239,8 @@ function buildRuins(box,{white,grey,ink,floor,steel}) {
       piece.rotation.set(.27,i*2.4,.24);
     }
   }
-  for(const {x,z,width,depth,top,thickness,step} of ruins) {
+  for(const {x,z,width,depth,top,thickness,step,island} of ruins) {
+    group=islands[island];
     box(x,top-thickness/2,z,width,thickness,depth,white);
     box(x,top-.038,z,width+.008,.08,depth+.008,floor);
     if(step) continue;
@@ -242,6 +261,7 @@ function buildRuins(box,{white,grey,ink,floor,steel}) {
       }
     }
   }
+  group=islands[0];
   // Caixilho do elevador de chegada e porta vizinha fechada.
   for(const z of [-4,4]) {
     box(-35.88,3.38,z,.25,.36,4.52,steel);
@@ -250,4 +270,38 @@ function buildRuins(box,{white,grey,ink,floor,steel}) {
       if(z<0) box(-35.88,1.6,z+s*.85,.18,3.2,1.68,white);
     }
   }
+}
+
+// Atualiza o apoio antes da física. Cada lance de escada acompanha a sua laje.
+export function floatRuins(islands) {
+  let time=0;
+  const delta=new Float64Array(islands.length);
+  return (player,dt)=>{
+    time+=dt;
+    for(let id=1;id<islands.length;id++) {
+      const pos=islands[id].position;
+      const height=(id<5 ? .15 : .22)*Math.sin(time*(1.05+.11*id)+id*2.1);
+      delta[id]=height-pos.y;
+      pos.y=height;
+    }
+    const climb=player.climb;
+    let support=climb?.island;
+    for(const {piece,top,island} of ruins) {
+      if(!island) continue;
+      if(player.grounded && !climb && Math.abs(player.y-piece.top)<1e-6 &&
+          player.x+.32>piece.left && player.x-.32<piece.right &&
+          player.z+.32>piece.back && player.z-.32<piece.front) support=island;
+      piece.top=top+islands[island].position.y;
+    }
+    if(!support) return;
+    const dy=delta[support];
+    player.y+=dy;
+    player.eye+=dy;
+    if(climb) {
+      climb.y+=dy;
+      climb.top+=dy;
+      for(const h of climb.hands) h.y+=dy;
+      for(const f of climb.feet) f.y+=dy;
+    }
+  };
 }

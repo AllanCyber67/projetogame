@@ -57,8 +57,8 @@ export function finishes(origin=atriumZ) {
         vec3 sunMist=vec3(1.,.93,.76);
         outgoingLight=mix(outgoingLight,sunMist,haze);
         ${origin===atriumZ?'':`
-          float depth=smoothstep(3.,89.,-localPoint.y);
-          outgoingLight=mix(outgoingLight,sunMist,depth);
+          float depth=smoothstep(0.,29.,-localPoint.y);
+          outgoingLight*=pow(1.-depth,3.);
         `}
         float stair=1.-smoothstep(36.,80.,localPoint.z);
         float bounce=localPoint.y<0. && axis.y>.8 ? .017 : 0.;

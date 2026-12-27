@@ -439,11 +439,16 @@ for(const s of [-1,1]) {
 
 // As mesmas lajes definem o desenho e as colisões. Coordenadas locais do andar.
 export const ruins=[];
+let island=0;
 function slab(from,to,z,depth,top,thickness=.82,step=false) {
   const x=(from+to)/2,width=to-from;
-  ruins.push({x,z,width,depth,top,thickness,step});
+
   add(x,arrivalZ+z+depth/2,width,depth,top,thickness,0,false,step);
-  pieces.at(-1).display=true;
+  const piece=pieces.at(-1);
+  piece.display=true;
+  piece.island=island;
+  piece.stairsX=step;
+  ruins.push({x,z,width,depth,top,thickness,step,island,piece});
 }
 function flight(start,count,z,depth,base,direction) {
   for(let i=0;i<count;i++) {
@@ -454,17 +459,45 @@ function flight(start,count,z,depth,base,direction) {
 }
 slab(-36,-29,0,24,0,1.4);
 slab(-29,-24,4,7,0);
+island=1;
 slab(-21.2,-17.9,4,6,0);
 flight(-17.9,6,4,5.6,0,1);
+island=2;
 slab(-10.3,-5,2.9,6.8,.96,1.35);
 slab(-5,-2,2.2,5.4,.96);
+island=3;
 slab(2.2,6.8,1,6.2,.96);
 flight(6.8,6,1,5.4,.96,-1);
+island=4;
 slab(15,21.5,0,5.8,0,1.2);
+island=0;
 slab(26.3,36,0,24,0,1.4);
 // Trechos interrompidos nas laterais, fora da linha de corrida.
 flight(-29,5,-7,3,0,1);
+island=2;
 flight(-10.3,4,7.6,2.6,.96,-1);
+island=3;
 slab(3.4,6.8,-3.2,2.2,.96);
+island=4;
 slab(15,18,4,2.2,0);
+island=0;
 slab(24,26.3,-7,4,0);
+
+// Desvio opcional. O primeiro bloco pede uma escalada a partir da laje central.
+island=5;
+slab(-10,-6,-2.5,4,3.06,2.55);
+island=6;
+slab(-10,-6,-8,3.6,3.32,1.48);
+island=7;
+slab(-4.8,-1,-8,3.8,5.32,2.6);
+
+// Escombros diante da porta inativa, à esquerda de quem sai da cabine.
+export const debris=[
+  [-34.6,-4.35,2.3,2.8,1.18],[-34.94,-2.48,1.45,1.02,.74],
+  [-32.96,-4.76,1.02,1.53,.56],[-34.98,-4.7,1.46,1.7,2.12],
+  [-33.35,-3.32,.64,.69,.36]
+];
+for(const [x,z,w,d,h] of debris) {
+  add(x,arrivalZ+z+d/2,w,d,h,h);
+  pieces.at(-1).display=true;
+}

@@ -1,5 +1,5 @@
 import {campaignLift} from './campaign-lift.js?v=ruins1';
-import {createEntrance} from './entrance.js?v=ruins1';
+import {createEntrance} from './entrance.js?v=float1';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -353,6 +353,7 @@ function frame(now) {
       const age=.23-landing;
       flex=depth*smooth(age/.065)*(1-smooth((age-.065)/.165));
     } else flex*=Math.exp(-25*tick);
+    entrance.float?.(player,tick);
     player.step({
       x:move.x*Math.cos(yaw)+move.z*Math.sin(yaw),
       z:move.z*Math.cos(yaw)-move.x*Math.sin(yaw),

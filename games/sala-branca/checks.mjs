@@ -5,9 +5,9 @@ import {liftDrive} from './elevator.js';
 import {pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
-import {arrivalZ,liftStops,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
+import {ruins,arrivalZ,liftStops,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
 import {Player,tick} from './motion.js';
-import {deskDoor} from './entrance.js';
+import {deskDoor,floatRuins} from './entrance.js';
 
 export function check() {
   function assert(ok,label) {
@@ -56,6 +56,27 @@ export function check() {
     }
     assert(!edges.length && runner.x>=29 && runner.grounded,'chegada à recepção');
   }
+  // As mãos, os pés e a colisão seguem a mesma ilha durante a escalada.
+  const islands=Array.from({length:8},()=>({position:{y:0}}));
+  const float=floatRuins(islands);
+  const support=id=>ruins.find(r=>r.island===id).piece;
+  const explorer=Object.assign(new Player(),{x:-8,z:arrivalZ+1,y:support(2).top});
+  let grabbed=false;
+  for(let i=0;i<260;i++) {
+    float(explorer,tick);
+    explorer.step({z:-1,grab:true,jump:i===0});
+    if(explorer.climb) {
+      grabbed=true;
+      assert(explorer.climb.hands.every(h=>Math.abs(h.y-support(5).top)<1e-6),'mãos na laje móvel');
+    } else if(grabbed) break;
+  }
+  assert(grabbed && explorer.grounded,'escalada do desvio');
+  for(let i=0;i<600;i++) {
+    float(explorer,tick);
+    explorer.step({});
+    assert(Math.abs(explorer.y-support(5).top)<1e-6,'apoio acompanha a oscilação');
+  }
+  for(const r of ruins) r.piece.top=r.top;
   const missedGap=Object.assign(new Player(),{x:-24,z:arrivalZ+4});
   walk(missedGap,24,{x:1});
   walk(missedGap,200,{});

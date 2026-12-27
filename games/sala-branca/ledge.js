@@ -9,7 +9,7 @@ export function ledges(player,fx,fz,radius) {
     if (p.shell) continue;
     for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const facing=dx*fx+dz*fz;
-      if (facing<.35 || (p.stairs && !dx)) continue;
+      if (facing<.35 || (p.stairs && !(p.stairsX ? dz : dx))) continue;
       const depth=dx?p.width:p.depth;
       if (depth<.8) continue;
       const gap=(p.x-player.x)*dx+(p.front-p.depth/2-player.z)*dz-depth/2;
@@ -48,7 +48,7 @@ export function ledges(player,fx,fz,radius) {
         Math.hypot(h.x-player.x,h.z-player.z)>.94) || feet.includes(null)) continue;
       const end=point(center,.43);
       const lower=feet[0].y===feet[1].y?-sign:feet[0].y<feet[1].y?-1:1;
-      candidates.push({hands,feet,lower,end,gap,dx,dz,
+      candidates.push({island:p.island,hands,feet,lower,end,gap,dx,dz,
         score:gap+.4*(1-facing)+Math.abs(center-lateral)});
     }
   }
