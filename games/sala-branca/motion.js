@@ -86,7 +86,7 @@ export class Player {
       const stairLanding=piece.stairs && axis==='z' && delta<0 &&
         this.velocity*tick<=-delta*.36 && hits.some(h=>h.piece.stairs &&
           h.floor<=this.y+epsilon && Math.abs(h.floor+.18-floor)<epsilon);
-      if (assist && !piece.stairs && !piece.shell && (!piece.slope || piece.yaw) && floor-this.y<=footAssist) {
+      if (assist && (!piece.stairs || piece.stairEnd) && !piece.shell && (!piece.slope || piece.yaw) && floor-this.y<=footAssist) {
         stepUp=true;
       } else if ((!this.grounded && !rampLanding && !stairLanding) || floor-this.y>.201) return piece;
       feet=Math.max(feet,floor);

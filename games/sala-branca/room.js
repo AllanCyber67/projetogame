@@ -457,6 +457,7 @@ function flight(start,count,z,depth,base,direction) {
     const x=start+i*.65;
     const chip=i===count-1 ? .74 : .36*Math.sin(i*12.7+start)**2;
     slab(x,x+.65,z+chip*.5,depth-chip,base+direction*.16*(i+1),.48,true);
+    if(i===count-1) ruins.at(-1).piece.stairEnd=true;
   }
 }
 slab(-36,-29,0,24,0,1.4);

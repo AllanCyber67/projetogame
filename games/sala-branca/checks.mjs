@@ -155,6 +155,26 @@ export function check() {
     rising.step({});
     assert(Math.abs(rising.y+rising.height-ceiling)<1e-6,'teto da laje '+id);
   }
+  // Saltos curtos e agarradas na extremidade exposta dos lances de escada.
+  for(const {piece:p,island} of ruins.filter(r=>r.piece.stairEnd)) {
+    const [nx,nz,half]=p.faces?.[0] ?? [1,0,p.width/2];
+    for(const lateral of [0,p.depth/2-.1,-p.depth/2+.1]) {
+      const edgeX=p.x+nx*half-nz*lateral,edgeZ=p.front-p.depth/2+nz*half+nx*lateral;
+      const height=surface(p,edgeZ,edgeX);
+      for(const miss of [.31,1.18]) {
+        const rider=Object.assign(new Player(),{x:edgeX+nx*.48,z:edgeZ+nz*.48,
+          grounded:false,y:height-miss,velocity:-.2});
+        const input={x:-nx,z:-nz,fx:-nx,fz:-nz,grab:true};
+        let grabbed=false;
+        for(let i=0;i<150 && !rider.grounded;i++) {
+          rider.step(input);
+          if(rider.climb) grabbed=true;
+        }
+        assert(grabbed===(miss>1) && rider.grounded && contact(p,rider.x,rider.z),
+          'ponta da escada '+[island,lateral,miss]);
+      }
+    }
+  }
   const missedGap=Object.assign(new Player(),{x:-24,z:arrivalZ+4});
   walk(missedGap,24,{x:1});
   walk(missedGap,200,{});
