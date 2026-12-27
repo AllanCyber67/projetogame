@@ -2,10 +2,11 @@ import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {contact} from './footprint.js';
 import {spans,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
-import {pushLeaf} from './doors.js';
+import {bindLeaf,pushLeaf} from './doors.js';
 
-export function deskDoor(origin=atriumZ) {
+export function deskDoor(origin=atriumZ,mesh=null) {
   const leaf={x:-.66,z:36.2,side:-1,angle:0,speed:0};
+  if(mesh) { leaf.origin=origin; bindLeaf(mesh,leaf); }
   return (p,dt)=>{
     pushLeaf(leaf,{x:p.z-origin,z:p.x,y:p.y},dt);
     return leaf.angle;
@@ -183,7 +184,7 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
   box(38,-.1,0,4,.2,3,steel);
   box(38.25,3.1,0,3.5,.2,3,ink);
   box(40,1.5,0,.5,3,3,grey);
-  const swing=deskDoor(origin);
+  const swing=deskDoor(origin,door);
 
   // Lotes estáticos independentes da folha móvel.
   for(const group of islands) for(const material of paints.values()) {

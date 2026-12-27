@@ -66,11 +66,93 @@ export function bulkhead(scene,solids,x,z,leaves) {
   return {doors,button};
 }
 
+// Cada folha tem seu próprio contorno. Só as portas de empurrar são registradas.
+const swings=new WeakMap();
+export function bindLeaf(mesh,leaf,pair=null) {
+  const outline=new T.Mesh(mesh.geometry,new T.MeshBasicMaterial({
+    color:0xffffff,side:T.BackSide,toneMapped:false
+  }));
+  const {x,y,z}=mesh.scale;
+  const size=mesh.geometry.parameters;
+  outline.scale.set(1+.052/(size.width*x),1+.052/(size.height*y),1+.052/(size.depth*z));
+  outline.visible=false;
+  outline.raycast=()=>{};
+  mesh.add(outline);
+  swings.set(mesh,{leaf,pair,outline});
+  if(pair) pair.push(mesh);
+}
+
+// A faixa central só existe enquanto as folhas se encontram.
+function atSeam(ray,pair) {
+  if(pair.length!==2 || pair.some(m=>Math.abs(swings.get(m).leaf.angle)>.035)) return;
+  const [a,b]=pair.map(m=>swings.get(m).leaf);
+  if(Math.abs(ray.direction.z)<1e-6) return;
+  const t=(a.z-ray.origin.z)/ray.direction.z;
+  const y=ray.origin.y+t*ray.direction.y;
+  if(t>0 && y>.02 && y<2.63 &&
+      Math.abs(ray.origin.x+t*ray.direction.x-(a.x+b.x)/2)<.085) return t;
+}
+
+function openLeaf({leaf,pair},z) {
+  // A porta do balcão sempre gira para dentro. Duplas afastam-se de quem clicou.
+  leaf.openSign=pair && z>leaf.z ? -1 : 1;
+  leaf.hold=.95;
+}
+
+export function doorFocus(camera,solids) {
+  const ray=new T.Raycaster(),center=new T.Vector2();
+  const reach=6;
+  ray.far=reach;
+  let selected=[];
+  return (click=false)=>{
+    for(const m of selected) swings.get(m).outline.visible=false;
+    selected=[];
+    camera.updateWorldMatrix(true,false);
+    ray.setFromCamera(center,camera);
+    let best=reach;
+    for(const mesh of solids) {
+      const swing=swings.get(mesh);
+      if(!swing) continue;
+      const {leaf,pair}=swing;
+      const distance=pair ? Math.hypot(camera.position.x-leaf.x,camera.position.z-leaf.z)
+        : Math.hypot(camera.position.x-leaf.z,camera.position.z-leaf.origin-leaf.x);
+      if(distance>reach+1.4) continue;
+      mesh.updateWorldMatrix(true,false);
+      const seam=pair && atSeam(ray.ray,pair);
+      if(seam && seam<=best) {
+        best=seam;
+        selected=pair;
+        continue;
+      }
+      const hit=ray.intersectObject(mesh,false)[0];
+      if(hit && hit.distance<best) {
+        best=hit.distance;
+        selected=[mesh];
+      }
+    }
+    if(!selected.length) return false;
+    // Os volumes invisíveis também representam paredes e o balcão no átrio.
+    if(ray.intersectObjects(solids,false).some(h=>!selected.includes(h.object) && h.distance<best-.01)) {
+      selected=[];
+      return false;
+    }
+    for(const mesh of selected) {
+      const swing=swings.get(mesh);
+      swing.outline.visible=true;
+      if(click) openLeaf(swing,camera.position.z);
+    }
+    return true;
+  };
+}
+
 // Ângulo positivo abre no sentido de +Z. A mola só fecha até o ponto de contato.
 export function pushLeaf(leaf,player,dt) {
   const u=(leaf.x-player.x)*leaf.side,v=player.z-leaf.z;
   const r=Math.hypot(u,v);
-  leaf.speed+=(-17*leaf.angle-6.6*leaf.speed)*dt;
+  if(leaf.hold>0) {
+    leaf.hold=Math.max(0,leaf.hold-dt);
+    leaf.speed+=(115*(leaf.openSign*1.5-leaf.angle)-19*leaf.speed)*dt;
+  } else leaf.speed+=(-17*leaf.angle-6.6*leaf.speed)*dt;
   let next=leaf.angle+leaf.speed*dt;
   if(player.y<2.65 && u>0 && r<1.32+.36) {
     const center=Math.atan2(v,u);
@@ -91,6 +173,7 @@ export function swingDoors(lobby,solids,missionSet) {
   const white=0xffffff;
   passages.forEach(({x,z,campaign},i)=>{
     const scene=campaign?missionSet:lobby;
+    const pair=[];
     const color=i?0x536f73:0x9c7053;
     for(const s of [-1,1]) {
       box(scene,white,.135,2.64,1.09,x+1.3825*s,1.32,z+.5);
@@ -106,7 +189,9 @@ export function swingDoors(lobby,solids,missionSet) {
         box(door,white,.18,.036,.028,s*.42,-.18,face*.065);
         box(door,white,1.1,.026,.016,0,.53,face*.045);
       }
-      leaves.push({pivot,x:pivot.position.x,z:z+.5,side:s,angle:0,speed:0});
+      const leaf={pivot,x:pivot.position.x,z:z+.5,side:s,angle:0,speed:0};
+      bindLeaf(door,leaf,pair);
+      leaves.push(leaf);
       if(campaign) continue;
       box(scene,slate,.15,.25,14,s*11.91,.13,z+8);
       box(scene,color,.05,.48,14,s*11.96,2.2,z+8);
@@ -120,7 +205,7 @@ export function swingDoors(lobby,solids,missionSet) {
   });
   return (player,dt)=>{
     for(const leaf of leaves) {
-      if(!leaf.angle && Math.abs(player.z-leaf.z)>2) continue;
+      if(!leaf.angle && !leaf.hold && Math.abs(player.z-leaf.z)>2) continue;
       pushLeaf(leaf,player,dt);
       leaf.pivot.rotation.y=leaf.side*leaf.angle;
       leaf.pivot.updateMatrixWorld();

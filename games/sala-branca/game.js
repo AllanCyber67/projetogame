@@ -1,5 +1,6 @@
+import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=ruins1';
-import {createEntrance} from './entrance.js?v=soft1';
+import {createEntrance} from './entrance.js?v=click1';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -38,6 +39,7 @@ scene.add(light);
 
 const line=new T.LineBasicMaterial({color:0x8293ab,transparent:true,opacity:.55});
 const solids=[];
+const focusDoor=doorFocus(camera,solids);
 for (const p of pieces) {
   const geometry=new T.BoxGeometry(p.width,p.thickness,p.depth);
   geometry.applyMatrix4(new T.Matrix4().makeShear(0,0,0,0,0,-p.slope));
@@ -223,6 +225,7 @@ function draw(dt=0) {
     weapon.focus();
     wing.focus();
     elevator.focus();
+    focusDoor();
   }
   if(inAtrium) shuttle.view();
   if(inAtrium) renderer.render(scene,camera);
@@ -402,6 +405,6 @@ addEventListener('mousedown',e=>{
   if(!panel.hidden) return;
   if(shuttle.dead) return;
   if(e.button===2) weapon.aim(true);
-  if(e.button===0 && !shuttle.press() && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
+  if(e.button===0 && !focusDoor(true) && !shuttle.press() && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
 });
 addEventListener('mouseup',e=>{if(e.button===2) weapon.aim(false);});

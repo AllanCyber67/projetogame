@@ -2,7 +2,7 @@ import {palm} from './palm.js';
 import {observe,patrolRoute,combatStep,coverSpot} from "./guard-ai.js";
 import {barPhysics} from "./bar-physics.js";
 import {liftDrive} from './elevator.js';
-import {pushLeaf} from "./doors.js";
+import {bindLeaf,doorFocus,pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
 import {contact} from "./footprint.js";
@@ -223,6 +223,33 @@ export function check() {
   visitor.step({x:1,jump:true});
   walk(visitor,160,{x:1});
   assert(visitor.x>33.3 && visitor.y===0,'salto do balcão');
+  // Mira central, folhas independentes, alcance e bloqueio por paredes.
+  {
+    const camera=new Three.PerspectiveCamera(72,1,.045,145);
+    const pair=[],solids=[];
+    const focus=doorFocus(camera,solids);
+    for(const side of [-1,1]) {
+      const mesh=new Three.Mesh(new Three.BoxGeometry(1.308,2.61,.075));
+      mesh.position.set(side*.66,1.325,0);
+      bindLeaf(mesh,{x:side*1.32,z:0,side,angle:0,speed:0},pair);
+      solids.push(mesh);
+    }
+    for(const x of [-.6,.6,0]) {
+      camera.position.set(x,1.5,4);
+      assert(focus(),'porta ao alcance');
+      for(const m of pair) assert(m.children[0].visible===(x===0 || x*m.position.x>0),'contorno por folha');
+    }
+    camera.position.z=7;
+    assert(!focus(true),'fora do alcance');
+    camera.position.z=4;
+    const wall=new Three.Mesh(new Three.BoxGeometry(3,3,.2));
+    wall.position.set(0,1.5,2);
+    wall.updateMatrixWorld();
+    solids.push(wall);
+    assert(!focus(true),'parede impede clique');
+    solids.pop();
+    assert(focus(true),'clique no meio');
+  }
   const swing=deskDoor();
   let turn=0;
   for(let i=0;i<120;i++) {
