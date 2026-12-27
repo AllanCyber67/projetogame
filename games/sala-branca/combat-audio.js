@@ -73,6 +73,11 @@ export function createEffects(ctx,noise) {
         layer(at,.075,v*.39,f*2,210);
         layer(at,.048,v*.086,f,155,true);
       }
+    } else if(kind==='suppressed') {
+      layer(t,.15,.17,225*pitch,58,true);
+      layer(t,.18,.29,1320*pitch,210);
+      layer(t+.035,.055,.105,4400,650);
+      layer(t+.083,.07,.075,2900,510);
     } else if(kind===true) {
       layer(t,.13,.88*level,11200*pitch,1700);
       layer(t,.32,.76*level,2200*pitch,210);

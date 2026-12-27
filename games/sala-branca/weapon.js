@@ -1,7 +1,7 @@
 import {Handling} from './handling.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {bench} from './room.js';
-import {box,group,pistol,magazine,capacity,glove,sleeve,connectArm} from './pistol.js';
+import {box,group,pistol,suppressor,magazine,capacity,glove,sleeve,connectArm} from './pistol.js';
 
 const V=T.Vector3, ease=T.MathUtils.smoothstep;
 function pickup(root,gun,card=false) {
@@ -44,6 +44,11 @@ function workbench(scene) {
     else magazine(root);
     items.push(pickup(root,gun));
   }
+  const accessory=suppressor(scene);
+  accessory.scale.setScalar(1.65);
+  accessory.rotation.y=Math.PI/2;
+  accessory.position.set(x-.28,y+.052,z+.225);
+  items.push({...pickup(accessory,false),suppressor:true});
   return items;
 }
 
@@ -58,6 +63,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   view.add(light,new T.HemisphereLight(0xeaf6ff,0x909cb5,2));
   const rig=group(view);
   const grip=group(rig),gun=pistol(grip),mag=magazine(rig);
+  const silencer=suppressor(gun.root);
+  silencer.position.set(0,.021,-.196);
+  let hasSilencer=false,suppressed=false;
   const right=glove(grip,1),left=glove(rig,-1);
   const arms=[sleeve(view),sleeve(view)];
   const flash=new T.PointLight(0xffad42,0,.9);
@@ -173,7 +181,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       burst();
       selected.root.removeFromParent();
       items.splice(items.indexOf(selected),1);
-      if(selected.card) cards++;
+      if(selected.suppressor) hasSilencer=suppressed=true;
+      else if(selected.card) cards++;
       else if(selected.gun) {
         if(held) release();
         held=selected;
@@ -183,6 +192,10 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       } else spare.push(capacity);
       selected=null;
     } else if(armed) {
+      if(code==='KeyB' && hasSilencer) {
+        suppressed=!suppressed;
+        burst();
+      }
       if(code==='KeyG') {
         release();
         armed=aim=false;
@@ -199,8 +212,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   function fire() {
     if(!armed||busy()||action||handling.cooldown) return;
     if(!rounds) return burst();
-    wing.hearShot(camera.position);
-    burst(true);
+    wing.hearShot(camera.position,suppressed);
+    burst(suppressed?'suppressed':true);
     firstFlash=true;
     rounds--;
 
@@ -360,7 +373,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     gun.slide.position.z=.045*(1-ease(age,.026,.095));
     const flashTime=firstFlash?Math.min(age,.025):age;
     firstFlash=false;
-    flash.visible=flashTime<.065;
+    silencer.visible=suppressed;
+    flash.visible=!suppressed && flashTime<.065;
     flash.intensity=3*(1-ease(flashTime,.01,.065));
     spark.scale.set(.19,.19,1).multiplyScalar(1-ease(flashTime,.015,.065));
     mag.fill(rounds);

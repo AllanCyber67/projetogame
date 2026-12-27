@@ -838,6 +838,11 @@ for(const crawl of [0,1]) {
   advance(180);
   if(shots.length || guard.memory.last) throw Error('Guarda enxergou pelas costas');
   const source=new Three.Vector3(player.x,player.eye,player.z);
+  squad.hearShot(new Three.Vector3(1.4,player.eye,43),true);
+  if(guard.memory.last) throw Error('Disparo abafado ouvido a sete metros');
+  squad.hearShot(source,true);
+  if(!guard.memory.last) throw Error('Disparo abafado ignorado a três metros');
+  squad.reset();
   squad.hearShot(source);
   source.z=0;
   advance(6);

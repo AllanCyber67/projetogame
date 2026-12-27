@@ -16,12 +16,13 @@ export function createGuards(scene,solids,player) {
     return {...model,accessCard:style===0 || style===3,room,home,facing,hp:1,crawl:0,disarmed:false};
   });
   // O som revela só a origem do disparo. A confirmação ainda depende da visão.
-  function hearShot(origin) {
+  function hearShot(origin,suppressed=false) {
+    const radius=suppressed ? 6 : 24;
     for(const g of agents) {
       if(!g.hp || g.visible || g.memory.confirmed) continue;
       const ear=g.head.getWorldPosition(new V());
       const range=ear.distanceTo(origin);
-      if(range>24 || (range>12 && !clear(ear,origin))) continue;
+      if(range>radius || (range>radius/2 && !clear(ear,origin))) continue;
       g.memory.last={x:origin.x,z:origin.z};
       g.memory.remaining=6;
     }

@@ -51,6 +51,18 @@ export function magazine(parent) {
   return {root,fill(n) { rounds.forEach((r,i)=>r.visible=i<n); }};
 }
 
+export function suppressor(parent) {
+  const root=group(parent);
+  shaft(root,steel,.017,.028,0,0,-.012);
+  shaft(root,black,.021,.148,0,0,-.097);
+  for(const z of [-.028,-.036,-.044,-.157,-.168])
+    shaft(root,0x374550,.022,.004,0,0,z);
+  shaft(root,teal,.0215,.003,0,0,-.052);
+  shaft(root,steel,.018,.004,0,0,-.173);
+  shaft(root,0x06090c,.009,.002,0,0,-.176);
+  return root;
+}
+
 export function pistol(parent) {
   const root=group(parent),slide=group(root);
   // Boca em -Z. A linha de mira passa pelos três pontos luminosos.
