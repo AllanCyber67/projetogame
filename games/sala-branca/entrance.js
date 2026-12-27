@@ -336,6 +336,8 @@ function balancePoints(islands) {
     b.x/=b.area;
     b.z/=b.area;
     b.radius=Math.sqrt(b.area)/2;
+    // Mais área prolonga o movimento sem alterar a profundidade de repouso.
+    b.duration=1.04+.3*(1-Math.exp(-b.area/22));
   }
   return points;
 }
@@ -345,7 +347,7 @@ function lean(b,player,active,dt) {
   const distance=Math.hypot(dx,dz);
   // Limita o desnível nas passarelas compridas e o ângulo nos pisos curtos.
   const gain=(.305/(b.radius+.32))/Math.max(distance,b.radius);
-  const omega=active?11:7,decay=Math.exp(-omega*dt);
+  const omega=(active?11:7)/Math.sqrt(b.duration),decay=Math.exp(-omega*dt);
   const ex=b.gx+dx*gain,ez=b.gz+dz*gain;
   const ax=b.vx+omega*ex,az=b.vz+omega*ez;
   b.gx+=(ex+ax*dt)*decay-ex;
@@ -404,7 +406,8 @@ export function floatRuins(islands,drift=[]) {
       const target=id===loaded ? rest :
         (id<5 ? .15 : .22)*Math.sin(time*(1.05+.11*id)+id*2.1);
       // Amortecimento crítico. Preserva a velocidade na saída, sem rebote.
-      const omega=id===loaded ? 5.2 : 4.1;
+      const duration=balance[id].duration;
+      const omega=(id===loaded ? 5.2 : 4.1)/duration;
       const pulse=pulses[id];
       const error=pos.y+pulse.offset-target,decay=Math.exp(-omega*dt);
       const driftRate=speed[id]+omega*error;
@@ -415,10 +418,10 @@ export function floatRuins(islands,drift=[]) {
         speed[id]=0;
       }
       // Pulso independente do afundamento estático, com velocidade inicial nula.
-      // O máximo ocorre após 210 ms e o retorno continua mesmo depois da saída.
+      // A compressão e o retorno seguem o ritmo da própria laje.
       if(pulse.depth) {
         pulse.age+=dt;
-        const t=pulse.age/.21;
+        const t=pulse.age/(.21*duration);
         const offset=t<7 ? pulse.depth*(t*Math.exp(1-t))**3 : 0;
         delta[id]+=pulse.offset-offset;
         pulse.offset=offset;

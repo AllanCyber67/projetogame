@@ -109,22 +109,28 @@ export function check() {
     const rider=Object.assign(new Player(),{x:p.x,z:p.cz,y:y+height,grounded:false});
     for(let i=0;i<240 && !rider.grounded;i++) rider.step({});
     assert(Math.abs(rider.landingDrop-height)<1e-5,'altura até o contato');
-    let peak=0;
+    let peak=0,peakTime=0;
     for(let i=0;i<420;i++) {
       update(rider,tick);
       rider.step({});
       assert(rider.grounded && Math.abs(rider.y-contact(p,p.x,p.cz).floor)<1e-6,'acompanha o retorno');
-      peak=Math.max(peak,-groups[id].position.y);
+      if(-groups[id].position.y>peak) {
+        peak=-groups[id].position.y;
+        peakTime=(i+1)*tick;
+      }
     }
     const rest=-groups[id].position.y;
     for(const q of ruins) if(q.island) Object.assign(q.piece,{top:q.top,gradeX:q.baseX,slope:q.baseSlope});
-    return {peak,rest};
+    return {peak,rest,peakTime};
   }
+  const times=[];
   for(const id of [4,10]) {
     const step=compression(id,.08),jump=compression(id,.95),fall=compression(id,4);
+    times.push(jump.peakTime);
     assert(jump.peak>step.peak+.035 && fall.peak>jump.peak+.1,'impacto cresce com a altura');
     assert(Math.abs(step.rest-fall.rest)<.001,'peso final independe da altura');
   }
+  assert(times[0]>times[1]+.04,'passarela grande desce mais devagar que o fragmento');
   // Cruza a diagonal da laje, comparando o plano visual e a colisão a cada passo.
   {
     const groups=islands.map(()=>new Three.Group()),update=floatRuins(groups);
