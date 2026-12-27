@@ -1,7 +1,7 @@
 import {corridorUtilities} from "./atelier.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
-import {campaignX,corridorHeight,receptionHeight,missionHall,tutorial} from './room.js';
+import {campaignX,corridorHeight,receptionHeight,missionHall,standardRooms} from './room.js';
 
 const steel=0x344555, amber=0xe99831;
 function sign(parent,text,x,y,z,width) {
@@ -42,8 +42,8 @@ function portal(scene,x,z,label) {
 
 export function campaign(scene,lobby,strip,player,camera,teleport) {
   lockedDoor(scene);
+  for(const room of standardRooms) standardFinishes(strip,room);
   corridorUtilities(scene,corridorHeight,missionHall);
-  trainingLights(strip);
   const door=portal(lobby,campaignX,24,'CAMPANHA');
   for(let z=-32;z>-70;z-=4) {
     strip(0,corridorHeight-.02,z,4,.04,.25,0xffedc5);
@@ -86,31 +86,14 @@ function lockedDoor(scene) {
   }
 }
 
-// O mesmo acabamento marca as superfícies de contato das três salas.
-function trainingLights(strip) {
-  const {start,width,height,length,gaps,slides,climbs}=tutorial;
-  const edge=0x397b82,light=0xffedc5;
-  for(let d=2;d<length;d+=4) {
-    strip(0,height-.025,start-d,4,.04,.32,light);
-    for(const side of [-1,1]) strip(side*(width/2-.008),height/2,start-d,.012,height,.026,0xc3cddd);
+function standardFinishes(strip,{center,size,height,tileCount,light}) {
+  const tile=size/tileCount;
+  for(let i=1;i<tileCount;i++) {
+    const offset=i*tile-size/2;
+    strip(offset,.002,center,.009,.003,size,0xabb1b7);
+    strip(0,.002,center+offset,size,.003,.009,0xabb1b7);
   }
-  for(const d of [0,22,44]) {
-    for(const side of [-1,1]) strip(side*2.41,1.8,start-d+.01,.08,3.6,.02,edge);
-    strip(0,3.64,start-d+.01,4.9,.08,.02,edge);
-  }
-  for(const [a,b] of gaps) {
-    for(const d of [a-.12,b+.12]) strip(0,.006,start-d,width,.01,.2,edge);
-    strip(0,-.15,start-b+.01,width,.1,.018,light);
-  }
-  for(const [a,b] of slides) {
-    for(const d of [a-.012,b+.012]) {
-      strip(0,.99,start-d,width,.32,.02,edge);
-      strip(0,.89,start-d+(d<a?.016:-.016),4,.046,.012,light);
-    }
-    for(const x of [-1.45,1.45]) strip(x,.006,start-(a+b)/2,.085,.01,b-a+5,edge);
-  }
-  for(const [d,y] of climbs) {
-    strip(0,y-.1,start-d+.014,width,.2,.022,edge);
-    strip(0,y-.06,start-d+.03,4,.05,.01,light);
+  for(const x of [-6,0,6]) for(const z of [-8,-4,0,4,8]) {
+    strip(x,height-.025,center+z,4,.04,.25,light);
   }
 }

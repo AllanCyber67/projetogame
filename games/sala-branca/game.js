@@ -8,7 +8,7 @@ import {gallery} from "./gallery.js";
 import {createWind} from './wind.js';
 import {createBody} from "./body.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,landings,ceiling,highRoute,missionHall,tutorial} from './room.js';
+import {pieces,landings,ceiling,highRoute,missionHall} from './room.js';
 import {Player,tick,smooth} from './motion.js';
 
 const scene=new T.Scene();
@@ -59,7 +59,7 @@ lobby.add(grid);
 const tiles=[];
 for(let x=-3;x<=3;x+=2) tiles.push(x,0,-30,x,0,-70.5);
 for(let z=-30;z>=-70;z-=2) tiles.push(-3,0,z,3,0,z);
-const {front,back,half,tile}=missionHall;
+const {front,back,half}=missionHall;
 const tileGeometry=new T.BufferGeometry();
 tileGeometry.setAttribute("position",new T.Float32BufferAttribute(tiles,3));
 const floorLines=grid.material.clone();
@@ -68,16 +68,16 @@ floorLines.color.set(gridColor);
 const corridorGrid=new T.LineSegments(tileGeometry,floorLines);
 corridorGrid.position.y=grid.position.y;
 missionSet.add(corridorGrid);
+
 // Faixas de luz embutidas e juntas das paredes.
 const strips=[];
 function strip(x,y,z,w,h,d,color) {
   strips.push({x,y,z,w,h,d,color});
 }
-for(let x=tile/2;x<half;x+=tile) {
+for(let x=.6;x<half;x+=1.2) {
   for(const side of [-1,1]) strip(side*x,.002,(front+back)/2,.009,.003,front-back,0xabb1b7);
 }
-for(let z=front-tile;z>back;z-=tile) strip(0,.002,z,2*half,.003,.009,0xabb1b7);
-
+for(let z=front-1.2;z>back;z-=1.2) strip(0,.002,z,2*half,.003,.009,0xabb1b7);
 function buildStrips(parent,strips) {
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),strips.length);
   const matrix=new T.Matrix4();
@@ -172,13 +172,12 @@ const panel=document.querySelector('main'), button=document.querySelector('butto
 const keys=new Set();
 let crouch=false;
 let yaw=0,pitch=-.18,jump=false,last=0,elapsed=0;
-function reposition(x,z) {
+const mission=campaign(missionSet,lobby,strip,player,camera,(x,z)=>{
   Object.assign(player,new Player(),{x,z});
   yaw=0; pitch=-.04; bob=recline=0;
   crouch=jump=false;
   weapon.aim(false);
-}
-const mission=campaign(missionSet,lobby,strip,player,camera,reposition);
+});
 buildStrips(lobby,strips.filter(p=>p.z>=-29));
 buildStrips(missionSet,strips.filter(p=>p.z< -29));
 function draw(dt=0) {
@@ -300,10 +299,6 @@ function frame(now) {
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump
     });
-    if(player.z<tutorial.start && player.y< -2.6) {
-      const gap=tutorial.gaps.find(([a,b])=>tutorial.start-player.z>=a && tutorial.start-player.z<=b);
-      if(gap) reposition(0,tutorial.start-gap[0]+4);
-    }
     wing.push(player,tick);
     bar.step(x,z,tick);
     elevator.step(tick);

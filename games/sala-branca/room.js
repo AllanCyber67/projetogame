@@ -201,62 +201,28 @@ const rh=receptionHeight;
 panel(0,-81.5,22,1,22,-.5);
 panel(0,-81.5,22,.4,22,rh+.2);
 // Corredor das missões, com um metro de batente na saída da recepção.
-export const missionHall={half:3.6,front:-92.5,back:-133.5};
+export const missionHall={half:3.6,front:-92.5,back:-113};
 const {half,front,back}=missionHall;
 const length=front-back;
-// Peças ausentes na mesma malha das juntas da cerâmica.
-missionHall.tile=1.2;
-missionHall.holes=[];
-let edge=front;
-for(const [row,column] of [[8,0],[16,1],[26,-1]]) {
-  const width=missionHall.tile,depth=width,x=column*width;
-  const z=front-(row+.5)*depth,lip=z+depth/2;
-  panel(0,(edge+lip)/2,2*half,1,edge-lip,-.5);
-  for(const side of [-1,1]) {
-    const w=half-width/2-side*x;
-    panel(side*(half-w/2),z,w,1,depth,-.5);
-  }
-  const hole=panel(x,z,width,.95,depth,-.525,0x817a71);
-  hole.tripHazard=true;
-  missionHall.holes.push(hole);
-  edge=z-depth/2;
-}
-panel(0,(edge+back)/2,2*half,1,edge-back,-.5);
+panel(0,(front+back)/2,2*half,1,length,-.5);
 panel(0,(front+back)/2,2*half,.4,length,h+.2);
-// Distâncias medidas a partir da saída do corredor das missões.
-export const tutorial={
-  start:back, width:10, height:8, length:64,
-  gaps:[[7,9],[15,17.5]],
-  slides:[[29,30.3],[37,39]],
-  climbs:[[49,1.55],[56,3.45]]
-};
-function trainingRooms({start,width,height,length,gaps,slides,climbs}) {
-  const mid=start-length/2;
-  panel(0,mid,width,.4,length,height+.2);
-  for(const side of [-1,1]) panel(side*(width/2+.2),mid,.4,height+4,length,height/2-2);
-  panel(0,start-length-.2,width,height,.4,height/2);
-  for(const d of [0,22,44]) {
-    for(const side of [-1,1]) panel(side*3.7,start-d-.3,2.6,height,.6,height/2);
-    panel(0,start-d-.3,4.8,height-3.6,.6,(height+3.6)/2);
+// Modelo padrão de sala. A abertura acompanha a largura do corredor de acesso.
+export const standardRoom={size:22,height:h,tileCount:18,light:0xffedc5};
+export const standardRooms=[];
+function buildStandardRoom(entry,opening) {
+  const {size,height}=standardRoom;
+  const center=entry-size/2;
+  const wing=(size-opening)/2;
+  panel(0,center,size,1,size,-.5);
+  panel(0,center,size,.4,size,height+.2);
+  panel(0,entry-size-.2,size,height,.4,height/2);
+  for(const side of [-1,1]) {
+    panel(side*(size/2+.2),center,.4,height,size,height/2);
+    panel(side*(size-wing+.4)/2,entry+.2,wing-.4,height,.4,height/2);
   }
-  let from=0;
-  for(const [a,b] of gaps) {
-    panel(0,start-(from+a)/2,width,4,a-from,-2);
-    panel(0,start-(a+b)/2,width,.3,b-a,-4.15,0x293e50);
-    from=b;
-  }
-  panel(0,start-(from+length)/2,width,4,length-from,-2);
-  for(const [a,b] of slides) {
-    const clearance=.83;
-    panel(0,start-(a+b)/2,width,height-clearance,b-a,(height+clearance)/2);
-  }
-  let base=0;
-  for(const [d,top] of climbs) {
-    add(0,start-d,width,length-d,top,top-base);
-    base=top;
-  }
+  standardRooms.push({center,...standardRoom});
 }
-trainingRooms(tutorial);
+buildStandardRoom(back,2*half);
 for(const s of [-1,1]) {
   panel(s*(half+.2),(front-1+back)/2,.4,h,length-1,h/2);
   panel(s*6.16,front-.5,9.68,rh,1,rh/2);

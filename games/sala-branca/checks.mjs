@@ -3,7 +3,7 @@ import {liftDrive} from './elevator.js';
 import {pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
-import {highRoute,gates,lift,tutorial,missionHall} from './room.js';
+import {highRoute,gates,lift,missionHall,standardRooms} from './room.js';
 import {Player} from './motion.js';
 
 export function check() {
@@ -647,48 +647,23 @@ for(const kind of ['glass','goblet','bottle','redWine','whiteWine','gin','soda']
   if(sim.shards.length) throw Error('Cacos não foram removidos');
 }
 
-// Percurso da campanha com os mesmos comandos disponíveis ao jogador.
+// O corredor e a sala padrão têm piso contínuo nos dois sentidos.
 {
-  const p=Object.assign(new Player(),{z:tutorial.start-2});
-  const distance=()=>tutorial.start-p.z;
-  let run=false;
-  function advance(target) {
-    for(let i=0;i<600 && distance()<target;i++) p.step({z:-1,grab:true,run});
-    if(distance()<target || p.y<0) throw Error('Tutorial interrompido em '+target);
-  }
-  for(const [start,end] of tutorial.gaps) {
-    advance(start-.22);
-    p.step({z:-1,grab:true,jump:true});
-    advance(end+.6);
-  }
-  advance(23);
-  run=true;
-  for(const [start,end] of tutorial.slides) {
-    advance(start-2.25);
-    if(!p.startSlide()) throw Error('Sem impulso para deslizar');
-    advance(end+.4);
-  }
-  run=false;
-  for(const [start,height] of tutorial.climbs) {
-    advance(start-.85);
-    p.step({z:-1,grab:true,jump:true});
-    advance(start+1);
-    if(Math.abs(p.y-height)>.01) throw Error('Escalada incompleta');
-  }
-  advance(tutorial.length-1);
-}
-
-// Sala 3: a borda ainda sustenta os pés, mas o fundo provoca tropeço.
-for(const hole of missionHall.holes) {
-  for(const run of [false,true]) for(const jump of [false,true]) {
-    const p=Object.assign(new Player(),{x:hole.x,z:hole.front+4});
-    let jumped=false;
-    for(let i=0;i<280 && !p.impact && p.z>hole.back-.5;i++) {
-      const takeoff=jump && !jumped && p.z<=hole.front+.24;
-      p.step({z:-1,run,jump:takeoff});
-      jumped ||= takeoff;
+  const room=standardRooms[0];
+  const p=Object.assign(new Player(),{z:missionHall.front-3});
+  function walk(x,z,steps) {
+    for(let i=0;i<steps;i++) {
+      p.step({x,z});
+      if(p.impact || p.y!==0) throw Error('Piso interrompido na campanha');
     }
-    if(jump ? p.impact || p.z>hole.back-.5 : !p.impact?.trip)
-      throw Error('Falha no vão raso da sala 3');
+  }
+  walk(0,-1,1500);
+  if(Math.abs(p.z-(room.center-room.size/2+.32))>.04) throw Error('Parede do fundo');
+  walk(0,1,1380);
+  if(p.z<missionHall.front-4) throw Error('Retorno bloqueado');
+  for(const side of [-1,1]) {
+    Object.assign(p,{x:0,z:room.center});
+    walk(side,0,450);
+    if(Math.abs(side*p.x-room.size/2+.32)>.04) throw Error('Parede lateral');
   }
 }
