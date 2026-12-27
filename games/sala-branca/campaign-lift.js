@@ -82,27 +82,14 @@ function cabin(car) {
   }};
 }
 
-function landing(parent) {
-  slab(parent,-32,-.1,0,8,.2,12,steel);
-  slab(parent,-32,4.9,0,8,.2,12,stone);
-  slab(parent,-27.9,2.4,0,.2,4.8,12,stone);
-  slab(parent,-36.5,4,0,1,1.6,12,stone);
-  for(const s of [-1,1]) {
-    slab(parent,-36.5,1.6,s*3.85,1,3.2,4.3,stone);
-    slab(parent,-32,2.4,s*6.1,8,4.8,.2,stone);
-    slab(parent,-32,4.78,s*2,6,.04,.18,new T.MeshBasicMaterial({color:0xffefcd}));
-  }
-}
-
 const floorSeconds=3, startup=1.2, riseSeconds=4.8;
 
-export function campaignLift(scene,site,camera,player,sound) {
+export function campaignLift(scene,site,camera,player,sound,onArrival) {
   const stations=[station(site,4),station(site,-4)];
-  const car=new T.Group(),upper=new T.Group();
+  const car=new T.Group();
   car.position.set(0,0,atriumZ+4);
-  upper.position.set(0,0,arrivalZ+4);
-  scene.add(car,upper);
-  upper.visible=false;
+  scene.add(car);
+  let falling=0,dead=false;
   const controls=cabin(car);
   controls.open(0);
   const black=document.createElement('aside');
@@ -139,6 +126,14 @@ export function campaignLift(scene,site,camera,player,sound) {
     flash=Math.max(0,flash-dt);
     stations[1].light(flash>0);
     stations[0].light(state==='calling'||state==='waiting');
+    if(state==='done' && player.y< -3) {
+      falling+=dt;
+      black.style.opacity=ease((falling-.27)/.96);
+      if(falling>=1.23 && !dead) {
+        dead=true;
+        sound('ring');
+      }
+    }
     if(state==='calling') {
       const travel=time-startup;
       if(travel>=0 && travel<floors*floorSeconds && travel%floorSeconds<dt) sound('motor');
@@ -168,8 +163,7 @@ export function campaignLift(scene,site,camera,player,sound) {
         }
         car.position.z=arrivalZ+4;
         arrived=true;
-        landing(upper);
-        upper.visible=true;
+        onArrival();
         change('arrival','chime');
       }
     } else if(state==='arrival') {
@@ -192,5 +186,11 @@ export function campaignLift(scene,site,camera,player,sound) {
       camera.rotation.z+=shake*.33*Math.sin(time*32);
     }
   }
-  return {press,step,view,get arrived(){return arrived;}};
+  function restart() {
+    dead=false;
+    falling=0;
+    black.style.opacity=0;
+    Object.assign(player,new player.constructor(),{x:-38,z:arrivalZ+4,eye:1.53});
+  }
+  return {press,step,view,restart,get arrived(){return arrived;},get dead(){return dead;}};
 }

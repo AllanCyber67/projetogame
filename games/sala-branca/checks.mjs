@@ -43,6 +43,23 @@ export function check() {
     assert(rider.x> -35 && rider.y===0,'saída pelo patamar');
     stop.top=3.2;
   }
+  // Cinco saltos correndo até a recepção, variando a antecipação.
+  for(const margin of [1.5,2]) {
+    const runner=Object.assign(new Player(),{x:-34,z:arrivalZ+4});
+    const edges=[-24,-14,-2,10.7,21.5];
+    for(let frame=0;frame<1300 && runner.x<29;frame++) {
+      const jump=runner.grounded && runner.x>=edges[0]-margin;
+      if(jump) edges.shift();
+      const lateral=.65-runner.x*.12-(runner.z-arrivalZ);
+      runner.step({x:1,z:Math.max(-.18,Math.min(.18,lateral*.5)),fx:1,fz:0,run:true,jump});
+      assert(!runner.impact && !runner.climb && runner.y>=0,'travessia das ruínas sem escalada');
+    }
+    assert(!edges.length && runner.x>=29 && runner.grounded,'chegada à recepção');
+  }
+  const missedGap=Object.assign(new Player(),{x:-24,z:arrivalZ+4});
+  walk(missedGap,24,{x:1});
+  walk(missedGap,200,{});
+  assert(missedGap.y< -25 && !missedGap.grounded,'queda livre no primeiro vão');
   const offline=Object.assign(new Player(),{x:-33,z:atriumZ-4});
   walk(offline,180,{x:-1});
   assert(offline.x> -36,'elevador inativo bloqueado');

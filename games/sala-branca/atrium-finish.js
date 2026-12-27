@@ -2,7 +2,7 @@ import * as T from '../novo-jogo/vendor/three.module.js';
 import {atriumZ} from './room.js';
 
 // Textura contínua em metros, inclusive nas peças instanciadas.
-export function finishes() {
+export function finishes(origin=atriumZ) {
   const data=new Uint8Array(256*256);
   for(let i=0;i<data.length;i++) data[i]=Math.random()*256;
   const grain=new T.DataTexture(data,256,256,T.RedFormat);
@@ -12,7 +12,7 @@ export function finishes() {
   grain.generateMipmaps=grain.needsUpdate=true;
   return (color,stone=false)=>{
     const material=new T.MeshStandardMaterial({color,roughness:.86});
-    material.customProgramCacheKey=()=>stone?'stone':'trim';
+    material.customProgramCacheKey=()=>origin+(stone?'stone':'trim');
     material.onBeforeCompile=s=>{
       s.uniforms.grain={value:grain};
       s.vertexShader='varying vec3 localPoint; varying vec3 axis;\n'+s.vertexShader.replace('#include <project_vertex>',`
@@ -21,7 +21,7 @@ export function finishes() {
         #ifdef USE_INSTANCING
           point=instanceMatrix*point;
         #endif
-        localPoint=(modelMatrix*point).xyz-vec3(0.,0.,${atriumZ.toFixed(1)});
+        localPoint=(modelMatrix*point).xyz-vec3(0.,0.,${origin.toFixed(1)});
         axis=abs(objectNormal);
       `);
       s.fragmentShader='uniform sampler2D grain; varying vec3 localPoint; varying vec3 axis;\n'+s.fragmentShader;
@@ -56,6 +56,10 @@ export function finishes() {
         float haze=smoothstep(8.,116.,localPoint.y);
         vec3 sunMist=vec3(1.,.93,.76);
         outgoingLight=mix(outgoingLight,sunMist,haze);
+        ${origin===atriumZ?'':`
+          float depth=smoothstep(3.,89.,-localPoint.y);
+          outgoingLight=mix(outgoingLight,sunMist,depth);
+        `}
         float stair=1.-smoothstep(36.,80.,localPoint.z);
         float bounce=localPoint.y<0. && axis.y>.8 ? .017 : 0.;
         outgoingLight=outgoingLight*stair*stair+diffuseColor.rgb*bounce*(1.-stair);

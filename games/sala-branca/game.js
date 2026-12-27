@@ -1,5 +1,5 @@
-import {campaignLift} from './campaign-lift.js?v=2';
-import {createEntrance} from './entrance.js?v=21a1a49';
+import {campaignLift} from './campaign-lift.js?v=ruins1';
+import {createEntrance} from './entrance.js?v=ruins1';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -162,10 +162,13 @@ arrow(-3.25,45,-8.1,Math.PI);
 arrow(-3.25,53,13.5,-Math.PI/2);
 arrow(13,61,13.5,0);
 arrow(13,69,-11.5,0);
-const entrance=createEntrance(scene,solids,areca());
+let entrance=createEntrance(scene,solids,areca());
 const wind=createWind();
 const player=new Player();
-const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst);
+const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,()=>{
+  scene.remove(entrance.site);
+  entrance=createEntrance(scene,solids,areca(),true);
+});
 const elevator=createElevator(lobby,solids,camera,player,wind.burst);
 const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
 const bar=createBar(missionSet,player,camera,solids,lamps);
@@ -195,7 +198,7 @@ function draw(dt=0) {
   light.intensity=1.12-.99*inside;
   ambient.color.setHex(inCorridor ? 0xfff8ea : 0xf6faff);
   ambient.groundColor.setHex(inCorridor ? 0xe8e5de : 0xd8e0ef);
-  entrance.light(inAtrium && !shuttle.arrived,ambient,light,renderer);
+  entrance.light(inAtrium,ambient,light,renderer);
   body.draw(player,yaw,pitch,flex);
   const hit=player.impact;
   const bounce=player.bounce;
@@ -247,14 +250,14 @@ music.loop=action.loop=true;
 action.volume=0;
 let blend=0,level=1;
 function soundtrack(dt) {
-  const fight=wing.combat && !wing.dead;
+  const fight=wing.combat && !(wing.dead || shuttle.dead);
   if(fight && !blend) {
     action.currentTime=0;
     playTrack(action);
   }
   blend=T.MathUtils.clamp(blend+(fight ? dt*3 : -dt*3),0,1);
   if(!blend && !action.paused) action.pause();
-  level=T.MathUtils.clamp(level+(wing.dead ? -dt*10 : dt*4),0,1);
+  level=T.MathUtils.clamp(level+((wing.dead || shuttle.dead) ? -dt*10 : dt*4),0,1);
   music.volume=.16*(1-blend)*level;
   action.volume=.085*blend*level;
 }
@@ -295,10 +298,15 @@ addEventListener('keydown',e=>{
   if (!panel.hidden) return;
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
-  if(wing.dead) {
+  if(wing.dead || shuttle.dead) {
     if((e.code==="Enter" || e.code==="NumpadEnter") && !e.repeat) {
-      wing.respawn();
-      yaw=Math.PI;
+      if(shuttle.dead) {
+        shuttle.restart();
+        yaw=-Math.PI/2;
+      } else {
+        wing.respawn();
+        yaw=Math.PI;
+      }
       pitch=-.08;
       bob=recline=flex=landing=0;
       crouch=false; jump=0;
@@ -329,6 +337,7 @@ function frame(now) {
   const right=keys.has('KeyD')-keys.has('KeyA');
   const back=keys.has('KeyS')-keys.has('KeyW');
   while (elapsed>=tick) {
+    if(shuttle.dead) { elapsed=0; break; }
     const {x,z}=player;
     const move=bar.drink.walk(player,right,back,tick);
     const grounded=player.grounded,fall=-player.velocity;
@@ -383,13 +392,14 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 addEventListener('wheel',e=>{
-  if(!panel.hidden || wing.dead || e.ctrlKey) return;
+  if(!panel.hidden || wing.dead || shuttle.dead || e.ctrlKey) return;
   e.preventDefault();
   weapon.cycle(e.deltaY);
 },{passive:false});
 addEventListener('contextmenu',e=>{if(panel.hidden) e.preventDefault();});
 addEventListener('mousedown',e=>{
   if(!panel.hidden) return;
+  if(shuttle.dead) return;
   if(e.button===2) weapon.aim(true);
   if(e.button===0 && !shuttle.press() && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
 });

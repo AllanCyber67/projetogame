@@ -1,22 +1,23 @@
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
+import {arrivalZ,ruins,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
 import {pushLeaf} from './doors.js';
 
-export function deskDoor() {
+export function deskDoor(origin=atriumZ) {
   const leaf={x:-.66,z:36.2,side:-1,angle:0,speed:0};
   return (p,dt)=>{
-    pushLeaf(leaf,{x:p.z-atriumZ,z:p.x,y:p.y},dt);
+    pushLeaf(leaf,{x:p.z-origin,z:p.x,y:p.y},dt);
     return leaf.angle;
   };
 }
 
-export function createEntrance(scene,solids,tree) {
+export function createEntrance(scene,solids,tree,upper=false) {
+  const origin=upper?arrivalZ:atriumZ;
   const site=new T.Group();
-  site.position.z=atriumZ;
+  site.position.z=origin;
   site.visible=false;
   scene.add(site);
-  const finish=finishes();
+  const finish=finishes(origin);
   const plinth=0x655f53,white=0xb4a78f,floor=0x686962,grey=0x5b584e,ink=0x252b2c,steel=0x999589;
   const cube=new T.BoxGeometry(),paints=new Map();
   function box(x,y,z,w,h,d,color,parent=site) {
@@ -30,7 +31,7 @@ export function createEntrance(scene,solids,tree) {
   }
 
   const H=atriumHeight;
-  box(0,-.5,0,72,1,72,floor);
+  if(!upper) box(0,-.5,0,72,1,72,floor);
   box(0,H/2,-36.5,74,H,1,white);
   box(-36.5,H/2+1.6,0,1,H-3.2,72,white);
   box(-36.5,1.6,-16.85,1,3.2,38.3,white);
@@ -90,13 +91,17 @@ export function createEntrance(scene,solids,tree) {
     pot.scale.setScalar(1.77);
     site.add(pot);
   }
-  for(const {z,y} of stairRun) {
-    box(0,y-.2,z,20,.4,.8,floor);
-    box(0,y-.038,z+.401,20,.043,.008,ink);
+  if(upper) {
+    buildRuins(box,{white,grey,ink,floor,steel});
+  } else {
+    for(const {z,y} of stairRun) {
+      box(0,y-.2,z,20,.4,.8,floor);
+      box(0,y-.038,z+.401,20,.043,.008,ink);
+    }
+    for(const s of [-1,1]) box(s*10.5,0,58,1,20,44,white);
+    box(0,10.5,58,20,1,44,ink);
+    box(0,0,80.5,20,20,1,ink);
   }
-  for(const s of [-1,1]) box(s*10.5,0,58,1,20,44,white);
-  box(0,10.5,58,20,1,44,ink);
-  box(0,0,80.5,20,20,1,ink);
 
   // O tampo e a base seguem os mesmos arcos usados nas colisões.
   function counter(y,h,color,inset) {
@@ -141,7 +146,7 @@ export function createEntrance(scene,solids,tree) {
   box(38,-.1,0,4,.2,3,steel);
   box(38.25,3.1,0,3.5,.2,3,ink);
   box(40,1.5,0,.5,3,3,grey);
-  const swing=deskDoor();
+  const swing=deskDoor(origin);
 
   // Lotes estáticos independentes da folha móvel.
   for(const material of paints.values()) {
@@ -161,8 +166,8 @@ export function createEntrance(scene,solids,tree) {
     if(active!==site.visible) {
       site.visible=active;
       scene.background=active?sky:null;
-      sun.position.set(active?-27:31,active?268:96,active?atriumZ+36:22);
-      sun.target.position.set(0,active?0:36,active?atriumZ:0);
+      sun.position.set(active?-27:31,active?268:96,active?origin+36:22);
+      sun.target.position.set(0,active?0:36,active?origin:0);
       const shadow=sun.shadow.camera;
       Object.assign(shadow,active?
         {left:-60,right:60,bottom:-61,top:94,far:320}:
@@ -181,4 +186,68 @@ export function createEntrance(scene,solids,tree) {
     pivot.rotation.y=swing(p,dt);
     pivot.updateMatrixWorld();
   }};
+}
+
+// O poço continua além do alcance da câmera. A névoa encobre as extremidades.
+function buildRuins(box,{white,grey,ink,floor,steel}) {
+  for(const s of [-1,1]) {
+    box(0,-80,s*36.5,74,160,1,white);
+    box(s*36.5,-80,0,1,160,72,white);
+    for(const i of [-24,24]) {
+      box(i,-52,s*35.92,6,104,.15,ink);
+      box(s*35.92,-52,i,.15,104,6,ink);
+    }
+    // Fragmentos de galerias nos níveis inferiores.
+    for(let i=0;i<4;i++) {
+      const y=-42-13*i;
+      const z=s*(9+i*3);
+      box(s*25,y,z,22,2.2,6,white);
+      box(s*25,y-1.25,z,22,.3,6.1,grey);
+      box(-z,y-8,s*23,7,1.8,26,white);
+    }
+  }
+  box(0,5,36.5,20,10,1,white);
+  for(const [x,z] of piers) {
+    box(x,-80,z,4,160,4,white);
+    for(let y=-4;y>-94;y-=12) box(x,y,z,4.15,.19,4.15,grey);
+  }
+  // Os fragmentos se mantêm nas laterais para deixar o meio da rota livre.
+  for(const [x,edge,width,y,sign] of [[-26,.55,4,0,-1],[-7.8,6.25,4.7,.96,1],
+      [4.5,-2.05,4,.96,-1],[18.25,2.85,6,0,1],[28.5,-2.85,4,0,-1]]) {
+    for(let i=0;i<18;i++) {
+      const w=.06+.22*Math.sin(i*7.1+x)**4;
+      const piece=box(x+width*.46*Math.sin(i*4.8),y+.012,edge-sign*(.17+.46*Math.cos(i*3.32)**2),
+        w,w*.38,w*.69,i%3?grey:white);
+      piece.rotation.set(.27,i*2.4,.24);
+    }
+  }
+  for(const {x,z,width,depth,top,thickness,step} of ruins) {
+    box(x,top-thickness/2,z,width,thickness,depth,white);
+    box(x,top-.038,z,width+.008,.08,depth+.008,floor);
+    if(step) continue;
+    for(const side of [-1,1]) {
+      box(x,top-thickness-.15,z+side*(depth/2-.32),width,.3,.43,grey);
+      // Concreto lascado e vergalhões abaixo da face pisável.
+      const edge=x+side*width/2;
+      if(Math.abs(edge)>=35) continue;
+      for(let i=0;i<depth-.4;i+=.43) {
+        const reach=.08+.31*Math.abs(Math.sin(i*17+x));
+        const u=z-depth/2+i+.25;
+        const shard=box(edge,top-.38,u,reach,.25+reach*.5,.43,white);
+        shard.rotation.set(Math.sin(i*5)*.56,side*reach,-side*.45);
+        if(reach>.29) {
+          const bar=box(edge,top-.32,u,reach*3,.038,.038,ink);
+          bar.rotation.set(0,Math.sin(i)*.36,-side*reach);
+        }
+      }
+    }
+  }
+  // Caixilho do elevador de chegada e porta vizinha fechada.
+  for(const z of [-4,4]) {
+    box(-35.88,3.38,z,.25,.36,4.52,steel);
+    for(const s of [-1,1]) {
+      box(-35.88,1.71,z+s*1.98,.24,3.42,.56,steel);
+      if(z<0) box(-35.88,1.6,z+s*.85,.18,3.2,1.68,white);
+    }
+  }
 }

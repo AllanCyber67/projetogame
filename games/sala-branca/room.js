@@ -379,12 +379,11 @@ atriumBox(0,-36.5,72,1,atriumHeight);
 export const arrivalZ=atriumZ-200;
 export const liftStops=[];
 for(const dz of [0,arrivalZ-atriumZ]) {
-  const reach=dz===0?36:6;
-  const height=dz===0?atriumHeight:5;
+  const height=atriumHeight;
   const center=dz+4;
   atriumBox(-36.5,center,1,3.4,height,3.2);
   for(const side of [-1,1]) {
-    const edge=dz===0?side*36:center+side*reach;
+    const edge=dz+side*36;
     const jamb=center+side*1.7;
     atriumBox(-36.5,(edge+jamb)/2,1,Math.abs(edge-jamb),height);
     atriumBox(-38.5,center+side*1.8,3,.2,3.5);
@@ -395,11 +394,6 @@ for(const dz of [0,arrivalZ-atriumZ]) {
   atriumBox(-36.12,center,.22,3.4,3.2);
   liftStops.push(pieces.at(-1));
 }
-const landingZ=arrivalZ-atriumZ+4;
-atriumBox(-32,landingZ,8,12,0,-1);
-atriumBox(-32,landingZ,8,12,5,4.8);
-atriumBox(-27.9,landingZ,.2,12,5);
-for(const side of [-1,1]) atriumBox(-32,landingZ+side*6.1,8,.2,5);
 atriumBox(0,36.5,72,1,atriumHeight,10);
 for(const {z,y} of stairRun) {
   add(0,atriumZ+z+.4,20,.8,y,.4,0,false,true);
@@ -410,23 +404,67 @@ atriumBox(0,80.5,20,1,10,-10);
 for(const s of [-1,1]) {
   atriumBox(s*23,36.5,26,1,10);
   atriumBox(s*10.5,58,1,44,10,-10);
-  atriumBox(36.25,s*18.33,.5,35.34,atriumHeight);
-  atriumBox(38,s*1.75,4,.5,3);
   for(const t of [-1,1]) {
     piers.push([s*34,t*16],[s*16,t*34],[s*34,t*34]);
     palms.push([s*33.3,t*9.2]);
   }
-  for(let i=0;i<24;i++) {
-    const z=3+(i+.5)/8;
-    const [from,to]=deskBounds(z);
-    const end=z>4.5 ? 36 : to;
-    atriumBox((from+end)/2,s*z,end-from,.125,.91);
+}
+// Mesma implantação da recepção nos dois níveis.
+for(const dz of [0,arrivalZ-atriumZ]) {
+  const block=(x,z,...args)=>atriumBox(x,z+dz,...args);
+  for(const s of [-1,1]) {
+    block(36.25,s*18.33,.5,35.34,atriumHeight);
+    block(38,s*1.75,4,.5,3);
+    for(let i=0;i<24;i++) {
+      const z=3+(i+.5)/8;
+      const [from,to]=deskBounds(z);
+      const end=z>4.5 ? 36 : to;
+      block((from+end)/2,s*z,end-from,.125,.91);
+    }
+  }
+  for(const [x,z] of piers) block(x,z,4,4,atriumHeight,dz ? -80 : 0);
+  for(const [x,z] of palms) block(x,z,1.6,1.6,1.38);
+  block(32.25,0,1.5,6,.91);
+  block(36.25,0,.5,1.32,atriumHeight,2.65);
+  block(38,0,4,3,0,-1);
+  block(40,0,.5,3,3);
+  block(38,0,4,3,3.5,3);
+}
+
+const upperOffset=arrivalZ-atriumZ;
+for(const s of [-1,1]) {
+  atriumBox(0,upperOffset+s*36.5,74,1,atriumHeight,-80);
+  atriumBox(s*36.5,upperOffset,1,72,0,-80);
+}
+
+// As mesmas lajes definem o desenho e as colisões. Coordenadas locais do andar.
+export const ruins=[];
+function slab(from,to,z,depth,top,thickness=.82,step=false) {
+  const x=(from+to)/2,width=to-from;
+  ruins.push({x,z,width,depth,top,thickness,step});
+  add(x,arrivalZ+z+depth/2,width,depth,top,thickness,0,false,step);
+  pieces.at(-1).display=true;
+}
+function flight(start,count,z,depth,base,direction) {
+  for(let i=0;i<count;i++) {
+    const x=start+i*.65;
+    const chip=i===count-1 ? .74 : .36*Math.sin(i*12.7+start)**2;
+    slab(x,x+.65,z+chip*.5,depth-chip,base+direction*.16*(i+1),.48,true);
   }
 }
-for(const [x,z] of piers) atriumBox(x,z,4,4,atriumHeight);
-for(const [x,z] of palms) atriumBox(x,z,1.6,1.6,1.38);
-atriumBox(32.25,0,1.5,6,.91);
-atriumBox(36.25,0,.5,1.32,atriumHeight,2.65);
-atriumBox(38,0,4,3,0,-1);
-atriumBox(40,0,.5,3,3);
-atriumBox(38,0,4,3,3.5,3);
+slab(-36,-29,0,24,0,1.4);
+slab(-29,-24,4,7,0);
+slab(-21.2,-17.9,4,6,0);
+flight(-17.9,6,4,5.6,0,1);
+slab(-10.3,-5,2.9,6.8,.96,1.35);
+slab(-5,-2,2.2,5.4,.96);
+slab(2.2,6.8,1,6.2,.96);
+flight(6.8,6,1,5.4,.96,-1);
+slab(15,21.5,0,5.8,0,1.2);
+slab(26.3,36,0,24,0,1.4);
+// Trechos interrompidos nas laterais, fora da linha de corrida.
+flight(-29,5,-7,3,0,1);
+flight(-10.3,4,7.6,2.6,.96,-1);
+slab(3.4,6.8,-3.2,2.2,.96);
+slab(15,18,4,2.2,0);
+slab(24,26.3,-7,4,0);
