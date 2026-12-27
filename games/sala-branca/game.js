@@ -174,9 +174,9 @@ const panel=document.querySelector('main'), button=document.querySelector('butto
 const keys=new Set();
 let crouch=false;
 let yaw=0,pitch=-.18,jump=0,last=0,elapsed=0;
-const mission=campaign(missionSet,lobby,strip,player,camera,(x,z)=>{
-  Object.assign(player,new Player(),{x,z});
-  yaw=0; pitch=-.04; bob=recline=flex=landing=0;
+const mission=campaign(missionSet,lobby,strip,player,camera,(x,z,y)=>{
+  Object.assign(player,new Player(),{x,z,y,eye:y+1.53});
+  yaw=0; pitch=.095; bob=recline=flex=landing=0;
   crouch=false; jump=0;
   weapon.aim(false);
 });

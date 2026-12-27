@@ -361,32 +361,48 @@ export const coolers={x:-10.32,centers:[-87.02,-88.64,-90.26]};
 for(const z of coolers.centers) display(coolers.x,z,1.08,1.52,2.68,2.68);
 
 // Átrio da campanha. Coordenadas locais centradas no vão aberto.
-export const atriumZ=-220;
+export const atriumZ=-260, atriumHeight=216;
 export function deskBounds(z) {
   const d=Math.max(0,Math.abs(z)-3);
-  return [22.5-Math.sqrt(Math.max(0,9-d*d)),22.5-Math.sqrt(Math.max(0,2.25-d*d))];
+  return [34.5-Math.sqrt(Math.max(0,9-d*d)),34.5-Math.sqrt(Math.max(0,2.25-d*d))];
 }
 function atriumBox(x,z,w,d,top,base=0) {
   add(x,atriumZ+z+d/2,w,d,top,top-base,0,true);
   pieces.at(-1).display=true;
 }
-atriumBox(0,0,48,48,0,-1);
-atriumBox(0,-24.5,48,1,ceiling);
-atriumBox(-24.5,0,1,48,ceiling);
-atriumBox(0,24.5,48,1,ceiling);
+export const stairRun=Array.from({length:40},(_,i)=>({z:36.4+i*.8,y:-(i+1)*.16}));
+export const startStep=stairRun[16];
+export const palms=[],piers=[];
+atriumBox(0,0,72,72,0,-1);
+atriumBox(0,-36.5,72,1,atriumHeight);
+atriumBox(-36.5,0,1,72,atriumHeight);
+atriumBox(0,36.5,72,1,atriumHeight,10);
+for(const {z,y} of stairRun) {
+  add(0,atriumZ+z+.4,20,.8,y,.4,0,false,true);
+  pieces.at(-1).display=true;
+}
+atriumBox(0,52,20,32,11,10);
+atriumBox(0,68.5,20,1,10,-8);
 for(const s of [-1,1]) {
-  atriumBox(24.25,s*12.33,.5,23.34,ceiling);
-  atriumBox(26,s*1.75,4,.5,3);
-  // Retornos curvos sem bloquear a faixa livre atrás do balcão.
+  atriumBox(s*23,36.5,26,1,10);
+  atriumBox(s*10.5,52,1,32,10,-8);
+  atriumBox(36.25,s*18.33,.5,35.34,atriumHeight);
+  atriumBox(38,s*1.75,4,.5,3);
+  for(const t of [-1,1]) {
+    piers.push([s*34,t*16],[s*16,t*34],[s*34,t*34]);
+    palms.push([s*33.3,t*9.2]);
+  }
   for(let i=0;i<24;i++) {
     const z=3+(i+.5)/8;
     const [from,to]=deskBounds(z);
-    const end=z>4.5 ? 24 : to;
+    const end=z>4.5 ? 36 : to;
     atriumBox((from+end)/2,s*z,end-from,.125,.91);
   }
 }
-atriumBox(20.25,0,1.5,6,.91);
-atriumBox(24.25,0,.5,1.32,ceiling,2.65);
-atriumBox(26,0,4,3,0,-1);
-atriumBox(28,0,.5,3,3);
-atriumBox(26,0,4,3,3.5,3);
+for(const [x,z] of piers) atriumBox(x,z,4,4,atriumHeight);
+for(const [x,z] of palms) atriumBox(x,z,1.6,1.6,.84);
+atriumBox(32.25,0,1.5,6,.91);
+atriumBox(36.25,0,.5,1.32,atriumHeight,2.65);
+atriumBox(38,0,4,3,0,-1);
+atriumBox(40,0,.5,3,3);
+atriumBox(38,0,4,3,3.5,3);
