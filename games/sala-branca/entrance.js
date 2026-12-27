@@ -1,6 +1,6 @@
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
+import {surface,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
 import {pushLeaf} from './doors.js';
 
 export function deskDoor(origin=atriumZ) {
@@ -42,11 +42,12 @@ export function createEntrance(scene,solids,tree,upper=false) {
     box(s*23,5,36.5,26,10,1,white);
     box(36.5,1.325,s*18.33,1,2.65,35.34,white);
     for(const i of [-24,24]) {
-      box(i,H/2,s*35.92,6,H,.15,ink);
-      box(s*35.92,H/2,i,.15,H,6,ink);
+      const bottom=upper?-60:0;
+      box(i,(H+bottom)/2,s*35.92,6,H-bottom,.15,ink);
+      box(s*35.92,(H+bottom)/2,i,.15,H-bottom,6,ink);
       for(let j=-2;j<=2;j++) {
-        box(i+j,62,s*35.72,.21,124,.36,grey);
-        box(s*35.72,62,i+j,.36,124,.21,grey);
+        box(i+j,62+bottom/2,s*35.72,.21,124-bottom,.36,grey);
+        box(s*35.72,62+bottom/2,i+j,.36,124-bottom,.21,grey);
       }
     }
   }
@@ -75,6 +76,11 @@ export function createEntrance(scene,solids,tree,upper=false) {
   gallery(79,8,false,true);
   gallery(94,-7,true,true);
   for(const [x,z] of piers) {
+    if(upper) {
+      box(x,H/2-80,z,4,H+160,4,white);
+      for(let y=-40;y<110;y+=12) box(x,y,z,4.15,.19,4.15,grey);
+      continue;
+    }
     box(x,H/2,z,4,H,4,white);
     box(x,1.45,z,4.12,2.9,4.12,plinth);
     for(const side of [-1,1]) {
@@ -91,13 +97,24 @@ export function createEntrance(scene,solids,tree,upper=false) {
     pot.scale.setScalar(1.77);
     site.add(pot);
   }
-  const islands=[site];
+  const islands=[site], drift=[];
   if(upper) {
     for(const {island} of ruins) if(!islands[island]) {
       islands[island]=new T.Group();
       site.add(islands[island]);
     }
     buildRuins(box,{white,grey,ink,floor,steel,plinth},islands);
+    // Detritos distantes, fora do alcance das rotas jogáveis e dos lotes estáticos.
+    for(const [x,y,z,w,h,d] of [[-17,4,-14,1.4,1.5,1.4],[-13,-6,13,1,4,.9],
+      [4,-9,-6,2,2,2],[22,5,-15,.8,3,.85],[1,2,19,1,1,1],
+      [-21,-12,1,1.7,1.2,1.6],[16,-5,10,1,1,1],[-3,8,-19,1,5,1]]) {
+      const pivot=new T.Group();
+      site.add(pivot);
+      pivot.position.set(x,y,z);
+      box(0,0,0,w,h,d,white,pivot);
+      pivot.rotation.set(x,y,z);
+      drift.push({pivot,x,y,z});
+    }
     const skyLight=new T.Mesh(new T.PlaneGeometry(76,76),new T.MeshBasicMaterial({color:0xfff7e0}));
     skyLight.rotation.x=Math.PI/2;
     skyLight.position.y=118;
@@ -159,7 +176,7 @@ export function createEntrance(scene,solids,tree,upper=false) {
 
   // Lotes estáticos independentes da folha móvel.
   for(const group of islands) for(const material of paints.values()) {
-    const parts=group.children.filter(m=>m.material===material);
+    const parts=group.children.filter(m=>m.material===material && m.geometry===cube);
     if(parts.length<2) continue;
     const batch=new T.InstancedMesh(cube,material,parts.length);
     parts.forEach((m,i)=>{
@@ -191,7 +208,7 @@ export function createEntrance(scene,solids,tree,upper=false) {
     ambient.intensity=1.18;
     sun.intensity=3.8;
   }
-  return {site,light,float:upper?floatRuins(islands):null,step(p,dt) {
+  return {site,light,float:upper?floatRuins(islands,drift):null,step(p,dt) {
     pivot.rotation.y=swing(p,dt);
     pivot.updateMatrixWorld();
   }};
@@ -204,16 +221,11 @@ function buildRuins(makeBox,{white,grey,ink,floor,steel,plinth},islands) {
   for(const s of [-1,1]) {
     box(0,-80,s*36.5,74,160,1,white);
     box(s*36.5,-80,0,1,160,72,white);
-    for(const i of [-24,24]) {
-      box(i,-52,s*35.92,6,104,.15,ink);
-      box(s*35.92,-52,i,.15,104,6,ink);
-    }
   }
   for(const [x,z,w,d,h] of debris) {
     const base=h>2?1.18:0;
     const block=box(x,(h+base)/2,z,w,h-base,d,h>2 || w<1.1 ? plinth : white);
-    block.rotation.y=.09*Math.sin(z*9);
-    block.rotation.z=h>2 ? .12 : -.052;
+    block.rotation.set(.21*Math.sin(x*7),.32*Math.cos(z*9),h>2?.32:.17*Math.sin(z*8));
     for(let i=-1;i<=1;i++) {
       const length=.41+.16*Math.cos(x+i);
       const angle=.55+i*.32;
@@ -224,9 +236,15 @@ function buildRuins(makeBox,{white,grey,ink,floor,steel,plinth},islands) {
     }
   }
   box(0,5,36.5,20,10,1,white);
-  for(const [x,z] of piers) {
-    box(x,-80,z,4,160,4,white);
-    for(let y=-4;y>-94;y-=12) box(x,y,z,4.15,.19,4.15,grey);
+  // Colunas apoiadas na pilha, com as pontas inferiores junto ao piso.
+  for(const [x,y,z,length,roll,yaw] of [[-33.4,1.14,-5.58,4.2,-.51,.24],[-33.7,.82,-2.91,3.45,-.39,-.42]]) {
+    const beam=box(x,y,z,length,.51,.56,white);
+    beam.rotation.set(.14,yaw,roll,'YXZ');
+    for(const offset of [-.17,.17]) {
+      const rod=box(x,y,z,length+.52,.04,.04,ink);
+      rod.quaternion.copy(beam.quaternion);
+      rod.translateZ(offset);
+    }
   }
   // Os fragmentos se mantêm nas laterais para deixar o meio da rota livre.
   for(const [x,edge,width,y,sign,id] of [[-26,.55,4,0,-1,0],[-7.8,6.25,4.7,.96,1,2],
@@ -239,11 +257,18 @@ function buildRuins(makeBox,{white,grey,ink,floor,steel,plinth},islands) {
       piece.rotation.set(.27,i*2.4,.24);
     }
   }
-  for(const {x,z,width,depth,top,thickness,step,island} of ruins) {
+  for(const {x,z,width,depth,top,thickness,step,island,piece} of ruins) {
     group=islands[island];
+    if(piece.slope) {
+      const beam=box(x,top+(depth*piece.slope-thickness)/2,z,width,thickness,depth,white);
+      beam.geometry=new T.BoxGeometry(width,thickness,depth).applyMatrix4(
+        new T.Matrix4().makeShear(0,0,0,0,0,-piece.slope));
+      beam.scale.setScalar(1);
+      continue;
+    }
     box(x,top-thickness/2,z,width,thickness,depth,white);
     box(x,top-.038,z,width+.008,.08,depth+.008,floor);
-    if(step) continue;
+    if(step || thickness<.3) continue;
     for(const side of [-1,1]) {
       box(x,top-thickness-.15,z+side*(depth/2-.32),width,.3,.43,grey);
       // Concreto lascado e vergalhões abaixo da face pisável.
@@ -273,25 +298,43 @@ function buildRuins(makeBox,{white,grey,ink,floor,steel,plinth},islands) {
 }
 
 // Atualiza o apoio antes da física. Cada lance de escada acompanha a sua laje.
-export function floatRuins(islands) {
-  let time=0;
+export function floatRuins(islands,drift=[]) {
+  let time=0,loaded=0,rest=0;
   const delta=new Float64Array(islands.length);
   return (player,dt)=>{
     time+=dt;
-    for(let id=1;id<islands.length;id++) {
-      const pos=islands[id].position;
-      const height=(id<5 ? .15 : .22)*Math.sin(time*(1.05+.11*id)+id*2.1);
-      delta[id]=height-pos.y;
-      pos.y=height;
+    for(const {pivot,x,y,z} of drift) {
+      pivot.rotation.x+=dt*.047;
+      pivot.rotation.z+=dt*.082*Math.sign(x);
+      pivot.position.set(x+.34*Math.cos(time*.39+z),y+.46*Math.sin(time*.68+x),z);
     }
     const climb=player.climb;
     let support=climb?.island;
+    if(player.grounded && !climb) {
+      for(const {piece,island} of ruins) {
+        if(!island || player.x+.32<=piece.left || player.x-.32>=piece.right ||
+            player.z+.32<=piece.back || player.z-.32>=piece.front) continue;
+        const height=surface(piece,Math.max(piece.back,player.z-.32));
+        if(Math.abs(player.y-height)<1e-6) {
+          support=island;
+          break;
+        }
+      }
+    }
+    // Guarda a altura no contato para afundar mesmo no ponto baixo do ciclo.
+    const weight=climb?0:support || 0;
+    if(weight && weight!==loaded) rest=Math.max(-.36,islands[weight].position.y-.14);
+    loaded=weight;
+    for(let id=1;id<islands.length;id++) {
+      const pos=islands[id].position;
+      const target=id===loaded ? rest :
+        (id<5 ? .15 : .22)*Math.sin(time*(1.05+.11*id)+id*2.1);
+      const gap=target-pos.y;
+      delta[id]=Math.abs(gap)<.0001 ? gap : gap*(1-Math.exp(-dt*(id===loaded?15:4)));
+      pos.y+=delta[id];
+    }
     for(const {piece,top,island} of ruins) {
-      if(!island) continue;
-      if(player.grounded && !climb && Math.abs(player.y-piece.top)<1e-6 &&
-          player.x+.32>piece.left && player.x-.32<piece.right &&
-          player.z+.32>piece.back && player.z-.32<piece.front) support=island;
-      piece.top=top+islands[island].position.y;
+      if(island) piece.top=top+islands[island].position.y;
     }
     if(!support) return;
     const dy=delta[support];

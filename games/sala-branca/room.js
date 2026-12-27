@@ -491,6 +491,17 @@ slab(-10,-6,-8,3.6,3.32,1.48);
 island=7;
 slab(-4.8,-1,-8,3.8,5.32,2.6);
 
+// Fragmentos estreitos e um pilar tombado no desvio oposto.
+island=8;
+slab(15.4,17.6,7.9,1.9,.14,.22);
+island=9;
+slab(15.6,17.4,12.6,4,.32,.72);
+ruins.at(-1).piece.slope=.29;
+island=10;
+slab(11.4,13.4,13.9,1.65,1.6,.19);
+island=11;
+slab(7.5,9.7,13,1.7,1.3,.23);
+
 // Escombros diante da porta inativa, à esquerda de quem sai da cabine.
 export const debris=[
   [-34.6,-4.35,2.3,2.8,1.18],[-34.94,-2.48,1.45,1.02,.74],

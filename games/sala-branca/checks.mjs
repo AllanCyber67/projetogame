@@ -57,7 +57,7 @@ export function check() {
     assert(!edges.length && runner.x>=29 && runner.grounded,'chegada à recepção');
   }
   // As mãos, os pés e a colisão seguem a mesma ilha durante a escalada.
-  const islands=Array.from({length:8},()=>({position:{y:0}}));
+  const islands=Array.from({length:1+Math.max(...ruins.map(r=>r.island))},()=>({position:{y:0}}));
   const float=floatRuins(islands);
   const support=id=>ruins.find(r=>r.island===id).piece;
   const explorer=Object.assign(new Player(),{x:-8,z:arrivalZ+1,y:support(2).top});
@@ -71,11 +71,19 @@ export function check() {
     } else if(grabbed) break;
   }
   assert(grabbed && explorer.grounded,'escalada do desvio');
+  const landing=explorer.y;
   for(let i=0;i<600;i++) {
     float(explorer,tick);
     explorer.step({});
     assert(Math.abs(explorer.y-support(5).top)<1e-6,'apoio acompanha a oscilação');
   }
+  assert(Math.abs(explorer.y-landing+.14)<.001,'laje cede e estabiliza');
+  const held=explorer.y;
+  for(let i=0;i<120;i++) float(explorer,tick);
+  assert(held===support(5).top,'peso interrompe levitação');
+  explorer.grounded=false;
+  for(let i=0;i<240;i++) float(explorer,tick);
+  assert(Math.abs(held-support(5).top)>.01 && explorer.y===held,'laje solta sem arrastar jogador');
   for(const r of ruins) r.piece.top=r.top;
   const missedGap=Object.assign(new Player(),{x:-24,z:arrivalZ+4});
   walk(missedGap,24,{x:1});

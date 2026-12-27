@@ -41,7 +41,7 @@ export function finishes(origin=atriumZ) {
         if(!flatFace) {
           float tie=length((edge-vec2(.09,.06))*vec2(2.,4.));
           tone*=mix(.32,1.,smoothstep(.017,.034,tie));
-          tone*=.61+.39*smoothstep(0.,2.5,localPoint.y);
+          ${origin===atriumZ?'tone*=.61+.39*smoothstep(0.,2.5,localPoint.y);':''}
         }
         diffuseColor.rgb*=tone;
       `);
@@ -51,8 +51,10 @@ export function finishes(origin=atriumZ) {
         if(localPoint.z>30. && plan.x<10.) wall=10.-plan.x;
         float pot=length(max(abs(plan-vec2(33.3,9.2))-.8,0.));
         float contact=min(wall,pot);
+        ${origin===atriumZ?`
         if(localPoint.y<.01) outgoingLight*=.43+.57*smoothstep(0.,1.55,contact);
         else if(wall<.1) outgoingLight*=.6+.4*smoothstep(0.,4.,localPoint.y);
+        `:'if(axis.y>.8) outgoingLight*=.43+.57*smoothstep(0.,1.55,contact);'}
         float haze=smoothstep(8.,116.,localPoint.y);
         vec3 sunMist=vec3(1.,.93,.76);
         outgoingLight=mix(outgoingLight,sunMist,haze);
