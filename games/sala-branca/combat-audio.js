@@ -46,7 +46,12 @@ export function createEffects(ctx,noise) {
   function burst(kind,distance=0) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=1/(1+.055*distance);
-    if(kind==='head') {
+    if(kind==='land') {
+      const force=.45+.55*distance;
+      layer(t,.26,.26*force,140*pitch,48,true);
+      layer(t,.23,.55*force,1040*pitch,180);
+      layer(t+.042,.19,.29*force,760*pitch,160);
+    } else if(kind==='head') {
       const hit=t+.063+Math.min(.055,distance/340);
       const v=.34+.16*level;
       layer(hit,.095,.60*v,7100,490);
@@ -67,5 +72,31 @@ export function createEffects(ctx,noise) {
         layer(t+.095+side*.019,.66,.21*level,2550,310,false,side*.67);
     } else layer(t,.055,.12,2400,900);
   }
-  return {step,burst};
+  let friction;
+  function slide(speed) {
+    const t=ctx.currentTime;
+    if(speed<.3) {
+      if(!friction) return;
+      friction.volume.gain.setTargetAtTime(0,t,.018);
+      friction.src.stop(t+.12);
+      friction=null;
+      return;
+    }
+    if(!friction) {
+      const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),volume=ctx.createGain();
+      src.buffer=noise;
+      src.loop=true;
+      filter.type='bandpass';
+      filter.Q.value=.55;
+      volume.gain.value=0;
+      src.connect(filter).connect(volume).connect(mix);
+      src.start(t,Math.random());
+      friction={src,filter,volume};
+      layer(t,.19,.24,1200,270);
+    }
+    const strength=Math.min(1,speed/12);
+    friction.filter.frequency.setTargetAtTime(240+540*strength,t,.04);
+    friction.volume.gain.setTargetAtTime(.1+.22*strength,t,.035);
+  }
+  return {step,burst,slide};
 }

@@ -43,11 +43,13 @@ export function createWind() {
     }
   }
   function stop() {
+    effects?.slide(0);
     level=0;
     ctx.clearRect(0,0,canvas.width,canvas.height);
   }
   return {start,update,stop,
     burst:(kind,distance)=>effects?.burst(kind,distance),
+    slide:speed=>effects?.slide(speed),
     step:(side,run,bend)=>effects?.step(side,run,bend)
   };
 }

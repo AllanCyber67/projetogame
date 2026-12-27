@@ -282,7 +282,7 @@ export class Player {
     }
   }
 
-  step({x=0,z=0,run=false,crouch=false,jump=false,grab=false,fx=0,fz=-1}) {
+  step({x=0,z=0,run=false,crouch=false,jump=false,edgeLaunch=false,grab=false,fx=0,fz=-1}) {
     this.clock+=tick;
     this.stride=Math.max(0,this.stride-tick);
     const previous=this.momentum,previousSpeed=this.speed,oldY=this.y;
@@ -348,7 +348,7 @@ export class Player {
     }
     this.height=standing+(low-standing)*blend-.32*smooth(this.tuck);
 
-    if (jump && this.grounded && this.bend===0) {
+    if (jump && (this.grounded || edgeLaunch) && this.bend===0) {
       this.jumping=true;
       this.velocity=5.5;
       // Conserva o impulso da subida rápida, independente do tempo de tecla.

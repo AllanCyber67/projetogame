@@ -63,7 +63,7 @@ export function createBody(scene) {
       strideX+=((dx*Math.cos(yaw)-dz*Math.sin(yaw))*scale-strideX)*blend;
       strideZ+=((dz*Math.cos(yaw)+dx*Math.sin(yaw))*scale-strideZ)*blend;
     },
-    draw(p,yaw,pitch) {
+    draw(p,yaw,pitch,flex=0) {
       const c=p.climb;
       hands.visible=!!c || p.onWall;
       const weight=c?Math.sin(Math.PI*c.t)**2:0;
@@ -129,8 +129,8 @@ export function createBody(scene) {
         foot.rotation.z+=Math.atan(slope*sin);
         const ankle=foot.position.clone().add(new T.Vector3(0,.09,.05));
         const knee=new T.Vector3(side*.114+lateral*.071+(c?c.lower*.08*tuck:0),
-          Math.max(.52-.17*p.bend+.2*tuck+drive*(.065+.105*run),ankle.y+.19),
-          .10-.14*p.bend+step*strideZ*(.098+.055*run)-drive*(.09+.16*run));
+          Math.max(.52-.55*flex-.17*p.bend+.2*tuck+drive*(.065+.105*run),ankle.y+.19),
+          .10-flex-.14*p.bend+step*strideZ*(.098+.055*run)-drive*(.09+.16*run));
         if (p.impact) {
           const rig=p.impact.rig;
           const leg=rig.legs[index];
@@ -145,7 +145,7 @@ export function createBody(scene) {
         }
         connect(shin,ankle,knee);
         thigh.visible=!p.impact && !c && !p.onWall && !p.slide;
-        if(thigh.visible) connect(thigh,knee,new T.Vector3(side*.116,.86-.31*p.bend,.21));
+        if(thigh.visible) connect(thigh,knee,new T.Vector3(side*.116,.86-flex-.31*p.bend,.21));
         if (p.onWall) {
           // Cada apoio fica fixo por meia passada, depois sobe ao próximo.
           const progress=(p.y-wall.top+4)/.4;

@@ -166,16 +166,16 @@ const elevator=createElevator(lobby,solids,camera,player,wind.burst);
 const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
 const bar=createBar(missionSet,player,camera,solids,lamps);
 const weapon=createWeapon(scene,camera,solids,player,wind.burst,wing,lobby,bar);
-let recline=0,bob=0;
+let recline=0,bob=0,flex=0,landing=0,depth=0;
 const body=createBody(scene);
 const panel=document.querySelector('main'), button=document.querySelector('button');
 const keys=new Set();
 let crouch=false;
-let yaw=0,pitch=-.18,jump=false,last=0,elapsed=0;
+let yaw=0,pitch=-.18,jump=0,last=0,elapsed=0;
 const mission=campaign(missionSet,lobby,strip,player,camera,(x,z)=>{
   Object.assign(player,new Player(),{x,z});
-  yaw=0; pitch=-.04; bob=recline=0;
-  crouch=jump=false;
+  yaw=0; pitch=-.04; bob=recline=flex=landing=0;
+  crouch=false; jump=0;
   weapon.aim(false);
 });
 buildStrips(lobby,strips.filter(p=>p.z>=-29));
@@ -190,7 +190,7 @@ function draw(dt=0) {
   light.intensity=1.12-.99*inside;
   ambient.color.setHex(inCorridor ? 0xfff8ea : 0xf6faff);
   ambient.groundColor.setHex(inCorridor ? 0xe8e5de : 0xd8e0ef);
-  body.draw(player,yaw,pitch);
+  body.draw(player,yaw,pitch,flex);
   const hit=player.impact;
   const bounce=player.bounce;
   const lean=player.lean;
@@ -202,7 +202,7 @@ function draw(dt=0) {
   const spin=hit?.rig.rotation;
   const sideFall=hit && !hit.front ? hit.side*player.fall : 0;
   const lookUp=hit?.trip ? -.84*player.fall : hit?.front ? .72*player.fall : .14*recline;
-  camera.position.set(player.x,player.eye+bob,player.z);
+  camera.position.set(player.x,player.eye+bob-flex,player.z);
   camera.rotation.set(
     T.MathUtils.clamp(pitch-body.tilt+lookUp+(spin?.x ?? 0)+.018*shake*Math.sin(phase)+.083*jolt*Math.sin(pulse),-1.56,1.56),
     yaw+(spin?.y ?? 0)-.09*lean+.014*shake*Math.sin(phase*1.37)+.052*jolt*Math.sin(pulse*.73),
@@ -241,7 +241,7 @@ document.addEventListener('pointerlockchange',()=>{
   if (!panel.hidden) wind.stop();
   player.momentum=null;
   player.sprintTime=0;
-  jump=false;
+  jump=0;
   last=performance.now();
   elapsed=0;
 });
@@ -262,8 +262,8 @@ addEventListener('keydown',e=>{
       wing.respawn();
       yaw=Math.PI;
       pitch=-.08;
-      bob=recline=0;
-      crouch=jump=false;
+      bob=recline=flex=landing=0;
+      crouch=false; jump=0;
       keys.clear();
     }
     return;
@@ -273,7 +273,7 @@ addEventListener('keydown',e=>{
     return;
   }
   if (!e.repeat && (e.code==='ShiftLeft'||e.code==='ShiftRight')) player.resumeSlide();
-  if (player.grounded && !crouch && player.bend===0 && e.code==='Space'&&!e.repeat) jump=true;
+  if (player.grounded && !crouch && player.bend===0 && e.code==='Space'&&!e.repeat) jump=.058;
   if (player.grounded && !player.slide && !jump && !e.repeat &&
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
     if (!player.startSlide()) crouch=!crouch;
@@ -293,12 +293,25 @@ function frame(now) {
   while (elapsed>=tick) {
     const {x,z}=player;
     const move=bar.drink.walk(player,right,back,tick);
+    const grounded=player.grounded,fall=-player.velocity;
+    if(player.impact || player.climb || player.onWall) jump=0;
+    // Se o apoio terminar durante a flexão, solte o salto já iniciado na borda.
+    const launch=jump>0 && (jump<=tick || !grounded);
+    if(jump>0) {
+      jump=launch ? 0 : jump-tick;
+      flex=.045*smooth(1-jump/.058);
+      landing=0;
+    } else if(landing>0) {
+      landing=Math.max(0,landing-tick);
+      const age=.23-landing;
+      flex=depth*smooth(age/.065)*(1-smooth((age-.065)/.165));
+    } else flex*=Math.exp(-25*tick);
     player.step({
       x:move.x*Math.cos(yaw)+move.z*Math.sin(yaw),
       z:move.z*Math.cos(yaw)-move.x*Math.sin(yaw),
       run:!move.idle && (move.trot||keys.has('ShiftLeft')||keys.has('ShiftRight')),
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
-      crouch,jump
+      crouch,jump:launch,edgeLaunch:launch && !grounded
     });
     wing.push(player,tick);
     bar.step(x,z,tick);
@@ -311,11 +324,19 @@ function frame(now) {
     // Uma oscilação por apoio, com a mesma transição suave das passadas.
     const amplitude=.029*body.run;
     bob+=(amplitude*Math.sin(2*body.phase)-bob)*(1-Math.exp(-32*tick));
-    jump=false;
+    if(!grounded && player.grounded && fall>2 && !player.climb) {
+      const force=Math.min(1,fall/10);
+      wind.burst('land',force);
+      if(!player.impact && !player.slide) {
+        landing=.23;
+        depth=.025+.085*force;
+      }
+    }
     elapsed-=tick;
   }
   wing.update(dt,yaw);
   if(player.z<=-69) bar.sync();
+  wind.slide(player.slide && player.grounded && !player.impact ? player.speed : 0);
   wind.update(player.impact ? 0:player.speed,dt);
   draw(dt);
 }
