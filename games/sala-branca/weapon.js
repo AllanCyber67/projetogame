@@ -200,6 +200,11 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     toss(held.root,true);
     held=null;
   }
+  function fitSilencer() {
+    if(!armed) equip('gun');
+    action=suppressed?'detach':'attach';
+    time=0;
+  }
   function key(code) {
     if(busy()||action) return;
     if(code==='KeyE') {
@@ -208,19 +213,26 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       burst();
       selected.root.removeFromParent();
       items.splice(items.indexOf(selected),1);
-      if(selected.suppressor) hasSilencer=suppressed=true;
+      if(selected.suppressor) {
+        hasSilencer=true;
+        if(held) fitSilencer();
+      }
       else if(selected.card) cards++;
       else if(selected.gun) {
+        const mount=hasSilencer && !held;
         if(held) release();
         held=selected;
         equip('gun');
         rounds=selected.rounds??capacity;
+        if(mount) {
+          suppressed=false;
+          fitSilencer();
+        }
       } else spare.push(capacity);
       selected=null;
     } else if(armed) {
       if(code==='KeyB' && hasSilencer) {
-        suppressed=!suppressed;
-        burst();
+        fitSilencer();
       }
       if(code==='KeyG') {
         release();
@@ -277,7 +289,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     }
 
     // Retirar, girar para conferir a janela lateral e encaixar de volta.
-    const reload=action==='KeyR',duration=reload?1.65:1.6;
+    const attaching=action==='attach',fitting=attaching || action==='detach';
+    const reload=action==='KeyR',duration=fitting?1.12:reload?1.65:1.6;
     if(reload&&time<duration*.42&&time+dt>=duration*.42) {
       const i=spare.indexOf(Math.max(...spare));
       if(!rounds) {
@@ -293,6 +306,13 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         if(time<duration*point && time+dt>=duration*point) burst();
       }
       time+=dt;
+    } else if(fitting) {
+      const click=duration*(attaching?.76:.24);
+      if(time<click && time+dt>=click) {
+        suppressed=attaching;
+        burst();
+      }
+      time+=dt;
     } else if(action==='KeyQ') {
       // A mesma curva em sentido inverso permite soltar Q no meio do gesto.
       const next=holdingQ?Math.min(duration*.45,time+dt):Math.max(0,time-dt*1.25);
@@ -302,7 +322,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     }
     const t=action?Math.min(1,time/duration):0;
     const envelope=(a,b)=>ease(t,a,b)*ease(1-t,a,b);
-    const inspect=envelope(0,.18),out=envelope(.16,.31);
+    const inspect=fitting?0:envelope(0,.18),out=fitting?0:envelope(.16,.31);
     if(t===1) action='';
 
     const approach=(v,target)=>T.MathUtils.lerp(v,+target,1-Math.exp(-16*dt));
@@ -407,7 +427,19 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     gun.slide.position.z=.045*(1-ease(age,.026,.095));
     const flashTime=firstFlash?Math.min(age,.025):age;
     firstFlash=false;
-    silencer.visible=suppressed;
+    // A mão e o acessório seguem o mesmo eixo local, inclusive durante a corrida.
+    const progress=attaching?t:1-t;
+    const present=fitting?envelope(0,.23):0;
+    const reach=fitting?ease(progress,.07,.21)*(1-ease(progress,.77,.97)):0;
+    const approachBarrel=fitting?1-ease(progress,.18,.46):0;
+    const twistAngle=fitting ? 1.65*(ease(progress,.47,.60)+ease(progress,.64,.77)) : 0;
+    grip.position.addScaledVector(new V(.105,.064,.105),present);
+    grip.rotation.y+=1.12*present;
+    grip.rotation.x+=.09*present;
+    silencer.visible=fitting ? progress>.07 : suppressed;
+    silencer.position.set(-.12*approachBarrel,.021-.48*approachBarrel,
+      -.196-.095*approachBarrel-(fitting?.014*(1-ease(progress,.44,.77)):0));
+    silencer.rotation.z=twistAngle;
     flash.visible=!suppressed && flashTime<.065;
     flash.intensity=3*(1-ease(flashTime,.01,.065));
     spark.scale.set(.19,.19,1).multiplyScalar(1-ease(flashTime,.015,.065));
@@ -430,6 +462,15 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     left.rotateY(.32*lift);
     left.rotateZ(-.25*lift);
     left.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(0,0,-.23)),inspect);
+    if(reach) {
+      const wrist=new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,0,
+        -.48+.95*Math.sin(twistAngle*2),'ZXY'));
+      const palm=new V(0,.09,.009).applyQuaternion(wrist)
+        .add(silencer.position).add(new V(0,0,-.082))
+        .applyQuaternion(grip.quaternion).add(grip.position);
+      left.position.lerp(palm,reach);
+      left.quaternion.slerp(wrist.premultiply(grip.quaternion),reach);
+    }
     if(carrying) left.position.copy(rest(-1));
     const elbow=.35+.14*pace*(1-inspect);
     connectArm(arms[0],left,new V(-elbow,-.47,.05));
