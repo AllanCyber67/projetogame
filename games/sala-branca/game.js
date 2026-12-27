@@ -1,5 +1,5 @@
 import {campaignLift} from './campaign-lift.js';
-import {createEntrance} from './entrance.js';
+import {createEntrance} from './entrance.js?v=21a1a49';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
