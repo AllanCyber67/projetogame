@@ -46,7 +46,17 @@ export function createEffects(ctx,noise) {
   function burst(kind,distance=0) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=1/(1+.055*distance);
-    if(kind==='land') {
+    if(kind==='ring') {
+      const ring=ctx.createOscillator(), level=ctx.createGain();
+      ring.frequency.setValueAtTime(2370,t);
+      ring.frequency.exponentialRampToValueAtTime(2110,t+1.65);
+      level.gain.setValueAtTime(0,t);
+      level.gain.linearRampToValueAtTime(.009,t+.16);
+      level.gain.exponentialRampToValueAtTime(.00001,t+2.4);
+      ring.connect(level).connect(ctx.destination);
+      ring.start(t);
+      ring.stop(t+2.41);
+    } else if(kind==='land') {
       const force=.45+.55*distance;
       layer(t,.26,.26*force,140*pitch,48,true);
       layer(t,.23,.55*force,1040*pitch,180);

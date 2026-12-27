@@ -1,3 +1,4 @@
+import {updateAlert} from './alert.js';
 import {guardImpacts} from './guard-impact.js';
 import {createGuards} from './guards.js';
 import {Health,chase} from './combat.js';
@@ -80,6 +81,11 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     const gate=entries[checkpoint];
     Object.assign(player,new player.constructor(),{x:gate.x,z:gate.z+2});
     guards.reset();
+    for(const g of guards.agents) {
+      g.notice=false;
+      g.signalAge=1;
+      if(g.signal) g.signal.visible=false;
+    }
     hp.value=100;
     hp.delay=0;
     effects.update(0,100);
@@ -234,7 +240,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     guards.update(dt,clock,hp.value,(origin,landed,headshot)=>{
       burst(true,origin.distanceTo(camera.position));
       if(!landed || !hp.value || player.impact) return;
-      if(headshot) { hp.value=0; burst('head'); }
+      if(headshot) { hp.value=0; burst('head'); burst('ring'); }
       else hp.hit();
       effects.blood();
       if(!hp.value) {
@@ -243,7 +249,8 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
         player.knockDown(true,1,1,-fx,-fz,5.5,0,0,fx,fz);
       }
     });
+    for(const g of guards.agents) updateAlert(scene,g,dt);
     effects.update(dt,hp.value);
   }
-  return {push,focus,press,hit,update,respawn,get dead(){return hp.value===0;}};
+  return {push,focus,press,hit,update,respawn,get combat(){return guards.agents.some(g=>g.hp && g.state==="chase");},get dead(){return hp.value===0;}};
 }

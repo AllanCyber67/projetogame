@@ -234,7 +234,27 @@ button.onclick=async()=>{
   catch { button.textContent='Tentar capturar o mouse'; }
 };
 const music=new Audio(new URL('./depois-da-meia-noite.mp3',import.meta.url).href);
-music.loop=true;
+const action=new Audio(new URL('./pulso-violeta.mp3',import.meta.url).href);
+music.loop=action.loop=true;
+action.volume=0;
+let blend=0;
+function soundtrack(dt) {
+  const fight=wing.combat && !wing.dead;
+  if(fight && !blend) {
+    action.currentTime=0;
+    playTrack(action);
+  }
+  blend=T.MathUtils.clamp(blend+(fight ? dt*3 : -dt*.65),0,1);
+  if(!blend && !action.paused) action.pause();
+  const level=wing.dead ? .08 : 1;
+  music.volume=.16*(1-blend)*level;
+  action.volume=.085*blend*level;
+}
+function playTrack(track) {
+  track.play().catch(error=>{
+    if(error.name!=='AbortError') console.warn("Trilha indisponível",error);
+  });
+}
 music.volume=.16;
 document.addEventListener('pointerlockchange',()=>{
   panel.hidden=document.pointerLockElement===renderer.domElement;
@@ -244,7 +264,11 @@ document.addEventListener('pointerlockchange',()=>{
   if (!panel.hidden) {
     wind.stop();
     music.pause();
-  } else music.play().catch(error=>console.warn("Trilha indisponível",error));
+    action.pause();
+  } else {
+    playTrack(music);
+    if(blend) playTrack(action);
+  }
   player.momentum=null;
   player.sprintTime=0;
   jump=0;
@@ -341,6 +365,7 @@ function frame(now) {
     elapsed-=tick;
   }
   wing.update(dt,yaw);
+  soundtrack(dt);
   if(player.z<=-69) bar.sync();
   wind.slide(player.slide && player.grounded && !player.impact ? player.speed : 0);
   wind.update(player.impact ? 0:player.speed,dt);
