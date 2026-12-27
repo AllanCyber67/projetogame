@@ -56,8 +56,10 @@ export function finishes(origin=atriumZ) {
         float contact=min(wall,pot);
         ${origin===atriumZ?'':`
           if(localPoint.x>31.) {
-            contact=min(91.-localPoint.x,28.-plan.y);
-            if(plan.y>4.5) contact=min(contact,abs(localPoint.x-36.5));
+            contact=min(104.-localPoint.x,28.-plan.y);
+            if(localPoint.x<36.) contact=min(length(max(abs(plan-vec2(33.3,5.4))-.8,0.)),length(vec2(36.-localPoint.x,max(0.,3.5-plan.y))));
+            else if(localPoint.x<50.) contact=3.5-plan.y;
+            else if(plan.y>3.5) contact=min(contact,localPoint.x-50.);
           }
         `}
         ${origin===atriumZ?`
@@ -68,12 +70,15 @@ export function finishes(origin=atriumZ) {
         vec3 sunMist=vec3(1.,.93,.76);
         ${origin===atriumZ?'':`
           // A luz fria começa na fenda. O concreto mantém o acabamento do átrio.
-          float chamber=smoothstep(35.,42.,localPoint.x);
+          float chamber=smoothstep(36.,50.,localPoint.x);
+          float corridor=smoothstep(35.,41.,localPoint.x)*(1.-smoothstep(45.,52.,localPoint.x));
+          outgoingLight*=1.-.64*corridor;
           float wash=smoothstep(0.,48.,localPoint.y);
-          vec3 skylight=vec3(.42,.64,.92);
-          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.58,.74,1.02)
-            +skylight*(.018+.17*wash),chamber);
+          vec3 skylight=vec3(.19,.30,.43);
+          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.32,.44,.64)
+            +skylight*(.008+.12*wash),chamber);
           sunMist=mix(sunMist,skylight,chamber);
+          haze=mix(haze,smoothstep(18.,94.,localPoint.y),chamber);
         `}
         outgoingLight=mix(outgoingLight,sunMist,haze);
         ${origin===atriumZ?'':`

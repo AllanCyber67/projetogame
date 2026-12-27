@@ -46,13 +46,16 @@ export function check() {
   }
   // Fenda livre no andar superior, sem o balcão do térreo.
   const bridgeRunner=Object.assign(new Player(),{x:29,z:arrivalZ});
-  walk(bridgeRunner,2400,{x:1,fx:1,fz:0});
-  assert(bridgeRunner.grounded && bridgeRunner.x>89 && bridgeRunner.x<=90.19,'portão fechado');
-  const returning=Object.assign(new Player(),{x:89,z:arrivalZ});
-  walk(returning,730,{x:-1,fx:-1,fz:0,run:true});
+  walk(bridgeRunner,2900,{x:1,fx:1,fz:0});
+  assert(bridgeRunner.grounded && bridgeRunner.x>102 && bridgeRunner.x<=103.19,'portão fechado');
+  const returning=Object.assign(new Player(),{x:102,z:arrivalZ});
+  walk(returning,875,{x:-1,fx:-1,fz:0,run:true});
   assert(returning.grounded && returning.x<36 && returning.x>26,'retorno pela fenda');
   for(const side of [-1,1]) {
-    const edge=Object.assign(new Player(),{x:64,z:arrivalZ+side*2});
+    const corridor=Object.assign(new Player(),{x:43,z:arrivalZ});
+    walk(corridor,180,{z:side});
+    assert(Math.abs((corridor.z-arrivalZ)*side-3.18)<.04,'paredes da fenda');
+    const edge=Object.assign(new Player(),{x:77,z:arrivalZ+side*2});
     walk(edge,120,{z:side});
     assert(!edge.grounded && edge.y< -3,'vão livre ao lado da ponte');
   }

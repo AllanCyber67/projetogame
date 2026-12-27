@@ -18,51 +18,55 @@ export function buildCrossing(site,box,stone,H) {
     mesh.geometry=geometry;
   }
   for(const [x,z,w,d,h] of crossing) box(x,-h/2,z,w,h,d,stone);
+  box(49.5,-40.5,0,1,79,56,stone);
+  for(const side of [-1,1]) box(49.5,-.5,side*15.75,1,1,24.5,stone);
   for(const s of [-1,1]) {
-    const x=64+s*26;
-    taper(x,-6.05,0,2,10,10,-4*s,0,10,24);
-    // Salas vazias, abertas a dez metros da ponte.
+    taper(77+s*26,-6.05,0,2,10,10,-4*s,0,10,24);
+    // As duas galerias deixam cinco metros de parede em cada ponta.
     const wall=(x,y,w,h)=>box(x,y,28.5*s,w,h,1,stone);
-    wall(64,-35,54,90);
-    wall(64,(H+18)/2,54,H-18);
-    for(const end of [-1,1]) wall(64+19*end,14,16,8);
-    box(64,9.5,34*s,22,1,16,stone);
-    box(64,18.5,34*s,22,1,16,stone);
-    box(64,14,42.5*s,24,10,1,stone);
+    wall(77,-35,54,90);
+    wall(77,(H+18)/2,54,H-18);
+    box(77,9.5,34*s,44,1,16,stone);
+    box(77,18.5,34*s,44,1,16,stone);
+    box(77,14,42.5*s,46,10,1,stone);
     for(const end of [-1,1]) {
-      box(64+11.5*end,14,33*s,1,8,18,stone);
-      taper(64+2.8*end,14,24.7*s,1.12,8,1.65,4*end,0,.88,1.65);
-      // Nervuras nos quatro cantos do poço.
+      wall(77+24.5*end,14,5,8);
+      box(77+22.5*end,14,33*s,1,8,18,stone);
       for(let j=0;j<3;j++) {
-        const u=64+end*(25-j*1.32),v=s*(24+j*1.25);
-        box(u,-14,v,1.28,66,7-j*2,stone);
-        taper(u,27+j*2,v,1.28,16+j*4,7-j*2,0,s*(3-j),1.28,1);
+        box(77+end*(26.3-j*1.22),H/2-20,s*(23.5+j*1.6),
+          1.2,H+40,9-j*3.2,stone);
       }
     }
-    box(64,9.6,25*s,24,.8,2,stone);
-    taper(64,21,26*s,24,6,4,0,s*1.98,24,.04);
+    box(77,9.5,25*s,46,1,2,stone);
+    taper(77,21,26*s,46,6,4,0,s*1.98,46,.04);
+    // Eixos verticais na vista frontal. Em perfil, avançam para a ponte.
+    for(let i=-2;i<=2;i++) {
+      const x=77+7.4*i;
+      taper(x,14,26.6*s,1.05,8,1.6,0,-2.35*s,1.05,1.6);
+      box(x,(H+18)/2,24.25*s,1.05,H-18,1.6,stone);
+      box(x,(H+24)/2,26.52*s,1.05,H-24,3,stone);
+    }
   }
-  box(91.5,(H-80)/2,0,1,H+80,56,stone);
-  box(90.83,9.5,0,.18,19,.14,shadow);
+  box(104.5,(H-80)/2,0,1,H+80,56,stone);
+  box(103.83,9.5,0,.18,19,.14,shadow);
   for(const side of [-1,1]) {
-    box(90.76,9.5,4.035*side,.52,19,7.93,metal);
-    for(const y of [4.75,9.5,14.25]) box(90.49,y,side*4,.03,.045,7.88,shadow);
-    box(89.58,9.5,side*8.12,.12,19,.21,shadow);
+    box(103.76,9.5,4.035*side,.52,19,7.93,metal);
+    for(const y of [4.75,9.5,14.25]) box(103.49,y,side*4,.03,.045,7.88,shadow);
+    box(102.58,9.5,side*8.12,.12,19,.21,shadow);
     for(let i=0;i<3;i++) {
       const height=19+i*1.4;
-      const x=90.25-i*.56;
+      const x=103.25-i*.56;
       const trim=i===1?0x80796b:stone;
       box(x,height/2,side*(8.5+i),1.3,height,1,trim);
       if(side===1) box(x,height+.7,0,1.3,1.4,18+2*i,trim);
     }
     for(let i=0;i<3;i++) {
       const z=side*(13+i*1.42);
-      box(89,-16,z,4,64,1.38,stone);
-      taper(89,22+i*2,z,4,12+i*4,1.38,1.6,-side*i*1.15,.8,1.38);
+      box(102,H/2-20,z,4,H+40,1.38,stone);
     }
   }
-  const sky=new T.Mesh(new T.PlaneGeometry(56,58),new T.MeshBasicMaterial({color:0xadcfee}));
+  const sky=new T.Mesh(new T.PlaneGeometry(54,56),new T.MeshBasicMaterial({color:new T.Color(.19,.30,.43)}));
   sky.rotation.x=Math.PI/2;
-  sky.position.set(65,118,0);
+  sky.position.set(77,110,0);
   site.add(sky);
 }

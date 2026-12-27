@@ -413,22 +413,23 @@ for(const s of [-1,1]) {
 }
 // Ponte do andar superior. As dimensões também alimentam a malha visível.
 export const crossing=[
-  [36.5,0,1,9,1],[42,0,10,24,1.05],[64,0,34,4.6,.75],[86,0,10,24,1.05]
+  [43,0,14,7,1],[55,0,10,24,1.05],[77,0,34,4.6,.75],[99,0,10,24,1.05]
 ];
 for(const dz of [0,arrivalZ-atriumZ]) {
   const block=(x,z,...args)=>atriumBox(x,z+dz,...args);
   for(const [x,z] of piers) block(x,z,4,4,atriumHeight,dz ? -80 : 0);
-  for(const [x,z] of palms) if(!dz || x<0) block(x,z,1.6,1.6,1.38);
+  for(const [x,z] of palms) block(x,dz && x>0 ? Math.sign(z)*5.4 : z,1.6,1.6,1.38);
   if(dz) {
     for(const [x,z,w,d,h] of crossing) block(x,z,w,d,0,-h);
     for(const s of [-1,1]) {
-      block(36.5,s*20.25,1,31.5,atriumHeight);
-      block(64,s*28.5,54,1,atriumHeight,-80);
-      for(let i=0;i<3;i++) block(90.25-i*.56,s*(8.5+i),1.3,1,19+i*1.4);
+      block(43,s*19.75,14,32.5,atriumHeight);
+      block(77,s*28.5,54,1,atriumHeight,-80);
+      for(let i=0;i<3;i++) block(103.25-i*.56,s*(8.5+i),1.3,1,19+i*1.4);
     }
-    block(36.5,0,1,9,atriumHeight,27);
-    block(91.5,0,1,56,atriumHeight,-80);
-    block(90.75,0,.5,16,19);
+    block(43,0,14,7,atriumHeight,27);
+    block(49.5,0,1,56,-1,-80);
+    block(104.5,0,1,56,atriumHeight,-80);
+    block(103.75,0,.5,16,19);
     continue;
   }
   for(const s of [-1,1]) {

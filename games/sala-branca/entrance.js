@@ -1,4 +1,4 @@
-import {buildCrossing} from './crossing.js';
+import {buildCrossing} from './crossing.js?v=hall1';
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {contact} from './footprint.js';
@@ -53,10 +53,10 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
   box(-36.5,1.6,20.85,1,3.2,30.3,white);
   box(0,H/2+5,36.5,74,H-10,1,white);
   const opening=upper?27:2.65;
-  box(36.5,(H+opening)/2,0,1,H-opening,72,white);
+  box(upper?43:36.5,(H+opening)/2,0,upper?14:1,H-opening,72,white);
   for(const s of [-1,1]) {
     box(s*23,5,36.5,26,10,1,white);
-    if(upper) box(36.5,13.5,s*20.25,1,27,31.5,white);
+    if(upper) box(43,13.5,s*19.75,14,27,32.5,white);
     else box(36.5,1.325,s*18.33,1,2.65,35.34,white);
     for(const i of [-24,24]) {
       const bottom=upper?-60:0;
@@ -106,9 +106,8 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
   }
   tree.traverse(m=>{if(m.isMesh) m.castShadow=m.receiveShadow=true;});
   for(const [x,z] of palms) {
-    if(upper && x>0) continue;
     const pot=tree.clone();
-    pot.position.set(x,0,z);
+    pot.position.set(x,0,upper && x>0 ? Math.sign(z)*5.4 : z);
     pot.rotation.y=x+z;
     pot.scale.setScalar(1.77);
     site.add(pot);
