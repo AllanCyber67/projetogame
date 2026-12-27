@@ -370,8 +370,8 @@ function atriumBox(x,z,w,d,top,base=0) {
   add(x,atriumZ+z+d/2,w,d,top,top-base,0,true);
   pieces.at(-1).display=true;
 }
-export const stairRun=Array.from({length:40},(_,i)=>({z:36.4+i*.8,y:-(i+1)*.16}));
-export const startStep=stairRun[16];
+export const stairRun=Array.from({length:55},(_,i)=>({z:36.4+i*.8,y:-(i+1)*.16}));
+export const startStep=stairRun.at(-2);
 export const palms=[],piers=[];
 atriumBox(0,0,72,72,0,-1);
 atriumBox(0,-36.5,72,1,atriumHeight);
@@ -381,11 +381,11 @@ for(const {z,y} of stairRun) {
   add(0,atriumZ+z+.4,20,.8,y,.4,0,false,true);
   pieces.at(-1).display=true;
 }
-atriumBox(0,52,20,32,11,10);
-atriumBox(0,68.5,20,1,10,-8);
+atriumBox(0,58,20,44,11,10);
+atriumBox(0,80.5,20,1,10,-10);
 for(const s of [-1,1]) {
   atriumBox(s*23,36.5,26,1,10);
-  atriumBox(s*10.5,52,1,32,10,-8);
+  atriumBox(s*10.5,58,1,44,10,-10);
   atriumBox(36.25,s*18.33,.5,35.34,atriumHeight);
   atriumBox(38,s*1.75,4,.5,3);
   for(const t of [-1,1]) {
@@ -400,7 +400,7 @@ for(const s of [-1,1]) {
   }
 }
 for(const [x,z] of piers) atriumBox(x,z,4,4,atriumHeight);
-for(const [x,z] of palms) atriumBox(x,z,1.6,1.6,.84);
+for(const [x,z] of palms) atriumBox(x,z,1.6,1.6,1.38);
 atriumBox(32.25,0,1.5,6,.91);
 atriumBox(36.25,0,.5,1.32,atriumHeight,2.65);
 atriumBox(38,0,4,3,0,-1);

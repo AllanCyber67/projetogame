@@ -1,4 +1,4 @@
-import {finishes,palm} from './atrium-finish.js';
+import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
 import {pushLeaf} from './doors.js';
@@ -11,16 +11,16 @@ export function deskDoor() {
   };
 }
 
-export function createEntrance(scene,solids) {
+export function createEntrance(scene,solids,tree) {
   const site=new T.Group();
   site.position.z=atriumZ;
   site.visible=false;
   scene.add(site);
   const finish=finishes();
-  const white=0xb4a78f,floor=0x686962,grey=0x5b584e,ink=0x252b2c,steel=0x999589;
+  const plinth=0x655f53,white=0xb4a78f,floor=0x686962,grey=0x5b584e,ink=0x252b2c,steel=0x999589;
   const cube=new T.BoxGeometry(),paints=new Map();
   function box(x,y,z,w,h,d,color,parent=site) {
-    if(!paints.has(color)) paints.set(color,finish(color,color===white || color===floor));
+    if(!paints.has(color)) paints.set(color,finish(color,color===white || color===floor || color===plinth));
     const mesh=new T.Mesh(cube,paints.get(color));
     mesh.position.set(x,y,z);
     mesh.scale.set(w,h,d);
@@ -46,33 +46,55 @@ export function createEntrance(scene,solids) {
         box(s*35.72,62,i+j,.36,124,.21,grey);
       }
     }
-    // Travessas em alturas diferentes.
-    for(const y of [32,71,106]) {
-      box(s*16,y,0,2,1.55,72,ink);
-      box(0,y,s*16,72,1.55,2,ink);
-      for(const d of [-1,1]) {
-        box(s*16,y+d*.81,0,2.3,.16,72,grey);
-        box(0,y+d*.81,s*16,72,.16,2.3,grey);
+  }
+  // Galerias suspensas de parede a parede, com janelas em fita.
+  function gallery(y,offset,alongZ,broken=false) {
+    function part(u,v,w,length,height,width,color) {
+      if(alongZ) box(offset+w,y+v,u,width,height,length,color);
+      else box(u,y+v,offset+w,length,height,width,color);
+    }
+    for(const side of [-1,1]) {
+      const gap=broken?(side<0?5:10):0;
+      const span=36-gap,mid=side*(36+gap)/2;
+      part(mid,0,0,span,1.65,7,white);
+      part(mid,3,0,span,1.25,7,white);
+      part(mid,1.6,0,span,1.55,6.55,ink);
+      for(let u=gap+1;u<36;u+=4) part(side*u,1.6,0,.48,1.55,7,white);
+      if(broken) for(let j=0;j<7;j++) {
+        const reach=.4+1.7*Math.abs(Math.sin(j*7+side));
+        part(side*(gap-reach/2),-.22,j-3,reach,1.2,.99,white);
+        part(side*(gap-reach),.12,j-3,reach*2,.09,.09,grey);
       }
     }
   }
+  gallery(45,-7,false);
+  gallery(62,6,true);
+  gallery(79,8,false,true);
+  gallery(94,-7,true,true);
   for(const [x,z] of piers) {
     box(x,H/2,z,4,H,4,white);
-    box(x,1.45,z,4.12,2.9,4.12,ink);
+    box(x,1.45,z,4.12,2.9,4.12,plinth);
     for(const side of [-1,1]) {
       box(x+side*1.81,55,z, .14,104,4.13,grey);
       box(x,55,z+side*1.81,4.13,104,.14,grey);
     }
     for(let y=8;y<110;y+=12) box(x,y,z,4.15,.19,4.15,grey);
   }
-  for(const [x,z] of palms) palm(site,x,z,box);
+  tree.traverse(m=>{if(m.isMesh) m.castShadow=m.receiveShadow=true;});
+  for(const [x,z] of palms) {
+    const pot=tree.clone();
+    pot.position.set(x,0,z);
+    pot.rotation.y=x+z;
+    pot.scale.setScalar(1.77);
+    site.add(pot);
+  }
   for(const {z,y} of stairRun) {
     box(0,y-.2,z,20,.4,.8,floor);
     box(0,y-.038,z+.401,20,.043,.008,ink);
   }
-  for(const s of [-1,1]) box(s*10.5,1,52,1,18,32,white);
-  box(0,10.5,52,20,1,32,ink);
-  box(0,1,68.5,20,18,1,ink);
+  for(const s of [-1,1]) box(s*10.5,0,58,1,20,44,white);
+  box(0,10.5,58,20,1,44,ink);
+  box(0,0,80.5,20,20,1,ink);
 
   // Duas portas de elevador fechadas, embutidas no lado esquerdo.
   for(const z of [-4,4]) {
@@ -104,7 +126,7 @@ export function createEntrance(scene,solids) {
     }
     shape.lineTo(36,-4.5-inset);
     const mesh=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false}),
-      finish(color,color===white || color===floor));
+      finish(color,color===white || color===floor || color===plinth));
     mesh.rotation.x=-Math.PI/2;
     mesh.position.y=y;
     mesh.castShadow=mesh.receiveShadow=true;

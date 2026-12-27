@@ -116,6 +116,15 @@ function grow(parent,index) {
   parent.add(new T.Mesh(geo,foliage));
 }
 
+export function floorPlant(base,i,{mount,turn,disc}) {
+  const stone=0xe6e2d7,wood=0x977752,soil=0x393831;
+  disc(base,soil,.349,.012,.063);
+  turn(base,i?0xa6a59b:stone,[[.335,.072],[.399,.14],[.451,.71],[.449,.78],[.412,.78],[.401,.71]]);
+  disc(base,soil,.412,.72,.018);
+  disc(base,wood,.39,.115,.028);
+  grow(mount(base,0,.73,0),i);
+}
+
 export function nurseryPlants(scene,{mount,label,shadow,turn,disc}) {
   const names=['Estrelícia','Areca','Jardim vertical','Trepadeira','Jiboia','Samambaia'];
   const stone=0xe6e2d7,wood=0x977752,soil=0x393831;
@@ -139,11 +148,7 @@ export function nurseryPlants(scene,{mount,label,shadow,turn,disc}) {
     } else if(i<2){
       const base=mount(bay,0,0,1.28);
       base.add(shadow.clone());
-      disc(base,soil,.349,.012,.063);
-      turn(base,i?0xa6a59b:stone,[[.335,.072],[.399,.14],[.451,.71],[.449,.78],[.412,.78],[.401,.71]]);
-      disc(base,soil,.412,.72,.018);
-      disc(base,wood,.39,.115,.028);
-      grow(mount(base,0,.73,0),i);
+      floorPlant(base,i,{mount,turn,disc});
     } else {
       box(bay,stone,3.18,.13,2,0,4.585,1);
       const pot=mount(bay,0,3.03,1.1);

@@ -43,8 +43,8 @@ export function check() {
   assert(reverse< -1 && visitor.x<36,'retorno pela porta');
   const rear=Object.assign(new Player(),{z:atriumZ+startStep.z,y:startStep.y});
   walk(rear,820,{z:1});
-  assert(rear.z>atriumZ+67 && rear.z<atriumZ+68 && rear.y===-6.4,'fim da escada');
-  walk(rear,1500,{z:-1});
+  assert(rear.z>atriumZ+79 && rear.z<atriumZ+80 && rear.y===-8.8,'fim da escada');
+  walk(rear,1900,{z:-1});
   assert(rear.z<atriumZ+35 && rear.y===0 && !rear.impact,'subida da escada');
   for (const [x,z] of [[1,0],[-1,0],[0,1]]) {
     const p=new Player();

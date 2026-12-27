@@ -1,6 +1,6 @@
 import {gardenWave} from "./garden-wave.js";
 import {buildBooths} from "./booths.js";
-import {nurseryPlants} from "./plants.js";
+import {nurseryPlants,floorPlant} from "./plants.js";
 import {chair} from "./chairs.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {box,group} from './pistol.js';
@@ -943,4 +943,10 @@ function recessedBar(scene) {
   for(const s of [-1,1]) box(bay,walnut,.085,1.53,.72,2*s,1.985,-.38);
   for(let k=0;k<80;k++)box(bay,oak,.119,.95,.04,-5.925+.15*k,.616,.005);
   batchBoxes(bay);
+}
+
+export function areca() {
+  const pot=new T.Group();
+  floorPlant(pot,1,{mount,turn,disc});
+  return pot;
 }

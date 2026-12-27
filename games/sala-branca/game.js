@@ -1,6 +1,6 @@
 import {createEntrance} from './entrance.js';
 import {createBar} from "./bar.js";
-import {showroom} from "./atelier.js";
+import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
 import {createElevator} from "./elevator.js";
 import {createWing} from "./wing.js";
@@ -161,7 +161,7 @@ arrow(-3.25,45,-8.1,Math.PI);
 arrow(-3.25,53,13.5,-Math.PI/2);
 arrow(13,61,13.5,0);
 arrow(13,69,-11.5,0);
-const entrance=createEntrance(scene,solids);
+const entrance=createEntrance(scene,solids,areca());
 const wind=createWind();
 const player=new Player();
 const elevator=createElevator(lobby,solids,camera,player,wind.burst);

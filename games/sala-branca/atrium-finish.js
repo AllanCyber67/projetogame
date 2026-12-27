@@ -56,44 +56,12 @@ export function finishes() {
         float haze=smoothstep(8.,116.,localPoint.y);
         vec3 sunMist=vec3(1.,.93,.76);
         outgoingLight=mix(outgoingLight,sunMist,haze);
-        float stair=1.-smoothstep(36.,65.,localPoint.z);
-        outgoingLight*=stair*stair;
+        float stair=1.-smoothstep(36.,80.,localPoint.z);
+        float bounce=localPoint.y<0. && axis.y>.8 ? .017 : 0.;
+        outgoingLight=outgoingLight*stair*stair+diffuseColor.rgb*bounce*(1.-stair);
         #include <opaque_fragment>
       `);
     };
     return material;
   };
-}
-
-// Copas em leque com folhas arqueadas e nervura central.
-export function palm(site,x,z,box) {
-  const h=x>0?3.3:4.2;
-  box(x,.42,z,1.6,.84,1.6,0x343b38);
-  box(x,.85,z,1.45,.04,1.45,0x31291e);
-  box(x,.84+h/2,z,.15,h,.15,0x695440);
-  const points=[],colors=[],indices=[];
-  for(let i=0;i<60;i++) {
-    const low=i>=30,a=i*2.4,r=.6+Math.random()*(low?.7:1.45);
-    const rise=(low?.65:1.1)+Math.random()*.8;
-    const base=points.length/3;
-    const tint=new T.Color([0x40794b,0x6e903e,0x2e633e,0x809443][i%4]);
-    for(let j=0;j<=9;j++) {
-      const t=j/9,w=(low?.115:.16)*Math.sin(Math.PI*t);
-      const y=.86+(low?0:h)+rise*t-(low?.7:1.85)*t*t;
-      for(const k of [-1,0,1]) {
-        points.push(Math.cos(a)*r*t-k*w*Math.sin(a),y-Math.abs(k)*w*.66,Math.sin(a)*r*t+k*w*Math.cos(a));
-        colors.push(tint.r,tint.g,tint.b);
-      }
-      if(j) for(const b of [base+j*3,base+j*3+1]) indices.push(b-3,b-2,b,b,b-2,b+1);
-    }
-  }
-  const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(points,3));
-  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  g.setIndex(indices);
-  g.computeVertexNormals();
-  const leaves=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}));
-  leaves.position.set(x,0,z);
-  leaves.castShadow=leaves.receiveShadow=true;
-  site.add(leaves);
 }
