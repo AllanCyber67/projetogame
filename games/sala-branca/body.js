@@ -1,4 +1,5 @@
-import {forearm,trainer,trouser,gloveCloth,gripLeather} from './outfit.js';
+import {glove,sleeve,connectArm} from './gloves.js';
+import {trainer,trouser} from './outfit.js';
 import {pieces,surface,wall} from './room.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {smooth,tick} from './motion.js';
@@ -35,12 +36,10 @@ export function createBody(scene) {
     part(thigh,0x393c32,.057,.85,.135,side*.079,.19,0);
     part(thigh,0x525346,.061,.27,.14,side*.083,.51,-.005);
     trainer(foot);
-    part(hand,gloveCloth,.124,.074,.15);
-    part(hand,gloveCloth,.103,.081,.095,0,0,.05);
-    for(let i=0;i<4;i++) part(hand,gripLeather,.032,.048,.105,(i-1.5)*.029,-.01,-.078);
-    part(hand,gripLeather,.051,.054,.095,-side*.057,-.012,-.019);
-    return {side,foot,hand,thigh,shin:trouser(legs,false),
-      arm:forearm(hands)};
+    const palm=glove(hand,side,true);
+    palm.rotation.z=side*Math.PI/2;
+    palm.position.set(-side*.093,-.04,0);
+    return {side,foot,hand,palm,thigh,shin:trouser(legs,false),arm:sleeve(hands)};
   });
 
   let phase=0,strideX=0,strideZ=0,run=0;
@@ -77,7 +76,7 @@ export function createBody(scene) {
       waist.visible=!p.impact && !c && !p.onWall && !p.slide;
       waist.position.y=.86-flex-.31*p.bend;
       const sin=Math.sin(yaw),cos=Math.cos(yaw);
-      for (const {side,foot,shin,thigh,hand,arm} of limbs) {
+      for (const {side,foot,shin,thigh,hand,palm,arm} of limbs) {
         const cycle=phase+(side>0?Math.PI:0);
         const step=-Math.cos(cycle);
         const swing=Math.max(0,Math.sin(cycle));
@@ -160,7 +159,7 @@ export function createBody(scene) {
           hand.visible=arm.visible=true;
           hand.position.set(p.x+side*.26,Math.min(wall.top,rung(index*.5)+1.2+.2*index)+.04,wall.front+.07);
           hand.rotation.set(0,0,0);
-          connect(arm,hand.position,new T.Vector3(p.x+side*.31,p.eye-.4,p.z+.11));
+          connectArm(arm,palm,new T.Vector3(p.x+side*.31,p.eye-.4,p.z+.11));
           const toLocal=v=>v.applyAxisAngle(up,-yaw);
           foot.position.copy(toLocal(new T.Vector3(side*.17,rung((1-index)*.5)+.2*(1-index)-p.y,
             wall.front+.17-p.z)));
@@ -180,7 +179,7 @@ export function createBody(scene) {
           Math.atan2(-h.nx,-h.nz),-Math.atan(h.slope*h.nx),'YXZ');
         const elbow=new T.Vector3(p.x+side*.28*cos+.24*sin,
           p.eye-.33,p.z-side*.28*sin+.24*cos);
-        connect(arm,hand.position,elbow);
+        connectArm(arm,palm,elbow);
         hand.visible=arm.visible=c.t<.82;
       }
     }

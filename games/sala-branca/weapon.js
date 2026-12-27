@@ -404,9 +404,16 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     grip.rotation.y-=.055*drift;
     grip.rotation.z+=.09*shake*(.48*Math.sin(phase-.85)+shock.z);
     const pump=pace*swing*(1-lift);
-    right.userData.indexFinger.scale.z=.65+.35*lift;
-    right.userData.indexFinger.rotation.x=-.09-.23*(1-lift);
-    left.userData.indexFinger.rotation.x=-.09-.23*(1-lift);
+    // Em repouso, mínimo e anelar se fecham mais que o indicador.
+    for(const hand of [left,right]) {
+      const side=hand===right?1:-1;
+      const relaxed=carrying && side<0 ? 1 : 1-lift;
+      hand.userData.fingers.forEach((finger,i)=>{
+        finger.rotation.x=-.09+i*.065+relaxed*(i-.9)*.094;
+        finger.rotation.y=side*relaxed*(.07+i*.103);
+        finger.scale.z=i===0 ? 1-.29*relaxed : 1;
+      });
+    }
     grip.rotation.x+=pump*.31;
     grip.rotation.z-=pump*.14;
     cardView.visible=slot==='card';
