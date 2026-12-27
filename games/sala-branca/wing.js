@@ -136,7 +136,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(!target) return false;
     if(target.memory) {
       const zone=impacts.hit(target,contactPoint,shot.ray.direction);
-      if(zone==='head') burst('head',limit);
+      burst(zone==='head'?'head':'body',limit);
       target.memory.last={x:player.x,z:player.z};
       target.memory.remaining=5;
       target.memory.confirmed=true;
@@ -224,6 +224,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
           burst(true,distance);
           if(head.distanceTo(b.lock)<.55) {
             hp.hit();
+            burst('body');
             effects.blood();
             if(!hp.value) {
               const away=delta.setY(0).normalize();
@@ -242,7 +243,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       burst(true,origin.distanceTo(camera.position));
       if(!landed || !hp.value || player.impact) return;
       if(headshot) { hp.value=0; burst('head'); }
-      else hp.hit();
+      else { hp.hit(); burst('body'); }
       effects.blood();
       if(!hp.value) {
         const fx=-Math.sin(yaw),fz=-Math.cos(yaw);

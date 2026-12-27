@@ -1,6 +1,6 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 
-// Cada bloco da exclamação converge e se dispersa em uma direção própria.
+// Os blocos convergem e depois sobem em pequenas correntes de vapor.
 function makeInk() {
   const canvas=document.createElement('canvas');
   canvas.width=400;
@@ -27,14 +27,34 @@ function makeInk() {
   map.colorSpace=T.SRGBColorSpace;
   map.generateMipmaps=false;
   map.minFilter=T.LinearFilter;
+  const puff=document.createElement('canvas');
+  puff.width=puff.height=48;
+  const brush=puff.getContext('2d');
+  const fog=brush.createRadialGradient(24,24,0,24,24,24);
+  fog.addColorStop(0,'#ff1024');
+  fog.addColorStop(1,'#ff102400');
+  brush.fillStyle=fog;
+  brush.fillRect(0,0,48,48);
   function paint(t) {
     c.clearRect(0,0,400,256);
     c.fillStyle='#ff1024';
     for(const b of bits) {
       const u=t-b.delay;
-      const spread=T.MathUtils.clamp(Math.max(1-u/.09,(u-.24)/.14),0,1);
-      const size=8.5*b.scale*(1-spread);
-      if(size) c.fillRect(b.x+b.dx*spread-size/2,b.y+b.dy*spread-size/2,size,size);
+      const rise=T.MathUtils.clamp((u-.17-b.y*.00038)/.29,0,1);
+      if(rise===1) continue;
+      if(!rise) {
+        const spread=T.MathUtils.clamp(1-u/.09,0,1);
+        const size=8.5*b.scale*(1-spread);
+        c.globalAlpha=1;
+        c.fillRect(b.x+b.dx*spread-size/2,b.y+b.dy*spread-size/2,size,size);
+        continue;
+      }
+      const swirl=Math.sin(b.y*.052+b.x*.024+rise*6);
+      const x=b.x+rise*(swirl*22+b.dx*.35);
+      const y=b.y-rise*(49+b.dy*.29);
+      const width=(15+rise*29)*b.scale;
+      c.globalAlpha=(1-rise)**2.6;
+      c.drawImage(puff,x-width/2,y-width*.7,width,width*1.4);
     }
     map.needsUpdate=true;
   }
@@ -57,7 +77,7 @@ export function updateAlert(scene,g,dt) {
   if(!g.signal) return;
   const t=g.signalAge;
   g.signalAge+=dt;
-  g.signal.visible=!!g.hp && t<.42;
+  g.signal.visible=!!g.hp && t<.58;
   if(!g.signal.visible) return;
   g.paintSignal(t);
   g.head.getWorldPosition(g.signal.position);

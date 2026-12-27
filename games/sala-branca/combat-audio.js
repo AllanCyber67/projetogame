@@ -60,15 +60,16 @@ export function createEffects(ctx,noise) {
       layer(t,.26,.26*force,140*pitch,48,true);
       layer(t,.23,.55*force,1040*pitch,180);
       layer(t+.042,.19,.29*force,760*pitch,160);
-    } else if(kind==='head') {
+    } else if(kind==='head' || kind==='body') {
+      const body=kind==='body';
       const hit=t+.063+Math.min(.055,distance/340);
       const v=.34+.16*level;
-      layer(hit,.095,.60*v,7100,490);
-      layer(hit,.17,.40*v,260*pitch,73,true);
+      layer(hit,.095,(body?.43:.60)*v,body?2800:7100,490);
+      layer(hit,body?.22:.17,.40*v,(body?185:260)*pitch,body?52:73,true);
       // Estalo seguido por respingos irregulares.
       for(let i=0;i<7;i++) {
         const at=hit+.018+i*.019+Math.random()*.014;
-        const f=470+Math.random()*800;
+        const f=(470+Math.random()*800)*(body?.64:1);
         layer(at,.075,v*.39,f*2,210);
         layer(at,.048,v*.086,f,155,true);
       }
