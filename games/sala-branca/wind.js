@@ -27,9 +27,9 @@ export function createWind() {
     const rotation=Math.random()*Math.PI*2;
     for(let i=0;i<13;i++) {
       const angle=rotation+(i+Math.random()*.65)*Math.PI*2/13;
-      const radius=.93+Math.random()*.14;
+      const radius=.84+Math.random()*.22;
       for(let j=0;j<5;j++) {
-        cuts.push({angle:angle+Math.random()*.17,radius:radius+Math.random()*.11,
+        cuts.push({angle:angle+Math.random()*.32,radius:radius+Math.random()*.21,
           length:j===0 ? .28+Math.random()*.27:.06+Math.random()*.23,
           width:j===0 ? .023:.004+Math.random()*.009,
           drift:Math.random()*.09,opacity:j===0?1:.35+Math.random()*.55});
@@ -71,7 +71,7 @@ export function createWind() {
         const width=cut.width*Math.min(w,h);
         const x=tip*Math.cos(end),y=tip*Math.sin(end);
         // Duas curvas que se encontram nas pontas, como um reflexo de lâmina.
-        ctx.globalAlpha=alpha*cut.opacity;
+        ctx.globalAlpha=.82*alpha*cut.opacity;
         ctx.beginPath();
         ctx.moveTo(r*Math.cos(start),r*Math.sin(start));
         ctx.quadraticCurveTo((mid+width)*Math.cos(a),(mid+width)*Math.sin(a),x,y);
