@@ -12,7 +12,19 @@ export function deskDoor(origin=atriumZ) {
   };
 }
 
-export function createEntrance(scene,solids,tree,upper=false) {
+// Altura, deslocamento, eixo Z e recuo de cada ponta quebrada.
+const groundGalleries=[
+  [45,-7,false],[62,6,true],[79,8,false,5,10],[94,-7,true,5,10]
+];
+const upperGalleries=[
+  [[53,9,true,15,4],[71,-10,false],[89,-5,true,6,19]],
+  [[41,-9,false,4,13],[57,7,false,18,8],[78,3,true],[96,10,false,6,5]],
+  [[49,-4,true],[68,10,false,8,17],[87,-9,false,15,3]],
+  [[46,8,false,13,6],[63,-10,true,5,14],[80,5,true,16,10],[92,-4,false]]
+];
+
+export function createEntrance(scene,solids,tree,floorNumber=0) {
+  const upper=floorNumber>0;
   const origin=upper?arrivalZ:atriumZ;
   const site=new T.Group();
   site.position.z=origin;
@@ -53,29 +65,27 @@ export function createEntrance(scene,solids,tree,upper=false) {
     }
   }
   // Galerias suspensas de parede a parede, com janelas em fita.
-  function gallery(y,offset,alongZ,broken=false) {
+  function gallery(y,offset,alongZ,left=0,right=0) {
     function part(u,v,w,length,height,width,color) {
       if(alongZ) box(offset+w,y+v,u,width,height,length,color);
       else box(u,y+v,offset+w,length,height,width,color);
     }
     for(const side of [-1,1]) {
-      const gap=broken?(side<0?5:10):0;
+      const gap=side<0?left:right;
       const span=36-gap,mid=side*(36+gap)/2;
       part(mid,0,0,span,1.65,7,white);
       part(mid,3,0,span,1.25,7,white);
       part(mid,1.6,0,span,1.55,6.55,ink);
       for(let u=gap+1;u<36;u+=4) part(side*u,1.6,0,.48,1.55,7,white);
-      if(broken) for(let j=0;j<7;j++) {
+      if(gap) for(let j=0;j<7;j++) {
         const reach=.4+1.7*Math.abs(Math.sin(j*7+side));
         part(side*(gap-reach/2),-.22,j-3,reach,1.2,.99,white);
         part(side*(gap-reach),.12,j-3,reach*2,.09,.09,grey);
       }
     }
   }
-  gallery(45,-7,false);
-  gallery(62,6,true);
-  gallery(79,8,false,true);
-  gallery(94,-7,true,true);
+  const galleries=upper ? upperGalleries[(floorNumber-1)%upperGalleries.length] : groundGalleries;
+  for(const layout of galleries) gallery(...layout);
   for(const [x,z] of piers) {
     if(upper) {
       box(x,H/2-80,z,4,H+160,4,white);

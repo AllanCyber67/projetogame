@@ -1,5 +1,5 @@
 import {campaignLift} from './campaign-lift.js?v=ruins1';
-import {createEntrance} from './entrance.js?v=float4';
+import {createEntrance} from './entrance.js?v=sky1';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -167,7 +167,7 @@ const wind=createWind();
 const player=new Player();
 const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,()=>{
   scene.remove(entrance.site);
-  entrance=createEntrance(scene,solids,areca(),true);
+  entrance=createEntrance(scene,solids,areca(),1);
 });
 const elevator=createElevator(lobby,solids,camera,player,wind.burst);
 const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
