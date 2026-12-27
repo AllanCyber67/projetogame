@@ -29,13 +29,14 @@ export function createWind() {
     const sectors=24;
     for(let i=0;i<sectors;i++) {
       for(let j=0;j<6;j++) {
-        const main=j===0;
+        const main=j<4;
+        const angle=offset+(i+Math.random())*Math.PI*2/sectors;
         cuts.push({
-          angle:offset+(i+Math.random())*Math.PI*2/sectors,
-          radius:main ? .92+Math.random()*.16 : .63+Math.random()*.84,
-          length:main ? .14+Math.random()*.21 : .045+Math.random()*.15,
-          width:main ? .016 : .003+Math.random()*.006,
-          opacity:main ? .95 : .32+Math.random()*.48
+          x:Math.cos(angle),y:Math.sin(angle),
+          radius:main ? .93+Math.random()*.14 : .66+Math.random()*.74,
+          length:main ? .07+Math.random()*.115 : .05+Math.random()*.13,
+          width:main ? 1.2+Math.random()*.8 : 1,
+          opacity:main ? .62+Math.random()*.38 : .36+Math.random()*.32
         });
       }
     }
@@ -64,23 +65,17 @@ export function createWind() {
       const radius=Math.min(w,h)*(.63+1.12*t);
       ctx.save();
       ctx.translate(w,h);
-      ctx.fillStyle='#f0fbff';
+      // A concentração forma o anel. Cada risco segue um raio fixo.
+      ctx.strokeStyle='#f0fbff';
       for(const cut of cuts) {
         const r=radius*cut.radius;
-        const a=cut.angle,span=cut.length*(1-.42*t);
-        const start=a-span/2,end=a+span/2;
-        // Ambas as pontas mantêm o mesmo raio durante a expansão.
-        const mid=r*(2-Math.cos(span/2));
-        const width=cut.width*Math.min(w,h);
-        const x=r*Math.cos(end),y=r*Math.sin(end);
-        // Duas curvas que se encontram nas pontas, como um reflexo de lâmina.
+        const half=Math.min(w,h)*cut.length*(1+t*.6)*.5;
         ctx.globalAlpha=.82*alpha*cut.opacity;
+        ctx.lineWidth=cut.width;
         ctx.beginPath();
-        ctx.moveTo(r*Math.cos(start),r*Math.sin(start));
-        ctx.quadraticCurveTo((mid+width)*Math.cos(a),(mid+width)*Math.sin(a),x,y);
-        ctx.quadraticCurveTo((mid-width)*Math.cos(a),(mid-width)*Math.sin(a),
-          r*Math.cos(start),r*Math.sin(start));
-        ctx.fill();
+        ctx.moveTo(cut.x*(r-half),cut.y*(r-half));
+        ctx.lineTo(cut.x*(r+half),cut.y*(r+half));
+        ctx.stroke();
       }
       ctx.restore();
       remaining=Math.max(0,remaining-dt);
