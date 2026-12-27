@@ -55,7 +55,7 @@ export function guardModel(scene,style) {
   hair(head,style);
   section(coat,face,0,1.55,0,.069,.08,.16,1);
   section(coat,white,0,1.28,0,.256,.182,.48,.57);
-  section(coat,cloth,0,.963,0,.186,.216,.19,.66);
+  const pelvis=section(coat,cloth,0,.963,0,.186,.216,.19,.66);
   section(coat,white,0,1.51,0,.094,.13,.077,1);
   box(coat,ink,.038,.285,.018,0,1.357,-.145);
   box(coat,ink,.05,.05,.03,0,1.49,-.152).rotation.z=.78;
@@ -147,5 +147,5 @@ export function guardModel(scene,style) {
       link(lower,elbow,hand.position);
     }
   }
-  return {root,head,gun,legs,pose,flash,tracer,shadow};
+  return {root,head,coat,pelvis,limbs,gun,legs,pose,flash,tracer,shadow};
 }

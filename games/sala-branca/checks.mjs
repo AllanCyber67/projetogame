@@ -761,16 +761,18 @@ import {guardImpacts,impactZone} from './guard-impact.js';
 }
 
 // A direção da queda depende do disparo, mesmo com o guarda virado de lado.
+import {guardModel} from './guard-model.js';
 import {guardFalls} from './guard-fall.js';
 for(const [x,z,wall] of [[1,0],[-1,0],[0,1],[0,-1],[0,1,true]]) {
-  const falls=guardFalls(),root=new Three.Group();
+  const falls=guardFalls(),model=guardModel(new Three.Scene(),0),{root}=model;
+  model.pose(0,0,0,0,0,0);
   root.rotation.y=Math.PI/2;
   root.position.set(0,0,wall?40.7:36);
   const start=root.position.clone();
   const direction=new Three.Vector3(x,0,z);
-  falls.start({root,head:{visible:true}},direction,start.clone().setY(1.32));
+  falls.start(model,direction,start.clone().setY(1.32));
   for(let i=0;i<120;i++) falls.update(1/60);
-  const center=root.localToWorld(new Three.Vector3(0,.91,0));
+  const center=model.coat.localToWorld(new Three.Vector3(0,1.29,0));
   if(wall && center.z>=41.4) throw Error('Corpo atravessou cobertura');
   if(!wall && (center.y>.32 || center.sub(start).dot(direction)<.5))
     throw Error('Queda não acompanhou o disparo');
@@ -795,4 +797,24 @@ import {bloodTrails} from './blood-trails.js';
   effects.collide(new Three.Vector3(11,1,35),new Three.Vector3(13,1,35),.04);
   effects.collide(new Three.Vector3(0,1,35),new Three.Vector3(0,-1,35),.04);
   if(spots.count!==2) throw Error('Respingos na parede e piso');
+}
+
+// O ragdoll parte da pose armada ou rastejando e repousa sem soltar as juntas.
+for(const crawl of [0,1]) {
+  const model=guardModel(new Three.Scene(),1),falls=guardFalls();
+  model.root.position.set(0,0,36);
+  model.crawl=crawl;
+  model.pose(.1,1,1,1,0,0,0,0,1,crawl);
+  const at=(node,y=0)=>node.localToWorld(new Three.Vector3(0,y,0));
+  falls.start(model,new Three.Vector3(1,0,0),at(model.coat,1.3));
+  let rest;
+  for(let i=0;i<300;i++) {
+    falls.update(1/60);
+    if(i===240) rest=at(model.head);
+    for(const {thigh,shin,upper,lower} of model.limbs) {
+      if(at(thigh,-.426).distanceTo(at(shin))>.08 || at(upper,-.46).distanceTo(at(lower,.46))>.08)
+        throw Error('Junta do guarda se separou');
+    }
+  }
+  if(at(model.head).distanceTo(rest)>.03) throw Error('Ragdoll instável em repouso');
 }

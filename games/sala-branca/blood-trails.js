@@ -95,9 +95,9 @@ export function bloodTrails(scene) {
       p.age+=dt;
       if(p.age<.8) continue;
       if(!p.radius || p.age<1.4) {
-        const root=p.g.root;
-        p.at.set(0,p.g.crawl>.5 ? .15 : p.head ? 1.55 : 1.2,0);
-        root.localToWorld(p.at);
+        const anchor=p.head?p.g.head:p.g.coat;
+        if(anchor) anchor.localToWorld(p.at.set(0,p.head?0:1.2,0));
+        else p.g.root.getWorldPosition(p.at);
         p.at.y=.009;
       }
       p.radius=(p.head ? .86 : .66)*Math.min(1,Math.sqrt((p.age-.8)/5));
