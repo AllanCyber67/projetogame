@@ -1,3 +1,4 @@
+import {createGuards} from './guards.js';
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
@@ -67,14 +68,16 @@ function sentinel(scene,x,z,index) {
 export function createWing(scene,camera,solids,player,burst,missionSet) {
   const push=swingDoors(scene,solids,missionSet);
   const entries=gates.map((gate,i)=>gateway(scene,solids,gate,i));
-  const bots=entries.flatMap(({z},i)=>[[0],[-6,6],[-8,0,8]][i].map((x,j)=>
-    sentinel(scene,x,z+22-j*.4,j)));
+  const guards=createGuards(scene,solids,player);
+  const bots=[sentinel(scene,-6,entries[1].z+22,0),sentinel(scene,0,entries[2].z+22,1)];
+  const enemies=[...bots,...guards.agents];
   const ray=new T.Raycaster(),center=new T.Vector2();
   const hp=new Health(),effects=combatEffects(scene);
   let clock=0,checkpoint=0;
   function respawn() {
     const gate=entries[checkpoint];
     Object.assign(player,new player.constructor(),{x:gate.x,z:gate.z+2});
+    guards.reset();
     hp.value=100;
     hp.delay=0;
     for(const b of bots) {
@@ -108,15 +111,27 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   }
   function hit(shot,limit) {
     let target=null;
-    for(const b of bots) {
+    for(const b of enemies) {
       if(!b.hp) continue;
-      const contact=shot.intersectObject(b.root,true)[0];
+      const contact=shot.intersectObject(b.root,true).find(({object})=>{
+        if(object===b.shadow || object===b.flash) return false;
+        for(let part=object;part;part=part.parent) if(!part.visible) return false;
+        return true;
+      });
       if(contact && contact.distance<limit) {
         limit=contact.distance;
         target=b;
       }
     }
     if(!target) return false;
+    if(target.memory) {
+      target.hp--;
+      target.memory.last={x:player.x,z:player.z};
+      target.memory.remaining=5;
+      target.memory.confirmed=true;
+      if(!target.hp) target.tracer.visible=target.flash.visible=false;
+      return true;
+    }
     effects.sparks(shot.ray.at(limit,new V()));
     target.active=true;
     target.hp--;
@@ -210,6 +225,16 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
         }
       } else b.fired=false;
     }
+    guards.update(dt,clock,hp.value,(origin,landed)=>{
+      burst(true);
+      if(!landed || !hp.value || player.impact) return;
+      hp.hit();
+      effects.blood();
+      if(!hp.value) {
+        const away=head.clone().sub(origin).setY(0).normalize();
+        player.knockDown(true,1,.75,away.x,away.z,4,0,0,-Math.sin(yaw),-Math.cos(yaw));
+      }
+    });
     effects.update(dt,hp.value);
   }
   return {push,focus,press,hit,update,respawn,get dead(){return hp.value===0;}};

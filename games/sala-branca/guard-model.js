@@ -1,0 +1,120 @@
+import * as T from '../novo-jogo/vendor/three.module.js';
+import {box,group} from './pistol.js';
+
+const V=T.Vector3,white=0xfaf9f5,cloth=0xdce1e5,face=0xfff3df,ink=0x202831;
+const globe=new T.SphereGeometry(1,16,12),materials=new Map();
+function mesh(parent,geo,color,x,y,z) {
+  if(!materials.has(color)) materials.set(color,new T.MeshStandardMaterial({color,roughness:.78}));
+  const part=new T.Mesh(geo,materials.get(color));
+  parent.add(part);
+  part.position.set(x,y,z);
+  return part;
+}
+function oval(p,color,x,y,z,w,h,d) {
+  const m=mesh(p,globe,color,x,y,z);
+  m.scale.set(w,h,d);
+  return m;
+}
+function section(p,color,x,y,z,top,bottom,h,depth) {
+  const m=mesh(p,new T.CylinderGeometry(top,bottom,h,12),color,x,y,z);
+  m.scale.z=depth;
+  return m;
+}
+function hair(head,style) {
+  if(style===3) return;
+  const color=[0x302c2c,0x644536,0x494e56][style];
+  oval(head,color,0,.069,.022,.119,.091,.125);
+  oval(head,color,0,.015,.088,.104,.111,.056);
+  if(style===0) { // Risca lateral
+    oval(head,color,.027,.11,-.047,.109,.059,.102).rotation.z=.28;
+    oval(head,color,-.077,.086,-.047,.049,.048,.084).rotation.z=-.4;
+  } else if(style===1) { // Cachos curtos
+    for(let i=0;i<13;i++) {
+      const a=i*2.4,r=.108*Math.sqrt(i/13);
+      oval(head,color,r*Math.sin(a),.153-r*.52,r*Math.cos(a),.055,.06,.06);
+    }
+  } else { // Penteado para trás
+    for(let i=-2;i<=2;i++) {
+      oval(head,color,i*.044,.136-.01*i*i,.02,.041,.057,.154).rotation.x=.23;
+    }
+  }
+}
+
+export function guardModel(scene,style) {
+  const root=group(scene),coat=group(root),head=group(coat);
+  const shadow=new T.Mesh(new T.CircleGeometry(1,24),
+    new T.MeshBasicMaterial({color:0x273743,transparent:true,opacity:.21,depthWrite:false}));
+  shadow.rotation.x=-Math.PI/2;
+  shadow.scale.set(.32,.21,1);
+  shadow.position.y=.006;
+  root.add(shadow);
+  head.position.y=1.72;
+  oval(head,face,0,0,0,.113,.151,.126);
+  hair(head,style);
+  section(coat,face,0,1.55,0,.069,.08,.16,1);
+  section(coat,white,0,1.28,0,.256,.182,.48,.57);
+  section(coat,cloth,0,.963,0,.186,.216,.19,.66);
+  section(coat,white,0,1.51,0,.094,.13,.077,1);
+  box(coat,ink,.038,.285,.018,0,1.357,-.145);
+  box(coat,ink,.05,.05,.03,0,1.49,-.152).rotation.z=.78;
+  for(const y of [1.04,1.14]) oval(coat,ink,0,y,-.115,.013,.013,.009);
+  box(coat,0x768899,.072,.017,.016,.132,1.358,-.135);
+  const limbs=[];
+  for(const s of [-1,1]) {
+    oval(head,face,.111*s,-.01,0,.021,.039,.024);
+    const lapel=box(coat,cloth,.076,.337,.024,s*.085,1.354,-.145);
+    lapel.rotation.set(-.09,0,-s*.39);
+    box(coat,white,.075,.111,.02,s*.103,1.466,-.163).rotation.z=s*.65;
+    const thigh=group(root),shin=group(thigh);
+    thigh.position.set(s*.108,.935,0);
+    shin.position.y=-.426;
+    section(thigh,cloth,0,-.206,0,.108,.08,.464,1.04);
+    section(shin,white,0,-.218,0,.083,.07,.474,1.07);
+    oval(shin,ink,0,-.449,-.052,.083,.062,.147);
+    oval(coat,white,s*.216,1.433,0,.097,.1,.102);
+    const upper=section(coat,white,0,0,0,.092,.075,1,1);
+    const lower=section(coat,cloth,0,0,0,.078,.06,1,1);
+    const hand=oval(coat,face,0,0,0,.052,.062,.065);
+    limbs.push({s,thigh,shin,upper,lower,hand});
+  }
+  const gun=group(coat);
+  box(gun,ink,.057,.063,.236,0,0,-.075);
+  box(gun,0x516072,.06,.033,.224,0,.018,-.076);
+  box(gun,ink,.052,.129,.07,0,-.08,.002).rotation.x=-.14;
+  const flash=oval(gun,white,0,0,-.218,.044,.044,.087);
+  flash.material=new T.MeshBasicMaterial({color:0xffda78});
+  flash.visible=false;
+  const tracer=new T.Mesh(new T.CylinderGeometry(.004,.009,1,5),flash.material);
+  tracer.geometry.rotateX(Math.PI/2);
+  tracer.visible=false;
+  scene.add(tracer);
+  const up=new V(0,1,0),axis=new V();
+  function link(m,a,b) {
+    m.position.lerpVectors(a,b,.5);
+    axis.subVectors(a,b);
+    m.scale.y=axis.length()+.028;
+    m.quaternion.setFromUnitVectors(up,axis.normalize());
+  }
+  let phase=0;
+  function pose(dt,speed,draw,aim,pitch,kick) {
+    phase+=dt*Math.min(12,speed*3.5);
+    const stride=Math.min(1,speed/4);
+    coat.position.y=.034*stride*Math.cos(phase*2);
+    gun.visible=draw>.04;
+    gun.position.set(-.267+.235*draw,.99+draw*(.24+.25*aim),-.06-.49*draw+.05*kick);
+    gun.rotation.x=-1.4*(1-draw)-.43*draw*(1-aim)+pitch*aim+.19*kick;
+    for(const {s,thigh,shin,upper,lower,hand} of limbs) {
+      const step=s*Math.sin(phase)*stride;
+      thigh.rotation.x=.62*step+.07*stride;
+      shin.rotation.x=-.8*stride*Math.max(0,-s*Math.cos(phase));
+      const shoulder=new V(s*.22,1.44,0);
+      const elbow=new V(s*(.265+.04*draw),1.135+.2*aim,.024+.14*step*(1-draw)-.28*draw);
+      hand.position.set(s*.258,.866,.28*step);
+      const grip=gun.position.clone().add(new V(s<0?0:.065,-.075,s<0?0:-.033));
+      hand.position.lerp(grip,s<0 ? Math.sqrt(draw):draw);
+      link(upper,shoulder,elbow);
+      link(lower,elbow,hand.position);
+    }
+  }
+  return {root,pose,flash,tracer,shadow};
+}

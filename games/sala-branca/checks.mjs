@@ -1,3 +1,4 @@
+import {observe,patrolRoute} from "./guard-ai.js";
 import {barPhysics} from "./bar-physics.js";
 import {liftDrive} from './elevator.js';
 import {pushLeaf} from "./doors.js";
@@ -666,4 +667,34 @@ for(const kind of ['glass','goblet','bottle','redWine','whiteWine','gin','soda']
     walk(side,0,450);
     if(Math.abs(side*p.x-room.size/2+.32)>.04) throw Error('Parede lateral');
   }
+}
+
+// Uma silhueta incompleta ou um relance não autorizam disparos.
+{
+  const memory={exposure:0,remaining:0};
+  const target={x:2,z:28};
+  for(let i=0;i<20;i++) {
+    if(observe(memory,1,.08,target)!=='inspect') throw Error('Guarda confirmou visão parcial');
+  }
+  observe(memory,5,.08,target);
+  target.x=6;
+  if(observe(memory,0,.1,target)!=='inspect'||memory.last.x!==2)
+    throw Error('Guarda seguiu um alvo oculto');
+  if(observe(memory,0,4,target)!=='guard') throw Error('Guarda não encerrou a busca');
+  for(let i=0;i<4;i++) observe(memory,4,.08,target);
+  if(!memory.confirmed) throw Error('Guarda não confirmou o alvo');
+}
+for(const gate of gates) {
+  const route=patrolRoute(gate);
+  const p={x:0,z:gate.z+23},goal={x:gate.x,z:gate.z+2};
+  for(let i=0;i<480;i++) {
+    const next=route(p,goal);
+    const dx=next.x-p.x,dz=next.z-p.z;
+    const step=.1/Math.max(.1,Math.hypot(dx,dz));
+    p.x+=dx*step;p.z+=dz*step;
+    if(gate.covers.some(c=>p.x>c.left-.32 && p.x<c.right+.32 && p.z>c.back-.32 && p.z<c.front+.32))
+      throw Error('Guarda atravessou uma cobertura');
+    if(Math.hypot(goal.x-p.x,goal.z-p.z)<.1) break;
+  }
+  if(Math.hypot(goal.x-p.x,goal.z-p.z)>.1) throw Error('Guarda preso na cobertura');
 }
