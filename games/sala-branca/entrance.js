@@ -72,18 +72,20 @@ export function createEntrance(scene,solids) {
   tower(-8.5,-11,19,8);
   tower(4,-14,6*Math.SQRT2,8,Math.PI/4);
   tower(7,-22,10,8,Math.PI/2);
-  tower(0,22.6,100,0,Math.PI);
+  tower(0,26.6,100,0,Math.PI);
   for(const s of [-1,1]) {
-    tower(s*49,-30,64,0);
-    tower(s*61,8,64,0,-s*Math.PI/2);
-    const edge=s<0?-18:20;
-    block((edge+s*24)/2,9,-14.13,24-Math.abs(edge),18,36,dark);
-    block(edge,1.06,4.22,.48,2.12,.1,metal);
-    block(edge,1.1,4.28,.052,1.72,.025,warm);
+    tower(s*32,-46,64,0);
+    tower(s*61,-10,80,0,-s*Math.PI/2);
+    const edge=s<0?-18:24;
+    block(edge,1.06,8.22,.48,2.12,.1,metal);
+    block(edge,1.1,8.28,.052,1.72,.025,warm);
   }
-  block(18.14,6,-16,3.74,12,22,dark);
-  block(-18.14,5,-16,.28,10,22,metal);
-  block(16.34,6,-16,.18,12,22,dark);
+  block(-21,1.04,7.87,6,2.08,.26,metal);
+  block(-18.14,5,-19,.28,10,16,metal);
+  // A rua continua além das muretas baixas, ao redor da esquina.
+  block(0,-.19,-19,124,.26,54,0x263346);
+  for(const x of [-23,27]) for(let z=-39;z<8;z+=5)
+    block(x,-.05,z,.11,.015,2.5,metal);
   for(let i=0;i<=6;i++) block(1-i*3.15,72,-10.95,.26,128,.7,metal);
   for(let i=0;i<4;i++) block(7,72,-17-i*3,.64,128,.28,metal);
   const corner=new T.Group();
@@ -108,12 +110,12 @@ export function createEntrance(scene,solids) {
   // Dois lances separados por um patamar de três metros.
   for(const p of approachSteps) {
     const z=p.front-streetZ-p.depth/2;
-    const end=16+(z+5)*4/9;
+    const end=22+(z+1)*2/9;
     const tread=block((end-18)/2,p.top/2,z,end+18,p.top,p.depth,0x8993a0);
     tread.geometry=cube.clone();
     const pos=tread.geometry.attributes.position;
     for(let i=0;i<pos.count;i++) if(pos.getX(i)>0)
-      pos.setX(i,.5+pos.getZ(i)*p.depth*4/9/(end+18));
+      pos.setX(i,.5+pos.getZ(i)*p.depth*2/9/(end+18));
     block((end-18)/2,p.top-.035,p.front-streetZ+.004,end+17.6,.015,.01,0xb8b9b7);
     for(const x of [-17.1,end-.9]) block(x,p.top-.083,p.front-streetZ+.01,.78,.028,.02,warm);
   }
@@ -122,6 +124,7 @@ export function createEntrance(scene,solids) {
     block(p.x,p.top/2,z,p.width,p.top,p.depth,dark).rotation.y=p.angle;
     block(p.x,p.top,z,p.width,.03,.24,warm).rotation.y=p.angle;
   }
+  for(const z of [-7,-19]) lamp(19,4,z,0xafdafe,26,10);
   for(const x of railXs) lamp(x,2.35,1,0xffe6bc,5,6);
   for(const x of railXs) for(const {front,count,depth,base} of flights) {
     const length=count*depth,rise=count*.16;
@@ -136,10 +139,10 @@ export function createEntrance(scene,solids) {
   }
 
   // Passarela em L, balcão no fundo e dois elevadores atrás da divisória.
-  block(-1,landingY-.1,-16,34,.2,22,white);
-  block(-1,5,-27.15,34,8,.3,0x878783);
-  for(let i=-14;i<=13;i++) block(i*1.2,1.442,-16,.013,.003,22,metal);
-  for(let i=0;i<18;i++) block(-1,1.442,-5.1-i*1.2,34,.003,.013,metal);
+  block(2,landingY-.1,-14,40,.2,26,white);
+  block(-5.5,5,-27.15,25,8,.3,0x878783);
+  for(let i=-14;i<=18;i++) block(i*1.2,1.442,-14,.013,.003,26,metal);
+  for(let i=0;i<22;i++) block(2,1.442,-1.5-i*1.2,40,.003,.013,metal);
   for(let i=0;i<6;i++) block(-5.5,8.37,-12-i*2.6,24,.05,.52,warm);
   for(const z of [-14,-18]) block(-17.5,4.92,z,1,6.96,1,white);
   block(-12,4.92,-21.5,12,6.96,.65,white);
@@ -220,6 +223,7 @@ export function createEntrance(scene,solids) {
   }
   const pavement=new T.Group();
   site.add(pavement);
+  pavement.position.z=4;
   block(0,.068,19,48,.144,6,0x6d778a,pavement);
   for(let i=-12;i<=12;i++) block(i*2,.141,19,.025,.002,6,dark,pavement);
   for(const z of [16.25,18,20]) block(0,.141,z,48,.002,.02,dark,pavement);
@@ -264,7 +268,7 @@ export function createEntrance(scene,solids) {
   for(let i=0;i<points.length;i+=6) {
     points[i]=Math.random()*48-24;
     points[i+1]=Math.random()*23;
-    points[i+2]=Math.random()*27-5;
+    points[i+2]=points[i]>16 ? Math.random()*53-27 : Math.random()*31-5;
   }
   rain.setAttribute('position',new T.BufferAttribute(points,3));
   const drops=new T.LineSegments(rain,new T.LineBasicMaterial({
