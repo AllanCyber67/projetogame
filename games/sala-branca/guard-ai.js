@@ -80,9 +80,9 @@ export function coverSpot(gate,pos,target,occupied,lineOfSight) {
       const x=edge-side*.23;
       const spot={x,z,side:side*behind};
       const score=distance(pos,spot)+.3*distance(spot,target);
-      if(score>=cost || Math.abs(x) > 10.95 || distance(pos,spot)>12 ||
+      if(score>=cost || Math.abs(x) > 10.95 || distance(pos,spot)>2 ||
           occupied.some(p=>distance(p,spot)<1.4)) continue;
-      if(!clear(spot,spot,gate.covers) || lineOfSight(x,z) ||
+      if(!clear(pos,spot,gate.covers) || lineOfSight(x,z) ||
          !lineOfSight(x+side*.52,z)) continue;
       best=spot;
       cost=score;

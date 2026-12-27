@@ -710,6 +710,7 @@ for(const gate of gates) {
   }
   const view=(x,z)=>z===gate.covers[1].front+.58 && x<gate.covers[1].left;
   const spot=coverSpot(gate,pos,{x:0,z:26},[],view);
+  if(coverSpot(gate,{x:1.4,z:39},{x:0,z:26},[],view)) throw Error('Cobertura distante');
   if(!spot || spot.side!==-1 || view(spot.x,spot.z))
     throw Error('Guarda exposto em repouso');
   if(coverSpot(gate,pos,{x:0,z:26},[spot],view))
@@ -833,7 +834,9 @@ for(const crawl of [0,1]) {
   advance(180);
   if(shots.length || guard.memory.last) throw Error('Guarda enxergou pelas costas');
   player.z=34.5;
-  advance(90);
+  advance(6);
+  if(!guard.aim || guard.cover) throw Error('Guarda demorou a mirar');
+  advance(84);
   if(!shots.length || shots.some(s=>s.head)) throw Error('Disparos iniciais incorretos');
   player.z=39;
   advance(12);

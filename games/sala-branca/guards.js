@@ -98,7 +98,8 @@ export function createGuards(scene,solids,player) {
       const destination=g.cover||goal;
       const remaining=Math.hypot(destination.x-pos.x,destination.z-pos.z);
       const hidden=g.cover && remaining<.06;
-      const combat=chase && !g.cover && g.visible>=3;
+      const sighted=g.visible>=3;
+      const combat=chase && !g.cover && sighted;
       let speed=0,waypoint;
       const startX=pos.x,startZ=pos.z;
       if(hidden) {
@@ -119,7 +120,7 @@ export function createGuards(scene,solids,player) {
         }
       } else if(combat) {
         if(!g.lock && g.recoil<=0) speed=combatStep(gate,pos,goal,clock*1.8+g.room,dt*mobility)*mobility;
-      } else if(remaining>(g.cover ? .03 : g.visible ? 2 : .14)) {
+      } else if((!sighted || g.cover) && remaining>(g.cover ? .03 : g.visible ? 2 : .14)) {
         const next=routes[g.room](pos,destination);
         waypoint=next;
         const dx=next.x-pos.x,dz=next.z-pos.z,d=Math.hypot(dx,dz);
@@ -140,7 +141,7 @@ export function createGuards(scene,solids,player) {
       const turn=heading-g.root.rotation.y;
       g.root.rotation.y+=T.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-6*dt,6*dt);
       g.draw=approach(g.draw,alert && !g.disarmed?1:0,dt*3.9);
-      g.aim=approach(g.aim,ready && g.visible>=3?1:0,dt*6);
+      g.aim=approach(g.aim,!g.disarmed && sighted && (!g.cover || ready)?1:0,dt*6);
       const aimingHigh=g.exposed>=g.deadline-.55;
       const target=new V(player.x,aimingHigh?player.eye:player.y+player.height*.69,player.z);
       const pitch=Math.atan2(target.y-(prone ? .59 : 1.48),Math.max(.1,distance-(prone?1:0)));
@@ -148,7 +149,7 @@ export function createGuards(scene,solids,player) {
       const lateral=((pos.x-startX)*Math.cos(yaw)-(pos.z-startZ)*Math.sin(yaw))/dt;
       const forward=(-(pos.x-startX)*Math.sin(yaw)-(pos.z-startZ)*Math.cos(yaw))/dt;
       g.pose(dt,speed,g.draw,g.aim,pitch,g.recoil/.14,g.lean,lateral,forward,g.crawl,g.disarmed);
-      if(!ready || !nearby || g.visible<3 || !chase || g.aim<1 || (!aimingHigh && g.cooldown>0) || Math.cos(turn)<.98) {
+      if(!ready || !nearby || g.visible<3 || !chase || g.draw<.99 || g.aim<1 || (!aimingHigh && g.cooldown>0) || Math.cos(turn)<.98) {
         g.lock=null;
         continue;
       }
