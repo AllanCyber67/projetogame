@@ -103,7 +103,8 @@ export function check() {
     const camera=new Three.PerspectiveCamera(),site=new Three.Group();
     site.position.z=arrivalZ;
     const count=pieces.length;
-    const press=createSluice(site,camera);
+    const events=[];
+    const press=createSluice(site,camera,event=>events.push(event));
     const pull=sign=>{
       camera.position.set(33.7,1.53,arrivalZ+sign*4.18);
       camera.lookAt(35.2,1.15,camera.position.z);
@@ -150,6 +151,10 @@ export function check() {
       }
     }
     assert(elapsed===600,'segundo ciclo');
+    for(const event of ['fieldOn','fieldOff','short','hum','relay']) {
+      assert(events.filter(e=>e===event).length>=2,'sinal de emergência '+event);
+    }
+    assert(events.lastIndexOf('short')<events.lastIndexOf('fieldOff'),'falha antes do desligamento');
     for(const pilot of pilots) {
       assert(pilot.grounded && pilot.y===10 && Math.abs(pilot.z-arrivalZ)>28,
         'entrada no laboratório '+[pilot.x,pilot.z,pilot.y]);

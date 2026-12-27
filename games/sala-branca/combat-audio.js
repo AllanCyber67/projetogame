@@ -46,10 +46,32 @@ export function createEffects(ctx,noise) {
   function burst(kind,distance=0) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=1/(1+.055*distance);
+    if(kind==='relay') {
+      layer(t,.086,.21,3000,520);
+      layer(t+.026,.18,.075,129,72,true);
+      return;
+    }
+    if(kind==='short') {
+      for(let i=0;i<5;i++) layer(t+i*.029,.063,.14*pitch,4600*pitch,890);
+      layer(t,.23,.047,1390,230,true);
+      return;
+    }
+    if(kind==='hum') {
+      // Fragmentos curtos e sobrepostos para o tom sumir ao pausar.
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.frequency.value=936+6*Math.sin(t*5);
+      gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(.016,t+.055);
+      gain.gain.setValueAtTime(.016,t+.245);
+      gain.gain.linearRampToValueAtTime(0,t+.30);
+      osc.connect(gain).connect(mix);
+      osc.start(t);osc.stop(t+.31);
+      return;
+    }
     if(kind==='fieldOn' || kind==='fieldOff') {
       const on=kind==='fieldOn';
       layer(t,1.65,.145,on?53:176,on?157:42,true);
-      layer(t+.045,1.22,.061,on?112:325,on?320:86,true);
+      layer(t+.045,1.22,.061,on?330:940,on?940:122,true);
       layer(t,.89,.17,on?280:2300,on?2550:180);
       return;
     }

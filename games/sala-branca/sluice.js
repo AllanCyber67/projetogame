@@ -1,3 +1,4 @@
+import {beacon} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {arrivalZ,pieces} from './room.js';
 
@@ -18,7 +19,7 @@ function brushedSteel() {
   map.magFilter=T.LinearFilter;
   map.generateMipmaps=map.needsUpdate=true;
   return new T.MeshStandardMaterial({bumpMap:map,bumpScale:.013,
-    color:0x595d5c,metalness:.49,roughness:.65});
+    color:0x595d5c,metalness:0,roughness:1});
 }
 
 // Nuvens translúcidas com bordas irregulares, iluminadas pelo pó claro.
@@ -86,7 +87,7 @@ export function createSluice(site,camera,sound=()=>{}) {
   const cube=new T.BoxGeometry();
   const paints=new Map();
   function part(parent,x,y,z,w,h,d,color) {
-    if(!paints.has(color)) paints.set(color,new T.MeshStandardMaterial({color,roughness:.52,metalness:.28}));
+    if(!paints.has(color)) paints.set(color,new T.MeshStandardMaterial({color,roughness:1,metalness:0}));
     const m=new T.Mesh(cube,paints.get(color));
     m.position.set(x,y,z);
     m.scale.set(w,h,d);
@@ -174,6 +175,57 @@ export function createSluice(site,camera,sound=()=>{}) {
     part(site,119.22,5,sign*10.52,.06,2.56,.27,rim).material=signal;
     part(site,68.08,3.5,sign*3.55,.12,1.7,.22,rim).material=signal;
   }
+  // O halo e os arcos elétricos acompanham a mesma fonte que ilumina o concreto.
+  const pixels=new Uint8Array(64*64*4);
+  for(let i=0;i<4096;i++) {
+    const r=Math.hypot(i%64-32,(i>>6)-32)/32;
+    pixels.set([255,255,255,255*Math.max(0,1-r)**3],4*i);
+  }
+  const map=new T.DataTexture(pixels,64,64);
+  map.magFilter=T.LinearFilter;
+  map.needsUpdate=true;
+  const glow=new T.SpriteMaterial({map,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+  const lamps=[];
+  for(const sign of [-1,1]) {
+    for(const [x,y,z] of [[68.19,3.5,sign*3.55],[119.1,5,sign*10.52]]) {
+      const halo=new T.Sprite(glow);
+      halo.position.set(x,y,z);
+      halo.scale.set(5,7,1);
+      site.add(halo);
+      lamps.push(halo.position);
+    }
+  }
+  const sparks=new T.BufferAttribute(new Float32Array(4*18*6),3);
+  const arc=new T.LineSegments(new T.BufferGeometry().setAttribute('position',sparks),
+    new T.LineBasicMaterial({color:0xffdd91,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+  arc.frustumCulled=false;
+  site.add(arc);
+  let age=1,lit=false;
+  function emergency(dt) {
+    const elapsed=5-remaining;
+    const on=remaining>1e-6 && (remaining<.85 ? remaining%.34>.13 : elapsed%1.04<.63);
+    if(on!==lit) {
+      if(on) sound('relay');
+      else if(remaining<.85) {age=0;sound('short');}
+      lit=on;
+    }
+    if(remaining>0 && Math.floor(elapsed*4)>Math.floor((elapsed-dt)*4)) sound('hum');
+    beacon.value=on ? .96+.04*Math.sin(time*49) : beacon.value*Math.exp(-16*dt);
+    glow.opacity=.6*beacon.value;
+    signal.color.setScalar(.009+beacon.value);
+    age+=dt;
+    arc.visible=age<.56;
+    if(!arc.visible) return;
+    arc.material.opacity=1-age/.56;
+    for(let i=0;i<sparks.count;i++) {
+      const lamp=lamps[Math.floor(i/36)];
+      const seed=Math.floor(i/2)*17.37;
+      const t=age*(i%2?1:.87);
+      sparks.setXYZ(i,lamp.x+(lamp.x<90?1:-1)*t*(2+Math.cos(seed)),
+        lamp.y-.6+t*2.8*Math.sin(seed)-7*t*t,lamp.z+t*3.5*Math.cos(seed*4));
+    }
+    sparks.needsUpdate=true;
+  }
   let state,progress,time,remaining,tail,wait,pulse;
   // Só as quinas avançam meio metro além da chapa principal.
   function clearance(corner) {
@@ -192,10 +244,10 @@ export function createSluice(site,camera,sound=()=>{}) {
     }
     const moving=state==='closing'||state==='opening';
     smoke(time,gap,moving?Math.min(1,time*2):Math.min(1,tail));
-    const flash=remaining>1e-6 && (remaining>1.2 || Math.floor(remaining*9)%2===0);
-    signal.color.setHex(flash?0xffffff:0x24282a);
+    emergency(dt);
   }
   function reset() {
+    beacon.value=0;age=1;lit=false;
     state='ready';progress=time=remaining=tail=0;wait=pulse=0;
     for(const s of sides) {s.on=false;s.arm.rotation.z=-.78;}
     sync(0);

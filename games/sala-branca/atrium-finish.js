@@ -1,6 +1,8 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {atriumZ} from './room.js';
 
+export const beacon={value:0};
+
 // Máscara de concreto da galeria. Os recortes sobrepostos deixam quinas em L.
 function formwork() {
   const n=1024,ids=new Uint16Array(n*n),data=new Uint8Array(n*n);
@@ -39,6 +41,7 @@ export function finishes(origin=atriumZ) {
     const material=new T.MeshStandardMaterial({color,roughness:.86});
     material.customProgramCacheKey=()=>origin+':'+stone;
     material.onBeforeCompile=s=>{
+      s.uniforms.beacon=beacon;
       s.uniforms.forms={value:forms};
       s.uniforms.grain={value:grain};
       s.vertexShader='varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.vertexShader.replace('#include <project_vertex>',`
@@ -53,11 +56,12 @@ export function finishes(origin=atriumZ) {
         localPoint=(modelMatrix*point).xyz-vec3(0.,0.,${origin.toFixed(1)});
         axis=abs(objectNormal);
       `);
-      s.fragmentShader='uniform sampler2D forms; uniform sampler2D grain; varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.fragmentShader;
+      s.fragmentShader='uniform float beacon; uniform sampler2D forms; uniform sampler2D grain; varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.fragmentShader;
       if(stone) s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         bool flatFace=axis.y>.8;
         vec2 uv=flatFace?texPoint.xz:(axis.x>.8?texPoint.zy:texPoint.xy);
+        ${origin===atriumZ?'':'if(axis.x>.8 && abs(localPoint.x-36.)<.01) uv=localPoint.zy;'}
         vec2 grid=uv/(flatFace?vec2(3.,2.):vec2(2.,4.));
         vec2 edge=abs(fract(grid+.5)-.5);
         vec2 joint=smoothstep(vec2(.001),vec2(.003)+fwidth(grid),edge);
@@ -75,9 +79,12 @@ export function finishes(origin=atriumZ) {
         diffuseColor.rgb*=tone;
       `);
       if(stone==='smooth') s.fragmentShader=s.fragmentShader.replace('diffuseColor.rgb*=tone;',`
+        if(axis.x>.8 && abs(localPoint.x-36.)<.01) diffuseColor.rgb*=tone;
+        else {
         vec2 plane=abs(axis.y)>.8 ? localPoint.xz : vec2(localPoint.x+localPoint.z,localPoint.y);
         float streak=texture2D(grain,plane*vec2(.09,.0016)).r;
         diffuseColor.rgb*=.98+.32*(pores-.5)+.18*(mottling-1.)+.19*(streak-.5);
+        }
       `);
       if(stone==='metal') s.fragmentShader=s.fragmentShader.replace('diffuseColor.rgb*=tone;',`
         float brush=texture2D(grain,localPoint.zy*vec2(.003,.65)).r;
@@ -112,11 +119,25 @@ export function finishes(origin=atriumZ) {
           // Luz difusa sem contribuição do sol ou de seu mapa de sombras.
           vec3 skylight=vec3(.001,.0015,.003);
           float fill=.58+.42*axis.y+.16*axis.x;
-          vec3 dim=diffuseColor.rgb*vec3(.073,.096,.131)*fill;
+          vec3 dim=diffuseColor.rgb*vec3(.016,.023,.034)*fill;
+          // Quatro luminárias verticais. Integra a luz junto à faixa mais próxima.
+          if(beacon>0. && localPoint.x>66.) {
+            float spill=0.;
+            for(int i=0;i<4;i++) {
+              float side=i<2?-1.:1.;
+              vec3 lamp=i==0 || i==2 ? vec3(68.55,3.5,side*3.55) : vec3(118.8,5.,side*10.52);
+              vec3 delta=lamp-localPoint;
+              delta.y-=clamp(delta.y,-1.,1.);
+              float d2=dot(delta,delta);
+              float incidence=abs(dot(normalize(delta+vec3(.0001)),axis));
+              spill+=(.24+.76*incidence)*23./(6.+d2);
+            }
+            dim+=diffuseColor.rgb*beacon*spill*vec3(.94,.98,1.);
+          }
           outgoingLight=mix(outgoingLight,dim,chamber);
           ${stone==='metal'?`
           float shine=dot(normalize(vViewPosition),normalize(vec3(.28,.78,.54)));
-          outgoingLight+=vec3(.065,.081,.096)*pow(max(0.,shine),4.)+vec3(.013,.016,.019);
+          outgoingLight+=vec3(.012,.014,.018)*pow(max(0.,shine),4.)+vec3(.002,.003,.004);
           `:''}
           sunMist=mix(sunMist,skylight,chamber);
           haze=mix(haze,smoothstep(18.,94.,localPoint.y),chamber);
@@ -126,7 +147,7 @@ export function finishes(origin=atriumZ) {
           // Modulação final: a luz difusa da galeria também preserva as juntas.
           ${stone ? `
           bool deck=axis.y>.8 && localPoint.x>26.29 && localPoint.y<.01 && localPoint.y>=-1.;
-          if(deck) {
+          if(deck && localPoint.x<67.99) {
             vec2 tile=localPoint.xz;
             float row=floor(tile.y/1.5);
             float size=1.5+.75*mod(row,3.);
@@ -137,8 +158,8 @@ export function finishes(origin=atriumZ) {
             outgoingLight*=mix(.52,1.,min(joints.x,joints.y))*(.91+.18*slab);
           }
           ${stone==='metal'?'':`
-          if(axis.y<.2 && localPoint.x>=67.99) {
-            vec2 face=vec2(axis.x>.8?localPoint.z:localPoint.x,localPoint.y);
+          if(localPoint.x>=67.99) {
+            vec2 face=axis.y>.8?localPoint.xz:vec2(axis.x>.8?localPoint.z:localPoint.x,localPoint.y);
             outgoingLight*=texture2D(forms,face/44.).r*1.07;
           }`}
           `:''}
