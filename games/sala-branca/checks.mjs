@@ -1296,11 +1296,34 @@ for(const crawl of [0,1]) {
   if(!fatal || fatal.time<1.53 || fatal.time>=2) throw Error('Tempo da mira fatal');
 }
 
+import {cabin as buildCabin} from './campaign-lift.js';
+{
+  const car=new Three.Group(),solids=[];
+  const doors=buildCabin(car,solids);
+  for(const floor of [atriumZ,arrivalZ]) {
+    car.position.z=floor+4;
+    for(const aperture of [0,.2,.5,.9,1,.5,0]) {
+      doors.open(aperture);
+      for(const dir of [-1,1]) for(const z of [0,.26,-.48,.97,-1.5]) {
+        const from=new Three.Vector3(dir<0?-33:-39,1.48,floor+4+z);
+        const ray=new Three.Raycaster(from,new Three.Vector3(dir,0,0),0,6);
+        const blocked=ray.intersectObjects(solids,false).length>0;
+        if(blocked!==(Math.abs(z)>=1.71*aperture))
+          throw Error('Tiro na cabine '+[floor,aperture,dir,z]);
+      }
+    }
+  }
+}
+
 // Térreo: o crachá pertence apenas ao vigia do balcão.
 {
   const scene=new Three.Scene();
   const player=Object.assign(new Player(),{x:24,z:atriumZ+1.1});
-  const squad=createGuards(scene,[],player,true);
+  const car=new Three.Group(),solids=[];
+  car.position.z=atriumZ+4;
+  const doors=buildCabin(car,solids);
+  doors.open(0);
+  const squad=createGuards(scene,solids,player,true);
   const [desk,...cabin]=squad.agents;
   const y=desk.head.getWorldPosition(new Three.Vector3()).y;
   if(Math.abs(y-1.05)>.02) throw Error('Cabeça fora do balcão');
@@ -1314,7 +1337,8 @@ for(const crawl of [0,1]) {
   if(cabin.some(g=>g.visible)) throw Error('Visão através da cabine fechada');
   const stop=liftStops[0],top=stop.top;
   stop.top=-1;
-  advance();
+  doors.open(1);
+  for(let i=0;i<6;i++) advance();
   stop.top=top;
   if(cabin.length!==2 || cabin.some(g=>!g.visible)) throw Error('Dupla do elevador');
   const impacts=guardImpacts(scene);

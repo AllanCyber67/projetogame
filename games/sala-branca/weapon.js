@@ -177,7 +177,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     armed=slot==='gun';
     aim=false;
     lift=ads=0;
-    dot.hidden=armed;
+    dot.classList.toggle('armed',armed);
   }
   function cycle(direction) {
     if(busy() || action || !direction || (Math.abs(direction)<50 && performance.now()-lastScroll<110)) return;
@@ -259,9 +259,11 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     if(!hit) return;
     const mark=marks.length<32?new T.Mesh(markGeometry,markMaterial):marks.shift();
     const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-    mark.position.copy(hit.point).addScaledVector(normal,.016);
-    mark.lookAt(mark.position.clone().add(normal));
     scene.add(mark);
+    mark.position.copy(hit.point).addScaledVector(normal,.003);
+    mark.lookAt(mark.position.clone().add(normal));
+    // A marca acompanha a folha quando a porta desliza.
+    hit.object.userData.carrier?.attach(mark);
     marks.push(mark);
   }
   function update(dt,yaw,pitch) {

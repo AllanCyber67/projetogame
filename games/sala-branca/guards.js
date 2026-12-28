@@ -74,7 +74,7 @@ export function createGuards(scene,solids,player,reception=false) {
       const mobility=prone ? .14 : g.legs.size ? .43 : 1;
       g.crawl=approach(g.crawl,prone?1:0,dt*2.5);
       const nearby=alive && !player.impact && (reception ?
-        (!g.room || liftStops[0].top<0) && Math.hypot(player.x-pos.x,player.z-pos.z)<27 :
+        (!g.room || player.x>=-37.05 || liftStops[0].top<0) && Math.hypot(player.x-pos.x,player.z-pos.z)<27 :
         player.z>=gate.z-3 && player.z<=gate.z+27);
       if(!nearby && !g.memory.last && !g.draw && pos.distanceTo(g.home)<.15) continue;
       g.scan-=dt;

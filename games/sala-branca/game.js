@@ -1,7 +1,7 @@
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=arc7';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=arc7';
+import {campaignLift} from './campaign-lift.js?v=shots2';
 import {createEntrance} from './entrance.js?v=arc7';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
@@ -13,7 +13,7 @@ import {gallery} from "./gallery.js";
 import {createWind} from './wind.js';
 import {createBody} from "./body.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,landings,ceiling,highRoute,missionHall} from './room.js';
+import {pieces,liftStops,landings,ceiling,highRoute,missionHall} from './room.js';
 import {Player,tick,smooth} from './motion.js';
 
 const scene=new T.Scene();
@@ -51,6 +51,8 @@ for (const p of pieces) {
   mesh.position.set(p.x,p.top-p.thickness/2+p.depth*p.slope/2,p.front-p.depth/2);
   mesh.castShadow=!p.shell;
   if(p.display) mesh.visible=false;
+  // O bloqueio de passagem só vale para o corpo. Os tiros usam a cabine real.
+  if(liftStops.includes(p)) mesh.raycast=()=>{};
   mesh.receiveShadow=true;
   if (!p.shell) mesh.add(new T.LineSegments(new T.EdgesGeometry(geometry),line));
   (p.front < -29 ? missionSet : lobby).add(mesh);
@@ -175,7 +177,7 @@ const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,()=>{
   scene.remove(entrance.site);
   entrance=createEntrance(scene,solids,areca(),1);
   sluice=createSluice(entrance.site,camera,wind.burst);
-});
+},solids);
 const elevator=createElevator(lobby,solids,camera,player,wind.burst);
 const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
 const bar=createBar(missionSet,player,camera,solids,lamps);

@@ -4,7 +4,7 @@ import {createGuards} from './guards.js';
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {gates,halfGate,atriumZ,startStep,liftStops,pieces} from './room.js';
+import {gates,halfGate,atriumZ,startStep} from './room.js';
 import {bulkhead,swingDoors} from './doors.js';
 import {box,group} from './pistol.js';
 
@@ -75,7 +75,6 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   const floor=group(world);
   const watch=createGuards(floor,solids,player,true);
   const onGround=()=>Math.abs(player.z-atriumZ)<100;
-  const stop=solids[pieces.indexOf(liftStops[0])];
   function hearShot(origin,suppressed) {
     (onGround()?watch:guards).hearShot(origin,suppressed);
   }
@@ -170,11 +169,6 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   function update(dt,yaw) {
     clock+=dt;
     floor.visible=onGround();
-    if(floor.visible && stop) {
-      // O raycaster também testa a malha invisível usada pela física da porta.
-      stop.position.y=liftStops[0].top-liftStops[0].thickness/2;
-      stop.updateMatrixWorld(true);
-    }
     const wasAlive=hp.value>0;
     hp.update(dt);
     impacts.update(dt,player,yaw);

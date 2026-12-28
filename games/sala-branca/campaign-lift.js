@@ -16,7 +16,8 @@ function door(parent,s,x) {
   const leaf=new T.Group();
   leaf.position.set(x,0,s*.85);
   parent.add(leaf);
-  slab(leaf,0,1.6,0,.18,3.2,1.7,steel);
+  // Folga numérica na emenda central para o raio não escapar entre os triângulos.
+  slab(leaf,0,1.6,0,.18,3.2,1.7002,steel);
   for(const side of [-1,1]) {
     slab(leaf,side*.096,1.6,0,.014,2.98,1.54,stone);
     slab(leaf,side*.107,1.6,-s*.79,.01,3.2,.045,coal);
@@ -58,7 +59,7 @@ function station(site,z) {
   return {focus,z,light:on=>ring.color.setHex(on?0xff2915:0x692f25)};
 }
 
-function cabin(car) {
+export function cabin(car,solids) {
   const lamp=new T.PointLight(0xffdfa7,3.2,4.6);
   lamp.position.set(-38,2.9,0);
   car.add(lamp);
@@ -75,22 +76,29 @@ function cabin(car) {
     for(let j=0;j<4;j++) slab(car,-36.5-j,1.6,s*1.68,.97,3.04,.04,stone);
     doors.push(door(car,s,-36.12));
   }
+  // A mesma geometria serve à visão dos guardas e aos disparos do jogador.
+  car.traverse(mesh=>{
+    if(!mesh.isMesh) return;
+    mesh.userData.carrier=mesh.parent;
+    solids.push(mesh);
+  });
   lamp.visible=false;
   return {open(t){
     if(t>0) lamp.visible=true;
     doors.forEach((m,i)=>m.position.z=(2*i-1)*(.85+1.71*t));
+    car.updateWorldMatrix(true,true);
   }};
 }
 
 const floorSeconds=3, startup=1.2, riseSeconds=4.8;
 
-export function campaignLift(scene,site,camera,player,sound,onArrival) {
+export function campaignLift(scene,site,camera,player,sound,onArrival,solids) {
   const stations=[station(site,4),station(site,-4)];
   const car=new T.Group();
   car.position.set(0,0,atriumZ+4);
   scene.add(car);
   let falling=0,dead=false;
-  const controls=cabin(car);
+  const controls=cabin(car,solids);
   controls.open(0);
   const black=document.createElement('aside');
   black.style.cssText='position:fixed;inset:0;background:black;opacity:0;pointer-events:none;z-index:1';
@@ -162,6 +170,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival) {
           joint.prev.z+=dz;
         }
         car.position.z=arrivalZ+4;
+        car.updateWorldMatrix(true,true);
         arrived=true;
         onArrival();
         change('arrival','chime');
