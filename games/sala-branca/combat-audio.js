@@ -65,12 +65,22 @@ export function createEffects(ctx,noise) {
         layer(t,.17,power,875,445,true,pan);
         layer(t+.035,.135,power*.46,1280,670,true,pan);
       } else {
-        // Dois pulsos curtos com ataque seco e cauda abafada.
-        layer(t,.075,power*1.4,215,132,true,pan);
-        layer(t,.095,power*1.25,510,720,true,pan);
-        layer(t+.092,.16,power*1.12,780,930,true,pan);
-        layer(t+.094,.115,power*.34,1560,1860,true,pan);
-        layer(t+.115,.21,power*.38,1180,290,false,pan);
+        // Apito curto com ataque de ar, subida rápida e leve queda no fim.
+        const volume=.112/(1+(distance/8)**1.65);
+        const whistle=ctx.createOscillator(),gain=ctx.createGain(),stereo=ctx.createStereoPanner();
+        stereo.pan.value=pan;
+        whistle.frequency.setValueAtTime(1190,t);
+        whistle.frequency.exponentialRampToValueAtTime(1880,t+.047);
+        whistle.frequency.linearRampToValueAtTime(1920,t+.145);
+        whistle.frequency.exponentialRampToValueAtTime(1690,t+.225);
+        gain.gain.setValueAtTime(0,t);
+        gain.gain.linearRampToValueAtTime(volume,t+.018);
+        gain.gain.linearRampToValueAtTime(volume*.78,t+.156);
+        gain.gain.exponentialRampToValueAtTime(.0001,t+.255);
+        whistle.connect(gain).connect(stereo).connect(mix);
+        whistle.start(t);
+        whistle.stop(t+.26);
+        layer(t,.18,volume*.48,3150,1610,false,pan);
       }
       return;
     }

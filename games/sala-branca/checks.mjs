@@ -1428,7 +1428,7 @@ import {cabin as buildCabin} from './campaign-lift.js';
     let first=0;
     for(let i=1;i<=100&&!first;i++) {
       squad.update(1/60,i/60,true,()=>{first=i/60;});
-      if(i===18 && !armed && (g.head.rotation.x>-.4 || g.gun.visible)) throw Error('Saque sem olhar para o bolso');
+      if(i===18 && !armed && (g.head.rotation.x>-.6 || !g.gun.visible || Math.abs(g.gun.position.y-1.025)>.002)) throw Error('Saque sem olhar para o bolso');
     }
     if(!first) throw Error('Guarda não disparou');
     return first;
