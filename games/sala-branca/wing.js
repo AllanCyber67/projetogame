@@ -4,7 +4,7 @@ import {createGuards} from './guards.js';
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {gates,halfGate,atriumZ,startStep,hallCenter,hallDoors} from './room.js';
+import {gates,halfGate,atriumZ,startStep,hallCenter,hallDoors,stalls} from './room.js';
 import {bulkhead,swingDoors} from './doors.js';
 import {box,group} from './pistol.js';
 
@@ -92,7 +92,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   function respawn() {
     if(upstairs()) {
       patrol.reset();
-      for(const door of hallDoors) door.angle=door.speed=door.hold=0;
+      for(const door of [...hallDoors,...stalls]) door.latched=door.angle=door.speed=door.hold=0;
     }
     const returnToStairs=onGround();
     const gate=entries[checkpoint];

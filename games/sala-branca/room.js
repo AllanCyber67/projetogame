@@ -432,43 +432,72 @@ for(const door of hallExits) {
   edgeX=x+half;
   hallBox(x,(hallHeight+height)/2,-8.5,2*half,hallHeight-height,1,'wall');
   if(door.open) continue;
-  hallBox(x,-.25,-14,12,.5,12,'floor');
-  hallBox(x,4.65,-14.5,12,.5,11,'ceiling');
-  hallBox(x,2.2,-20.25,12,4.4,.5,'wall');
-  for(const side of [-1,1]) hallBox(x+side*6.25,2.2,-14.5,.5,4.4,11,'wall');
+  const lounge=x<0,w=lounge?18:12,d=lounge?18:11,h=lounge?11:5;
+  hallBox(x,-.25,-8.5-d/2,w,.5,d+1,lounge?'carpet':'floor');
+  hallBox(x,h+.25,-9-d/2,w,.5,d,'ceiling');
+  hallBox(x,h/2,-9.25-d,w,h,.5,'wall');
+  for(const side of [-1,1]) hallBox(x+side*(w/2+.25),h/2,-9-d/2,.5,h,d,'wall');
 }
-// Sofá em meia-lua. O assento e o encosto seguem dois arcos concêntricos.
-for(let i=0;i<=36;i++) {
-  const a=Math.PI*i/36;
-  for(const [r,size,h] of [[1.94,.38,.46],[2.23,.15,.96]])
-    roundPot(-13+r*Math.cos(a),hallCenter-14.5-r*Math.sin(a),size,h);
+export const loungePlants=[];
+for(const sx of [-1,1]) for(const sz of [-1,1]) {
+  const x=-13+sx*6.45,z=-18+sz*6.45;
+  loungePlants.push([x,z]);
+  roundPot(x,hallCenter+z,.56,.975);
+  // A face chanfrada ocupa os três metros finais de cada parede.
+  for(let i=0;i<16;i++) {
+    const depth=(i+.5)*3/16;
+    atriumBox(-13+sx*(6+depth),hallCenter-atriumZ-18+sz*(9-depth/2),3/16,depth,11);
+  }
 }
-roundPot(-13,hallCenter-14.5,.86,.105,.52);
-roundPot(-13,hallCenter-14.5,.2,.52);
-// Bancada e divisórias do banheiro.
-hallBox(1.59,.84,-14.5,1.18,.18,6,'porcelain');
-for(const x of [5,7.6,10.2,12.8]) hallBox(x,1.16,-18.45,.12,2.16,3.1,'partition');
-for(const x of [6.3,8.9,11.5]) {
-  hallBox(x,.66,-19.75,.77,1.32,.5,'porcelain');
-  roundPot(x,hallCenter-19,.4,.46);
+export const sofaStart=-.64,sofaEnd=Math.PI+.64;
+for(let i=0;i<=56;i++) {
+  const a=sofaStart+(sofaEnd-sofaStart)*i/56;
+  for(const [r,size,h] of [[2.42,.48,.48],[2.76,.18,1.08]])
+    roundPot(-13+r*Math.cos(a),hallCenter-18-r*Math.sin(a),size,h);
 }
-// Caixa de escada com retornos de 180 graus acima e abaixo do corredor.
-for(const side of [-1,1]) {
-  hallBox(27+side*3.25,1,-14.5,.5,14,11,'wall');
-  hallBox(27+side*2.75,2.25,-9.25,.5,4.5,.5,'wall');
+roundPot(-13,hallCenter-18,.945,.08,.72);
+roundPot(-13,hallCenter-18,.16,.72);
+roundPot(-13,hallCenter-18,.57,.1);
+// Portas de retorno nos boxes, em coordenadas locais da parede direita.
+export const stalls=[-11,-14.5,-18].map(z=>({
+  x:z-.66,z:9.5,origin:hallCenter,side:-1,angle:0,speed:0,hold:0,spring:true
+}));
+for(const z of [-9.31,-12.75,-16.25,-19.69])
+  hallBox(11.25,1.55,z,3.5,3.1,.12,'partition');
+for(const leaf of stalls) {
+  const z=leaf.x+.66;
+  for(const s of [-1,1]) hallBox(9.5,1.55,z+s*1.18,.14,3.1,1.04,'partition');
+  hallBox(12.78,1.55,z,.44,3.1,3.34,'wall');
+  roundPot(12.15,hallCenter+z,.43,.28,.22);
+  hallBox(12.48,.37,z,.4,.26,.64,'porcelain');
 }
-hallBox(27,1,-20.25,6,14,.5,'wall');
-hallBox(27,8.25,-14.5,6,.5,11,'ceiling');
-hallBox(27,-3,-8.75,6,6,.5,'wall');
-hallBox(27,0,-14.75,.24,11,5.5,'wall');
-hallBox(27,-.15,-10,6,.3,4,'floor');
-for(const sign of [-1,1]) {
-  hallBox(27,sign*4.8-.15,-10.5,6,.3,3,'floor');
-  hallBox(27,sign*2.4-.15,-18.75,6,.3,2.5,'floor');
-  for(let i=0;i<15;i++) {
-    const z=-12-(i+.5)*5.5/15;
-    hallBox(27-sign*1.56,sign*(i+1)*.16-.18,z,2.88,.36,5.5/15,'floor');
-    hallBox(27+sign*1.56,sign*(30-i)*.16-.18,z,2.88,.36,5.5/15,'floor');
+atriumBox(1.68,hallCenter-atriumZ-14.5,1.36,10.98,.94,.7);
+// Quatro lances ao redor do vazio, dois circuitos em cada sentido.
+hallBox(27,-.2,-11,5,.4,6,'floor');
+hallBox(27,4.75,-11.5,5,.5,5,'ceiling');
+for(const s of [-1,1]) hallBox(27+2.75*s,2.25,-11.5,.5,4.5,5,'wall');
+for(const x of [24.25,40.75]) hallBox(x,2,-22,.5,50,16,'wall');
+hallBox(32.5,2,-30.25,16,50,.5,'wall');
+hallBox(35,2,-13.75,11,50,.5,'wall');
+hallBox(27,-11.5,-13.75,5,23,.5,'wall');
+hallBox(27,15.75,-13.75,5,22.5,.5,'wall');
+hallBox(32.5,27.25,-22,16,.5,16,'ceiling');
+hallBox(32.5,-22.75,-22,16,.5,16,'floor');
+const corners=[[27,-16.5],[38,-16.5],[38,-27.5],[27,-27.5]];
+for(let flight=-8;flight<=8;flight++) {
+  const k=(flight+8)%4,[x,z]=corners[k],[nx,nz]=corners[(k+1)%4];
+  const dx=Math.sign(nx-x),dz=Math.sign(nz-z),y=flight*2.56;
+  hallBox(x,y-.18,z,5,.36,5,'floor');
+  if(flight===8) {
+    hallBox(x+2.4,y+.5,z,.2,1,5,'bench');
+    continue;
+  }
+  if(flight===-8) hallBox(x,y+.5,z-2.4,5,1,.2,'bench');
+  for(let i=0;i<16;i++) {
+    const t=2.5+(i+.5)*.375,h=y+(i+1)*.16;
+    const px=x+dx*t,pz=z+dz*t;
+    hallBox(px,h-.18,pz,dx?.375:5,.36,dz?.375:5,'floor');
+    hallBox(px+dz*2.38,h+.5,pz-dx*2.38,dx?.375:.24,1,dz?.375:.24,'bench');
   }
 }
 hallBox((48+edgeX)/2,hallHeight/2,-8.5,48-edgeX,hallHeight,1,'wall');

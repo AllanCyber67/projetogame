@@ -93,10 +93,13 @@ function atSeam(ray,pair) {
       Math.abs(ray.origin.x+t*ray.direction.x-(a.x+b.x)/2)<.085) return t;
 }
 
-function openLeaf({leaf,pair},z) {
-  // A porta do balcão sempre gira para dentro. Duplas afastam-se de quem clicou.
-  leaf.openSign=pair && z>leaf.z ? -1 : 1;
-  leaf.hold=.95;
+function openLeaf({leaf},position) {
+  const normal=leaf.origin===undefined ? position.z : position.x;
+  leaf.openSign=normal>leaf.z ? -1 : 1;
+  if(leaf.single) {
+    leaf.latched=leaf.latched ? 0 : leaf.openSign;
+    leaf.hold=0;
+  } else leaf.hold=.95;
 }
 
 export function doorFocus(camera,solids) {
@@ -114,7 +117,7 @@ export function doorFocus(camera,solids) {
       const swing=swings.get(mesh);
       if(!swing) continue;
       const {leaf,pair}=swing;
-      const distance=pair || leaf.single ? Math.hypot(camera.position.x-leaf.x,camera.position.z-leaf.z)
+      const distance=leaf.origin===undefined ? Math.hypot(camera.position.x-leaf.x,camera.position.z-leaf.z)
         : Math.hypot(camera.position.x-leaf.z,camera.position.z-leaf.origin-leaf.x);
       if(distance>reach+1.4) continue;
       mesh.updateWorldMatrix(true,false);
@@ -139,7 +142,7 @@ export function doorFocus(camera,solids) {
     for(const mesh of selected) {
       const swing=swings.get(mesh);
       swing.outline.visible=true;
-      if(click) openLeaf(swing,camera.position.z);
+      if(click) openLeaf(swing,camera.position);
     }
     return true;
   };
@@ -149,7 +152,14 @@ export function doorFocus(camera,solids) {
 export function pushLeaf(leaf,player,dt) {
   const u=(leaf.x-player.x)*leaf.side,v=player.z-leaf.z;
   const r=Math.hypot(u,v);
-  if(leaf.hold>0) {
+  if(leaf.single) {
+    if(leaf.hold>0) {
+      leaf.latched=leaf.openSign;
+      leaf.hold=0;
+    }
+    const target=(leaf.latched||0)*1.55;
+    leaf.speed+=(115*(target-leaf.angle)-19*leaf.speed)*dt;
+  } else if(leaf.hold>0) {
     leaf.hold=Math.max(0,leaf.hold-dt);
     leaf.speed+=(115*(leaf.openSign*1.5-leaf.angle)-19*leaf.speed)*dt;
   } else leaf.speed+=(-17*leaf.angle-6.6*leaf.speed)*dt;
@@ -161,6 +171,8 @@ export function pushLeaf(leaf,player,dt) {
     const side=leaf.angle>=center?1:-1;
     if((next-center)*side<gap) {
       next=center+side*gap;
+      if(leaf.single && !leaf.latched && Math.abs(next)>Math.abs(leaf.angle)+.001)
+        leaf.latched=Math.sign(next);
       leaf.speed=side*Math.min(8,Math.max(0,side*(next-leaf.angle)/dt));
     }
   }

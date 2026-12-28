@@ -1,8 +1,9 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
+import {table} from "./atelier.js";
+import {sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station} from './campaign-lift.js?v=route1';
+import {station} from './campaign-lift.js?v=loop1';
 import {bindLeaf,pushLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -14,9 +15,9 @@ export function createHall(scene,solids,tree) {
   const materials={
     porcelain:new T.MeshStandardMaterial({color:0xf1ece0}),
     partition:new T.MeshStandardMaterial({color:0x506161}),
-    fabric:new T.MeshStandardMaterial({color:0x914039,roughness:1}),
+    carpet:textile(0x355555,1700),
     walnut:new T.MeshStandardMaterial({color:0x573321}),
-    mirror:new T.MeshStandardMaterial({color:0x97acb3}),
+
     bench:finish(0x9f9887,true),wall:finish(0xb4a78f,true),floor:finish(0x686962,true),ceiling:finish(0x958b78,true),
     trim:new T.MeshStandardMaterial({color:0x514c42,roughness:.85}),
     lamp:new T.MeshBasicMaterial({color:0xffefc9})
@@ -30,7 +31,12 @@ export function createHall(scene,solids,tree) {
     if(paint==='trim') solids.push(mesh);
     return mesh;
   }
-  for(const {x,y,z,w,h,d,paint} of hallShell) box(x,y,z,w,h,d,paint);
+  for(const paint of new Set(hallShell.map(p=>p.paint))) {
+    const parts=hallShell.filter(p=>p.paint===paint);
+    const batch=new T.InstancedMesh(cube,materials[paint],parts.length);
+    parts.forEach(({x,y,z,w,h,d},i)=>batch.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)));
+    site.add(batch);
+  }
   for(const s of [-1,1]) {
     if(s>0) box(6,.095,7.987,84,.19,.024,'trim');
     const end=new T.Group();
@@ -123,15 +129,16 @@ export function createHall(scene,solids,tree) {
   corner.lineTo(.9,0);
   corner.absarc(.9,-.9,.9,Math.PI/2,Math.PI,false);
   corner.closePath();
-  const arch=new T.ExtrudeGeometry(corner,{depth:1,bevelEnabled:false,curveSegments:20});
+  const arch=new T.ExtrudeGeometry(corner,{depth:6,bevelEnabled:false,curveSegments:20});
   for(const side of [-1,1]) {
     const mesh=new T.Mesh(arch,materials.wall);
-    mesh.position.set(27+2.5*side,4.5,-9);
+    mesh.position.set(27+2.5*side,4.5,-14);
     mesh.scale.x=-side;
     site.add(mesh);
     solids.push(mesh);
-    for(const x of [-13,7]) box(x+side*3,4.36,-14.5,.26,.06,8,'lamp');
-    for(const y of [-3,1.8,6.6]) box(27+side*2.95,y,-18.8,.08,.16,1.8,'lamp');
+    box(-13+side*5,10.95,-18,.31,.08,12,'lamp');
+    box(7+side*3,4.95,-14.5,.22,.08,8,'lamp');
+    for(let i=-2;i<=2;i++) box(32.5+side*7.96,i*10.24+1.8,-22,.08,.16,5,'lamp');
   }
   function round(x,y,z,r,h,paint) {
     const mesh=new T.Mesh(new T.CylinderGeometry(r,r,h,48),materials[paint]);
@@ -139,37 +146,97 @@ export function createHall(scene,solids,tree) {
     site.add(mesh);
     return mesh;
   }
-  function sofa(inner,outer,y,h,paint) {
+  for(const [x,z] of loungePlants) {
+    const palm=tree.clone();
+    palm.position.set(x,0,z);
+    palm.scale.setScalar(1.25);
+    site.add(palm);
+    const sx=Math.sign(x+13),sz=Math.sign(z+18);
+    const pier=box(-13+sx*7.7,5.5,-18+sz*7.7,4.32,11,.56,'wall');
+    pier.rotation.y=sx*sz*Math.PI/4;
+    box(-13+sx*7.485,5.5,-18+sz*7.485,.07,8,.07,'lamp');
+  }
+  // Trama em escala local para acompanhar as curvas do estofado.
+  function textile(color,scale) {
+    const mat=new T.MeshStandardMaterial({color,roughness:1,side:T.DoubleSide});
+    mat.onBeforeCompile=s=>{
+      s.vertexShader='varying vec3 weave;\n'+s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nweave=position;');
+      s.fragmentShader='varying vec3 weave;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 q=weave*${scale.toFixed(1)};
+        float thread=sin(q.x+q.z)*cos(q.y+q.z);
+        float fleck=fract(sin(dot(floor(q),vec3(17.7,52.2,7.1)))*1317.);
+        diffuseColor.rgb*=.96+(.17*thread+.21*(fleck-.5))/(1.+length(fwidth(q)));
+      `);
+    };
+    mat.customProgramCacheKey=()=>String(scale);
+    return mat;
+  }
+  materials.fabric=textile(0x843629,146);
+  function arc(inner,outer,y,h,paint,start=sofaStart,end=sofaEnd) {
     const shape=new T.Shape();
-    shape.absarc(0,0,outer,0,Math.PI,false);
-    shape.absarc(0,0,inner,Math.PI,0,true);
+    shape.absarc(0,0,outer,start,end,false);
+    shape.absarc(0,0,inner,end,start,true);
     shape.closePath();
-    const geo=new T.ExtrudeGeometry(shape,{depth:h-.08,bevelSize:.04,bevelThickness:.04,bevelSegments:4,curveSegments:36});
+    const bevel=Math.min(.044,h*.35);
+    const geo=new T.ExtrudeGeometry(shape,{depth:h-2*bevel,bevelSize:bevel,bevelThickness:bevel,bevelSegments:5,curveSegments:36});
     geo.rotateX(-Math.PI/2);
     const mesh=new T.Mesh(geo,materials[paint]);
-    mesh.position.set(-13,y+.04,-14.5);
+    mesh.position.set(-13,y+bevel,-18);
     site.add(mesh);
   }
-  sofa(1.7,2.27,0,.17,'walnut');
-  sofa(1.6,2.27,.17,.29,'fabric');
-  sofa(2.12,2.34,.46,.5,'fabric');
-  round(-13,.26,-14.5,.2,.52,'trim');
-  round(-13,.565,-14.5,.86,.09,'walnut');
-  round(-13,.616,-14.5,.84,.018,'porcelain');
-  for(const x of [6.3,8.9,11.5]) {
-    round(x,.19,-19,.28,.38,'porcelain');
-    round(x,.39,-19,.4,.14,'porcelain');
-    round(x,.462,-19,.29,.008,'partition');
-    box(x,1.17,-19.492,.18,.07,.015,'trim');
+  arc(2.06,2.81,0,.18,'walnut');
+  arc(2.02,2.84,.18,.04,'trim');
+  arc(2.71,2.88,.22,.84,'walnut');
+  const span=(sofaEnd-sofaStart)/12;
+  for(let i=0;i<12;i++) {
+    const start=sofaStart+i*span,end=start+span;
+    arc(1.99,2.61,.22,.26,'fabric',start+.024,end-.024);
+    arc(2.61,2.73,.48,.60,'fabric',start+.018,end-.018);
   }
-  for(const z of [-16.5,-14.5,-12.5]) {
-    box(1.025,1.94,z,.05,1.4,1.78,'trim');
-    box(1.06,1.94,z,.03,1.32,1.7,'mirror');
-    round(1.64,.958,z,.4,.08,'porcelain');
-    round(1.64,1,z,.32,.01,'mirror');
-    box(1.23,1.11,z,.055,.38,.055,'trim');
-    box(1.35,1.3,z,.29,.05,.055,'trim');
+  const pedestal=new T.Group();
+  table(pedestal,0);
+  pedestal.scale.set(1.5,1,1.5);
+  pedestal.position.set(-13,0,-18);
+  pedestal.children[3].material=textile(0x456460,52);
+  site.add(pedestal);
+  // Cuba única, suspensa e com um rasgo longitudinal de drenagem.
+  function ledge(x,z,w,d,y,h,r,paint) {
+    const shape=new T.Shape();
+    for(const [u,v,a] of [[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]])
+      shape.absarc(u*(w/2-r),v*(d/2-r),r,a*Math.PI/2,(a+1)*Math.PI/2,false);
+    shape.closePath();
+    const geo=new T.ExtrudeGeometry(shape,{depth:h,bevelSize:.018,bevelThickness:.018,bevelSegments:3});
+    geo.rotateX(-Math.PI/2);
+    const mesh=new T.Mesh(geo,materials[paint]);
+    mesh.position.set(x,y,z);
+    site.add(mesh);
+    return mesh;
   }
+  ledge(1.67,-14.5,1.34,10.96,.72,.2,.27,'porcelain');
+  ledge(1.73,-14.5,.72,10.36,.939,.005,.28,'partition');
+  ledge(1.73,-14.5,.09,9.96,.963,.004,.04,'trim');
+  for(const z of [-18.25,-15.75,-13.25,-10.75]) {
+    const pipe=new T.CatmullRomCurve3([[1,1.52],[1.36,1.52],[1.62,1.46],[1.73,1.24]].map(([x,y])=>new T.Vector3(x,y,z)));
+    site.add(new T.Mesh(new T.TubeGeometry(pipe,20,.047,12,false),materials.trim));
+    round(1.73,1.245,z,.061,.044,'walnut');
+  }
+  const cubicles=stalls.map(leaf=>{
+    const z=leaf.x+.66;
+    ledge(12.19,z,1.02,.82,.25,.23,.36,'porcelain');
+    ledge(12.04,z,.59,.53,.482,.01,.25,'partition');
+    box(12.545,1.21,z,.055,.19,.42,'trim');
+    const pivot=new T.Group();
+    pivot.position.set(leaf.z,0,leaf.x);
+    pivot.rotation.y=-Math.PI/2;
+    site.add(pivot);
+    const door=detail(pivot,0x65746f,1.31,2.74,.075,.66,1.5,0);
+    bindLeaf(door,leaf);
+    solids.push(door);
+    for(const side of [-1,1]) detail(door,0xc0ab84,.035,.57,.06,.51,-.2,side*.058);
+    return pivot;
+  });
   const pivots=hallDoors.map(leaf=>{
     const x=leaf.x+.66;
     const pivot=new T.Group();
@@ -190,6 +257,11 @@ export function createHall(scene,solids,tree) {
   });
   site.updateMatrixWorld(true);
   function step(player,dt) {
+    stalls.forEach((leaf,i)=>{
+      pushLeaf(leaf,{x:player.z-hallCenter,z:player.x,y:player.y},dt);
+      cubicles[i].rotation.y=leaf.angle-Math.PI/2;
+      cubicles[i].updateMatrixWorld(true);
+    });
     hallDoors.forEach((leaf,i)=>{
       pushLeaf(leaf,player,dt);
       pivots[i].rotation.y=-leaf.angle;

@@ -406,11 +406,12 @@ export function check() {
   assert(turn>1 && visitor.x>37,'porta de empurrar');
   walk(visitor,90,{});
   for(let i=0;i<240;i++) swing(visitor,tick);
-  assert(Math.abs(swing(visitor,tick))<.01,'fechamento da porta');
+  assert(swing(visitor,tick)>1.5,'porta individual permanece aberta');
+  const returnSwing=deskDoor();
   let reverse=0;
   for(let i=0;i<142;i++) {
     visitor.step({x:-1});
-    reverse=Math.min(reverse,swing(visitor,tick));
+    reverse=Math.min(reverse,returnSwing(visitor,tick));
   }
   assert(reverse< -1 && visitor.x<36,'retorno pela porta');
   const rear=Object.assign(new Player(),{z:atriumZ+startStep.z,y:startStep.y});
@@ -1626,26 +1627,64 @@ for(const [x,start,dir,limit] of [[47.12,4.8,-1,-1.065],[-13,6,1,6.71],[-23,5,1,
   Object.assign(door,saved);
 }
 
-// Os dois lances se conectam em ambos os sentidos, inclusive no subsolo.
-for(const side of [-1,1]) {
-  const p=Object.assign(new Player(),{x:27-side*1.56,z:hallZ+4-10});
-  for(const [x,z,n,y] of [[0,-1,305,2.4],[side,0,110,2.4],[0,1,290,4.8],
-                         [0,-1,290,2.4],[-side,0,110,2.4],[0,1,305,0]]) {
-    for(let i=0;i<n;i++) p.step({x,z});
-    if(Math.abs(p.y-side*y)>.01 || !p.grounded) throw Error('Desnível no patamar');
+// Percorre todos os patamares nos dois sentidos.
+for(const sign of [-1,1]) {
+  const p=Object.assign(new Player(),{x:27,z:hallZ+4-16.5});
+  const route=[[1,0],[0,-1],[-1,0],[0,1]];
+  if(sign<0) route.reverse();
+  let y=0;
+  for(const [x,z] of [...route,...route]) {
+    for(let i=0;i<388;i++) p.step({x:x*sign,z:z*sign});
+    y+=sign*2.56;
+    if(Math.abs(p.y-y)>.01 || !p.grounded) throw Error('Desnível na escada quadrada');
   }
 }
-
-// Em silêncio, a posição do jogador não adianta nem atrasa as saídas.
-for(const x of [-38,-13]) {
-  const player=Object.assign(new Player(),{x,z:hallZ+4});
-  const wall=new Three.Mesh(new Three.BoxGeometry(21,5,1));
-  wall.position.set(14,2,hallZ+4-8.5);
-  wall.updateMatrixWorld();
-  const squad=createGuards(new Three.Scene(),[wall],player,'hall');
-  for(let tick=1;tick<=450;tick++) {
-    squad.update(1/30,tick/30,true,()=>{});
-    for(const g of squad.agents.slice(1))
-      if(g.departed!==(tick>=150*g.room)) throw Error('Horário da ronda '+g.room);
+for(const side of [-1,1]) {
+  const leaf={x:-.66,z:0,side:-1,single:true,angle:0,speed:0};
+  const mesh=new Three.Mesh(new Three.BoxGeometry(1.31,2.62,.08));
+  mesh.position.y=1.32;
+  bindLeaf(mesh,leaf);
+  const cam=new Three.PerspectiveCamera(72,1,.045,145);
+  const focus=doorFocus(cam,[mesh]);
+  for(const open of [true,false]) {
+    mesh.rotation.y=-leaf.angle;
+    mesh.position.set(-.66+.66*Math.cos(leaf.angle),1.32,.66*Math.sin(leaf.angle));
+    cam.position.set(0,1.5,side*3);
+    cam.lookAt(mesh.position);
+    if(!focus(true)) throw Error('Interação perdida');
+    for(let i=0;i<360;i++) pushLeaf(leaf,cam.position,1/120);
+    if(Math.abs(leaf.angle+(open?side*1.55:0))>.01) throw Error('Sentido ou trava da porta');
   }
+}
+{
+  const player=Object.assign(new Player(),{x:-34,z:hallZ+4});
+  const squad=createGuards(new Three.Scene(),[],player,'hall');
+  const [desk,smoker,...guests]=squad.agents,door=hallDoors[0];
+  const saved={...door};
+  for(let i=0;i<720;i++) {
+    squad.update(1/60,i/60,false,()=>{});
+    pushLeaf(door,player,1/60);
+    if(i<299 && smoker.departed) throw Error('Saída antecipada');
+  }
+  if(!desk.sleeping || guests.length!==2 || guests.some(g=>!g.sit) ||
+     !smoker.cigarette.visible || smoker.root.position.z<door.z || door.angle<1.5)
+    throw Error('Rotina do primeiro andar');
+  Object.assign(door,saved);
+}
+
+// Os boxes continuam com mola, mesmo após interação, e não usam a trava da sala.
+for(const side of [-1,1]) {
+  const leaf={origin:-656,x:-.66,z:0,side:-1,angle:0,speed:0,spring:true};
+  const mesh=new Three.Mesh(new Three.BoxGeometry(.075,2.74,1.31));
+  mesh.position.set(0,1.5,leaf.origin);
+  bindLeaf(mesh,leaf);
+  const camera=new Three.PerspectiveCamera(72,1,.045,145);
+  camera.position.set(side*2,1.5,leaf.origin);
+  camera.lookAt(mesh.position);
+  if(!doorFocus(camera,[mesh])(true)) throw Error('Interação com o box');
+  const far={x:0,z:side*2,y:0};
+  for(let i=0;i<90;i++) pushLeaf(leaf,far,1/120);
+  if(leaf.angle*side> -1.4) throw Error('Sentido da porta do box');
+  for(let i=0;i<350;i++) pushLeaf(leaf,far,1/120);
+  if(Math.abs(leaf.angle)>.003) throw Error('Retorno do box');
 }

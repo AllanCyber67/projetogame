@@ -7,7 +7,7 @@ import {spans,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,de
 import {bindLeaf,pushLeaf} from './doors.js';
 
 export function deskDoor(origin=atriumZ,mesh=null) {
-  const leaf={x:-.66,z:36.2,side:-1,angle:0,speed:0};
+  const leaf={single:true,x:-.66,z:36.2,side:-1,angle:0,speed:0};
   if(mesh) { leaf.origin=origin; bindLeaf(mesh,leaf); }
   return (p,dt)=>{
     pushLeaf(leaf,{x:p.z-origin,z:p.x,y:p.y},dt);
