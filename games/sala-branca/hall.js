@@ -3,7 +3,7 @@ import {table,areca} from "./atelier.js";
 import {undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=rewind4';
+import {station,cabin} from './campaign-lift.js?v=patrol5';
 import {bindLeaf,pushLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -264,11 +264,23 @@ export function createHall(scene,solids,tree) {
     solids.push(mesh);
 
 
-    const guide=new T.PointLight(0xb4c6cb,2.1,6);
-    guide.position.set(side<0?21:38,side<0?12.48:2.1,-16.5);
+    const guide=new T.PointLight(0xb4c6cb,3.2,7);
+    guide.position.set(side<0?21:40.04,side<0?12.48:3.96,-16.5);
     site.add(guide);
+    const {x,y,z}=guide.position;
+    box(x,y+.14,z,.52,.09,.31,'trim');
+    box(x,y+.075,z,.39,.05,.22,'lamp');
+    if(side<0) box(x,(y+14.74)/2,z,.032,14.74-y,.032,'trim');
+    else box(40.36,y+.14,z,.28,.09,.31,'trim');
   }
   for(const side of [-1,1]) {
+    if(side<0) {
+      box(31.25,1.68,-14.065,.38,.14,.13,"trim");
+      box(31.25,1.65,-14.14,.28,.055,.03,"lamp");
+      const marker=new T.PointLight(0xffdfb0,1.9,5.6);
+      marker.position.set(31.25,1.56,-14.34);
+      site.add(marker);
+    }
     const lamp=new T.PointLight(0xffe3b1,4.8,6.6);
     lamp.position.set(6.6,4.6,-14.5+side*2.4);
     site.add(lamp);
@@ -483,7 +495,7 @@ export function createHall(scene,solids,tree) {
     scene.background=null;
     ambient.color.setHex(0xfff2d8);
     ambient.groundColor.setHex(0xc4bcae);
-    ambient.intensity=1.48-1.29*stairShade;
+    ambient.intensity=1.48-1.427*stairShade;
     ambient.color.lerp(new T.Color(0x869cb9),stairShade);
     ambient.groundColor.lerp(new T.Color(0x344057),stairShade);
     sun.intensity=0;

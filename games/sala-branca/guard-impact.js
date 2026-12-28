@@ -76,7 +76,11 @@ export function guardImpacts(scene) {
     }
     g.hp=0;
     g.unconscious=true;
-    falls.start(g,direction,point);
+    g.wakeIn=12;
+    g.recoverRig=falls.start(g,direction,point);
+    g.visible=g.warning=g.recoil=0;
+    g.sleeping=true;
+    g.state='guard';
     return true;
   }
   function hit(g,contact,direction) {

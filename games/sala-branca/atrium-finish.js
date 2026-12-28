@@ -104,7 +104,7 @@ export function finishes(origin=atriumZ,indoor=false) {
           float endWall=min(p.x+36.,48.-p.x);
           float edgeDist=axis.y>.8?min(side,endWall):min(p.y,16.-p.y);
           float bay=abs(mod(p.x+3.,10.)-5.);
-          float wash=exp(-.115*bay*bay);
+          float wash=exp(-.115*bay*bay)*(1.-smoothstep(8.,10.,abs(p.z)));
           float high=smoothstep(0.,16.,p.y);
           outgoingLight*=.6+.38*smoothstep(0.,.95,edgeDist);
           outgoingLight+=diffuseColor.rgb*vec3(1.,.86,.63)*wash*(.27+high*.72);

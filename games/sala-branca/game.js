@@ -1,10 +1,10 @@
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=arc7';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=rewind4';
-import {createHall} from './hall.js?v=rewind4';
+import {campaignLift} from './campaign-lift.js?v=patrol5';
+import {createHall} from './hall.js?v=patrol5';
 import {hallZ,hallCenter,hallStops} from './room.js';
-import {createEntrance} from './entrance.js?v=rewind4';
+import {createEntrance} from './entrance.js?v=patrol5';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -240,7 +240,7 @@ function draw(dt=0) {
     body.roll+(spin?.z ?? 0)-.23*lean+.03*shake*Math.sin(phase*.81)-1.12*sideFall+.065*jolt*Math.sin(pulse*1.23),'YXZ');
   if(panel.hidden) {
     weapon.update(dt,yaw,pitch);
-    bar.drink.update(dt,renderer.domElement);
+    bar.drink.update(dt,renderer.domElement,weapon.zoom);
     bar.focus();
     weapon.focus();
     wing.focus();

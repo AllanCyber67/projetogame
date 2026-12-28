@@ -99,18 +99,23 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
   box(gun,ink,.057,.063,.236,0,0,-.075);
   box(gun,0x516072,.06,.033,.224,0,.018,-.076);
   box(gun,ink,.052,.129,.07,0,-.08,.002).rotation.x=-.14;
-  if(rifle) {
-    gun.clear();
-    carbine(gun);
+  const pistolParts=[...gun.children];
+  let longGun;
+  function changeWeapon(long) {
+    rifle=long;
+    if(long && !longGun) longGun=carbine(gun).root;
+    for(const part of pistolParts) part.visible=!long;
+    if(longGun) longGun.visible=long;
   }
+  changeWeapon(rifle);
   if(armored) {
-    section(coat,ink,0,1.31,0,.283,.21,.48,.79);
-    for(const s of [-1,1]) {
-      box(coat,0x444945,.103,.26,.045,s*.115,1.33,-.179);
-      box(coat,ink,.087,.137,.064,s*.115,1.19,-.193);
-    }
-    oval(head,ink,0,.056,0,.148,.15,.159);
-    box(head,0x3e504e,.219,.071,.044,0,-.006,-.128);
+    section(coat,white,0,1.29,0,.283,.213,.49,.64);
+    const tie=0x88382f;
+    box(coat,tie,.048,.295,.019,0,1.345,-.179);
+    box(coat,tie,.052,.05,.026,0,1.493,-.183).rotation.z=.78;
+    box(coat,0xc19c65,.059,.011,.025,0,1.31,-.181);
+    for(const side of [-1,1])
+      box(coat,0xd7d8d4,.047,.254,.026,side*.09,1.377,-.155).rotation.z=-side*.38;
   }
   const muzzle=suppressor(gun);
   muzzle.position.z=-.191;
@@ -260,5 +265,5 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
     }
     return landed && speed>.1 && !crawl && !rest;
   }
-  return {root,cigarette,head,coat,pelvis,limbs,gun,legs,pose,muzzle,flash,tracer,shadow};
+  return {changeWeapon,root,cigarette,head,coat,pelvis,limbs,gun,legs,pose,muzzle,flash,tracer,shadow};
 }

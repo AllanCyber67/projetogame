@@ -17,7 +17,19 @@ export function response(agents) {
   const door=hallDoors[0];
   let lead,release=false,call=0,arrival=0,report,wave=0,delay=0;
   const requests=[0,0];
+  let target,entry,scout,scan,wait;
+  function investigate(point) {
+    const next=hallDoors.find(d=>point.z<d.z && Math.abs(point.x-d.x-.66)<(d.x<0?9:6));
+    if(next!==entry) {
+      entry=next;
+      scout=null;
+      scan=wait=0;
+    }
+    target={x:point.x,z:point.z};
+  }
   function reset() {
+    target=entry=scout=null;
+    scan=wait=0;
     lead=null;
     release=false;
     call=arrival=0;
@@ -29,6 +41,15 @@ export function response(agents) {
     delay=Math.max(0,delay-dt);
     if(!report) return;
     arrival+=dt;
+    const witness=agents.find(g=>g.hp && !g.dormant && g.visible>=3 && g.memory.last);
+    if(witness) investigate(witness.memory.last);
+    if(!target) investigate(report);
+    if(entry && (!scout?.hp || scout.disarmed || scout.legs.size===2)) {
+      const dist=g=>Math.hypot(g.root.position.x-entry.x-.66,g.root.position.z-entry.z);
+      scout=agents.filter(g=>g.reserve && g.hp && !g.dormant && !g.disarmed && g.legs.size<2)
+        .sort((a,b)=>dist(a)-dist(b))[0];
+    }
+    if(scan>=1.12) wait+=dt;
     for(const g of agents) {
       if(!g.reserve || g.wave!==wave || !g.dormant || arrival<3.2+.34*g.index) continue;
       g.dormant=false;
@@ -71,11 +92,61 @@ export function response(agents) {
       }
       return {speed,waypoint: g.visible>=3?null:{x,z}};
     }
+    if(g.armored) {
+      // Distância ao longo dos dois lances, com o mesmo perfil dos degraus de room.js.
+      if(g.visible>=3 && g.travel>3) return {};
+      const up=g.sign<0,lane=g.room-13;
+      const speed=(3.65-.2*lane)*pace;
+      g.travel=Math.min(21+lane*.6,g.travel+dt*speed);
+      const second=g.travel>=11,d=g.travel-(second?11:0);
+      const step=Math.max(0,Math.min(16,(up?Math.ceil:Math.floor)((d-2.5)/.375)));
+      pos.y=g.home.y-g.sign*((second?2.56:0)+step*.16);
+      const horizontal=up!==second;
+      pos.x=38-(horizontal?d:second?11:0)+(horizontal?0:lane);
+      pos.z=hallCenter-27.5+(horizontal?(second?11:0)+lane:d);
+      // Suaviza a mudança de faixa no patamar.
+      const blend=Math.min(1,Math.abs(g.travel-11)/2);
+      if(horizontal) pos.z-=lane*(1-blend);
+      else pos.x-=lane*(1-blend);
+      return g.travel>=21+lane*.6?{}:{speed,waypoint:{x:pos.x-(horizontal?1:0),z:pos.z+(horizontal?0:1)}};
+    }
     if(g.reserve) {
       const side=g.index%2?1:-1;
       if(pos.x>40) return walk(39.9,hallCenter+(g.wave===1?5.25:-5.25)+side*.54,4.6);
-      if(g.visible>=3 && pos.x<36) return {};
-      return walk(8+g.index*3,hallCenter+side*(1+g.index*.38),4.25+.14*g.index);
+      if(!target) return {};
+      if(pos.x>38.35 && Math.abs(pos.z-hallCenter)>2.2)
+        return walk(38.5,hallCenter+side*1.1,5.2);
+      const rate=5.35+.14*g.index;
+      const inside=hallDoors.find(d=>pos.z<d.z && Math.abs(pos.x-d.x-.66)<6);
+      if(inside && inside!==entry) {
+        inside.forced=true;
+        inside.latched=1;
+        return walk(inside.x+.66,inside.z+(Math.abs(inside.angle)>1.34?1:-.6),rate);
+      }
+      if(g.visible>=3 && !entry) return {};
+      if(entry) {
+        const x=entry.x+.66,z=entry.z;
+        if(Math.abs(pos.x-x)>3 && pos.z>z+1)
+          return walk(x+side*.7,hallCenter+side*(.7+.36*g.index),rate);
+        if(g!==scout && (scan<1.12 || wait<.19*(g.index+1)) && pos.z>z)
+          return walk(x+side*(1.2+.34*g.index),z+1.45+.48*g.index,rate);
+        if(pos.z>z+1) return walk(x,z+.92,rate);
+        entry.forced=true;
+        if(Math.abs(entry.angle)<1.34) {
+          if(!entry.latched) g.breachCue=true;
+          entry.latched=-1;
+          return {};
+        }
+        if(g===scout && scan<1.12 && pos.z<z+.22) {
+          scan=g.visible>=3 || g.found.size?1.12:scan+dt;
+          g.cornerTime=scan;
+          return {checking:1};
+        }
+        if(pos.z>z-1) return walk(x,z-1.1,rate);
+        if(g.visible>=3 && pos.z<z-2) return {};
+        return walk(x+side*(.9+.45*g.index),Math.max(z-5.7,Math.min(z-2.4,target.z)),rate);
+      }
+      return walk(Math.max(-34,Math.min(38,target.x+side*(1+g.index))),Math.max(hallCenter-3,Math.min(hallCenter+3,target.z)),rate);
     }
     if(!g.seated || g.disarmed || g.grabTime<1.54 || !g.searching) return null;
     const side=g.room===2?-1:1;
@@ -108,5 +179,5 @@ export function response(agents) {
     const goal=g.memory.last;
     return walk(Math.max(-34,Math.min(40,goal.x+side)),Math.max(hallCenter-3,Math.min(hallCenter+3,goal.z)),4.1);
   }
-  return {tick,dispatch,route,reset,requests,get calling(){return call>0 && call<2.25;},get arrival(){return arrival;}};
+  return {investigate,tick,dispatch,route,reset,requests,get calling(){return call>0 && call<2.25;},get arrival(){return arrival;}};
 }

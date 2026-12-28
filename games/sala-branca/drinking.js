@@ -88,7 +88,9 @@ export function drinking(scene,camera,targets,discard) {
       hand.position.set(.043,.0695,.067);
     }
   }
-  function update(dt,canvas) {
+  function update(dt,canvas,zoom=0) {
+    const fov=baseFov-6*zoom;
+    if(camera.fov!==fov) {camera.fov=fov;camera.updateProjectionMatrix();}
     if(time) {
       const previous=time;
       time+=dt;
@@ -124,7 +126,7 @@ export function drinking(scene,camera,targets,discard) {
     const s=Math.min(1.2,strength*(.85+.15*extreme)+shock),wave=Math.sin(clock*1.8);
     camera.rotation.z+=s*.117*Math.sin(clock*1.4);
     camera.rotation.x+=s*.045*Math.sin(clock*2.1);
-    camera.fov=baseFov+s*10*wave+shock*8;
+    camera.fov=fov+s*10*wave+shock*8;
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[0]*=1+extreme*.24*Math.sin(clock*1.45);
     camera.projectionMatrix.elements[5]*=1+extreme*.22*Math.cos(clock*1.17);

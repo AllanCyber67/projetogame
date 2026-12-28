@@ -50,6 +50,11 @@ function workbench(scene) {
     else magazine(root);
     items.push(pickup(root,gun));
   }
+  const testGun=group(scene);
+  carbine(testGun);
+  testGun.position.set(x+.24,y+.065,z+.205);
+  testGun.rotation.set(0,-Math.PI/2,Math.PI/2,'YXZ');
+  items.push({...pickup(testGun,true),rifle:true,rounds:24});
   const accessory=suppressor(scene);
   accessory.scale.setScalar(1.65);
   accessory.rotation.y=Math.PI/2;
@@ -71,7 +76,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   const rig=group(view);
   const grip=group(rig),gun=pistol(grip),mag=magazine(rig);
   const longGun=carbine(grip);
-  let pass=false,punch=0,automatic=false;
+  let pass=false,punch=0,automatic=false,nextHand=-1,hand=-1,queued=false;
   const silencer=suppressor(gun.root);
   silencer.position.set(0,.021,-.196);
   let loose=0,suppressed=false;
@@ -82,6 +87,19 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   cardView.rotation.x=1.22;
   cardView.position.set(-.056,-.013,-.035);
   const right=glove(grip,1),left=glove(rig,-1);
+  // Recolhe o polegar que normalmente envolve o cabo, sem deformar o punho.
+  const palmMesh=right.children[0],shape=palmMesh.geometry.clone();
+  const closed=shape.clone(),vertices=closed.attributes.position;
+  for(let i=0;i<vertices.count;i++) {
+    const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i);
+    const weight=1-T.MathUtils.smoothstep(x,-.031,.017);
+    vertices.setXYZ(i,x+.041*weight,y-.013*weight,z-.034*weight);
+  }
+  closed.computeVertexNormals();
+  shape.morphAttributes.position=[vertices];
+  shape.morphAttributes.normal=[closed.attributes.normal];
+  palmMesh.geometry=shape;
+  palmMesh.updateMorphTargets();
   const arms=[sleeve(view),sleeve(view)];
   const flash=new T.PointLight(0xffad42,0,.9);
   flash.position.set(0,.02,-.25);
@@ -111,6 +129,16 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   let handling=new Handling();
   const busy=()=>bar.drink.active||player.impact||player.climb||player.onWall;
   let held=null,cards=0;
+  // Uma única lista para o jogador e os guardas. Só entram armas já assentadas.
+  wing.groundGuns=()=>items.filter(i=>i.gun && !i.source && i.rounds>0);
+  wing.takeGun=item=>{
+    const index=items.indexOf(item);
+    if(index<0) return false;
+    items.splice(index,1);
+    item.root.removeFromParent();
+    if(selected===item) selected=null;
+    return true;
+  };
   const falling=[];
   const downRay=new T.Raycaster(),vertical=new V(0,-1,0);
   function toss(root,isGun) {
@@ -249,6 +277,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     time=0;
   }
   function key(code) {
+    if(code==='KeyF') return strike();
     if(busy()||action||punch) return;
     if(code==='KeyE') {
       select();
@@ -274,8 +303,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         suppressed=!!held.suppressed;
       } else spare.push(capacity);
       selected=null;
-    } else if(code==='KeyF') {
-      strike();
+
     } else if(code==='KeyB' && held && !held.rifle && (suppressed || loose)) {
       fitSilencer();
     } else if(armed) {
@@ -292,15 +320,19 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     }
   }
   function strike() {
-    if(busy() || action || punch || wing.dead) return;
+    if(busy() || action || wing.dead) return;
+    if(punch) { queued=true;return; }
+    hand=nextHand;
+    nextHand=-hand;
     automatic=false;
     aim=false;
     punch=.39;
     burst('swing');
   }
   function fire() {
-    if(wing.dead || busy() || punch || action) return;
+    if(wing.dead || busy() || action) return;
     if(!armed || !rounds) return strike();
+    if(punch) return;
     if(held.rifle) automatic=true;
     if(held.rifle?handling.age<.088:handling.cooldown) return;
 
@@ -340,6 +372,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         wing.hit(ray,Math.min(1.65,ray.intersectObjects(solids,false)[0]?.distance??Infinity),true);
       }
       punch=Math.max(0,punch-dt);
+      if(!punch && queued) {queued=false;strike();}
     }
     if(!armed||busy()) return;
     const {heat,kick,twist}=handling;
@@ -408,7 +441,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       diameter=approach(diameter,targetDiameter);
       dot.style.setProperty("--diameter",diameter.toFixed(1)+"px");
     }
-    ads=approach(ads,armed&&aim&&!action);
+    ads=approach(ads,armed&&aim&&!action&&!punch);
     if(armed) {
       const blend=ease(ads,0,.95);
       dot.style.transform="scale("+(1-.94*blend)+")";
@@ -501,6 +534,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       hand.userData.fingers.forEach((finger,i)=>{
         finger.rotation.x=-.09+i*.065+relaxed*(i-.9)*.094;
         finger.rotation.y=side*relaxed*(.07+i*.103);
+        finger.scale.x=1;
         finger.scale.z=i===0 ? 1-.29*relaxed : 1;
       });
     }
@@ -593,12 +627,41 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       left.position.copy(new V(-.013,-.002,-.273+.14*out).applyQuaternion(grip.quaternion)).add(grip.position);
       left.rotateZ(-.86);
     }
+    palmMesh.morphTargetInfluences[0]=0;
     if(punch) {
-      const t=.39-punch,extend=ease(t,0,.145)*(1-ease(t,.16,.39));
-      grip.position.lerp(new V(.27,-.36,-.22),ease(t,0,.09)*(1-ease(t,.24,.39)));
-      left.position.lerp(new V(-.043,.046,-.55),extend);
-      left.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(.14,.1,-1.46)),extend);
-      for(const f of left.userData.fingers) f.rotation.x+=.45*extend;
+      const t=.39-punch,wind=ease(t,0,.064),drive=ease(t,.044,.154);
+      const release=ease(t,.176,.39),pose=wind*(1-release);
+      const extend=drive*(1-ease(t,.155,.34));
+      // Os punhos partem da guarda, convergem no impacto e voltam em arco.
+      const fist=hand<0?left:right;
+      grip.position.lerp(new V(.24,-.47,-.25),ease(t,0,.09)*(1-release));
+      grip.rotation.x-=pose*.84;
+      if(hand>0) {
+        palmMesh.morphTargetInfluences[0]=pose;
+        right.position.set(0,.016*lift,-.003*lift);
+        if(armed || carrying) {
+          gun.root.visible=longGun.root.visible=m.visible=false;
+          cardView.visible=looseView.visible=false;
+        }
+        left.position.lerp(new V(-.19,-.17,-.35),pose);
+      }
+      const anchor=new V(hand*(.19-.245*drive),-.185+.153*drive+.028*Math.sin(t*18),-.30-.25*drive);
+      const rot=new T.Quaternion().setFromEuler(new T.Euler(-.21+.38*drive,hand*(.28-.23*drive),hand*(.71+.75*drive)));
+      if(hand>0) {
+        grip.position.lerp(anchor,pose);
+        grip.quaternion.slerp(rot,pose);
+      } else {
+        fist.position.lerp(anchor,pose);
+        fist.quaternion.slerp(rot,pose);
+      }
+      rig.rotation.y+=hand*.09*extend;
+      rig.rotation.z+=hand*.048*extend;
+      fist.userData.fingers.forEach((f,i)=>{
+        f.rotation.x*=1-pose;
+        f.rotation.y+=(hand*.12-f.rotation.y)*pose;
+        f.scale.x=1-.39*pose;
+        f.scale.z+=((i===0 && hand>0?.54:.73)-f.scale.z)*pose;
+      });
     }
     const elbow=.35-.105*ads+.14*pace*(1-inspect);
     connectArm(arms[0],left,new V(-elbow,-.47,.05));
@@ -651,7 +714,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     equip(saved.slot);
   }
   function startCampaign() {
-    punch=cards=0;
+    punch=cards=0;nextHand=-1;queued=false;
     pass=false;
     const root=new T.Group();
     pistol(root);
@@ -666,7 +729,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     rounds=capacity;
     equip('gun');
   }
-  return {startCampaign,restore,checkpoint,get pass(){return pass;},stop(){automatic=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
+  return {startCampaign,restore,checkpoint,get zoom(){return armed && !held.rifle?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
     aim(value){aim=armed && value;}
   };
 }

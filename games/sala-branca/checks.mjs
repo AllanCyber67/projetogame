@@ -1876,3 +1876,41 @@ import {flight,projectiles} from './ballistics.js';
   impacts.knockout(desk,dir,desk.home);
   if(!impacts.loot.some(i=>i.card && i.pass)) throw Error('Cartão da escada ausente');
 }
+{
+  const scene=new Three.Scene(),impacts=guardImpacts(scene);
+  const p=Object.assign(new Player(),{x:-34,z:hallZ+4});
+  const squad=createGuards(scene,[],p,'hall'),g=squad.agents[1];
+  const gun={root:new Three.Group(),rifle:true,rounds:13};
+  gun.root.position.copy(g.home).x+=1.4;
+  let acquired=false;
+  const inventory={groundGuns:()=>acquired?[]:[gun],takeGun:item=>acquired=item===gun};
+  if(!impacts.knockout(g,new Three.Vector3(1,0,0),g.home)) throw Error('Soco');
+  for(let i=0;i<450;i++){
+    if(i%60===0) squad.hearShot(g.home);
+    impacts.update(1/30,p);
+    squad.update(1/30,i/30,true,()=>{},inventory);
+    if(i<358 && (!g.unconscious || g.hp || !g.sleeping)) throw Error('Ruído interrompeu o nocaute');
+  }
+  if(!g.hp || g.unconscious || !g.rifle || !acquired || g.rounds!==13 || !g.searching) throw Error('Recuperação após nocaute');
+}
+{
+  const p=new Player(),squad=createGuards(new Three.Scene(),[],p,'hall');
+  const team=squad.team,door=hallDoors[0],saved={...door};
+  const group=squad.agents.filter(g=>g.reserve && g.wave===1);
+  const desk=squad.agents[0];
+  desk.shot={x:-13,z:door.z-6};
+  for(let i=0;i<54;i++) team.dispatch(desk,1/30);
+  squad.hearShot(new Three.Vector3(-13,1.5,door.z-6));
+  Object.assign(door,{angle:0,latched:0,forced:false});
+  const scouts=new Set();
+  for(let i=0;i<660;i++) {
+    team.tick(1/30);
+    for(const g of group) {
+      if(g.dormant) continue;
+      if(team.route(g,1/30,1).checking) scouts.add(g);
+    }
+    if(door.forced && door.latched) door.angle=-2.9;
+  }
+  if(scouts.size!==1 || group.some(g=>g.root.position.z>door.z-2)) throw Error('Entrada coordenada na sala');
+  Object.assign(door,saved);
+}

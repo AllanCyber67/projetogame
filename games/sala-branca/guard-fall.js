@@ -23,7 +23,7 @@ export function guardFalls() {
   function start(g,direction,point) {
     const {root,coat,head,pelvis,limbs}=g;
     root.updateWorldMatrix(true,true);
-    const links=[];
+    const links=[],rest=[],first=world.constraints.length;
     const frame=root.matrixWorld.clone().invert();
     const inverse=root.getWorldQuaternion(new T.Quaternion()).invert();
     // Cada pivô captura a pose no instante do impacto, sem voltar à pose de guarda.
@@ -35,7 +35,10 @@ export function guardFalls() {
         angularDamping:.68,sleepSpeedLimit:.18,sleepTimeLimit:.5});
       body.quaternion.copy(pivot.quaternion);
       world.addBody(body);
-      for(const object of [node,...extras]) pivot.attach(object);
+      for(const object of [node,...extras]) {
+        rest.push({object,parent:object.parent,matrix:object.matrix.clone()});
+        pivot.attach(object);
+      }
       root.attach(pivot);
       links.push({body,pivot});
       return body;
@@ -93,7 +96,22 @@ export function guardFalls() {
     const lever=vec(point).vsub(torso.position);
     lever.y=Math.min(.26,Math.max(.04,lever.y));
     torso.applyImpulse(dir.scale(force*.48),lever);
-    falls.push({links,frame,inverse});
+    const fall={links,frame,inverse};
+    falls.push(fall);
+    const joints=world.constraints.slice(first);
+    return ()=>{
+      falls.splice(falls.indexOf(fall),1);
+      for(const joint of joints) world.removeConstraint(joint);
+      for(const {object,parent,matrix} of rest) {
+        parent.add(object);
+        matrix.decompose(object.position,object.quaternion,object.scale);
+      }
+      for(const {pivot,body} of links) {
+        world.removeBody(body);
+        pivot.removeFromParent();
+      }
+      root.updateWorldMatrix(true,true);
+    };
   }
 
   function update(dt) {

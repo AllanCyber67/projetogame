@@ -123,7 +123,7 @@ function symbol(kind) {
 }
 function status(scene,g,dt) {
   g.statusTime=(g.statusTime||0)+dt;
-  const kind=!g.hp ? null:g.sleeping?'Z':g.warning>0?'wake':g.searching&&!g.visible?'?':null;
+  const kind=g.unconscious?'Z':!g.hp ? null:g.sleeping?'Z':g.warning>0?'wake':g.searching&&!g.visible?'?':null;
   const changed=g.symbol!==kind;
   g.symbol=kind;
   g.symbolAge=changed?0:g.symbolAge+dt;

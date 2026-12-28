@@ -1,5 +1,8 @@
 // Camadas curtas sobre o mesmo ruído, com pontos de partida diferentes a cada toque.
 export function createEffects(ctx,noise,master=ctx.destination) {
+  let suppressed;
+  fetch(new URL('./suppress.wav',import.meta.url)).then(r=>r.arrayBuffer())
+    .then(data=>ctx.decodeAudioData(data)).then(buffer=>suppressed=buffer).catch(()=>{});
   const mix=ctx.createDynamicsCompressor();
   mix.threshold.value=-9;
   mix.knee.value=6;
@@ -45,7 +48,7 @@ export function createEffects(ctx,noise,master=ctx.destination) {
 
   function burst(kind,distance=0,pan=0,muffled=false) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
-    const level=(muffled?.74:1)/(1+.055*distance);
+    const level=(muffled?.57:1)/(1+.084*distance);
     if(kind==='rifle') {
       layer(t,.078,.52*level,muffled?1400:9200,510,false,pan);
       layer(t,.22,.55*level,1950,105,false,pan);
@@ -73,15 +76,23 @@ export function createEffects(ctx,noise,master=ctx.destination) {
       return;
     }
     if(kind==='guardStep' || kind==='guardRun') {
-      const power=(kind==='guardRun'?.13:.09)*level;
+      const power=(kind==='guardRun'?.29:.21)*level;
+      layer(t+.024,.127,power*.28,520*pitch,86,true,pan);
+      layer(t+.073,.071,power*.41,1620*pitch,430,false,pan);
       layer(t,.11,power*.43,157*pitch,74,true,pan);
       layer(t,.105,power,(muffled?520:1050)*pitch,290,false,pan);
       layer(t+.043,.09,power*.36,720*pitch,180,false,pan);
       return;
     }
+    if(kind==='guardReady') {
+      layer(t,.21,.12*level,1120,280,false,pan);
+      layer(t+.08,.042,.19*level,2400,790,false,pan);
+      layer(t+.145,.06,.16*level,1500,450,false,pan);
+      return;
+    }
     if(kind==='guardWake' || kind==='guardSearch' || kind==='guardSpot') {
       const search=kind==='guardSearch',spot=kind==='guardSpot';
-      const power=level*(spot?.055:.038);
+      const power=level*(spot?.112:.085);
       // Estalo de atenção, inflexão de dúvida ou ataque curto de confirmação.
       layer(t,.052,power,1850,360,false,pan);
       if(search) {
@@ -92,7 +103,7 @@ export function createEffects(ctx,noise,master=ctx.destination) {
         layer(t+.035,.135,power*.46,1280,670,true,pan);
       } else {
         // Apito curto com ataque de ar, subida rápida e leve queda no fim.
-        const volume=.112/(1+(distance/8)**1.65);
+        const volume=.154/(1+(distance/8)**1.65);
         const whistle=ctx.createOscillator(),gain=ctx.createGain(),stereo=ctx.createStereoPanner();
         stereo.pan.value=pan;
         whistle.frequency.setValueAtTime(1190,t);
@@ -227,6 +238,21 @@ export function createEffects(ctx,noise,master=ctx.destination) {
         layer(at,.075,v*.39,f*2,210);
         layer(at,.048,v*.086,f,155,true);
       }
+    } else if(kind==='suppressed' && suppressed) {
+      const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
+      src.buffer=suppressed;
+      src.playbackRate.value=.94+.05*Math.random();
+      filter.frequency.value=muffled?980:Math.max(2600,14800-distance*380);
+      const gain=ctx.createGain(),stereo=ctx.createStereoPanner();
+      gain.gain.value=.88*level;
+      stereo.pan.value=pan;
+      src.connect(filter).connect(gain).connect(stereo).connect(mix);
+      const echo=ctx.createDelay(),tail=ctx.createGain();
+      echo.delayTime.value=.064;
+      tail.gain.value=.13;
+      gain.connect(echo).connect(tail).connect(stereo);
+      src.start(t);
+      layer(t,.115,.095*level,158,58,true,pan);
     } else if(kind==='suppressed') {
       layer(t,.15,.17*level,225*pitch,58,true,pan);
       layer(t,.18,.29*level,(muffled?640:1320)*pitch,210,false,pan);
