@@ -106,6 +106,18 @@ function grow(parent,index) {
       }
       leaf(radial(a,.07,0),radial(a,.35,.14),.115,.13,j);
     }
+  } else if(index===6) {
+    for(let j=0;j<23;j++) {
+      const a=j*2.4,t=j/23;
+      leaf(radial(a,.15,0),radial(a,.24+.64*t,2.9-1.7*t),.11,.21,j%5,18);
+    }
+  } else if(index===7) {
+    for(let j=0;j<6;j++) {
+      const a=j*2.4,top=radial(a,.34,1.35+.21*j);
+      stem(radial(a,.08,0),top,.027);
+      for(let k=0;k<7;k++)
+        leaf(top,radial(a+k*.9,.56,.44-.11*k),.18,.27,k%5,12);
+    }
   } else {
     for(let j=0;j<26;j++) frond(radial(j*2.4,.08,0),j*2.4,.52+random()*.55,.39-1.52*j/26,.27+random()*.2,14);
   }

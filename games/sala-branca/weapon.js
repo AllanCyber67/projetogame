@@ -152,25 +152,27 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       }
     }
   }
-  let sinkWeapon;
-  function syncSink() {
-    if(!wing.sink) return;
-    if(wing.sink.available && !sinkWeapon && Math.abs(player.z-hallCenter)<32) {
-      const root=group(scene);
-      pistol(root);
-      root.scale.setScalar(1.4);
-      root.rotation.set(0,Math.PI/2,Math.PI/2,"YXZ");
-      root.position.set(2.07,.981,hallCenter-19.69);
-      sinkWeapon=pickup(root,true);
-      items.push(sinkWeapon);
-    } else if(!wing.sink.available && sinkWeapon) {
-      sinkWeapon.root.removeFromParent();
-      items.splice(items.indexOf(sinkWeapon),1);
-      sinkWeapon=null;
+  function syncPickups() {
+    if(Math.abs(player.z-hallCenter)>=32) return;
+    for(const slot of wing.pickups??[]) {
+      if(slot.available && !slot.item) {
+        const root=group(scene);
+        pistol(root);
+        root.scale.setScalar(1.4);
+        root.rotation.set(0,slot.yaw,Math.PI/2,"YXZ");
+        root.position.set(slot.x,slot.y??.84,hallCenter+slot.z);
+        slot.item=pickup(root,true);
+        slot.item.source=slot;
+        items.push(slot.item);
+      } else if(!slot.available && slot.item) {
+        slot.item.root.removeFromParent();
+        items.splice(items.indexOf(slot.item),1);
+        slot.item=null;
+      }
     }
   }
   function select() {
-    syncSink();
+    syncPickups();
     selected=null;
     if(!items.length) return;
     if(busy()) {
@@ -226,9 +228,10 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       select();
       if(!selected) return;
       burst();
-      if(selected===sinkWeapon) {
-        wing.sink.available=false;
-        sinkWeapon=null;
+      if(selected.source) {
+        selected.source.available=false;
+        selected.source.item=null;
+        selected.source=null;
       }
       selected.root.removeFromParent();
       items.splice(items.indexOf(selected),1);
@@ -301,7 +304,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   }
   function draw(renderer,dt,yaw,pitch,gait,holdingQ) {
     dot.classList.remove("aimed");
-    syncSink();
+    syncPickups();
     gravity(dt);
     turn=T.MathUtils.clamp(turn*Math.exp(-4*dt)+yaw-(lastYaw??yaw),-1,1);
     lastYaw=yaw;

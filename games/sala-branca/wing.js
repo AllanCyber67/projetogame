@@ -289,5 +289,5 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
-  return {sink:patrol.sink,push,focus,press,hit,update,respawn,loot:impacts.loot,hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
+  return {pickups:[patrol.sink,...patrol.tableGuns],push,focus,press,hit,update,respawn,loot:impacts.loot,hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
 }

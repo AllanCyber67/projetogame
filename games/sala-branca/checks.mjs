@@ -1733,3 +1733,30 @@ for(let i=0;i<120;i++) {
   const hits=r=>sofa.some(p=>contact(p,-13+r*Math.cos(angle),hallZ+4-18-r*Math.sin(angle),.01));
   if(hits(1.8) || !hits(2.3) || !hits(2.8) || hits(3.1)) throw Error('Contorno irregular do sofá');
 }
+{
+  const falls=guardFalls(),model=guardModel(new Three.Scene(),0),{root}=model;
+  root.position.set(-13,0,hallZ+4-20.3);
+  root.rotation.y=Math.PI;
+  model.pose(0,0,0,0,0,0,0,0,0,0,true,0,1);
+  falls.start(model,new Three.Vector3(0,0,-1),root.position.clone().setY(1.1));
+  for(let i=0;i<120;i++) falls.update(1/60);
+  const center=model.coat.localToWorld(new Three.Vector3(0,1.29,0));
+  if(center.y<.48) throw Error("Corpo atravessou o assento");
+}
+for(const [start,z] of [[-16.5,-1],[-22,1]]) {
+  const p=Object.assign(new Player(),{x:-12.8,z:hallZ+4+start});
+  for(let i=0;i<200;i++) p.step({z});
+  if(Math.abs(p.x+12.8)<.3 || p.y!==0) throw Error('Movimento preso na curva');
+}
+{
+  const player=Object.assign(new Player(),{x:-13,z:hallZ+4-14});
+  const squad=createGuards(new Three.Scene(),[],player,'hall');
+  const [a,b]=squad.agents.slice(2);
+  squad.tableGuns[2].available=false;
+  for(let i=0;i<125;i++) {
+    squad.update(1/60,i/60,true,()=>{});
+    if(i<60 && !a.disarmed) throw Error('Saque antecipado');
+  }
+  if(a.disarmed || squad.tableGuns[1].available || !b.disarmed || b.hands!==1)
+    throw Error('Reação à arma na mesa');
+}

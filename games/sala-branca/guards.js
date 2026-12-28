@@ -11,7 +11,12 @@ const approach=(value,target,step)=>value+T.MathUtils.clamp(target-value,-step,s
 export function createGuards(scene,solids,player,reception=false) {
   const routes=gates.map(patrolRoute);
   const hall=reception==='hall';
-  const sink={available:true};
+  const sink={available:true,x:2.07,y:.981,z:-19.69,yaw:Math.PI/2};
+  const tableGuns=[
+    {x:-13,z:-18.63,yaw:1.23},
+    {x:-13.56,z:-18.48,yaw:-1.02},
+    {x:-12.44,z:-18.48,yaw:.52}
+  ];
   const posts=hall ? [[0,43.63,hallCenter+.36],[1,-13,hallCenter-10.1],[2,-14.5,hallCenter-19.73],[3,-11.5,hallCenter-19.73],[4,12.37,hallCenter-18]] : reception ? [[0,33.38,atriumZ+1.1],[1,-38.7,atriumZ+3.22],[2,-38.25,atriumZ+4.8]]
     : [[0,1.4,36],[1,8.5,61],[2,-9.8,87],[2,3.9,94]];
   const agents=posts.map(([room,x,z],style)=>{
@@ -96,6 +101,7 @@ export function createGuards(scene,solids,player,reception=false) {
     checked=false;
     hallTime=0;
     sink.available=true;
+    tableGuns.forEach((item,i)=>item.available=i!==0);
     for(const g of agents) {
       if(!g.hp) continue;
       g.root.position.copy(g.home);
@@ -107,6 +113,9 @@ export function createGuards(scene,solids,player,reception=false) {
       g.rest=reception && !g.room && !g.legs.size && !g.disarmed ? 1:0;
       Object.assign(g,{sleeping:!!g.rest,warning:0,searching:false,found:new Set(),investigate:null,role:null,wait:0,delay:g.room===2?.68:0,bodyScan:0,departed:false});
       g.sit=g.seated || g.occupant?1:0;
+      g.tableGun=g.seated?tableGuns[g.room-1]:null;
+      g.grabTime=0;
+      if(hall && g.room>0) g.disarmed=g.seated;
       Object.assign(g,{phase:'idle',point:0,routeYaw:g.facing,routeSpeed:0,hands:0,reach:0,duck:0});
       if(g.occupant) {
         g.disarmed=true;
@@ -261,10 +270,17 @@ export function createGuards(scene,solids,player,reception=false) {
       let speed=0,waypoint;
       const startX=pos.x,startZ=pos.z;
       let scanning=false,checking=0;
-      const routine=hall && (escort || g.occupant) && !alert && !prone && !g.disarmed;
+      const routine=hall && (escort || g.occupant) && !alert && !prone && (!g.disarmed || g.tableGun);
       if(routine) {
         if(g.occupant) bathroom(g,dt,hallTime,sink);
-        else smokeBreak(g,dt,hallTime);
+        else {
+          smokeBreak(g,dt,hallTime);
+          if(g.sit===1 && !g.tableGun) {
+            g.tableGun=tableGuns[0];
+            g.tableGun.available=true;
+            g.disarmed=true;
+          }
+        }
         speed=g.routeSpeed;
       } else if(hall) {
         g.sit=approach(g.sit,g.seated && !alert && !prone ? 1:0,dt*2);
@@ -276,6 +292,30 @@ export function createGuards(scene,solids,player,reception=false) {
         if(escort && g.phase==='sit') pos.z=hallCenter-19.58-.71*g.sit;
         g.smoke=approach(g.smoke,0,dt*3);
         g.reach=0;
+        if(g.tableGun && alert && !prone && g.grabTime<1.54) {
+          const item=g.tableGun;
+          g.grabTime+=dt;
+          const t=g.grabTime;
+          const rise=T.MathUtils.smoothstep(t,.16,.87);
+          g.sit=1-rise;
+          const sx=g.seated?g.home.x:-13,sz=g.seated?g.home.z:hallCenter-20.29;
+          const dx=item.x-sx,dz=item.z+hallCenter-sz;
+          const step=rise*(1-.65/Math.hypot(dx,dz));
+          pos.x=sx+dx*step;pos.z=sz+dz*step;
+          if(t<1.54) {
+            waypoint={x:item.x,z:item.z+hallCenter};
+            g.settle=.15;
+            g.reach=T.MathUtils.smoothstep(t,.69,1.17)*(1-T.MathUtils.smoothstep(t,1.17,1.54));
+            if(t>=1.17 && item.available) {
+              item.available=false;
+              g.disarmed=false;
+              g.draw=1;
+            }
+          } else g.reach=0;
+        }
+        if(g.tableGun && g.grabTime>=1.54 && g.disarmed) {
+          g.hands=approach(g.hands,1,dt*3);
+        }
         g.rest=approach(g.rest,alert || prone || g.disarmed ? 0:g.rest,dt*2.6);
         if(escort && !prone && pos.z>hallCenter-12) {
           const door=hallExits[0],exiting=pos.z<door.z+2 && Math.abs(pos.x-g.home.x)<.7;
@@ -409,7 +449,8 @@ export function createGuards(scene,solids,player,reception=false) {
       const sweep=scanning || (g.searching && !g.visible && !waypoint && (!g.memory.last ||
         (chase && !g.cover && !reception && remaining<=.15)));
       let heading=hall && escort && pos.z>hallCenter-6.1 ? Math.PI/2:g.facing;
-      if(routine) heading=g.routeYaw;
+      if(g.tableGun && g.grabTime>0 && g.grabTime<1.54) heading=Math.atan2(pos.x-g.tableGun.x,pos.z-hallCenter-g.tableGun.z);
+      else if(routine) heading=g.routeYaw;
       else if(sweep) {
         if(chase && distance>.15) heading=Math.atan2(pos.x-goal.x,pos.z-goal.z);
         heading+=(reception && !g.room ? 1.22:2.65)*Math.sin(clock*.61+g.room*1.9);
@@ -466,5 +507,5 @@ export function createGuards(scene,solids,player,reception=false) {
       damage(origin,target.distanceTo(point)<.48 && clear(origin,target),lethal);
     }
   }
-  return {agents,sink,reset,update,hearShot,hearStep};
+  return {agents,sink,tableGuns,reset,update,hearShot,hearStep};
 }

@@ -65,7 +65,7 @@ export function finishes(origin=atriumZ,indoor=false) {
         bool flatFace=axis.y>.8;
         vec2 uv=flatFace?texPoint.xz:(axis.x>.8?texPoint.zy:texPoint.xy);
         ${standard?'':'if(axis.x>.8 && abs(localPoint.x-36.)<.01) uv=localPoint.zy;'}
-        ${indoor?'uv=flatFace?localPoint.xz:(axis.x>.8?localPoint.zy:localPoint.xy);':''}
+        ${indoor && stone!=='leaf'?'uv=flatFace?localPoint.xz:(axis.x>.8?localPoint.zy:localPoint.xy);':''}
         vec2 grid=uv/(flatFace?vec2(3.,2.):vec2(2.,4.));
         vec2 edge=abs(fract(grid+.5)-.5);
         vec2 joint=smoothstep(vec2(.001),vec2(.003)+fwidth(grid),edge);
@@ -101,11 +101,11 @@ export function finishes(origin=atriumZ,indoor=false) {
           float side=8.-abs(p.z);
           float endWall=min(p.x+36.,48.-p.x);
           float edgeDist=axis.y>.8?min(side,endWall):min(p.y,16.-p.y);
-          float bay=abs(mod(p.x,12.)-6.);
+          float bay=abs(mod(p.x+3.,10.)-5.);
           float wash=exp(-.115*bay*bay);
           float high=smoothstep(0.,16.,p.y);
           outgoingLight*=.6+.38*smoothstep(0.,.95,edgeDist);
-          outgoingLight+=diffuseColor.rgb*vec3(1.,.86,.63)*wash*(.36+high*.95);
+          outgoingLight+=diffuseColor.rgb*vec3(1.,.86,.63)*wash*(.27+high*.72);
           #include <opaque_fragment>
         `);
         return;

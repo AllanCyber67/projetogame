@@ -2,8 +2,8 @@ import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=arc7';
 import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=loop1';
-import {createHall} from './hall.js?v=break1';
-import {hallZ} from './room.js';
+import {createHall} from './hall.js?v=salon1';
+import {hallZ,hallCenter} from './room.js';
 import {createEntrance} from './entrance.js?v=loop1';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
@@ -189,7 +189,7 @@ const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,destinat
 },solids);
 const elevator=createElevator(lobby,solids,camera,player,wind.burst);
 const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
-const bar=createBar(missionSet,player,camera,solids,lamps);
+const bar=createBar(scene,player,camera,solids,lamps);
 const weapon=createWeapon(scene,camera,solids,player,wind.burst,wing,lobby,bar);
 let recline=0,bob=0,flex=0,landing=0,depth=0;
 const body=createBody(scene);
@@ -244,7 +244,7 @@ function draw(dt=0) {
     focusDoor();
   }
   if(inAtrium) { shuttle.view(); sluice?.view(); }
-  if(inAtrium) renderField(renderer,scene,camera,sluice);
+  if(inAtrium && Math.abs(player.z-hallCenter)>32) renderField(renderer,scene,camera,sluice);
   else bar.drink.world(renderer,scene);
   if(panel.hidden) bar.drink.draw(renderer);
   if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
@@ -410,7 +410,7 @@ function frame(now) {
     if(player.boostedLaunch && !player.impact) wind.arc();
     wing.push(player,tick);
     if(player.z< -170) { entrance.step(player,tick); if(!wing.dead) shuttle.step(tick); }
-    else bar.step(x,z,tick);
+    if(player.z>=-170 || Math.abs(player.z-hallCenter)<32) bar.step(x,z,tick);
     elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;
     const leftSupport=body.phase<Math.PI;
@@ -435,7 +435,7 @@ function frame(now) {
   }
   wing.update(dt,yaw);
   soundtrack(dt);
-  if(player.z<=-69 && player.z> -170) bar.sync();
+  if(player.z<=-69 && (player.z> -170 || Math.abs(player.z-hallCenter)<32)) bar.sync();
   wind.slide(player.slide && player.grounded && !player.impact ? player.speed : 0);
   wind.update(player.impact ? 0:player.speed,dt);
   draw(dt);

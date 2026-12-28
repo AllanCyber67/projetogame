@@ -1,7 +1,7 @@
 import {Ragdoll} from './ragdoll.js';
 import {contact} from './footprint.js';
 import {ledges} from './ledge.js';
-import {pieces, surface, wall} from './room.js';
+import {pieces, surface, wall,sofaStart,sofaEnd} from './room.js';
 
 export const tick = 1/120;
 const footAssist=.45, waist=.82, fallLimit=7.5;
@@ -473,6 +473,31 @@ export class Player {
     const airborne=!this.grounded;
     const assist=airborne && !hit && !slide && !this.bend && !this.bounce &&
       this.velocity<=1.2 && this.velocity>=-fallLimit;
+    // Desvia pela tangente, inclusive nas duas pontas do C.
+    if(!airborne && !hit && !slide && Math.hypot(vx,vz)<6) {
+      const edge=contacts(this.x+vx*tick,this.z+vz*tick).find(h=>
+        (h.piece.sofa || h.piece.table) && h.floor>this.y+.201 && h.ceiling<this.y+this.height);
+      if(edge) {
+        const p=edge.piece,dx=this.x-p.x,dz=this.z-(p.front-p.depth/2);
+        let nx=dx,nz=dz;
+        if(p.sofa) {
+          let a=Math.atan2(-dz,dx);
+          if(a<sofaStart) a+=2*Math.PI;
+          if(a>sofaEnd) a=dx>0?sofaStart:sofaEnd;
+          const u=Math.cos(a),v=-Math.sin(a);
+          const r=Math.max(p.sofa.inner,Math.min(p.sofa.outer,dx*u+dz*v));
+          nx-=r*u;nz-=r*v;
+        }
+        const norm=Math.hypot(nx,nz)||1;
+        nx/=norm;nz/=norm;
+        if(vx*nx+vz*nz<0) {
+          const tangent=vz*nx-vx*nz,speed=Math.hypot(vx,vz);
+          const glide=(Math.sign(tangent) || 1)*Math.max(Math.abs(tangent),speed*.38);
+          vx=-nz*glide+nx*.04;
+          vz=nx*glide+nz*.04;
+        }
+      }
+    }
     const wallX=this.move('x',vx*tick,assist);
     const wallZ=this.move('z',vz*tick,assist);
     const blockX=Math.abs(vx)>epsilon && this.x===startX;

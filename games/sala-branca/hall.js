@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {table,areca,paintings} from "./atelier.js";
+import {table,areca} from "./atelier.js";
 import {undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
@@ -15,7 +15,7 @@ function rug() {
   const ctx=canvas.getContext('2d');
   ctx.scale(100,100);
   ctx.translate(9,9);
-  ctx.fillStyle='#174340';
+  ctx.fillStyle='#2c6284';
   ctx.fillRect(-9,-9,18,19);
   function border(inset,width,color) {
     const r=9-inset,s=6-inset*(Math.SQRT2-1);
@@ -41,9 +41,14 @@ function rug() {
     ctx.save();
     ctx.translate(x,y);
     ctx.rotate(Math.PI/4);
-    ctx.strokeStyle=(i+j)%2?'#28514b':'#204944';
-    ctx.lineWidth=.018;
-    ctx.strokeRect(-.12,-.12,.24,.24);
+    ctx.strokeStyle=(i+j)%2?'#81b6d0':'#659cbe';
+    ctx.lineWidth=.028;
+    ctx.strokeRect(-.185,-.185,.37,.37);
+    ctx.fillRect(-.065,-.065,.13,.13);
+    ctx.beginPath();
+    ctx.moveTo(-.28,0);ctx.lineTo(-.185,0);
+    ctx.moveTo(.185,0);ctx.lineTo(.28,0);
+    ctx.stroke();
     ctx.restore();
   }
   const pixels=ctx.getImageData(0,0,1800,1900);
@@ -92,13 +97,13 @@ export function createHall(scene,solids,tree) {
   const materials={
     porcelain:new T.MeshStandardMaterial({color:0xf1ece0}),
     partition:new T.MeshStandardMaterial({color:0x506161}),
-    carpet:rug(),marble:limestone(),
+    stall:finish(0x726f65,"leaf"),carpet:rug(),marble:limestone(),
     nickel:new T.MeshStandardMaterial({color:0x989287,metalness:.32,roughness:.32}),
     walnut:new T.MeshStandardMaterial({color:0x573321}),
 
     bench:finish(0x9f9887,true),wall:finish(0xb4a78f,true),floor:finish(0x686962,true),ceiling:finish(0x958b78,true),
     trim:new T.MeshStandardMaterial({color:0x514c42,roughness:.85}),
-    lamp:new T.MeshBasicMaterial({color:0xffefc9})
+    lamp:new T.MeshBasicMaterial({color:0xe8d6b2})
   };
   const cube=new T.BoxGeometry();
   function box(x,y,z,w,h,d,paint) {
@@ -132,9 +137,9 @@ export function createHall(scene,solids,tree) {
     box(-35.94,1.61,s*1.81,.12,3.22,.22,'trim');
   }
   box(-35.94,3.32,0,.12,.22,3.84,'trim');
-  for(let x=-30;x<48;x+=12) {
-    box(x,hallHeight-.04,0,.68,.08,15.96,'trim');
-    box(x,hallHeight-.09,0,.34,.02,13.8,'lamp');
+  for(const x of [-29.5,-18,-8,2,12,22,32,42.5]) {
+    box(x,hallHeight-.04,0,.56,.08,12.6,'trim');
+    box(x,hallHeight-.09,0,.24,.02,12.1,'lamp');
   }
   for(const [x,z] of hallPlants) {
     const plant=tree.clone();
@@ -221,7 +226,7 @@ export function createHall(scene,solids,tree) {
     mesh.scale.x=-side;
     site.add(mesh);
     solids.push(mesh);
-    box(-13+side*5,10.95,-18,.31,.08,12,'lamp');
+
     box(7+side*3,4.95,-14.5,.22,.08,8,'lamp');
     for(let i=-2;i<=2;i++) box(32.5+side*7.96,i*10.24+1.8,-22,.08,.16,5,'lamp');
   }
@@ -232,7 +237,7 @@ export function createHall(scene,solids,tree) {
     return mesh;
   }
   for(const [x,z] of loungePlants) {
-    const palm=(x+13)*(z+18)>0 ? areca(0):tree.clone();
+    const palm=areca(x< -13 ? (z< -18 ? 0:6) : (z< -18 ? 5:7));
     palm.position.set(x,0,z);
     palm.scale.setScalar(1.25);
     site.add(palm);
@@ -287,12 +292,13 @@ export function createHall(scene,solids,tree) {
   pedestal.position.set(-13,0,-18);
   pedestal.children[3].material=textile(0x456460,52);
   site.add(pedestal);
-  // Moldura única para o tríptico do ateliê.
+  const landscape=new T.TextureLoader().load(new URL('./paisagem.png',import.meta.url).href);
+  landscape.colorSpace=T.SRGBColorSpace;
   materials.brass=new T.MeshStandardMaterial({color:0xb0894d,roughness:.38});
   box(-13,4.72,-26.88,8.54,5.87,.22,'walnut');
   box(-13,4.72,-26.739,8.31,5.64,.072,'brass');
   box(-13,4.72,-26.684,8.13,5.46,.04,'walnut');
-  const artwork=new T.Mesh(new T.PlaneGeometry(8,5.33),new T.MeshBasicMaterial({map:paintings}));
+  const artwork=new T.Mesh(new T.PlaneGeometry(8,5.33),new T.MeshBasicMaterial({map:landscape}));
   artwork.position.set(-13,4.72,-26.65);
   site.add(artwork);
   // Caixotões octogonais concêntricos e nervuras radiais.
@@ -305,22 +311,6 @@ export function createHall(scene,solids,tree) {
   for(let i=0;i<8;i++) {
     const a=i*Math.PI/4+Math.PI/8;
     box(-13+4.16*Math.cos(a),9.66,-18+4.16*Math.sin(a),2.72,.2,.13,'bench').rotation.y=-a;
-  }
-  const amber=new T.MeshStandardMaterial({color:0x914312,roughness:.2});
-  const glass=new T.MeshStandardMaterial({color:0xf9edd9,transparent:true,opacity:.32,depthWrite:false,roughness:.14,side:T.DoubleSide});
-  function lathe(x,z,profile,material) {
-    const geometry=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),36);
-    const mesh=new T.Mesh(geometry,material);
-    mesh.position.set(x,.801,z);
-    site.add(mesh);
-  }
-  lathe(-13,-18.16,[[0,0],[.084,0],[.095,.025],[.095,.26],[.082,.284],[.036,.312],[.032,.398],[0,.398]],amber);
-  lathe(-13,-18.16,[[.096,.064],[.096,.214]],materials.walnut);
-  for(const y of [.065,.204]) lathe(-13,-18.16,[[.097,y],[.097,y+.009]],materials.brass);
-  round(-13,1.19,-18.16,.039,.054,'brass');
-  for(const x of [-13.31,-12.69]) {
-    lathe(x,-17.84,[[0,0],[.068,0],[.076,.16],[.069,.16],[.061,.018],[0,.018]],glass);
-    lathe(x,-17.84,[[0,.02],[.062,.02],[.065,.077],[0,.077]],amber);
   }
   // Cuba única, suspensa e com um rasgo longitudinal de drenagem.
   function ledge(x,z,w,d,y,h,r,paint) {
@@ -387,7 +377,7 @@ export function createHall(scene,solids,tree) {
     pivot.rotation.y=-Math.PI/2;
     site.add(pivot);
     const door=detail(pivot,0x726b5e,1.31,2.55,.075,.66,1.625,0);
-    door.material=materials.wall;
+    door.material=materials.stall;
     bindLeaf(door,leaf);
     solids.push(door);
     for(const side of [-1,1]) detail(door,0xc0ab84,.035,.57,.06,.51,-.2,side*.058);
@@ -430,7 +420,7 @@ export function createHall(scene,solids,tree) {
     scene.background=null;
     ambient.color.setHex(0xfff2d8);
     ambient.groundColor.setHex(0xc4bcae);
-    ambient.intensity=1.86;
+    ambient.intensity=1.55;
     sun.intensity=0;
   }};
 }

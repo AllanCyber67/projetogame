@@ -1,3 +1,4 @@
+import {hallCenter} from './room.js';
 import {drinking} from './drinking.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {barPhysics} from './bar-physics.js';
@@ -76,6 +77,14 @@ export function createBar(scene,player,camera,solids,lamps) {
     // A última malha representa o líquido ou a tampa.
     if(kind!=='stool') batches.at(-1).contents=true;
   }
+  const cigarettes=Array.from({length:3},(_,i)=>({
+    kind:'cigarette',base:0,id:800+i,position:new T.Vector3(-13+.048*i,.812,hallCenter-17.46),
+    quaternion:new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,.32*i-.37,0,'YXZ'))
+  }));
+  for(const [r,a,b,color] of [[.011,-.084,.048,0xe8dfca],[.011,.048,.086,0xb17b48]]) {
+    const geo=new T.LatheGeometry([[0,a],[r,a],[r,b],[0,b]].map(v=>new T.Vector2(...v)),12);
+    targets.push({mesh:batch(cigarettes,geo,mat(color)),bodies:cigarettes});
+  }
   let held;
   const drink=drinking(scene,camera,targets,throwing=>{
     const direction=camera.getWorldDirection(new T.Vector3());
@@ -146,6 +155,12 @@ export function createBar(scene,player,camera,solids,lamps) {
     const drinkable=selected && !selected.empty && selected.kind!=='stool';
     if(probe) return drinkable ? selected : null;
     if(!shot && drinkable) {
+      if(selected.kind==='cigarette') {
+        detach(selected);
+        sync();
+        drink.start('cigarette');
+        return true;
+      }
       held={body:selected,bodies:detach(selected)};
       sim.remove(selected);
       sync();
@@ -169,6 +184,7 @@ export function createBar(scene,player,camera,solids,lamps) {
       return true;
     }
     if(!selected) return false;
+    if(selected.kind==='cigarette') { detach(selected);sync();return true; }
     if(shot && selected.kind!=='stool') breakItem(selected);
     else sim.push(selected,ray.ray.direction,selected.mass*(shot?2.2:1.85));
     sync();
@@ -178,7 +194,7 @@ export function createBar(scene,player,camera,solids,lamps) {
     if(player.z>-69 || drink.active || player.impact || player.climb || player.onWall) return false;
     camera.updateMatrixWorld();
     hand.setFromCamera(center,camera);
-    if(probe && !Array.from(sim.items).some(({position,kind})=>kind!=='stool' &&
+    if(probe && ![...sim.items,...cigarettes].some(({position,kind})=>kind!=='stool' &&
       camera.position.distanceToSquared(position)<4.6 && hand.ray.distanceSqToPoint(position)<.085)) return false;
     return interact(hand,Math.min(1.85,hand.intersectObjects(solids,false)[0]?.distance??Infinity),false,probe);
   }

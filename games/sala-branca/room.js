@@ -455,7 +455,7 @@ for(const [inner,outer,h] of [[1.95,2.6,.48],[2.6,2.92,1.08]]) {
   const p=block(-13,hallCenter-18,2*outer,2*outer,h,h);
   Object.assign(p,{display:true,shell:true,sofa:{inner,outer}});
 }
-roundPot(-13,hallCenter-18,.945,.08,.72);
+roundPot(-13,hallCenter-18,.945,.08,.72).table=true;
 roundPot(-13,hallCenter-18,.16,.72);
 roundPot(-13,hallCenter-18,.57,.1);
 // Portas de retorno nos boxes, em coordenadas locais da parede direita.

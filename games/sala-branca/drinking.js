@@ -3,7 +3,7 @@ import * as T from '../novo-jogo/vendor/three.module.js';
 import {glove,sleeve,connectArm} from './pistol.js';
 import {drinks} from './drinks.js';
 
-const potency={glass:1,bottle:1.35,gin:.85,redWine:.65,whiteWine:.6,goblet:.5,soda:0};
+const potency={cigarette:0,glass:1,bottle:1.35,gin:.85,redWine:.65,whiteWine:.6,goblet:.5,soda:0};
 const smooth=T.MathUtils.smoothstep;
 
 export function drinking(scene,camera,targets,discard) {
@@ -35,6 +35,15 @@ export function drinking(scene,camera,targets,discard) {
     }
     models[kind]={model,lines,lip:points[rim].y};
   }
+  const ember=new T.Mesh(new T.SphereGeometry(.011,10,6),new T.MeshBasicMaterial({color:0xf86325}));
+  models.cigarette.model.add(ember);
+  ember.position.y=-.084;
+  const haze=Array.from({length:8},()=>{
+    const wisp=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({
+      transparent:true,opacity:0,depthWrite:false,color:0xcbd6da}));
+    view.add(wisp);
+    return wisp;
+  });
   const hand=glove(cup,1),arm=sleeve(view);
   const elbow=new T.Vector3(.36,-.45,.06);
   const render=mirage();
@@ -67,6 +76,10 @@ export function drinking(scene,camera,targets,discard) {
     const size=kind==='goblet'?.86:(drinks[kind]?.r??.073)*20;
     hand.position.set(.009,kind==='goblet'?.055:drinks[kind]? .035:.085,0);
     hand.scale.set(size,1.1,size);
+    if(kind==='cigarette') {
+      hand.scale.setScalar(1);
+      hand.position.set(.046,.008,-.036);
+    }
   }
   function update(dt,canvas) {
     if(time) {
@@ -78,12 +91,12 @@ export function drinking(scene,camera,targets,discard) {
           volume=Math.min(7,volume+(drinks[kind] ? 1 : .4));
           sinceSip=0;
         }
-        throwing=dose>=2.5;
+        throwing=kind!=='cigarette' && dose>=2.5;
         pulse=Math.min(1,pulse+potency[kind]);
       }
       if(previous<1.72 && time>=1.72) {
         models[kind].model.visible=false;
-        discard(throwing);
+        if(kind!=='cigarette') discard(throwing);
       }
       if(time>=2) time=0;
     }
@@ -167,7 +180,19 @@ export function drinking(scene,camera,targets,discard) {
       cup.position.y+=.14*swing;
       cup.rotation.z-=.58*swing;
     }
-    if(!drinks[kind]) {
+    for(const [i,wisp] of haze.entries()) {
+      const t=(time-1.02-i*.049)/.6;
+      wisp.visible=kind==='cigarette' && t>0 && t<1;
+      if(!wisp.visible) continue;
+      wisp.position.set(.024*Math.sin(i+t*5)-.11*t,-.093+.22*t,-.24-.25*t);
+      wisp.scale.setScalar(.012+.083*t);
+      wisp.material.opacity=.16*(1-t);
+    }
+    if(kind==='cigarette') {
+      cup.rotation.set(1.36,-.25,.12);
+      cup.position.set(.23-.196*raise,-.55+.478*raise,-.39+.19*raise);
+      ember.material.color.setHex(time>.65 && time<1.25?0xffab32:0x882b12);
+    } else if(!drinks[kind]) {
       const liquid=model.children[2];
       liquid.scale.y=1-ramp(.8,1.27);
       liquid.position.y=(kind==='glass'?-.056:.012)*(1-liquid.scale.y);

@@ -1,6 +1,7 @@
 // cannon-es 0.20.0, distribuição ESM local com licença em vendor/.
 import * as C from './vendor/cannon-es.js';
-import {booths,boothTable,reception,pieces,barShelves} from './room.js';
+import {loungeBody} from "./lounge-physics.js";
+import {hallCenter,booths,boothTable,reception,pieces,barShelves} from './room.js';
 
 import {drinks} from './drinks.js';
 const V=C.Vec3;
@@ -40,6 +41,10 @@ export function barPhysics() {
   }
   // Compartilha as superfícies existentes, inclusive as bancadas e os sofás.
   for(const p of pieces) {
+    if(p.front>=hallCenter-27 && p.back<=hallCenter-9 && p.left< -4 && p.right> -22 && p.top-p.thickness<3) {
+      world.addBody(loungeBody(p));
+      continue;
+    }
     if(p.front< -93 || p.back> -70 || p.top-p.thickness>3 || p.top<0) continue;
     world.addBody(new C.Body({mass:0,shape:box(p.width,p.thickness,p.depth),
       position:new V(p.x,p.top-p.thickness/2,p.front-p.depth/2)}));
@@ -107,6 +112,8 @@ export function barPhysics() {
   barShelves.levels.forEach((y,row)=>{
     stock[row].forEach((kind,j)=>add(kind,barShelves.x,y,barShelves.z+[-5,-1.28,1.14,4.3][j]+[0,.62,-.52][row]));
   });
+  add('bottle',-13,.8,hallCenter-18.12);
+  for(const x of [-13.34,-12.66]) add('glass',x,.8,hallCenter-17.82);
   function step(player,x,z,dt) {
     if(hull.halfExtents.y!==player.height/2) {
       hull.halfExtents.y=player.height/2;

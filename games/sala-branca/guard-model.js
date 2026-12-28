@@ -166,6 +166,11 @@ export function guardModel(scene,style,smoker=false) {
     gun.rotation.x=-1.4*(1-draw)-.43*draw*(1-aim)+pitch*aim+.19*kick;
     gun.position.lerp(new V(-.13,1.92,.04),crawl);
     gun.rotation.x+=crawl*1.23;
+    if(take && !disarmed) {
+      gun.position.lerp(new V(-.055,1.16,-.54),take);
+      gun.rotation.z=take*1.5;
+    } else gun.rotation.z=0;
+    head.rotation.x-=take*.43;
     for(const {s,thigh,shin,ankle,upper,lower,hand} of limbs) {
       const step=s*Math.sin(phase)*stride;
       const wave=s*Math.sin(phase);
