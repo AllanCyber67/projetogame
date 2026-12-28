@@ -196,7 +196,8 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       }
     }
     if(!target || (punch && !target.memory)) return false;
-    shot.far=limit;
+    // Só o rastro de um projétil precisa terminar no ponto de impacto.
+    if(!punch) shot.far=limit;
     if(target.memory) {
       if(punch) {
         if(impacts.knockout(target,shot.ray.direction,contactPoint.point)) burst('punch');

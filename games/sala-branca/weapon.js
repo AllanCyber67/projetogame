@@ -73,6 +73,7 @@ function workbench(scene) {
 export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   const shots=projectiles(scene,solids,player);
   const items=workbench(lobby),dot=document.querySelector('i');
+  const melee=new T.Raycaster(undefined,undefined,0,1.65);
   const ray=new T.Raycaster(),center=new T.Vector2(),marks=[];
   const markGeometry=new T.CircleGeometry(.026,12);
   const markMaterial=new T.MeshBasicMaterial({color:0x27303a});
@@ -227,6 +228,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       }
     }
   }
+  const reachRay=new T.Raycaster(),offset=new V();
   function select() {
     syncPickups();
     selected=null;
@@ -235,10 +237,13 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       for(const item of items) item.outline.visible=false;
       return;
     }
-    let distance=2.45;
+    const reach=2.45;
+    let distance=reach;
     camera.updateMatrixWorld();
     ray.setFromCamera(center,camera);
     for(const item of items) {
+      if(item.root.position.distanceToSquared(camera.position)>12.25) continue;
+      item.root.updateWorldMatrix(true,true);
       const hit=ray.intersectObjects(item.parts,false)[0];
       if(hit && hit.distance<distance) {
         distance=hit.distance;
@@ -246,7 +251,26 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       }
     }
     if(selected && ray.intersectObjects(solids,false)[0]?.distance<distance) selected=null;
+    // O acerto direto tem prioridade. A margem no cabo cobre os vãos do modelo.
+    if(!selected) {
+      let best=.15**2;
+      for(const item of items) {
+        if(!item.gun) continue;
+        const p=item.root.position;
+        offset.subVectors(p,camera.position);
+        const d=offset.length();
+        if(d>reach || offset.dot(ray.ray.direction)<=0) continue;
+        const miss=ray.ray.distanceSqToPoint(p);
+        if(miss>=best) continue;
+        reachRay.set(camera.position,offset.normalize());
+        reachRay.far=d;
+        if(reachRay.intersectObjects(solids,false).length) continue;
+        selected=item;
+        best=miss;
+      }
+    }
     for(const item of items) item.outline.visible=item===selected;
+    return selected;
   }
   let slot='empty',lastScroll=-Infinity;
   function equip(next) {
@@ -289,10 +313,11 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     time=0;
   }
   function key(code) {
-    if(busy()||action||punch) return;
+    if(busy()||action||(punch && code!=='KeyE')) return;
     if(code==='KeyE') {
-      select();
-      if(!selected) return;
+      if(!select()) return;
+      punch=0;
+      queued=false;
       burst();
       if(selected.source) {
         selected.source.available=false;
@@ -384,8 +409,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     if(punch>0) {
       if(punch>.24 && punch-dt<=.24 && !wing.dead && !busy()) {
         camera.updateMatrixWorld();
-        ray.setFromCamera(center,camera);
-        wing.hit(ray,Math.min(1.65,ray.intersectObjects(solids,false)[0]?.distance??Infinity),true);
+        melee.setFromCamera(center,camera);
+        wing.hit(melee,melee.intersectObjects(solids,false)[0]?.distance??melee.far,true);
       }
       punch=Math.max(0,punch-dt);
       if(!punch && queued) {queued=false;strike();}
