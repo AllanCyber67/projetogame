@@ -103,12 +103,10 @@ export function pistol(parent) {
     box(slide,black,.004,.014,.082,s*.027,.02,-.128);
     box(slide,teal,.005,.005,.045,s*.027,.02,-.14);
     box(slide,black,.009,.010,.016,s*.012,.047,.021);
-    box(slide,teal,.005,.004,.002,s*.012,.049,.031);
   }
   shaft(slide,steel,.016,.018,0,.021,-.187);
   shaft(slide,black,.011,.003,0,.021,-.197);
-  box(slide,black,.007,.016,.009,0,.048,-.165);
-  box(slide,0xff862e,.005,.005,.003,0,.052,-.158);
+  box(slide,steel,.0018,.012,.004,0,.046,-.165);
   return {root,slide};
 }
 

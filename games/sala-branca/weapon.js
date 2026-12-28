@@ -90,6 +90,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   }));
   let firstFlash=false;
   flash.add(spark);
+  let diameter=18;
   let armed=false,aim=false,rounds=0,selected=null;
   let action='',time=0,lift=0,ads=0,turn=0,lastYaw=null;
   const spare=[];
@@ -324,6 +325,11 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const {kick,glide,air,lagX,lagY,twist,age}=handling;
     const steps=player.slide?0:1-glide;
     const motion=gait.motion*steps,pace=gait.run*steps;
+    if(armed) {
+      const targetDiameter=18+14*pace+(player.grounded?0:20);
+      diameter=approach(diameter,targetDiameter);
+      dot.style.setProperty("--diameter",Math.round(diameter)+"px");
+    }
     ads=approach(ads,armed&&aim&&!action);
     const down=ease(-pitch,.24,1.32);
     // O pulso acompanha a perna oposta com um pequeno atraso.
@@ -364,8 +370,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const bounce=motion*weight*Math.cos(2*phase-.48);
     const side=gait.lateral*weight*steps;
     const service=reload?new V(Math.min(.19,camera.aspect*.145),.006,-.49):new V(Math.min(.31,camera.aspect*.175),.045,-.48);
-    grip.position.copy(rest(1)).lerp(new V(.012,-.095,-.43),lift)
-      .lerp(new V(.001,-.055,-.264),ads).lerp(service,inspect);
+    grip.position.copy(rest(1)).lerp(new V(.012,-.126,-.43),lift)
+      .lerp(new V(.001,-.064,-.264),ads).lerp(service,inspect);
     grip.position.x+=lift*(sway*(.008+.014*pace)-side*.022);
     grip.position.y+=lift*(bounce*(.005+.009*pace)-.008*pace*(1-inspect)*(1-ads))+kick*.032;
     grip.position.z+=kick*.054+lift*pace*.012*bounce;
@@ -498,7 +504,10 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     // Correndo, o tiro acompanha a posição visível da massa de mira.
     sightOffset.set(0,0);
     if(shake>0) {
-      const tip=grip.localToWorld(new V(0,.052,-.158)).project(lens);
+      // Compensa o rebaixo visual para manter a trajetória original.
+      const tip=grip.localToWorld(new V(0,.052,-.158));
+      tip.y+=(.031*lift*(1-ads)+.009*ads)*(1-inspect);
+      tip.project(lens);
       sightOffset.set(tip.x,tip.y).multiplyScalar(ads*ease(amplitude,0,.3));
     }
     renderer.autoClear=false;
