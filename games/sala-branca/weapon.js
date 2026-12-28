@@ -178,6 +178,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     armed=slot==='gun';
     aim=false;
     lift=ads=0;
+    dot.classList.remove("aimed");
     dot.style.transform=dot.style.opacity="";
     dot.classList.toggle('armed',armed);
   }
@@ -277,6 +278,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     camera.rotation.z+=kick*twist*.36;
   }
   function draw(renderer,dt,yaw,pitch,gait,holdingQ) {
+    dot.classList.remove("aimed");
     gravity(dt);
     turn=T.MathUtils.clamp(turn*Math.exp(-4*dt)+yaw-(lastYaw??yaw),-1,1);
     lastYaw=yaw;
@@ -385,6 +387,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       .lerp(new V(.003135,-.055945,-.264),ads).lerp(service,inspect);
     grip.position.x+=lift*(sway*(.008+.014*pace)-side*.022);
     grip.position.y+=lift*(bounce*(.005+.009*pace)-.008*pace*(1-inspect)*(1-ads))+kick*.032;
+    // Reserva cinco pixels entre a ponta do ferro e o centro do disparo.
+    const gap=10/innerHeight;
+    grip.position.y-=gap*.428/lens.projectionMatrix.elements[5]*ads;
     grip.position.z+=kick*.054+lift*pace*.012*bounce;
     grip.rotation.set((-.83+.64*down)*(1-lift)-.047*lift+.071*ads+.06*lift*(1-ads)*(1-inspect)+kick*.29-.045*pace*lift*(1-inspect)*(1-ads)
         +bounce*.023*lift+inspect*(reload?.23:.07),
@@ -516,7 +521,12 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     sightOffset.set(0,0);
     if(ads>.01) {
       const tip=gun.slide.localToWorld(new V(0,.052,-.165)).project(lens);
-      sightOffset.set(tip.x,tip.y).multiplyScalar(ease(ads,.7,.98));
+      sightOffset.set(tip.x,tip.y+gap*ads).multiplyScalar(ease(ads,.7,.98));
+      if(armed && ads>.92) {
+        dot.classList.add("aimed");
+        dot.style.opacity="1";
+        dot.style.transform=`translate(${tip.x*innerWidth/2}px,${-tip.y*innerHeight/2-5}px)`;
+      }
     }
     renderer.autoClear=false;
     renderer.clearDepth();
