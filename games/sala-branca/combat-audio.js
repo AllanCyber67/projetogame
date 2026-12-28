@@ -43,13 +43,19 @@ export function createEffects(ctx,noise,master=ctx.destination) {
     layer(t+.052-.02*run,.13,power*.26,850*pitch,230,false,pan);
   }
 
-  function burst(kind,distance=0,pan=0) {
+  function burst(kind,distance=0,pan=0,muffled=false) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
-    const level=1/(1+.055*distance);
+    const level=(muffled?.74:1)/(1+.055*distance);
+    if(kind==='dispatch') {
+      layer(t,.24,.08*level,1820,610,false,pan);
+      layer(t,.08,.046*level,890,790,true,pan);
+      layer(t+.12,.16,.043*level,620,590,true,pan);
+      return;
+    }
     if(kind==='guardStep' || kind==='guardRun') {
       const power=(kind==='guardRun'?.13:.09)*level;
       layer(t,.11,power*.43,157*pitch,74,true,pan);
-      layer(t,.105,power,1050*pitch,290,false,pan);
+      layer(t,.105,power,(muffled?520:1050)*pitch,290,false,pan);
       layer(t+.043,.09,power*.36,720*pitch,180,false,pan);
       return;
     }
@@ -202,10 +208,10 @@ export function createEffects(ctx,noise,master=ctx.destination) {
         layer(at,.048,v*.086,f,155,true);
       }
     } else if(kind==='suppressed') {
-      layer(t,.15,.17,225*pitch,58,true);
-      layer(t,.18,.29,1320*pitch,210);
-      layer(t+.035,.055,.105,4400,650);
-      layer(t+.083,.07,.075,2900,510);
+      layer(t,.15,.17*level,225*pitch,58,true,pan);
+      layer(t,.18,.29*level,(muffled?640:1320)*pitch,210,false,pan);
+      layer(t+.035,.055,.105*level,muffled?920:4400,650,false,pan);
+      layer(t+.083,.07,.075*level,muffled?840:2900,510,false,pan);
     } else if(kind===true) {
       layer(t,.13,.88*level,11200*pitch,1700);
       layer(t,.32,.76*level,2200*pitch,210);

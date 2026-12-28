@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {atriumZ,hallZ,liftFloors,liftStops} from './room.js';
+import {atriumZ,hallZ,arrivalZ,hallCenter,hallStops,liftFloors,liftStops} from './room.js';
 
 const ease=t=>T.MathUtils.smoothstep(t,0,1);
 const coal=0x292927,brass=0xab8760,stone=0xb6aa93,steel=0x827d72;
@@ -108,6 +108,17 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
   const floors=4;
   const ray=new T.Raycaster();
   let state='idle',time=0,flash=0,arrived=false;
+  let lifts,called=false,callAge=0,backupAge=0;
+  function connect(pair) { lifts=pair; }
+  function upperTarget() {
+    if(!lifts || state!=='done' || player.x>47.82) return false;
+    camera.updateMatrixWorld();
+    ray.setFromCamera({x:0,y:0},camera);
+    const t=(47.69-camera.position.x)/ray.ray.direction.x;
+    if(!(t>0 && t<3)) return false;
+    const p=ray.ray.at(t,new T.Vector3());
+    return Math.abs(p.z-hallCenter+7.28)<.14 && Math.abs(p.y-1.35)<.19;
+  }
   function target() {
     if(arrived || player.x< -35.76 || player.x> -32.5 || Math.abs(player.z-atriumZ)>10) return;
     camera.updateMatrixWorld();
@@ -124,6 +135,10 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     if(effect) sound(effect);
   }
   function press() {
+    if(upperTarget()) {
+      if(!called) {called=true;sound('call');}
+      return true;
+    }
     const s=target();
     if(!s) return false;
     sound('call');
@@ -131,8 +146,57 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     else if(state==='idle') change('calling','motor');
     return true;
   }
-  function step(dt) {
+  function step(dt,backup=0) {
     time+=dt;
+    if(lifts) {
+      const [left,right]=lifts;
+      if(backup>0 && !backupAge) sound('motor');
+      if(backupAge<2.5 && backup>=2.5) sound('doors');
+      backupAge=backup;
+      right.light(backup>0 && backup<3.2);
+      right.open(ease((backup-2.5)/.65));
+      hallStops[1].top=backup>=3.15?-1:3.2;
+      if(state==='done') {
+        if(called) {
+          callAge+=dt;
+          if(callAge>=1.4 && callAge-dt<1.4) sound('doors');
+          left.light(callAge<2);
+          left.open(ease((callAge-1.4)/.65));
+          if(callAge>=2.05) hallStops[0].top=-1;
+        }
+        if(player.grounded && player.y>=10.22 && player.y<10.3 &&
+          Math.abs(player.x-27)<2.45 && Math.abs(player.z-hallCenter+16.5)<2.45) change('stairs');
+        else if(hallStops[0].top<0 && player.x>49.1 && Math.abs(player.z-hallCenter+5.3)<1.65) {
+          hallStops[0].top=3.2;
+          change('depart','doors');
+        }
+      }
+      if(state==='depart' || state==='stairs') {
+        const stairs=state==='stairs';
+        if(!stairs) {
+          left.open(1-ease(time/.64));
+          if(time>=.64 && time-dt<.64) sound('motor');
+        }
+        black.style.opacity=ease(stairs?time/.5:(time-.75)/1.45);
+        if(time>=(stairs?.55:2.3)) {
+          destination=arrivalZ;
+          Object.assign(player,new player.constructor(),{x:stairs?-34:-38,z:destination+4,eye:1.53});
+          car.position.z=destination+4;
+          car.updateWorldMatrix(true,true);
+          controls.open(stairs?1:0);
+          lifts=null;
+          onArrival(destination);
+          change(stairs?'landing':'arrival','chime');
+          if(stairs) liftStops[1].top=-1;
+        }
+        return;
+      }
+    }
+    if(state==='landing') {
+      black.style.opacity=1-ease(time/.55);
+      if(time>=.55) change('done');
+      return;
+    }
     flash=Math.max(0,flash-dt);
     stations[1].light(flash>0);
     stations[0].light(state==='calling'||state==='waiting');
@@ -189,19 +253,21 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     }
   }
   function view() {
+    if(lifts) lifts[0].focus.visible=upperTarget();
     const selected=target();
     for(const s of stations) s.focus.visible=s===selected;
-    if(state==='rising') {
+    if(state==='rising' || state==='depart') {
       const shake=(.019*Math.exp(-time*1.7)+.005)*ease(time/.14);
       camera.position.y+=shake*(Math.sin(time*49)+.48*Math.sin(time*77));
       camera.rotation.z+=shake*.33*Math.sin(time*32);
     }
   }
   function restart() {
+    if(lifts) {called=false;callAge=backupAge=0;change("done");lifts[0].open(0);hallStops[0].top=3.2;}
     dead=false;
     falling=0;
     black.style.opacity=0;
     Object.assign(player,new player.constructor(),{x:-38,z:destination+4,eye:1.53});
   }
-  return {press,step,view,restart,get arrived(){return arrived;},get dead(){return dead;}};
+  return {connect,press,step,view,restart,get arrived(){return arrived;},get dead(){return dead;}};
 }

@@ -1,4 +1,4 @@
-import {createEffects} from "./combat-audio.js?v=volume1";
+import {createEffects} from "./combat-audio.js?v=relay3";
 // Traços radiais apenas na periferia da visão.
 export function createWind() {
   const canvas=document.createElement('canvas');
@@ -107,7 +107,7 @@ export function createWind() {
     ctx.clearRect(0,0,canvas.width,canvas.height);
   }
   return {setVolume,start,update,stop,arc,
-    burst:(kind,distance,pan)=>effects?.burst(kind,distance,pan),
+    burst:(...args)=>effects?.burst(...args),
     slide:speed=>effects?.slide(speed),
     step:(side,run,bend)=>effects?.step(side,run,bend)
   };

@@ -421,7 +421,19 @@ for(const [x,z] of hallPlants) roundPot(x,hallCenter+z,.45,.78);
 for(const side of [-1,1]) roundPot(43.55,hallCenter+side*2.05,.45*.32,.78*.32,.91);
 hallBox(6,-.5,0,84,1,16,'floor');
 hallBox(6,hallHeight+.5,0,84,1,16,'ceiling');
-hallBox(48.5,hallHeight/2,0,1,hallHeight,16,'wall');
+export const hallStops=[];
+hallBox(48.5,1.6,0,1,3.2,7.2,'wall');
+hallBox(48.5,(hallHeight+3.2)/2,0,1,hallHeight-3.2,16,'wall');
+for(const s of [-1,1]) {
+  hallBox(48.5,1.6,s*7.5,1,3.2,1,'wall');
+  const z=hallCenter-atriumZ+s*5.3;
+  atriumBox(50,z,4,3.4,0,-1);
+  atriumBox(50,z,4,3.4,3.5,3.2);
+  atriumBox(52.1,z,.2,3.8,3.5);
+  for(const side of [-1,1]) atriumBox(50,z+side*1.8,4,.2,3.5);
+  atriumBox(48.12,z,.22,3.4,3.2);
+  hallStops.push(pieces.at(-1));
+}
 hallBox(6,hallHeight/2,8.5,84,hallHeight,1,'wall');
 for(const s of [-1,1]) hallBox(-36.5,1.6,s*4.85,1,3.2,6.3,'wall');
 hallBox(-36.5,(hallHeight+3.2)/2,0,1,hallHeight-3.2,16,'wall');

@@ -1,6 +1,7 @@
 import {updateAlert} from './alert.js';
 import {guardImpacts} from './guard-impact.js';
 import {createGuards} from './guards.js';
+import {acoustic} from './hall-response.js';
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
@@ -264,9 +265,12 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       } else b.fired=false;
     }
     const squad=active();
+    const before=squad.team?.arrival;
     squad.update(dt,clock,hp.value,(origin,landed,headshot,suppressed)=>{
       hearShot(origin,suppressed,true);
-      burst(suppressed?'suppressed':true,origin.distanceTo(camera.position));
+      const delta=origin.clone().sub(camera.position);
+      const d=upstairs()?acoustic(origin,camera.position):delta.length();
+      burst(suppressed?'suppressed':true,d,.8*(delta.x*Math.cos(yaw)-delta.z*Math.sin(yaw))/Math.max(1,d),d>delta.length()+4);
       if(!landed || !hp.value || player.impact) return;
       if(headshot) { hp.value=0; burst('head'); }
       else { hp.hit(); burst('body'); }
@@ -277,17 +281,19 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
         player.knockDown(true,1,1,-fx,-fz,5.5,0,0,fx,fz);
       }
     });
+    if(before===0 && squad.team.arrival>0) burst('dispatch',camera.position.distanceTo(squad.agents[0].root.position));
     for(const g of squad.agents) {
+      if(g.dormant) continue;
       const cue=updateAlert(waiting.visible?waiting:floor.visible?floor:scene,g,dt);
       if(dt<=0 || !g.hp || !hp.value || (!cue && !g.footfall)) continue;
       const delta=g.root.position.clone().sub(camera.position);
-      const distance=delta.length();
+      const distance=upstairs()?acoustic(g.root.position,camera.position):delta.length();
       const pan=.8*(delta.x*Math.cos(yaw)-delta.z*Math.sin(yaw))/Math.max(1,distance);
-      if(g.footfall && distance<28) burst(g.running?'guardRun':'guardStep',distance*2,pan);
+      if(g.footfall && distance<28) burst(g.running?'guardRun':'guardStep',distance*2,pan,distance>delta.length()+4);
       if(cue && distance<40) burst(cue,distance,pan);
     }
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
-  return {concealed:()=>active().concealed(),pickups:[patrol.sink,...patrol.tableGuns],push,focus,press,hit,update,respawn,loot:impacts.loot,hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
+  return {get arrival(){return patrol.team.arrival;},concealed:()=>active().concealed(),pickups:[patrol.sink,...patrol.tableGuns],push,focus,press,hit,update,respawn,loot:impacts.loot,hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
 }

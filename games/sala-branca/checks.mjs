@@ -1774,3 +1774,39 @@ for(const side of [-1,1]) {
   squad.update(.1,.1,true,()=>{});
   if(!g.visible || squad.concealed()) throw Error('Vaso ocultou lateral exposta');
 }
+{
+  const player=Object.assign(new Player(),{x:-33,z:hallZ+4});
+  const wall=new Three.Mesh(new Three.BoxGeometry(80,5,.2));
+  wall.position.set(0,1,hallZ-4);
+  wall.updateMatrixWorld();
+  const squad=createGuards(new Three.Scene(),[wall],player,'hall');
+  const [desk,smoker,a,b]=squad.agents;
+  const door=hallDoors[0],saved={...door};
+  smoker.hp=0;
+  smoker.root.position.y=-100;
+  squad.hearShot(new Three.Vector3(player.x,1,player.z),true);
+  if(a.searching || b.searching) throw Error('Som abafado atravessou distância excessiva');
+  squad.hearShot(new Three.Vector3(player.x,1,player.z));
+  if(!a.searching || !b.searching) throw Error('Tiro não chegou à sala');
+  player.x=0;
+  for(let i=0;i<510;i++) {
+    pushLeaf(door,player,1/60);
+    squad.update(1/60,i/60,true,()=>{});
+    if(i===45 && (desk.draw || desk.duck<.9)) throw Error('Chamada sem agachar');
+  }
+  if(!a.cornerTime || b.cornerTime || [a,b].some(g=>g.root.position.z<door.z)) throw Error('Saída coordenada');
+  if(squad.agents.filter(g=>g.reserve && !g.dormant && g.root.position.x<48 && g.searching).length!==4) throw Error('Reforços ausentes');
+  Object.assign(door,saved);
+}
+{
+  const player=Object.assign(new Player(),{x:32,z:hallZ+4});
+  const squad=createGuards(new Three.Scene(),[],player,'hall');
+  const desk=squad.agents[0];
+  desk.sleeping=false;
+  for(let i=0;i<360;i++) {
+    if(i===50) desk.hp=0;
+    squad.update(1/60,i/60,true,()=>{});
+  }
+  if(squad.team.arrival || squad.agents.some(g=>g.reserve && !g.dormant))
+    throw Error('Chamada interrompida enviou reforços');
+}

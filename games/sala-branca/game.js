@@ -1,10 +1,10 @@
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=arc7';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=loop1';
-import {createHall} from './hall.js?v=quiet2';
-import {hallZ,hallCenter} from './room.js';
-import {createEntrance} from './entrance.js?v=loop1';
+import {campaignLift} from './campaign-lift.js?v=relay3';
+import {createHall} from './hall.js?v=relay3';
+import {hallZ,hallCenter,hallStops} from './room.js';
+import {createEntrance} from './entrance.js?v=relay3';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -57,7 +57,7 @@ for (const p of pieces) {
   if(p.roundRadius) p.proxy=mesh;
   if(p.taper || p.sofa) mesh.raycast=()=>{}; // A malha inclinada visível recebe os tiros.
   // O bloqueio de passagem só vale para o corpo. Os tiros usam a cabine real.
-  if(liftStops.includes(p)) mesh.raycast=()=>{};
+  if(liftStops.includes(p)||hallStops.includes(p)) mesh.raycast=()=>{};
   mesh.receiveShadow=true;
   if (!p.shell) mesh.add(new T.LineSegments(new T.EdgesGeometry(geometry),line));
   (p.front < -29 ? missionSet : lobby).add(mesh);
@@ -182,8 +182,10 @@ const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,destinat
   scene.remove(entrance.site);
   if(destination===hallZ) {
     entrance=createHall(scene,solids,areca());
+    shuttle.connect(entrance.lifts);
     return;
   }
+  yaw=-Math.PI/2; pitch=0;
   entrance=createEntrance(scene,solids,areca(),1);
   sluice=createSluice(entrance.site,camera,wind.burst);
 },solids);
@@ -409,7 +411,7 @@ function frame(now) {
     if(launch && player.jumping) wing.hearStep(true);
     if(player.boostedLaunch && !player.impact) wind.arc();
     wing.push(player,tick);
-    if(player.z< -170) { entrance.step(player,tick); if(!wing.dead) shuttle.step(tick); }
+    if(player.z< -170) { entrance.step(player,tick); if(!wing.dead) shuttle.step(tick,wing.arrival); }
     if(player.z>=-170 || Math.abs(player.z-hallCenter)<32) bar.step(x,z,tick);
     elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;

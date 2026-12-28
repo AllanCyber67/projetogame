@@ -3,7 +3,7 @@ import {table,areca} from "./atelier.js";
 import {undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station} from './campaign-lift.js?v=loop1';
+import {station,cabin} from './campaign-lift.js?v=relay3';
 import {bindLeaf,pushLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -65,11 +65,17 @@ function rug() {
   return new T.MeshStandardMaterial({map,roughness:1});
 }
 
-function limestone() {
-  const material=new T.MeshStandardMaterial({color:0xc0af91,roughness:.53});
+function limestone(color=0xc0af91) {
+  const material=new T.MeshStandardMaterial({color,roughness:.46});
   material.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 stone;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nstone=(modelMatrix*vec4(position,1.)).xyz;');
+      `#include <begin_vertex>\n
+#ifdef USE_INSTANCING
+stone=(instanceMatrix*vec4(position,1.)).xyz;
+#else
+stone=(position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz)));
+#endif
+`);
     s.fragmentShader=`varying vec3 stone;
       float grains(vec2 p) {
         vec2 f=fract(p);
@@ -83,6 +89,8 @@ function limestone() {
       vec2 st=vec2(stone.z+.37*stone.y,stone.x+.8*stone.y);
       float cloud=grains(st*3.)+.48*grains(st*12.)+.26*grains(st*46.);
       float vein=abs(sin(3.7*st.x+st.y+4.*cloud));
+      float seam=abs(sin(.92*st.x+1.46*st.y+.76*cloud+1.42*grains(st*.7)));
+      diffuseColor.rgb+=vec3(.028,.024,.02)*(1.-smoothstep(.0,.038,seam));
       diffuseColor.rgb*=.83+.19*cloud+.10*grains(st*138.)-.12*(1.-smoothstep(.0,.12,vein));
     `);
   };
@@ -97,7 +105,7 @@ export function createHall(scene,solids,tree) {
   const materials={
     porcelain:new T.MeshStandardMaterial({color:0xf1ece0}),
     partition:new T.MeshStandardMaterial({color:0x506161}),
-    stall:finish(0x726f65,"leaf"),carpet:rug(),marble:limestone(),
+    stall:limestone(0x535454),basalt:limestone(0x494c4c),honey:limestone(0xb1a087),carpet:rug(),marble:limestone(),
     nickel:new T.MeshStandardMaterial({color:0x989287,metalness:.32,roughness:.32}),
     walnut:new T.MeshStandardMaterial({color:0x573321}),
 
@@ -114,8 +122,18 @@ export function createHall(scene,solids,tree) {
     if(paint==='trim') solids.push(mesh);
     return mesh;
   }
-  for(const paint of new Set(hallShell.map(p=>p.paint))) {
-    const parts=hallShell.filter(p=>p.paint===paint);
+  const shell=hallShell.map(p=>{
+    if(p.x>=.7 && p.x<=13.3 && p.z< -9) {
+      if(p.paint==='floor') return {...p,paint:'basalt'};
+      if(p.paint==='wall') return {...p,paint:p.h===7?'honey':'marble'};
+    }
+    return p;
+  });
+  // Revestimento só na face interna da parede da entrada.
+  for(const side of [-1,1]) box(7+side*3.33,3.5,-9.011,5.34,7,.022,'honey');
+  box(7,4.825,-9.011,1.32,4.35,.022,'honey');
+  for(const paint of new Set(shell.map(p=>p.paint))) {
+    const parts=shell.filter(p=>p.paint===paint);
     const batch=new T.InstancedMesh(cube,materials[paint],parts.length);
     parts.forEach(({x,y,z,w,h,d},i)=>batch.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)));
     site.add(batch);
@@ -127,13 +145,20 @@ export function createHall(scene,solids,tree) {
     mesh.position.set(x,y,z);
     site.add(mesh);
   }
+  const lifts=[];
   for(const s of [-1,1]) {
     if(s>0) box(6,.095,7.987,84,.19,.024,'trim');
     const end=new T.Group();
     end.rotation.y=Math.PI;
     end.position.set(12,0,0);
     site.add(end);
-    station(end,s*5.3,true,solids);
+    const panel=station(end,s*5.3,false,solids);
+    const car=new T.Group();
+    car.position.z=s*5.3;
+    end.add(car);
+    const doors=cabin(car,solids);
+    doors.open(0);
+    lifts[s>0?0:1]={...panel,...doors};
     box(-35.94,1.61,s*1.81,.12,3.22,.22,'trim');
   }
   box(-35.94,3.32,0,.12,.22,3.84,'trim');
@@ -230,6 +255,12 @@ export function createHall(scene,solids,tree) {
 
     for(let i=-2;i<=2;i++) box(32.5+side*7.96,i*10.24+1.8,-22,.08,.16,5,'lamp');
   }
+  for(const side of [-1,1]) {
+    const lamp=new T.PointLight(0xffe3b1,4.8,6.6);
+    lamp.position.set(6.6,4.6,-14.5+side*2.4);
+    site.add(lamp);
+  }
+  let stairShade=0;
   function round(x,y,z,r,h,paint) {
     const mesh=new T.Mesh(new T.CylinderGeometry(r,r,h,48),materials[paint]);
     mesh.position.set(x,y,z);
@@ -409,6 +440,8 @@ export function createHall(scene,solids,tree) {
   });
   site.updateMatrixWorld(true);
   function step(player,dt) {
+    stairShade=T.MathUtils.smoothstep(player.x,23,25)*T.MathUtils.smoothstep(hallCenter-player.z,9,16);
+
     stalls.forEach((leaf,i)=>{
       pushLeaf(leaf,{x:player.z-hallCenter,z:player.x,y:player.y},dt);
       cubicles[i].rotation.y=leaf.angle-Math.PI/2;
@@ -420,13 +453,13 @@ export function createHall(scene,solids,tree) {
       pivots[i].updateMatrixWorld(true);
     });
   }
-  return {site,step,light(active,ambient,sun){
+  return {site,lifts,step,light(active,ambient,sun){
     site.visible=active;
     if(!active) return;
     scene.background=null;
     ambient.color.setHex(0xfff2d8);
     ambient.groundColor.setHex(0xc4bcae);
-    ambient.intensity=1.55;
+    ambient.intensity=1.48-.81*stairShade;
     sun.intensity=0;
   }};
 }
