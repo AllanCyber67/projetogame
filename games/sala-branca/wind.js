@@ -1,4 +1,4 @@
-import {createEffects} from "./combat-audio.js?v=draw4";
+import {createEffects} from "./combat-audio.js?v=volume1";
 // Traços radiais apenas na periferia da visão.
 export function createWind() {
   const canvas=document.createElement('canvas');
@@ -9,6 +9,11 @@ export function createWind() {
     angle:Math.random()*Math.PI*2,phase:Math.random(),speed:1.6+Math.random()*1.4
   }));
   let audio,effects,noise,level=0,phase=0;
+  let output,volume=1;
+  function setVolume(value) {
+    volume=value;
+    if(output) output.gain.value=value;
+  }
   function start() {
     if (!window.AudioContext) return;
     if (audio) return audio.resume();
@@ -16,7 +21,10 @@ export function createWind() {
     noise=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate);
     const samples=noise.getChannelData(0);
     for (let i=0;i<samples.length;i++) samples[i]=2*Math.random()-1;
-    effects=createEffects(audio,noise);
+    output=audio.createGain();
+    output.gain.value=volume;
+    output.connect(audio.destination);
+    effects=createEffects(audio,noise,output);
   }
   const duration=.27;
   let remaining=0;
@@ -98,7 +106,7 @@ export function createWind() {
     level=0;
     ctx.clearRect(0,0,canvas.width,canvas.height);
   }
-  return {start,update,stop,arc,
+  return {setVolume,start,update,stop,arc,
     burst:(kind,distance,pan)=>effects?.burst(kind,distance,pan),
     slide:speed=>effects?.slide(speed),
     step:(side,run,bend)=>effects?.step(side,run,bend)

@@ -266,7 +266,11 @@ button.onclick=async()=>{
 const music=new Audio(new URL('./depois-da-meia-noite.mp3',import.meta.url).href);
 const action=new Audio(new URL('./pulso-violeta.mp3',import.meta.url).href);
 music.loop=action.loop=true;
-action.volume=0;
+const volume=document.querySelector('#volume');
+const percent=document.querySelector('output');
+const volumeKey='sala-branca.volume';
+try { volume.value=localStorage.getItem(volumeKey) ?? '100'; } catch {}
+let master=1;
 let blend=0,level=1;
 function soundtrack(dt) {
   const fight=wing.combat && !(wing.dead || shuttle.dead);
@@ -277,21 +281,35 @@ function soundtrack(dt) {
   blend=T.MathUtils.clamp(blend+(fight ? dt*3 : -dt*3),0,1);
   if(!blend && !action.paused) action.pause();
   level=T.MathUtils.clamp(level+((wing.dead || shuttle.dead) ? -dt*10 : dt*4),0,1);
-  music.volume=.16*(1-blend)*level;
-  action.volume=.085*blend*level;
+  mixTracks();
+}
+function mixTracks() {
+  music.volume=.16*(1-blend)*level*master;
+  action.volume=.085*blend*level*master;
 }
 function playTrack(track) {
   track.play().catch(error=>{
     if(error.name!=='AbortError') console.warn("Trilha indisponível",error);
   });
 }
-music.volume=.16;
+function applyVolume() {
+  master=volume.valueAsNumber/100;
+  percent.value=volume.value+'%';
+  wind.setVolume(master);
+  mixTracks();
+}
+applyVolume();
+volume.oninput=()=>{
+  applyVolume();
+  try { localStorage.setItem(volumeKey,volume.value); } catch {}
+};
 document.addEventListener('pointerlockchange',()=>{
   panel.hidden=document.pointerLockElement===renderer.domElement;
   button.textContent='Continuar';
   keys.clear();
   weapon.aim(false);
   if (!panel.hidden) {
+    panel.scrollTop=0;
     wind.stop();
     music.pause();
     action.pause();

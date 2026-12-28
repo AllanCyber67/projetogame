@@ -1,12 +1,12 @@
 // Camadas curtas sobre o mesmo ruído, com pontos de partida diferentes a cada toque.
-export function createEffects(ctx,noise) {
+export function createEffects(ctx,noise,master=ctx.destination) {
   const mix=ctx.createDynamicsCompressor();
   mix.threshold.value=-9;
   mix.knee.value=6;
   mix.ratio.value=7;
   mix.attack.value=.002;
   mix.release.value=.11;
-  mix.connect(ctx.destination);
+  mix.connect(master);
 
   function layer(start,length,level,from,to,tone=false,pan=0) {
     const src=tone?ctx.createOscillator():ctx.createBufferSource();
@@ -180,7 +180,7 @@ export function createEffects(ctx,noise) {
       level.gain.setValueAtTime(0,t);
       level.gain.linearRampToValueAtTime(.009,t+.16);
       level.gain.exponentialRampToValueAtTime(.00001,t+2.4);
-      ring.connect(level).connect(ctx.destination);
+      ring.connect(level).connect(master);
       ring.start(t);
       ring.stop(t+2.41);
     } else if(kind==='land') {

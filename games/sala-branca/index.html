@@ -19,9 +19,13 @@ main[hidden]+i.armed{width:var(--diameter,18px);height:var(--diameter,18px);box-
   border:1px solid rgba(255,255,255,.56);background:transparent}
 main{box-sizing:border-box;width:min(406px,88vw);max-height:96vh;overflow:auto}
 @media(max-height:850px){main{padding:14px 22px}h1{font-size:26px;margin-bottom:8px}div{padding:4px 0}button{padding:10px;margin-top:10px}}
+label{display:flex;align-items:center;gap:12px;padding:8px 0 14px;font-weight:600}
+#volume{flex:1;min-width:0;accent-color:#1854cc;cursor:pointer}
+output{width:5ch;text-align:right;font-variant-numeric:tabular-nums}
 </style>
 <main>
 <h1>Sala Branca</h1>
+<label for="volume">Volume geral<input id="volume" type="range" min="0" max="100" value="100"><output for="volume">100%</output></label>
 <div>Olhar<b>Mouse</b></div>
 <div>Andar<b>W A S D</b></div>
 <div>Correr<b>Shift</b></div>
@@ -44,6 +48,6 @@ main{box-sizing:border-box;width:min(406px,88vw);max-height:96vh;overflow:auto}
 <div>Pausar e liberar cursor<b>Esc</b></div>
 <button disabled>Carregando…</button>
 </main><i></i>
-<script type="importmap">{"imports":{"./guard-ai.js":"./guard-ai.js?v=watch3","./alert.js":"./alert.js?v=guard2","./wing.js":"./wing.js?v=hall2","./weapon.js":"./weapon.js?v=guard2","./guards.js":"./guards.js?v=scout2","./guard-model.js":"./guard-model.js?v=draw4","./guard-impact.js":"./guard-impact.js?v=shots2","./guard-fall.js":"./guard-fall.js?v=hall2","./blood-trails.js":"./blood-trails.js?v=hall2","./footprint.js":"./footprint.js?v=profile3","./doors.js":"./doors.js?v=hall2","./ragdoll.js":"./ragdoll.js?v=watch3","./ledge.js":"./ledge.js?v=tip1","./room.js":"./room.js?v=profile3","./atrium-finish.js":"./atrium-finish.js?v=hall2","./wind.js":"./wind.js?v=draw4","./motion.js":"./motion.js?v=arc7","./palm.js":"./palm.js?v=support2","./gloves.js":"./gloves.js?v=support2","./body.js":"./body.js?v=support2","./pistol.js":"./pistol.js?v=ring1"}}</script>
-<script type="module" src="./game.js?v=scout3"></script>
+<script type="importmap">{"imports":{"./guard-ai.js":"./guard-ai.js?v=watch3","./alert.js":"./alert.js?v=guard2","./wing.js":"./wing.js?v=hall2","./weapon.js":"./weapon.js?v=guard2","./guards.js":"./guards.js?v=scout2","./guard-model.js":"./guard-model.js?v=draw4","./guard-impact.js":"./guard-impact.js?v=shots2","./guard-fall.js":"./guard-fall.js?v=hall2","./blood-trails.js":"./blood-trails.js?v=hall2","./footprint.js":"./footprint.js?v=profile3","./doors.js":"./doors.js?v=hall2","./ragdoll.js":"./ragdoll.js?v=watch3","./ledge.js":"./ledge.js?v=tip1","./room.js":"./room.js?v=profile3","./atrium-finish.js":"./atrium-finish.js?v=hall2","./wind.js":"./wind.js?v=volume1","./motion.js":"./motion.js?v=arc7","./palm.js":"./palm.js?v=support2","./gloves.js":"./gloves.js?v=support2","./body.js":"./body.js?v=support2","./pistol.js":"./pistol.js?v=ring1"}}</script>
+<script type="module" src="./game.js?v=volume1"></script>
 </html>
