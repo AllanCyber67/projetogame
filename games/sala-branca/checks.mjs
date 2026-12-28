@@ -7,7 +7,7 @@ import {bindLeaf,doorFocus,pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
 import {contact} from "./footprint.js";
-import {potBodies,pieces,surface,ruins,arrivalZ,liftStops,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
+import {potBodies,pieces,surface,ruins,arrivalZ,liftStops,liftFloors,hallZ,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
 import {Player,tick} from './motion.js';
 import {createEntrance,deskDoor,floatRuins} from './entrance.js';
 
@@ -31,7 +31,7 @@ export function check() {
   }
   // As duas paradas têm a mesma soleira e o mesmo volume interno.
   for(const [i,stop] of liftStops.entries()) {
-    const rider=Object.assign(new Player(),{x:-33,z:(i?arrivalZ:atriumZ)+4});
+    const rider=Object.assign(new Player(),{x:-33,z:liftFloors[i]+4});
     walk(rider,150,{x:-1});
     assert(rider.x> -36,'porta fechada bloqueia a entrada');
     stop.top=-1;
@@ -1300,7 +1300,7 @@ import {cabin as buildCabin} from './campaign-lift.js';
 {
   const car=new Three.Group(),solids=[];
   const doors=buildCabin(car,solids);
-  for(const floor of [atriumZ,arrivalZ]) {
+  for(const floor of liftFloors) {
     car.position.z=floor+4;
     for(const aperture of [0,.2,.5,.9,1,.5,0]) {
       doors.open(aperture);
@@ -1359,7 +1359,7 @@ import {cabin as buildCabin} from './campaign-lift.js';
 
 {
   const stop=liftStops[0],top=stop.top;
-  const player=Object.assign(new Player(),{x:0,z:atriumZ+34});
+  const player=Object.assign(new Player(),{x:0,z:atriumZ+78});
   const scene=new Three.Scene(),solids=[];
   const squad=createGuards(scene,solids,player,true);
   const [desk,...pair]=squad.agents;
@@ -1393,7 +1393,7 @@ import {cabin as buildCabin} from './campaign-lift.js';
 // A mancha no balcão denuncia o incidente mesmo com o corpo fora de vista.
 {
   const scene=new Three.Scene(),stop=liftStops[0],top=stop.top;
-  const player=Object.assign(new Player(),{x:0,z:atriumZ+34});
+  const player=Object.assign(new Player(),{x:0,z:atriumZ+78});
   const squad=createGuards(scene,[],player,true);
   const [desk,a,b]=squad.agents;
   const point=desk.head.getWorldPosition(new Three.Vector3());
@@ -1477,7 +1477,10 @@ for(const side of [-1,1]) {
 // A perseguição sobrevive à perda de contato sem revelar o jogador oculto.
 {
   const player=Object.assign(new Player(),{x:-18,z:atriumZ+4});
-  const squad=createGuards(new Three.Scene(),[],player,true);
+  const wall=new Three.Mesh(new Three.BoxGeometry(1,6,72));
+  wall.position.set(0,2,atriumZ);
+  wall.updateMatrixWorld();
+  const squad=createGuards(new Three.Scene(),[wall],player,true);
   const stop=liftStops[0],top=stop.top;
   stop.top=-1;
   const [,a,b]=squad.agents;
@@ -1492,4 +1495,28 @@ for(const side of [-1,1]) {
   squad.reset();
   if(a.searching || b.memory.last) throw Error('Alerta persistiu após reinício');
   stop.top=top;
+}
+
+// A visão periférica mantém o alcance, sem revelar o balcão da cabine.
+{
+  const player=new Player(),scene=new Three.Scene();
+  const squad=createGuards(scene,[],player,true);
+  const g=squad.agents[1];
+  function sees(distance,angle) {
+    squad.reset();
+    const eye=g.head.getWorldPosition(new Three.Vector3());
+    player.x=eye.x+distance*Math.cos(angle*Math.PI/180);
+    player.z=eye.z+distance*Math.sin(angle*Math.PI/180);
+    squad.update(1/60,0,true,()=>{});
+    return g.visible>0;
+  }
+  if(sees(70,0)||sees(64,0)||!sees(62,0)) throw Error('Alcance da cabine');
+  for(const sign of [-1,1]) {
+    if(!sees(61,sign*84)||sees(61,sign*86)||sees(5,sign*120)) throw Error('Visão periférica');
+  }
+}
+{
+  const p=Object.assign(new Player(),{x:-35,z:hallZ+4});
+  for(let i=0;i<2200;i++) p.step({x:1,run:true});
+  if(p.y!==0 || p.x<47 || p.x>=48) throw Error('Corredor fechado sem piso ou limite');
 }

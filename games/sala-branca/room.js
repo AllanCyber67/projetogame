@@ -384,8 +384,12 @@ atriumBox(0,0,72,72,0,-1);
 atriumBox(0,-36.5,72,1,atriumHeight);
 // Poço junto à escada. A cabine é repetida no espaço isolado da fase seguinte.
 export const arrivalZ=atriumZ-200;
+// Cada parada conserva seu próprio espaço e colisões.
+export const hallZ=atriumZ-400;
+export const liftFloors=[atriumZ,arrivalZ,hallZ];
 export const liftStops=[];
-for(const dz of [0,arrivalZ-atriumZ]) {
+for(const origin of liftFloors) {
+  const dz=origin-atriumZ;
   const height=atriumHeight;
   const center=dz+4;
   atriumBox(-36.5,center,1,3.4,height,3.2);
@@ -401,6 +405,20 @@ for(const dz of [0,arrivalZ-atriumZ]) {
   atriumBox(-36.12,center,.22,3.4,3.2);
   liftStops.push(pieces.at(-1));
 }
+// Galeria fechada centrada na porta da cabine, de x=-36 até x=48.
+export const hallShell=[];
+function hallBox(x,y,z,w,h,d,paint) {
+  atriumBox(x,hallZ-atriumZ+4+z,w,d,y+h/2,y-h/2);
+  hallShell.push({x,y,z,w,h,d,paint});
+}
+hallBox(6,-.5,0,84,1,16,'floor');
+hallBox(6,16.5,0,84,1,16,'ceiling');
+hallBox(48.5,8,0,1,16,16,'wall');
+for(const s of [-1,1]) {
+  hallBox(6,8,s*8.5,84,16,1,'wall');
+  hallBox(-36.5,1.6,s*4.85,1,3.2,6.3,'wall');
+}
+hallBox(-36.5,9.6,0,1,12.8,16,'wall');
 atriumBox(0,36.5,72,1,atriumHeight,10);
 for(const {z,y} of stairRun) {
   add(0,atriumZ+z+.4,20,.8,y,.4,0,false,true);

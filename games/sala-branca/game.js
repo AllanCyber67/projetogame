@@ -1,7 +1,9 @@
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=arc7';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=shots2';
+import {campaignLift} from './campaign-lift.js?v=hall1';
+import {createHall} from './hall.js';
+import {hallZ} from './room.js';
 import {createEntrance} from './entrance.js?v=watch3';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
@@ -175,8 +177,12 @@ let sluice;
 let entrance=createEntrance(scene,solids,areca());
 const wind=createWind();
 const player=new Player();
-const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,()=>{
+const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,destination=>{
   scene.remove(entrance.site);
+  if(destination===hallZ) {
+    entrance=createHall(scene);
+    return;
+  }
   entrance=createEntrance(scene,solids,areca(),1);
   sluice=createSluice(entrance.site,camera,wind.burst);
 },solids);

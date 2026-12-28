@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {atriumZ,arrivalZ,liftStops} from './room.js';
+import {atriumZ,hallZ,liftFloors,liftStops} from './room.js';
 
 const ease=t=>T.MathUtils.smoothstep(t,0,1);
 const coal=0x292927,brass=0xab8760,stone=0xb6aa93,steel=0x827d72;
@@ -92,7 +92,7 @@ export function cabin(car,solids) {
 
 const floorSeconds=3, startup=1.2, riseSeconds=4.8;
 
-export function campaignLift(scene,site,camera,player,sound,onArrival,solids) {
+export function campaignLift(scene,site,camera,player,sound,onArrival,solids,destination=hallZ) {
   const stations=[station(site,4),station(site,-4)];
   const car=new T.Group();
   car.position.set(0,0,atriumZ+4);
@@ -163,16 +163,16 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids) {
       black.style.opacity=ease((time-1.15)/3.3);
       if(time>=riseSeconds) {
         // Troca de cenário sob o preto, preservando posição e olhar na cabine.
-        const dz=arrivalZ-atriumZ;
+        const dz=destination-atriumZ;
         player.z+=dz;
         for(const joint of player.impact?.rig.joints ?? []) {
           joint.pos.z+=dz;
           joint.prev.z+=dz;
         }
-        car.position.z=arrivalZ+4;
+        car.position.z=destination+4;
         car.updateWorldMatrix(true,true);
         arrived=true;
-        onArrival();
+        onArrival(destination);
         change('arrival','chime');
       }
     } else if(state==='arrival') {
@@ -181,7 +181,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids) {
     } else if(state==='exit') {
       controls.open(ease(time/.64));
       if(time>=.64) {
-        liftStops[1].top=-1;
+        liftStops[liftFloors.indexOf(destination)].top=-1;
         change('done');
       }
     }
@@ -199,7 +199,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids) {
     dead=false;
     falling=0;
     black.style.opacity=0;
-    Object.assign(player,new player.constructor(),{x:-38,z:arrivalZ+4,eye:1.53});
+    Object.assign(player,new player.constructor(),{x:-38,z:destination+4,eye:1.53});
   }
   return {press,step,view,restart,get arrived(){return arrived;},get dead(){return dead;}};
 }

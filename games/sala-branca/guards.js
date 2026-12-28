@@ -4,6 +4,7 @@ import {guardModel} from './guard-model.js';
 import {observe,patrolRoute,coverSpot,combatStep} from './guard-ai.js';
 
 const V=T.Vector3;
+const sightRange=63,peripheral=Math.cos(85*Math.PI/180);
 const approach=(value,target,step)=>value+T.MathUtils.clamp(target-value,-step,step);
 
 export function createGuards(scene,solids,player,reception=false) {
@@ -45,7 +46,7 @@ export function createGuards(scene,solids,player,reception=false) {
         const point=clue.isVector3 ? clue.clone():clue.getWorldPosition(new V());
         if(clue.isVector3) point.y+=.02;
         const dx=point.x-eye.x,dz=point.z-eye.z;
-        if(eye.distanceTo(point)>37 || -dx*Math.sin(yaw)-dz*Math.cos(yaw)<.35*Math.hypot(dx,dz) || !clear(eye,point)) continue;
+        if(eye.distanceTo(point)>37 || -dx*Math.sin(yaw)-dz*Math.cos(yaw)<peripheral*Math.hypot(dx,dz) || !clear(eye,point)) continue;
         const team=reception && g.room ? agents.filter(b=>b.hp && b.room && b.departed):[g];
         for(const b of team) {
           b.found.add(body);
@@ -96,7 +97,7 @@ export function createGuards(scene,solids,player,reception=false) {
   function sense(g,eye) {
     const dx=player.x-eye.x,dz=player.z-eye.z,d=Math.hypot(dx,dz);
     const yaw=g.root.rotation.y;
-    if(d>26 || d<.001 || -dx*Math.sin(yaw)-dz*Math.cos(yaw)<d*(g.memory.last ? .12 : .54)) return 0;
+    if(d>sightRange || d<.001 || -dx*Math.sin(yaw)-dz*Math.cos(yaw)<d*peripheral) return 0;
     let count=0;
     for(const [offset,height] of [[0,.96],[0,.65],[-.24,.73],[.24,.73],[0,.26]]) {
       const sample=new V(player.x+offset*dz/d,player.y+player.height*height,player.z-offset*dx/d);
@@ -129,7 +130,7 @@ export function createGuards(scene,solids,player,reception=false) {
       const mobility=prone ? .14 : g.legs.size ? .43 : 1;
       g.crawl=approach(g.crawl,prone?1:0,dt*2.5);
       const nearby=alive && !player.impact && (reception ?
-        (!g.room || player.x>=-37.05 || liftStops[0].top<0) && Math.hypot(player.x-pos.x,player.z-pos.z)<27 :
+        (!g.room || player.x>=-37.05 || liftStops[0].top<0) && Math.hypot(player.x-pos.x,player.z-pos.z)<sightRange+.5 :
         player.z>=gate.z-3 && player.z<=gate.z+27);
       if(!nearby && !g.departed && !g.searching && !g.memory.last && !g.draw && pos.distanceTo(g.home)<.15) continue;
       g.scan-=dt;

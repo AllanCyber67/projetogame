@@ -29,7 +29,7 @@ function formwork() {
 }
 
 // Textura contínua em metros, inclusive nas peças instanciadas.
-export function finishes(origin=atriumZ) {
+export function finishes(origin=atriumZ,indoor=false) {
   const data=new Uint8Array(256*256);
   for(let i=0;i<data.length;i++) data[i]=Math.random()*256;
   const grain=new T.DataTexture(data,256,256,T.RedFormat);
@@ -37,10 +37,11 @@ export function finishes(origin=atriumZ) {
   grain.minFilter=T.LinearMipMapLinearFilter;
   grain.magFilter=T.LinearFilter;
   grain.generateMipmaps=grain.needsUpdate=true;
-  const forms=origin===atriumZ?null:formwork();
+  const standard=origin===atriumZ || indoor;
+  const forms=standard?null:formwork();
   return (color,stone=false)=>{
     const material=new T.MeshStandardMaterial({color,roughness:.86});
-    material.customProgramCacheKey=()=>origin+':'+stone;
+    material.customProgramCacheKey=()=>origin+':'+stone+':'+indoor;
     material.onBeforeCompile=s=>{
       s.uniforms.beacon=beacon;
       s.uniforms.potShade=potShade;
@@ -63,7 +64,7 @@ export function finishes(origin=atriumZ) {
         #include <color_fragment>
         bool flatFace=axis.y>.8;
         vec2 uv=flatFace?texPoint.xz:(axis.x>.8?texPoint.zy:texPoint.xy);
-        ${origin===atriumZ?'':'if(axis.x>.8 && abs(localPoint.x-36.)<.01) uv=localPoint.zy;'}
+        ${standard?'':'if(axis.x>.8 && abs(localPoint.x-36.)<.01) uv=localPoint.zy;'}
         vec2 grid=uv/(flatFace?vec2(3.,2.):vec2(2.,4.));
         vec2 edge=abs(fract(grid+.5)-.5);
         vec2 joint=smoothstep(vec2(.001),vec2(.003)+fwidth(grid),edge);
@@ -72,11 +73,11 @@ export function finishes(origin=atriumZ) {
         float runs=texture2D(grain,uv*vec2(.14,.002)).r;
         float panel=texture2D(grain,(floor(grid)+.5)/256.).r;
         float tone=.99+.46*(pores-.5)+.17*(mottling-1.)+.11*(panel-.5)+.16*(runs-.5);
-        ${origin===atriumZ?'':'if(localPoint.x<26.29 || (localPoint.x<67.99 && (!flatFace || localPoint.y>.01)))'} tone*=mix(.57,1.,min(joint.x,joint.y));
-        if(!flatFace ${origin===atriumZ?'':'&& localPoint.x<67.99'}) {
+        ${standard?'':'if(localPoint.x<26.29 || (localPoint.x<67.99 && (!flatFace || localPoint.y>.01)))'} tone*=mix(.57,1.,min(joint.x,joint.y));
+        if(!flatFace ${standard?'':'&& localPoint.x<67.99'}) {
           float tie=length((edge-vec2(.09,.06))*vec2(2.,4.));
           tone*=mix(.32,1.,smoothstep(.017,.034,tie));
-          ${origin===atriumZ?'tone*=.61+.39*smoothstep(0.,2.5,localPoint.y);':''}
+          ${standard?'tone*=.61+.39*smoothstep(0.,2.5,localPoint.y);':''}
         }
         diffuseColor.rgb*=tone;
       `);
@@ -92,13 +93,29 @@ export function finishes(origin=atriumZ) {
         float brush=texture2D(grain,localPoint.zy*vec2(.003,.65)).r;
         diffuseColor.rgb*=.96+.27*(brush-.5)+.085*(mottling-1.);
       `);
+      if(indoor) {
+        // Luz indireta das faixas do teto e sombra de contato nas juntas.
+        s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+          vec3 p=localPoint;
+          float side=8.-abs(p.z);
+          float endWall=min(p.x+36.,48.-p.x);
+          float edgeDist=axis.y>.8?min(side,endWall):min(p.y,16.-p.y);
+          float bay=abs(mod(p.x,12.)-6.);
+          float wash=exp(-.115*bay*bay);
+          float high=smoothstep(0.,16.,p.y);
+          outgoingLight*=.6+.38*smoothstep(0.,.95,edgeDist);
+          outgoingLight+=diffuseColor.rgb*vec3(1.,.86,.63)*wash*(.36+high*.95);
+          #include <opaque_fragment>
+        `);
+        return;
+      }
       s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
         vec2 plan=abs(localPoint.xz);
         float wall=min(36.-plan.x,36.-plan.y);
         if(localPoint.z>30. && plan.x<10.) wall=10.-plan.x;
         float pot=length(max(abs(plan-vec2(33.3,9.2))-.8,0.));
         float contact=min(wall,pot);
-        ${origin===atriumZ?'':`
+        ${standard?'':`
           if(localPoint.x>31.) {
             contact=min(122.-localPoint.x,28.-plan.y);
             if(localPoint.x<36.) contact=min(length(max(abs(plan-vec2(33.3,5.4))-.8,0.)),length(vec2(36.-localPoint.x,max(0.,3.-plan.y))));
@@ -108,13 +125,13 @@ export function finishes(origin=atriumZ) {
               for(int j=0;j<2;j++) contact=min(contact,max(0.,length(localPoint-potShade[j])-.74));
           }
         `}
-        ${origin===atriumZ?`
+        ${standard?`
         if(localPoint.y<.01) outgoingLight*=.43+.57*smoothstep(0.,1.55,contact);
         else if(wall<.1) outgoingLight*=.6+.4*smoothstep(0.,4.,localPoint.y);
         `:'if(axis.y>.8) outgoingLight*=.43+.57*smoothstep(0.,1.55,contact);'}
         float haze=smoothstep(8.,116.,localPoint.y);
         vec3 sunMist=vec3(1.,.93,.76);
-        ${origin===atriumZ?'':`
+        ${standard?'':`
           // A luz fria começa na fenda. O concreto mantém o acabamento do átrio.
           float chamber=smoothstep(36.,68.,localPoint.x);
           float corridor=smoothstep(35.,41.,localPoint.x)*(1.-smoothstep(63.,70.,localPoint.x));
@@ -159,7 +176,7 @@ export function finishes(origin=atriumZ) {
           haze=mix(haze,smoothstep(18.,94.,localPoint.y),chamber);
         `}
         outgoingLight=mix(outgoingLight,sunMist,haze);
-        ${origin===atriumZ?'':`
+        ${standard?'':`
           // Modulação final: a luz difusa da galeria também preserva as juntas.
           ${stone ? `
           bool deck=axis.y>.8 && localPoint.x>26.29 && localPoint.y<.01 && localPoint.y>=-1.;
