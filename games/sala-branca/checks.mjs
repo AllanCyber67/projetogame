@@ -1389,3 +1389,50 @@ import {cabin as buildCabin} from './campaign-lift.js';
   if(pair.some(g=>!g.searching || !g.draw || g.warning)) throw Error('Busca interrompida');
   stop.top=top;
 }
+
+// A mancha no balcão denuncia o incidente mesmo com o corpo fora de vista.
+{
+  const scene=new Three.Scene(),stop=liftStops[0],top=stop.top;
+  const player=Object.assign(new Player(),{x:0,z:atriumZ+34});
+  const squad=createGuards(scene,[],player,true);
+  const [desk,a,b]=squad.agents;
+  const point=desk.head.getWorldPosition(new Three.Vector3());
+  guardImpacts(scene).hit(desk,{object:desk.head,point},new Three.Vector3(1,0,0));
+  desk.root.position.x=100;
+  stop.top=-1;
+  let time=0;
+  function advance(seconds) {
+    for(let i=0;i<30*seconds;i++) squad.update(1/30,time+=1/30,true,()=>{});
+  }
+  advance(.5);
+  if(a.root.position.x===a.home.x || b.root.position.x!==b.home.x) throw Error('Saída sincronizada');
+  advance(14);
+  if(a.draw || b.draw) throw Error('Saque prematuro');
+  advance(4);
+  if(a.role!=='inspect'|| b.role!=='cover'|| !b.gun.visible || a.root.position.x-b.root.position.x<8)
+    throw Error('Dupla não dividiu a investigação');
+  const cover=b.root.position.x;
+  advance(10);
+  if(a.role!=='hold'|| b.role!=='return'|| b.root.position.x>=cover) throw Error('Retorno da cobertura');
+  stop.top=top;
+}
+{
+  function reaction(armed) {
+    const player=Object.assign(new Player(),{x:-30,z:atriumZ+3.22});
+    const squad=createGuards(new Three.Scene(),[],player,true);
+    const [,g,other]=squad.agents;
+    g.armedAtPost=armed;
+    squad.reset();
+    other.hp=0;
+    other.root.position.x=100;
+    let first=0;
+    for(let i=1;i<=100&&!first;i++) {
+      squad.update(1/60,i/60,true,()=>{first=i/60;});
+      if(i===18 && !armed && (g.head.rotation.x>-.4 || g.gun.visible)) throw Error('Saque sem olhar para o bolso');
+    }
+    if(!first) throw Error('Guarda não disparou');
+    return first;
+  }
+  const delay=reaction(false)-reaction(true);
+  if(delay<.5 || delay>.8) throw Error('Tempo adicional do saque '+delay);
+}

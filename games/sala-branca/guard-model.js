@@ -67,6 +67,7 @@ export function guardModel(scene,style) {
     const lapel=box(coat,cloth,.076,.337,.024,s*.085,1.354,-.145);
     lapel.rotation.set(-.09,0,-s*.39);
     box(coat,white,.075,.111,.02,s*.103,1.466,-.163).rotation.z=s*.65;
+    box(coat,cloth,.114,.019,.024,s*.145,1.015,-.103).rotation.z=s*.17;
     const thigh=group(root),shin=group(thigh);
     thigh.position.set(s*.108,.935,0);
     shin.position.y=-.426;
@@ -102,9 +103,14 @@ export function guardModel(scene,style) {
     m.quaternion.setFromUnitVectors(up,axis.normalize());
   }
   const legs=new Set();
-  let phase=0;
+  let phase=style*2.17;
   function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0,crawl=0,disarmed=false,rest=0) {
-    phase+=dt*Math.min(12,speed*(3.5+6*crawl));
+    phase+=dt*Math.min(12,speed*(3.3+style*.09+6*crawl));
+    const smooth=T.MathUtils.smoothstep;
+    const reach=smooth(draw,0,.33);
+    const glance=reach*(1-smooth(draw,.44,.88));
+    draw=smooth(draw,.33,1);
+    aim*=smooth(draw,.48,1);
     const stride=Math.min(1,speed/4);
     const limp=legs.size===1 ? (legs.has('rightLeg')?-1:1):0;
     const hobble=limp*Math.min(1,speed)*Math.sin(phase);
@@ -112,12 +118,14 @@ export function guardModel(scene,style) {
     waist.rotation.x=-1.23*crawl;
     // Flexão a partir do quadril, com a têmpora apoiada a 91 cm do chão.
     waist.rotation.x-=1.355*rest;
-    head.rotation.set(1.07*crawl+.26*rest,.58*rest,.19*rest);
+    head.rotation.set(1.07*crawl+.26*rest-.57*glance,.58*rest+.26*glance,.19*rest);
     waist.rotation.z=-lean*.62+.11*hobble;
-    waist.position.x=lean*.11;
+    waist.position.x=lean*.11+.026*stride*Math.sin(phase);
+    waist.rotation.y=.105*stride*Math.sin(phase)*(1-aim);
     coat.position.y=-.87+.034*stride*Math.cos(phase*2);
     gun.visible=!disarmed && draw>.04;
-    gun.position.set(-.267+.235*draw,.99+draw*(.24+.25*aim),-.06-.49*draw+.05*kick);
+    gun.position.set(-.231+.199*draw,1.01+draw*(.22+.25*aim)+.13*Math.sin(draw*Math.PI),
+      -.053-.497*draw+.05*kick);
     gun.rotation.x=-1.4*(1-draw)-.43*draw*(1-aim)+pitch*aim+.19*kick;
     gun.position.lerp(new V(-.13,1.92,.04),crawl);
     gun.rotation.x+=crawl*1.23;
@@ -139,7 +147,8 @@ export function guardModel(scene,style) {
       const elbow=new V(s*(.265+.04*draw),1.135+.2*aim,.024+.14*step*(1-draw)-.28*draw);
       hand.position.set(s*.258,.866,.28*step);
       const grip=gun.position.clone().add(new V(s<0?0:.065,-.075,s<0?0:-.033));
-      hand.position.lerp(grip,s<0 ? Math.sqrt(draw):draw);
+      if(s<0) elbow.z+=.13*glance;
+      hand.position.lerp(grip,s<0 ? reach:draw);
       if(crawl) {
         elbow.lerp(new V(s*.31,1.54,-.31),crawl);
         if(s>0 || disarmed) hand.position.lerp(new V(s*.29,1.72+.16*wave*Math.min(1,speed*3),-.42),crawl);

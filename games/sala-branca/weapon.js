@@ -329,9 +329,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const steps=player.slide?0:1-glide;
     const motion=gait.motion*steps,pace=gait.run*steps;
     if(armed) {
-      // Dois apoios por ciclo. No ar e no deslize a abertura acompanha a velocidade.
-      const pulse=Math.cos(2*phase);
-      const stride=18+motion*(13+4*pulse)+pace*(31+5*pulse);
+      const stride=18+motion*13+pace*31;
       const momentum=ease(player.speed,0,11);
       const targetDiameter=!player.grounded ? 66+16*momentum :
         player.slide ? 56+18*momentum : stride;

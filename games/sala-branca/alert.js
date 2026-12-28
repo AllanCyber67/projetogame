@@ -95,7 +95,8 @@ function symbol(kind) {
   const c=canvas.getContext('2d');
   c.fillStyle=c.strokeStyle=kind==='Z'?'#d0e5f4':'#ffd448';
   c.shadowColor='#201805';
-  c.shadowBlur=6;
+  c.shadowBlur=8;
+  c.lineJoin="round";
   if(kind==='wake') {
     c.lineCap='round';
     c.lineWidth=7;
@@ -108,6 +109,9 @@ function symbol(kind) {
   } else {
     c.font='italic 900 104px sans-serif';
     c.textAlign='center';
+    c.lineWidth=6;
+    c.strokeStyle="rgba(32,24,5,.65)";
+    c.strokeText(kind,62,102);
     c.fillText(kind,62,102);
   }
   const map=new T.CanvasTexture(canvas);
@@ -134,7 +138,7 @@ function status(scene,g,dt) {
     const sleep=kind==='Z',wake=kind==='wake';
     icon.position.y+=sleep?.24+t*.78:wake?.18:.46+.035*Math.sin(g.statusTime*3);
     if(sleep) icon.position.z+=.16*Math.sin(4*t);
-    icon.scale.setScalar(sleep?.19+.22*t:wake?1.08-.8*g.warning:.45);
+    icon.scale.setScalar(sleep?.19+.22*t:wake?1.1-.52*Math.pow(g.warning/.55,3):.45);
     icon.material.opacity=sleep?Math.sin(Math.PI*t):wake?Math.min(1,g.warning*6):1;
   }
 }

@@ -377,6 +377,7 @@ function frame(now) {
       crouch,jump:launch,edgeLaunch:launch && !grounded
     };
     player.step(input);
+    if(launch && player.jumping) wing.hearStep(true);
     if(player.boostedLaunch && !player.impact) wind.arc();
     wing.push(player,tick);
     if(player.z< -170) { entrance.step(player,tick); if(!wing.dead) shuttle.step(tick); }
@@ -393,6 +394,7 @@ function frame(now) {
     const amplitude=.029*body.run;
     bob+=(amplitude*Math.sin(2*body.phase)-bob)*(1-Math.exp(-32*tick));
     if(!grounded && player.grounded && fall>2 && !player.climb) {
+      wing.hearStep(true);
       const force=Math.min(1,fall/10);
       wind.burst('land',force);
       if(!player.impact && !player.slide) {

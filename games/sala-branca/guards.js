@@ -15,7 +15,7 @@ export function createGuards(scene,solids,player,reception=false) {
     const home=new V(x,0,z);
     model.root.position.copy(home);
     const facing=reception ? (room===0?1:-1)*Math.PI/2 : Math.atan2(x-gates[room].x,z-gates[room].z);
-    return {...model,reception,accessCard:reception ? room===0 : style===0 || style===3,room,home,facing,hp:1,crawl:0,disarmed:false};
+    return {...model,reception,armedAtPost:!reception && style===0,accessCard:reception ? room===0 : style===0 || style===3,room,home,facing,hp:1,crawl:0,disarmed:false};
   });
   function warn(g,origin) {
     if(!g.searching || g.sleeping) g.warning=.55;
@@ -39,15 +39,23 @@ export function createGuards(scene,solids,player,reception=false) {
     const eye=g.head.getWorldPosition(new V()),yaw=g.root.rotation.y;
     for(const body of agents) {
       if(body.hp || g.found.has(body)) continue;
-      for(const part of [body.pelvis,body.head,body.coat]) {
-        const point=part.getWorldPosition(new V());
+      const clues=[body.deskStain,body.poolPoint,body.pelvis,body.head,body.coat];
+      for(const clue of clues) {
+        if(!clue) continue;
+        const point=clue.isVector3 ? clue.clone():clue.getWorldPosition(new V());
+        if(clue.isVector3) point.y+=.02;
         const dx=point.x-eye.x,dz=point.z-eye.z;
-        if(eye.distanceTo(point)>30 || -dx*Math.sin(yaw)-dz*Math.cos(yaw)<.35*Math.hypot(dx,dz) || !clear(eye,point)) continue;
-        g.found.add(body);
-        warn(g,point);
-        // Mantém a dupla no piso livre, afastada das quinas do balcão.
-        if(reception && g.room) g.investigate=T.MathUtils.clamp(point.x-1.6,-33,29.8);
-        g.warning=.55;
+        if(eye.distanceTo(point)>37 || -dx*Math.sin(yaw)-dz*Math.cos(yaw)<.35*Math.hypot(dx,dz) || !clear(eye,point)) continue;
+        const team=reception && g.room ? agents.filter(b=>b.hp && b.room && b.departed):[g];
+        for(const b of team) {
+          b.found.add(body);
+          if(!b.visible && !b.memory.confirmed) warn(b,point);
+          b.warning=.55;
+          if(!reception || !b.room) continue;
+          b.role=b===g?'inspect':'cover';
+          b.investigate=b===g ? T.MathUtils.clamp(point.x-1.6,-33,29.8):Math.max(-33,b.root.position.x);
+          b.wait=0;
+        }
         return;
       }
     }
@@ -69,13 +77,13 @@ export function createGuards(scene,solids,player,reception=false) {
       if(!g.hp) continue;
       g.root.position.copy(g.home);
       g.root.rotation.set(0,g.facing,0);
-      Object.assign(g,{memory:{exposure:0,remaining:0},state:'guard',draw:0,aim:0,
+      Object.assign(g,{memory:{exposure:0,remaining:0},state:'guard',draw:g.armedAtPost?1:0,aim:0,
         cover:null,lean:0,seek:0,peek:0,settle:0,exposed:0,deadline:1.55+Math.random()*.25,peekEye:null,headClear:false,
         cooldown:0,recoil:0,scan:0,visible:0,lock:null});
       g.flash.visible=g.tracer.visible=false;
       g.rest=reception && !g.room && !g.legs.size && !g.disarmed ? 1:0;
-      Object.assign(g,{sleeping:!!g.rest,warning:0,searching:false,found:new Set(),investigate:null,bodyScan:0,departed:false});
-      g.pose(0,0,0,0,0,0,0,0,0,g.crawl,g.disarmed,g.rest);
+      Object.assign(g,{sleeping:!!g.rest,warning:0,searching:false,found:new Set(),investigate:null,role:null,wait:0,delay:g.room===2?.68:0,bodyScan:0,departed:false});
+      g.pose(0,0,g.draw,0,0,0,0,0,0,g.crawl,g.disarmed,g.rest);
     }
   }
   reset();
@@ -141,7 +149,7 @@ export function createGuards(scene,solids,player,reception=false) {
       }
       if(reception && g.visible) g.memory.confirmed=true;
       g.state=observe(g.memory,g.visible,g.visible?Math.min(dt,.1):dt,player);
-      g.exposed=g.headClear ? g.exposed+dt : 0;
+      g.exposed=g.headClear && g.draw>=.68 ? g.exposed+dt : 0;
       const lethal=g.exposed>=g.deadline;
       const alert=g.searching || !!g.memory.last,chase=g.state==='chase';
       const goal=g.memory.last||g.home;
@@ -168,17 +176,30 @@ export function createGuards(scene,solids,player,reception=false) {
       const startX=pos.x,startZ=pos.z;
       if(reception) {
         // Duas faixas atravessam o vão antes de se abrirem rumo ao balcão.
-        if(g.departed && !g.visible && !prone && !g.lock) {
+        if(g.departed) g.delay=Math.max(0,g.delay-dt);
+        if(g.role==='cover' && !agents.some(b=>b.hp && (b.role==='inspect' || b.role==='hold'))) {
+          g.role='inspect';
+          g.investigate=29.8;
+        }
+        if(g.departed && !g.delay && !g.visible && !prone && !g.lock) {
           const lane=g.room===1?-1:1;
           const next=pos.x< -35 ? {x:-34.9,z:g.home.z} :
             {x:g.investigate??29.8,z:atriumZ+lane*2};
           const dx=next.x-pos.x,dz=next.z-pos.z,d=Math.hypot(dx,dz);
           if(d>.02) {
-            speed=Math.min(d/dt,mobility*(alert?1.35:1.95));
+            const pace=g.role==='inspect'?5.3:g.role==='return'?2.55:alert?1.35:g.room===1?2.08:1.94;
+            speed=Math.min(d/dt,mobility*pace);
             pos.x+=dx*speed*dt/d;
             pos.z+=dz*speed*dt/d;
             g.settle=.1;
             if(!g.memory.last) waypoint=next;
+          } else if(g.role==='inspect' && (g.wait+=dt)>2.2) {
+            g.role='hold';
+            const partner=agents.find(b=>b.role==='cover' && b.hp);
+            if(partner) {
+              partner.role='return';
+              partner.investigate=-32;
+            }
           }
         }
         g.rest=approach(g.rest,alert || prone || g.disarmed ? 0:g.rest,dt*2.6);
@@ -216,7 +237,7 @@ export function createGuards(scene,solids,player,reception=false) {
       g.lean=approach(g.lean,peek?g.cover.side:0,dt*5);
       const ready=!g.disarmed && (!prone || g.crawl===1) && !g.settle && (combat || (peek && Math.abs(g.lean)>.94));
       const look=waypoint || goal;
-      const sweep=g.searching && !g.visible && !g.memory.last;
+      const sweep=g.searching && !g.visible && !g.memory.last && !waypoint;
       let heading=g.facing;
       if(sweep) heading+=2.65*Math.sin(clock*.61+g.room*1.9);
       else if(waypoint || (distance>.15 && (!reception || g.memory.last)))
@@ -225,7 +246,8 @@ export function createGuards(scene,solids,player,reception=false) {
       const turn=heading-g.root.rotation.y;
       const limit=(sweep?1.35:6)*dt;
       g.root.rotation.y+=T.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-limit,limit);
-      g.draw=approach(g.draw,alert && !g.disarmed?1:0,dt*3.9);
+      const drawing=(alert || g.armedAtPost || g.draw>0) && !g.disarmed;
+      if(g.rest<.45) g.draw=approach(g.draw,drawing?1:0,dt/.85);
       g.aim=approach(g.aim,!g.disarmed && sighted && (!g.cover || ready)?1:0,dt*6);
       const aimingHigh=g.exposed>=g.deadline-.55;
       const target=new V(player.x,aimingHigh?player.eye:player.y+player.height*.69,player.z);

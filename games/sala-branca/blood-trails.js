@@ -88,6 +88,11 @@ export function bloodTrails(scene) {
     return !!hit;
   }
   function pool(g,head) {
+    // Marca no tampo visível mesmo quando o corpo cai atrás do balcão.
+    if(g.reception && !g.room) {
+      g.deskStain=new V(32.15,.91,g.home.z);
+      splash(g.deskStain,new V(0,1,0),.28);
+    }
     puddles.push({g,head,age:0,at:new V(),radius:0});
   }
   function update(dt,player,yaw) {
@@ -100,6 +105,7 @@ export function bloodTrails(scene) {
         else p.g.root.getWorldPosition(p.at);
         p.at.y=.009;
       }
+      p.g.poolPoint=p.at;
       p.radius=(p.head ? .86 : .66)*Math.min(1,Math.sqrt((p.age-.8)/5));
       tile.rotation.set(-Math.PI/2,0,i*1.7);
       tile.scale.set(p.radius,p.radius*.86,1);
