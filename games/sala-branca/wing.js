@@ -267,7 +267,15 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
         player.knockDown(true,1,1,-fx,-fz,5.5,0,0,fx,fz);
       }
     });
-    for(const g of squad.agents) updateAlert(floor.visible?floor:scene,g,dt);
+    for(const g of squad.agents) {
+      const cue=updateAlert(floor.visible?floor:scene,g,dt);
+      if(dt<=0 || !g.hp || !hp.value || (!cue && !g.footfall)) continue;
+      const delta=g.root.position.clone().sub(camera.position);
+      const distance=delta.length();
+      const pan=.8*(delta.x*Math.cos(yaw)-delta.z*Math.sin(yaw))/Math.max(1,distance);
+      if(g.footfall && distance<28) burst(g.running?'guardRun':'guardStep',distance*2,pan);
+      if(cue && distance<40) burst(cue,distance,pan);
+    }
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }

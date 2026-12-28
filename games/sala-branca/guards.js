@@ -108,6 +108,7 @@ export function createGuards(scene,solids,player,reception=false) {
     if(dt<=0) return;
     for(const g of agents) {
       const pos=g.root.position,gate=gates[g.room];
+      g.footfall=false;
       g.recoil=Math.max(0,g.recoil-dt);
       g.tracer.visible=g.flash.visible=!!g.hp && g.recoil>.076;
       if(!g.hp) {
@@ -255,7 +256,8 @@ export function createGuards(scene,solids,player,reception=false) {
       const yaw=g.root.rotation.y;
       const lateral=((pos.x-startX)*Math.cos(yaw)-(pos.z-startZ)*Math.sin(yaw))/dt;
       const forward=(-(pos.x-startX)*Math.sin(yaw)-(pos.z-startZ)*Math.cos(yaw))/dt;
-      g.pose(dt,speed,g.draw,g.aim,pitch,g.recoil/.14,g.lean,lateral,forward,g.crawl,g.disarmed,g.rest);
+      g.running=speed>3;
+      g.footfall=g.pose(dt,speed,g.draw,g.aim,pitch,g.recoil/.14,g.lean,lateral,forward,g.crawl,g.disarmed,g.rest);
       if(g.rest>0 || !ready || !nearby || g.visible<3 || !chase || g.draw<.99 || g.aim<1 || (!aimingHigh && g.cooldown>0) || Math.cos(turn)<.98) {
         g.lock=null;
         continue;

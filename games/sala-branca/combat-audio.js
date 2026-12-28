@@ -43,9 +43,30 @@ export function createEffects(ctx,noise) {
     layer(t+.052-.02*run,.13,power*.26,850*pitch,230,false,pan);
   }
 
-  function burst(kind,distance=0) {
+  function burst(kind,distance=0,pan=0) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=1/(1+.055*distance);
+    if(kind==='guardStep' || kind==='guardRun') {
+      const power=(kind==='guardRun'?.13:.09)*level;
+      layer(t,.11,power*.43,157*pitch,74,true,pan);
+      layer(t,.105,power,1050*pitch,290,false,pan);
+      layer(t+.043,.09,power*.36,720*pitch,180,false,pan);
+      return;
+    }
+    if(kind==='guardWake' || kind==='guardSearch' || kind==='guardSpot') {
+      const search=kind==='guardSearch',spot=kind==='guardSpot';
+      const power=level*(spot?.055:.038);
+      // Estalo de atenção, inflexão de dúvida ou ataque curto de confirmação.
+      layer(t,.052,power,1850,360,false,pan);
+      if(search) {
+        layer(t,.105,power*.72,345,318,true,pan);
+        layer(t+.079,.19,power*.66,392,517,true,pan);
+      } else if(spot) {
+        layer(t,.17,power,875,445,true,pan);
+        layer(t+.035,.135,power*.46,1280,670,true,pan);
+      } else layer(t,.14,power,445,760,true,pan);
+      return;
+    }
     if(kind==='lever') {
       layer(t,.09,.21,2400,330);
       layer(t+.035,.32,.145,510,125);

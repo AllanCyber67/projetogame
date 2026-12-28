@@ -62,8 +62,8 @@ function makeInk() {
 }
 
 export function updateAlert(scene,g,dt) {
-  status(scene,g,dt);
-  if(g.warning>0) { if(g.signal) g.signal.visible=false; return; }
+  let cue=status(scene,g,dt);
+  if(g.warning>0) { if(g.signal) g.signal.visible=false; return cue; }
   if(!g.notice && g.state==='chase' && g.visible && g.hp) {
     if(!g.signal) {
       const {map,paint}=makeInk();
@@ -74,16 +74,18 @@ export function updateAlert(scene,g,dt) {
     }
     g.notice=true;
     g.signalAge=0;
+    cue="guardSpot";
   }
   if(g.state!=='chase') g.notice=false;
-  if(!g.signal) return;
+  if(!g.signal) return cue;
   const t=g.signalAge;
   g.signalAge+=dt;
   g.signal.visible=!!g.hp && t<.58;
-  if(!g.signal.visible) return;
+  if(!g.signal.visible) return cue;
   g.paintSignal(t);
   g.head.getWorldPosition(g.signal.position);
   g.signal.position.y+=.46+.22*t;
+  return cue;
 }
 
 // Símbolos compartilhados. O teste de profundidade oculta sinais atrás de paredes.
@@ -122,6 +124,10 @@ function symbol(kind) {
 function status(scene,g,dt) {
   g.statusTime=(g.statusTime||0)+dt;
   const kind=!g.hp ? null:g.sleeping?'Z':g.warning>0?'wake':g.searching&&!g.visible?'?':null;
+  const changed=g.symbol!==kind;
+  g.symbol=kind;
+  g.symbolAge=changed?0:g.symbolAge+dt;
+  g.quiet=Math.max(0,(g.quiet||0)-dt);
   if(g.icons) for(const icon of g.icons) icon.visible=false;
   if(!kind) return;
   g.icons??=[];
@@ -138,7 +144,14 @@ function status(scene,g,dt) {
     const sleep=kind==='Z',wake=kind==='wake';
     icon.position.y+=sleep?.24+t*.78:wake?.18:.46+.035*Math.sin(g.statusTime*3);
     if(sleep) icon.position.z+=.16*Math.sin(4*t);
-    icon.scale.setScalar(sleep?.19+.22*t:wake?1.1-.52*Math.pow(g.warning/.55,3):.45);
+    const pop=1-Math.exp(-13*g.symbolAge)*Math.cos(19*g.symbolAge);
+    icon.material.rotation=sleep?.13*Math.sin(t*4):wake?0:.14*Math.sin(g.statusTime*2.6);
+    icon.scale.setScalar(sleep?.19+.22*t:wake?1.1-.52*Math.pow(g.warning/.55,3):.48*pop);
     icon.material.opacity=sleep?Math.sin(Math.PI*t):wake?Math.min(1,g.warning*6):1;
+  }
+  if(changed && kind==='wake') return 'guardWake';
+  if(changed && kind==='?' && !g.quiet) {
+    g.quiet=2;
+    return 'guardSearch';
   }
 }

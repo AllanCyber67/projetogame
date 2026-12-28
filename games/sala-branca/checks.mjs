@@ -1436,3 +1436,25 @@ import {cabin as buildCabin} from './campaign-lift.js';
   const delay=reaction(false)-reaction(true);
   if(delay<.5 || delay>.8) throw Error('Tempo adicional do saque '+delay);
 }
+
+// No passo lateral o sapato em apoio permanece no mesmo ponto do piso.
+for(const side of [-1,1]) {
+  const model=guardModel(new Three.Scene(),1);
+  let contacts=0,planted=0,highest=0;
+  const last=new Map();
+  for(let i=0;i<240;i++) {
+    model.root.position.x+=side/120;
+    if(model.pose(1/120,1,1,1,0,0,0,side,0)) contacts++;
+    for(const {ankle} of model.limbs) {
+      const p=ankle.getWorldPosition(new Three.Vector3()),prev=last.get(ankle);
+      highest=Math.max(highest,p.y);
+      if(prev && Math.abs(p.y-.062)<1e-5 && Math.abs(prev.y-.062)<1e-5) {
+        if(Math.abs(prev.x-p.x)>.0002) throw Error('Pé de apoio deslizando');
+        planted++;
+      }
+      last.set(ankle,p);
+    }
+  }
+  if(contacts!==6 || planted<225 || highest<.15) throw Error('Passada lateral incompleta');
+  if(model.pose(.1,0,1,1,0,0)) throw Error('Passo em repouso');
+}

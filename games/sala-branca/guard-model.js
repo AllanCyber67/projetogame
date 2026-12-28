@@ -73,7 +73,10 @@ export function guardModel(scene,style) {
     shin.position.y=-.426;
     section(thigh,cloth,0,-.206,0,.108,.08,.464,1.04);
     section(shin,white,0,-.218,0,.083,.07,.474,1.07);
-    oval(shin,ink,0,-.449,-.052,.083,.062,.147);
+    const ankle=group(shin);
+    ankle.position.y=-.449;
+    oval(ankle,ink,0,0,-.052,.083,.062,.147);
+    oval(ankle,0x10151e,0,-.034,-.052,.084,.028,.15);
     const cap=oval(coat,white,s*.216,1.433,0,.097,.1,.102);
     const upper=section(coat,white,0,0,0,.092,.075,1,1);
     const lower=section(coat,cloth,0,0,0,.078,.06,1,1);
@@ -81,7 +84,7 @@ export function guardModel(scene,style) {
     thigh.userData.zone=s<0?'rightLeg':'leftLeg';
     if(s<0) hand.name="guardGunHand";
     for(const part of [upper,lower,hand,cap]) part.userData.zone=s<0?'gunArm':'supportArm';
-    limbs.push({s,thigh,shin,upper,lower,hand});
+    limbs.push({s,thigh,shin,ankle,upper,lower,hand});
   }
   const gun=group(coat);
   gun.userData.zone="gunArm";
@@ -103,15 +106,23 @@ export function guardModel(scene,style) {
     m.quaternion.setFromUnitVectors(up,axis.normalize());
   }
   const legs=new Set();
-  let phase=style*2.17;
+  let phase=style*2.17,moving=false;
   function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0,crawl=0,disarmed=false,rest=0) {
-    phase+=dt*Math.min(12,speed*(3.3+style*.09+6*crawl));
+    if(speed>.05 && !moving && Math.abs(lateral)>Math.abs(forward)) phase=lateral>0?Math.PI:0;
+    moving=speed>.05;
+    const previous=phase;
+    const side=Math.min(1,Math.abs(lateral)/Math.max(.35,speed));
+    const cadence=Math.min(16,Math.max(4+speed*(1.9+style*.09)+side*4,10*Math.abs(lateral)));
+    if(speed>.05) phase+=dt*cadence;
+    const landed=Math.floor(phase/Math.PI)!==Math.floor(previous/Math.PI);
+    const travel=Math.PI/(2*cadence);
     const smooth=T.MathUtils.smoothstep;
     const reach=smooth(draw,0,.33);
     const glance=reach*(1-smooth(draw,.44,.88));
     draw=smooth(draw,.33,1);
     aim*=smooth(draw,.48,1);
-    const stride=Math.min(1,speed/4);
+    const stride=Math.min(1,speed/2);
+    const crouch=Math.min(1,speed)*(.037+.047*side+.022*Math.cos(phase*2));
     const limp=legs.size===1 ? (legs.has('rightLeg')?-1:1):0;
     const hobble=limp*Math.min(1,speed)*Math.sin(phase);
     waist.position.y=.87-.68*crawl-.043*Math.max(0,hobble);
@@ -122,27 +133,37 @@ export function guardModel(scene,style) {
     waist.rotation.z=-lean*.62+.11*hobble;
     waist.position.x=lean*.11+.026*stride*Math.sin(phase);
     waist.rotation.y=.105*stride*Math.sin(phase)*(1-aim);
-    coat.position.y=-.87+.034*stride*Math.cos(phase*2);
+    coat.position.y=-.87-crouch;
     gun.visible=!disarmed && draw>.04;
     gun.position.set(-.231+.199*draw,1.01+draw*(.22+.25*aim)+.13*Math.sin(draw*Math.PI),
       -.053-.497*draw+.05*kick);
     gun.rotation.x=-1.4*(1-draw)-.43*draw*(1-aim)+pitch*aim+.19*kick;
     gun.position.lerp(new V(-.13,1.92,.04),crawl);
     gun.rotation.x+=crawl*1.23;
-    for(const {s,thigh,shin,upper,lower,hand} of limbs) {
+    for(const {s,thigh,shin,ankle,upper,lower,hand} of limbs) {
       const step=s*Math.sin(phase)*stride;
       const wave=s*Math.sin(phase);
-      thigh.rotation.x=.62*wave*T.MathUtils.clamp(forward/4,-1,1)+.07*stride;
-      thigh.rotation.z=.36*wave*T.MathUtils.clamp(lateral/2,-1,1);
-      shin.rotation.x=-.8*stride*Math.max(0,-s*Math.cos(phase));
-      if(limp===s) {
-        thigh.rotation.x=thigh.rotation.x*.3+.22;
-        shin.rotation.x-=.39;
-      }
-      thigh.position.y=.935-.75*crawl;
-      thigh.rotation.x=T.MathUtils.lerp(thigh.rotation.x,-1.55+.07*wave,crawl);
-      thigh.rotation.z+=s*.13*crawl;
-      shin.rotation.x*=1-crawl;
+      // Metade do ciclo em apoio, compensando o deslocamento do quadril.
+      // Na outra metade o joelho dobra e o pé ultrapassa o corpo.
+      const u=(phase/Math.PI+(s<0?1:0))%2;
+      const swing=u>1 ? Math.sin(Math.PI*(u-1)):0;
+      const offset=u<=1 ? 1-2*u : 2*smooth(u,1,2)-1;
+      const width=Math.min(.16,Math.abs(lateral)*travel);
+      const dx=s*width+T.MathUtils.clamp(lateral*travel,-.16,.16)*offset;
+      const dz=-T.MathUtils.clamp(forward*travel,-.36,.36)*offset;
+      const lift=swing**1.5*(.057+.088*stride)*Math.min(1,speed)*(limp===s?.36:1);
+      const down=.873-crouch-lift;
+      const length=Math.min(.875,Math.hypot(dx,down,dz));
+      const bend=Math.acos(T.MathUtils.clamp((length*length-.426**2-.449**2)/(2*.426*.449),-1,1));
+      const flex=Math.atan2(.449*Math.sin(bend),.426+.449*Math.cos(bend));
+      const pitchLeg=flex-Math.atan2(dz,Math.hypot(dx,down));
+      thigh.position.y=.935-crouch-.75*crawl;
+      thigh.rotation.set(T.MathUtils.lerp(pitchLeg,-1.55+.07*wave,crawl),0,
+        T.MathUtils.lerp(Math.atan2(dx,down),s*.13,crawl),'ZXY');
+      shin.rotation.x=-bend*(1-crawl);
+      ankle.quaternion.copy(thigh.quaternion).multiply(shin.quaternion).invert();
+      ankle.rotateY(-s*(.07+.21*side));
+      ankle.rotateX(-.21*swing*stride);
       const shoulder=new V(s*.22,1.44,0);
       const elbow=new V(s*(.265+.04*draw),1.135+.2*aim,.024+.14*step*(1-draw)-.28*draw);
       hand.position.set(s*.258,.866,.28*step);
@@ -161,6 +182,7 @@ export function guardModel(scene,style) {
       link(upper,shoulder,elbow);
       link(lower,elbow,hand.position);
     }
+    return landed && speed>.1 && !crawl && !rest;
   }
   return {root,head,coat,pelvis,limbs,gun,legs,pose,flash,tracer,shadow};
 }
