@@ -178,6 +178,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     armed=slot==='gun';
     aim=false;
     lift=ads=0;
+    dot.style.transform=dot.style.opacity="";
     dot.classList.toggle('armed',armed);
   }
   function cycle(direction) {
@@ -331,6 +332,11 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       dot.style.setProperty("--diameter",Math.round(diameter)+"px");
     }
     ads=approach(ads,armed&&aim&&!action);
+    if(armed) {
+      const blend=ease(ads,0,.95);
+      dot.style.transform="scale("+(1-.94*blend)+")";
+      dot.style.opacity=String(1-ease(ads,.68,.94));
+    }
     const down=ease(-pitch,.24,1.32);
     // O pulso acompanha a perna oposta com um pequeno atraso.
     const swing=-Math.cos(phase-.18)*gait.forward;
@@ -371,7 +377,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const side=gait.lateral*weight*steps;
     const service=reload?new V(Math.min(.19,camera.aspect*.145),.006,-.49):new V(Math.min(.31,camera.aspect*.175),.045,-.48);
     grip.position.copy(rest(1)).lerp(new V(.012,-.126,-.43),lift)
-      .lerp(new V(.001,-.064,-.264),ads).lerp(service,inspect);
+      .lerp(new V(.003135,-.055945,-.264),ads).lerp(service,inspect);
     grip.position.x+=lift*(sway*(.008+.014*pace)-side*.022);
     grip.position.y+=lift*(bounce*(.005+.009*pace)-.008*pace*(1-inspect)*(1-ads))+kick*.032;
     grip.position.z+=kick*.054+lift*pace*.012*bounce;
@@ -503,12 +509,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     lens.updateProjectionMatrix();
     // Correndo, o tiro acompanha a posição visível da massa de mira.
     sightOffset.set(0,0);
-    if(shake>0) {
-      // Compensa o rebaixo visual para manter a trajetória original.
-      const tip=grip.localToWorld(new V(0,.052,-.158));
-      tip.y+=(.031*lift*(1-ads)+.009*ads)*(1-inspect);
-      tip.project(lens);
-      sightOffset.set(tip.x,tip.y).multiplyScalar(ads*ease(amplitude,0,.3));
+    if(ads>.01) {
+      const tip=gun.slide.localToWorld(new V(0,.052,-.165)).project(lens);
+      sightOffset.set(tip.x,tip.y).multiplyScalar(ease(ads,.7,.98));
     }
     renderer.autoClear=false;
     renderer.clearDepth();

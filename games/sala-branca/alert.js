@@ -62,6 +62,8 @@ function makeInk() {
 }
 
 export function updateAlert(scene,g,dt) {
+  status(scene,g,dt);
+  if(g.warning>0) { if(g.signal) g.signal.visible=false; return; }
   if(!g.notice && g.state==='chase' && g.visible && g.hp) {
     if(!g.signal) {
       const {map,paint}=makeInk();
@@ -82,4 +84,57 @@ export function updateAlert(scene,g,dt) {
   g.paintSignal(t);
   g.head.getWorldPosition(g.signal.position);
   g.signal.position.y+=.46+.22*t;
+}
+
+// Símbolos compartilhados. O teste de profundidade oculta sinais atrás de paredes.
+const symbols=new Map();
+function symbol(kind) {
+  if(symbols.has(kind)) return symbols.get(kind);
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=128;
+  const c=canvas.getContext('2d');
+  c.fillStyle=c.strokeStyle=kind==='Z'?'#d0e5f4':'#ffd448';
+  c.shadowColor='#201805';
+  c.shadowBlur=6;
+  if(kind==='wake') {
+    c.lineCap='round';
+    c.lineWidth=7;
+    for(const side of [-1,1]) for(let j=0;j<3;j++) {
+      const angle=.12+j*.49;
+      c.beginPath();
+      for(const r of [31,55]) c.lineTo(64+side*r*Math.cos(angle),85-r*Math.sin(angle));
+      c.stroke();
+    }
+  } else {
+    c.font='italic 900 104px sans-serif';
+    c.textAlign='center';
+    c.fillText(kind,62,102);
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  symbols.set(kind,map);
+  return map;
+}
+function status(scene,g,dt) {
+  g.statusTime=(g.statusTime||0)+dt;
+  const kind=!g.hp ? null:g.sleeping?'Z':g.warning>0?'wake':g.searching&&!g.visible?'?':null;
+  if(g.icons) for(const icon of g.icons) icon.visible=false;
+  if(!kind) return;
+  g.icons??=[];
+  for(let i=0;i<(kind==='Z'?3:1);i++) {
+    if(!g.icons[i]) {
+      const sprite=new T.Sprite(new T.SpriteMaterial({map:symbol(kind),depthWrite:false,toneMapped:false}));
+      scene.add(sprite);
+      g.icons.push(sprite);
+    }
+    const icon=g.icons[i],t=(g.statusTime*.56+i/3)%1;
+    icon.visible=true;
+    icon.material.map=symbol(kind);
+    g.head.getWorldPosition(icon.position);
+    const sleep=kind==='Z',wake=kind==='wake';
+    icon.position.y+=sleep?.24+t*.78:wake?.18:.46+.035*Math.sin(g.statusTime*3);
+    if(sleep) icon.position.z+=.16*Math.sin(4*t);
+    icon.scale.setScalar(sleep?.19+.22*t:wake?1.08-.8*g.warning:.45);
+    icon.material.opacity=sleep?Math.sin(Math.PI*t):wake?Math.min(1,g.warning*6):1;
+  }
 }

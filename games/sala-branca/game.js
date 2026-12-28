@@ -385,8 +385,10 @@ function frame(now) {
     recline+=((player.slide ? 1:0)-recline)*.09;
     const leftSupport=body.phase<Math.PI;
     body.update(player,x,z,yaw);
-    if(leftSupport!==(body.phase<Math.PI) && !player.climb)
+    if(leftSupport!==(body.phase<Math.PI) && !player.climb) {
+      if(player.grounded && !player.slide) wing.hearStep(player.speed>3.6);
       wind.step(leftSupport?-1:1,body.run,player.bend);
+    }
     // Uma oscilação por apoio, com a mesma transição suave das passadas.
     const amplitude=.029*body.run;
     bob+=(amplitude*Math.sin(2*body.phase)-bob)*(1-Math.exp(-32*tick));

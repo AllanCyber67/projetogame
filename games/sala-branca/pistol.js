@@ -66,7 +66,7 @@ export function suppressor(parent) {
 
 export function pistol(parent) {
   const root=group(parent),slide=group(root);
-  // Boca em -Z. A linha de mira passa pelos três pontos luminosos.
+  // Boca em -Z. A ponta da massa de mira fica em y=.052.
   box(root,black,.048,.035,.216,0,-.018,-.069);
   box(root,steel,.037,.015,.072,0,-.04,-.132);
   const grip=group(root);

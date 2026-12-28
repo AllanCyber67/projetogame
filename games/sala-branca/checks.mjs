@@ -1329,6 +1329,12 @@ import {cabin as buildCabin} from './campaign-lift.js';
   if(Math.abs(y-1.05)>.02) throw Error('Cabeça fora do balcão');
   const advance=()=>squad.update(1/60,0,true,()=>{});
   advance();
+  squad.hearStep(false);
+  advance();
+  if(!desk.sleeping || desk.visible) throw Error("Passos leves acordaram o guarda");
+  squad.hearStep(true);
+  advance();
+  if(desk.sleeping || !desk.warning) throw Error("Corrida ignorada");
   if(desk.state!=='chase') throw Error('Alerta da recepção');
   for(let i=0;i<30;i++) advance();
   if(desk.rest || !desk.aim) throw Error('Guarda não levantou');
@@ -1349,4 +1355,37 @@ import {cabin as buildCabin} from './campaign-lift.js';
   const cards=impacts.loot.filter(item=>item.card);
   if(cards.length!==1 || cards[0].position.x<31.5 || cards[0].position.x>33)
     throw Error('O único cartão precisa cair sobre o balcão');
+}
+
+{
+  const stop=liftStops[0],top=stop.top;
+  const player=Object.assign(new Player(),{x:0,z:atriumZ+34});
+  const scene=new Three.Scene(),solids=[];
+  const squad=createGuards(scene,solids,player,true);
+  const [desk,...pair]=squad.agents;
+  let time=0;
+  function run(seconds) {
+    for(let i=0;i<seconds*30;i++) squad.update(1/30,time+=1/30,true,()=>{});
+  }
+  squad.hearShot(new Three.Vector3(15,1.5,atriumZ));
+  if(desk.sleeping || !desk.warning) throw Error('Tiro ignorado');
+  squad.reset();
+  stop.top=-1;
+  run(38);
+  if(pair.some(g=>Math.abs(g.root.position.x-29.8)>.05 || g.draw)) throw Error('Rota da dupla');
+  squad.reset();
+  desk.hp=0;
+  desk.root.position.set(-17,0,atriumZ+2);
+  const wall=new Three.Mesh(new Three.BoxGeometry(1,5,20));
+  wall.position.set(-24,1,atriumZ);
+  wall.updateMatrixWorld();
+  solids.push(wall);
+  run(3);
+  if(pair.some(g=>g.searching)) throw Error('Corpo visto através de parede');
+  solids.pop();
+  run(.4);
+  if(pair.some(g=>!g.warning || !g.found.has(desk))) throw Error('Corpo ignorado');
+  run(7);
+  if(pair.some(g=>!g.searching || !g.draw || g.warning)) throw Error('Busca interrompida');
+  stop.top=top;
 }
