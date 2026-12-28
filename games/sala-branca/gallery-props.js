@@ -74,6 +74,10 @@ export function galleryProps(site,box,stone,tree) {
       potShade.value[i].copy(pos);
       Object.assign(body,{x:pos.x,left:pos.x-.8,right:pos.x+.8,
         front:arrivalZ+pos.z+.8,back:arrivalZ+pos.z-.8,top:pos.y+.69});
+      if(body.proxy) {
+        body.proxy.position.set(pos.x,pos.y,arrivalZ+pos.z);
+        body.proxy.updateWorldMatrix(true,false);
+      }
       for(const {mat,color} of paints.values()) {
         mat.color.copy(color).multiplyScalar((.004+.075*beacon.value)*Math.max(0,1+pos.y/20));
       }
@@ -99,11 +103,14 @@ export function galleryProps(site,box,stone,tree) {
       }
       pos.addScaledVector(vel,dt);
       const dx=pos.x-p.x,dz=pos.z-(p.z-arrivalZ);
-      if(Math.abs(dx)<1.12 && Math.abs(dz)<1.12 && pos.y+.69>p.y && pos.y-.69<p.y+p.height) {
-        const axis=Math.abs(dx)>Math.abs(dz)?'x':'z';
-        const delta=axis==='x'?dx:dz;
-        pos[axis]+=(Math.sign(delta)||1)*(1.12-Math.abs(delta));
-        vel[axis]=(Math.sign(delta)||1)*1.7;
+      const d=Math.hypot(dx,dz),reach=body.roundRadius+.32;
+      if(d<reach && pos.y+.69>p.y && pos.y-.69<p.y+p.height) {
+        const nx=d?dx/d:1,nz=d?dz/d:0;
+        pos.x+=nx*(reach-d);
+        pos.z+=nz*(reach-d);
+        const impulse=Math.max(0,1.7-vel.x*nx-vel.z*nz);
+        vel.x+=nx*impulse;
+        vel.z+=nz*impulse;
       }
       pos.x=Math.max(68.8,pos.x);
       const onDeck=pos.x<78 && Math.abs(pos.z)<12;

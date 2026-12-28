@@ -75,8 +75,8 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   const floor=group(world);
   const watch=createGuards(floor,solids,player,true);
   const onGround=()=>Math.abs(player.z-atriumZ)<100;
-  function hearShot(origin,suppressed) {
-    (onGround()?watch:guards).hearShot(origin,suppressed);
+  function hearShot(origin,suppressed,friendly) {
+    (onGround()?watch:guards).hearShot(origin,suppressed,friendly);
   }
   const guards=createGuards(scene,solids,player);
   const bots=[sentinel(scene,-6,entries[1].z+22,0),sentinel(scene,0,entries[2].z+22,1)];
@@ -234,7 +234,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
         beam.material.color.set(b.delay<=0?0xffdd88:red);
         if(b.delay<=0 && !b.fired) {
           b.fired=true;
-          guards.hearShot(origin);
+          guards.hearShot(origin,false,true);
           burst(true,distance);
           if(head.distanceTo(b.lock)<.55) {
             hp.hit();
@@ -255,7 +255,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     }
     const squad=floor.visible?watch:guards;
     squad.update(dt,clock,hp.value,(origin,landed,headshot)=>{
-      hearShot(origin);
+      hearShot(origin,false,true);
       burst(true,origin.distanceTo(camera.position));
       if(!landed || !hp.value || player.impact) return;
       if(headshot) { hp.value=0; burst('head'); }

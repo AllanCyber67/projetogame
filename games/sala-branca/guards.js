@@ -28,7 +28,7 @@ export function createGuards(scene,solids,player,reception=false) {
   function hearStep(running) {
     const origin=new V(player.x,player.y+.2,player.z);
     for(const g of agents) {
-      if(!g.hp || g.visible || g.memory.confirmed || (g.sleeping && !running)) continue;
+      if(!g.hp || g.visible || (g.sleeping && !running)) continue;
       if(reception && g.room && !g.departed && liftStops[0].top>0) continue;
       const ear=g.head.getWorldPosition(new V());
       if(ear.distanceTo(origin)>(running?14:5)) continue;
@@ -61,10 +61,10 @@ export function createGuards(scene,solids,player,reception=false) {
     }
   }
   // O som revela só a origem do disparo. A confirmação ainda depende da visão.
-  function hearShot(origin,suppressed=false) {
+  function hearShot(origin,suppressed=false,friendly=false) {
     const radius=suppressed ? 6 : reception ? 82 : 24;
     for(const g of agents) {
-      if((reception && g.room && !g.departed && liftStops[0].top>0) || !g.hp || g.visible || g.memory.confirmed) continue;
+      if((reception && g.room && !g.departed && liftStops[0].top>0) || !g.hp || g.visible || (friendly && g.memory.confirmed)) continue;
       const ear=g.head.getWorldPosition(new V());
       const range=ear.distanceTo(origin);
       if(range>radius || (range>radius/2 && !clear(ear,origin))) continue;
@@ -148,8 +148,16 @@ export function createGuards(scene,solids,player,reception=false) {
         g.headClear=seen>=3 && clear(sight,new V(player.x,player.eye,player.z));
         g.scan=.075;
       }
-      if(reception && g.visible) g.memory.confirmed=true;
+      if(g.visible) {
+        g.searching=true;
+        if(reception || g.visible>=3) g.memory.confirmed=true;
+      }
       g.state=observe(g.memory,g.visible,g.visible?Math.min(dt,.1):dt,player);
+      if(g.memory.confirmed) {
+        g.searching=true;
+        g.role=null;
+        g.investigate=null;
+      }
       g.exposed=g.headClear && g.draw>=.68 ? g.exposed+dt : 0;
       const lethal=g.exposed>=g.deadline;
       const alert=g.searching || !!g.memory.last,chase=g.state==='chase';
@@ -175,6 +183,7 @@ export function createGuards(scene,solids,player,reception=false) {
       const combat=chase && !g.cover && sighted;
       let speed=0,waypoint;
       const startX=pos.x,startZ=pos.z;
+      let scanning=false;
       if(reception) {
         // Duas faixas atravessam o vão antes de se abrirem rumo ao balcão.
         if(g.departed) g.delay=Math.max(0,g.delay-dt);
@@ -182,7 +191,23 @@ export function createGuards(scene,solids,player,reception=false) {
           g.role='inspect';
           g.investigate=29.8;
         }
-        if(g.departed && !g.delay && !g.visible && !prone && !g.lock) {
+        if(chase) {
+          // O vigia mantém a proteção do balcão. A dupla abandona a ronda
+          // e atravessa o vão antes de entrar no espaço livre entre pilares.
+          if(!sighted && !prone && !g.lock) {
+            const inside=pos.x< -35;
+            const targetX=inside ? -34.9:T.MathUtils.clamp(goal.x,-31,30);
+            const targetZ=inside ? g.home.z:T.MathUtils.clamp(goal.z+(g.room===1?-.58:.58),atriumZ-30,atriumZ+30);
+            const dx=targetX-pos.x,dz=targetZ-pos.z,d=Math.hypot(dx,dz);
+            if(escort && g.departed && d>(inside?.02:1.1)) {
+              speed=Math.min(d/dt,5.3*mobility);
+              pos.x+=dx*speed*dt/d;
+              pos.z+=dz*speed*dt/d;
+              waypoint={x:targetX,z:targetZ};
+              g.settle=.12;
+            } else scanning=!g.visible && !g.memory.remaining;
+          }
+        } else if(g.departed && !g.delay && !g.visible && !prone && !g.lock) {
           const lane=g.room===1?-1:1;
           const next=pos.x< -35 ? {x:-34.9,z:g.home.z} :
             {x:g.investigate??29.8,z:atriumZ+lane*2};
@@ -225,6 +250,7 @@ export function createGuards(scene,solids,player,reception=false) {
       } else if((!sighted || g.cover) && remaining>(g.cover ? .03 : g.visible ? 2 : .14)) {
         const next=routes[g.room](pos,destination);
         waypoint=next;
+        if(chase && Math.hypot(next.x-pos.x,next.z-pos.z)<.01) scanning=true;
         const dx=next.x-pos.x,dz=next.z-pos.z,d=Math.hypot(dx,dz);
         if(d>.01) {
           const step=Math.min(d,dt*mobility*(chase?5.4:alert?1.12:1.55));
@@ -238,9 +264,13 @@ export function createGuards(scene,solids,player,reception=false) {
       g.lean=approach(g.lean,peek?g.cover.side:0,dt*5);
       const ready=!g.disarmed && (!prone || g.crawl===1) && !g.settle && (combat || (peek && Math.abs(g.lean)>.94));
       const look=waypoint || goal;
-      const sweep=g.searching && !g.visible && !g.memory.last && !waypoint;
+      const sweep=scanning || (g.searching && !g.visible && !waypoint && (!g.memory.last ||
+        (chase && !g.cover && !reception && remaining<=.15)));
       let heading=g.facing;
-      if(sweep) heading+=2.65*Math.sin(clock*.61+g.room*1.9);
+      if(sweep) {
+        if(chase && distance>.15) heading=Math.atan2(pos.x-goal.x,pos.z-goal.z);
+        heading+=(reception && !g.room ? 1.22:2.65)*Math.sin(clock*.61+g.room*1.9);
+      }
       else if(waypoint || (distance>.15 && (!reception || g.memory.last)))
         heading=Math.atan2(pos.x-look.x,pos.z-look.z);
       else if(!reception) heading+=.38*Math.sin(clock*1.05+g.room);

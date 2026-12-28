@@ -26,6 +26,14 @@ function contact(q,r) {
     const top=surface(p,clamp(q.z,p.back,p.front));
     const dy=top+r-q.y,under=q.y-top+p.thickness+r;
     if (dy<=0 || under<=0) continue;
+    if(p.roundRadius) {
+      const x=q.x-p.x,z=q.z-(p.back+p.front)/2,d=Math.hypot(x,z);
+      const penetration=p.roundRadius+r-d;
+      if(penetration<=0) continue;
+      if(penetration>=Math.min(dy,under)) q.y+=dy<under?dy:-under;
+      else {q.x+=penetration*(d?x/d:1);q.z+=penetration*(d?z/d:0);}
+      continue;
+    }
     const l=q.x-p.left+r,h=p.right-q.x+r,b=q.z-p.back+r,f=p.front-q.z+r;
     const depth=Math.min(l,h,b,f,dy,under);
     if (depth===dy) q.y+=dy;

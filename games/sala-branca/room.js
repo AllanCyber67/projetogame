@@ -241,6 +241,11 @@ passages.push({x:0,z:end-.5,campaign:true},{x:0,z:front-1,campaign:true});
 
 // Ateliê do lobby. Os tampos usam faixas estreitas para acompanhar a curva.
 export const atelier=[-13.5,-16.3,-19.1,-21.9];
+function roundPot(x,z,r,h,base=0) {
+  const p=block(x,z,2*r,2*r,base+h,h);
+  Object.assign(p,{roundRadius:r,display:true,shell:true});
+  return p;
+}
 function display(x,z,w,d,top,h) {
   block(x,z,w,d,top,h).display=true;
 }
@@ -286,7 +291,7 @@ display(utilityBay.x,utilityBay.z+1.9,7.96,3.8,utilityBay.height+.14,.14);
 // Viveiro do ateliê. Apenas os suportes rígidos têm colisão.
 export const nursery=[5.65,8.85,12.05,15.25,18.45,21.65];
 nursery.forEach((x,i)=>{
-  if(i<2) display(x,-22.72,.89,.89,.78,.78);
+  if(i<2) roundPot(x,-22.72,.45,.78);
   if(i===2) display(x,-23.83,2.34,.34,3.48,2.8);
   if(i===3) display(x,-23.67,2.1,.61,.62,.62);
   if(i>=4) {
@@ -303,7 +308,7 @@ export const reception={
 for(const z of [-71.15,-91.85]) for(const side of [-1,1]) {
   const x=side*2.1;
   reception.pots.push({x,z});
-  display(x,z,.52,.52,.68,.68);
+  roundPot(x,z,.273,.68);
 }
 const desk=reception.desk;
 display(desk.x,desk.z,1,desk.length,1.12,1.12);
@@ -452,11 +457,10 @@ for(const s of [-1,1]) {
 for(const dz of [0,arrivalZ-atriumZ]) {
   const block=(x,z,...args)=>atriumBox(x,z+dz,...args);
   for(const [x,z] of piers) block(x,z,4,4,atriumHeight,dz ? -80 : 0);
-  for(const [x,z] of palms) block(x,dz && x>0 ? Math.sign(z)*5.4 : z,1.6,1.6,1.38);
+  for(const [x,z] of palms) roundPot(x,atriumZ+dz+(dz && x>0 ? Math.sign(z)*5.4 : z),.8,1.38);
   if(dz) {
     for(const [x,y,z] of terracePots) {
-      block(x,z,1.6,1.6,y+1.38,y);
-      potBodies.push(pieces.at(-1));
+      potBodies.push(roundPot(x,atriumZ+dz+z,.8,1.38,y));
     }
     for(const [x,y,z,w,h,d] of labBlocks) {
       block(x,z,w,d,y+h/2,y-h/2);

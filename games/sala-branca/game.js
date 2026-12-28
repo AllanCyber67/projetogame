@@ -2,7 +2,7 @@ import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=arc7';
 import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=shots2';
-import {createEntrance} from './entrance.js?v=arc7';
+import {createEntrance} from './entrance.js?v=watch3';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -44,13 +44,15 @@ const line=new T.LineBasicMaterial({color:0x8293ab,transparent:true,opacity:.55}
 const solids=[];
 const focusDoor=doorFocus(camera,solids);
 for (const p of pieces) {
-  const geometry=new T.BoxGeometry(p.width,p.thickness,p.depth);
+  const geometry=p.roundRadius ? new T.CylinderGeometry(p.roundRadius,p.roundRadius,p.thickness,40)
+    : new T.BoxGeometry(p.width,p.thickness,p.depth);
   geometry.applyMatrix4(new T.Matrix4().makeShear(0,0,0,0,0,-p.slope));
   const color=p.shell && p.top===0?0xcbd3dd:0xffffff;
   const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color:p.color??color}));
   mesh.position.set(p.x,p.top-p.thickness/2+p.depth*p.slope/2,p.front-p.depth/2);
   mesh.castShadow=!p.shell;
   if(p.display) mesh.visible=false;
+  if(p.roundRadius) p.proxy=mesh;
   // O bloqueio de passagem só vale para o corpo. Os tiros usam a cabine real.
   if(liftStops.includes(p)) mesh.raycast=()=>{};
   mesh.receiveShadow=true;

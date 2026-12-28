@@ -11,7 +11,7 @@ export function guardFalls() {
   for(const p of pieces) {
     const ground=p.front>=atriumZ-10 && p.back<=atriumZ+10 && !liftStops.includes(p);
     if((!ground && (p.front<24 || p.back>103)) || p.top-p.thickness>3) continue;
-    const b=new C.Body({mass:0,shape:new C.Box(new V(p.width/2,p.thickness/2,p.depth/2)),
+    const b=new C.Body({mass:0,shape:p.roundRadius ? new C.Cylinder(p.roundRadius,p.roundRadius,p.thickness,24) : new C.Box(new V(p.width/2,p.thickness/2,p.depth/2)),
       position:new V(p.x,p.top-p.thickness/2,p.front-p.depth/2)});
     world.addBody(b);
     if(gates.some(g=>g.leaves.includes(p))) doors.push({p,b});

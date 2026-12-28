@@ -1458,3 +1458,38 @@ for(const side of [-1,1]) {
   if(contacts!==6 || planted<225 || highest<.15) throw Error('Passada lateral incompleta');
   if(model.pose(.1,0,1,1,0,0)) throw Error('Passo em repouso');
 }
+
+// A borda do vaso segue o raio. Os pilares continuam com quinas sólidas.
+{
+  const pots=pieces.filter(p=>p.roundRadius);
+  if(!pots.length) throw Error('Vasos sem colisão circular');
+  for(const p of pots) {
+    const r=p.roundRadius+.32,z=(p.front+p.back)/2;
+    for(const side of [-1,1]) {
+      if(contact(p,p.x+side*r*.8,z+r*.8)) throw Error('Quina invisível no vaso');
+      if(!contact(p,p.x+side*r*.69,z+r*.69)) throw Error('Atravessou a lateral do vaso');
+    }
+  }
+  const pier=pieces.find(p=>p.x===34 && p.width===4 && p.front===atriumZ+18);
+  if(!contact(pier,36.25,atriumZ+18.25)) throw Error('Quina de concreto perdida');
+}
+
+// A perseguição sobrevive à perda de contato sem revelar o jogador oculto.
+{
+  const player=Object.assign(new Player(),{x:-18,z:atriumZ+4});
+  const squad=createGuards(new Three.Scene(),[],player,true);
+  const stop=liftStops[0],top=stop.top;
+  stop.top=-1;
+  const [,a,b]=squad.agents;
+  for(let i=0;i<10;i++) squad.update(1/60,i/60,true,()=>{});
+  player.x=29;
+  player.z=atriumZ-30;
+  for(let i=0;i<720;i++) squad.update(1/60,i/60,true,()=>{throw Error('Tiro sem visão')});
+  for(const g of [a,b]) {
+    if(!g.searching || !g.memory.confirmed || g.memory.last.x!==-18 || g.draw<.99 ||
+      Math.abs(g.root.position.x+18)>1.2) throw Error('Abandonou a perseguição');
+  }
+  squad.reset();
+  if(a.searching || b.memory.last) throw Error('Alerta persistiu após reinício');
+  stop.top=top;
+}

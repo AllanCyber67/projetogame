@@ -7,8 +7,8 @@ export function observe(memory,visible,dt,position) {
     if(memory.exposure>=.24) memory.confirmed=true;
   } else {
     memory.exposure=0;
-    memory.remaining-=dt;
-    if(memory.remaining<=0) {
+    memory.remaining=Math.max(0,memory.remaining-dt);
+    if(memory.remaining<=0 && !memory.confirmed) {
       memory.confirmed=false;
       memory.last=null;
     }

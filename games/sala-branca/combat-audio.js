@@ -64,7 +64,14 @@ export function createEffects(ctx,noise) {
       } else if(spot) {
         layer(t,.17,power,875,445,true,pan);
         layer(t+.035,.135,power*.46,1280,670,true,pan);
-      } else layer(t,.14,power,445,760,true,pan);
+      } else {
+        // Dois pulsos curtos com ataque seco e cauda abafada.
+        layer(t,.075,power*1.4,215,132,true,pan);
+        layer(t,.095,power*1.25,510,720,true,pan);
+        layer(t+.092,.16,power*1.12,780,930,true,pan);
+        layer(t+.094,.115,power*.34,1560,1860,true,pan);
+        layer(t+.115,.21,power*.38,1180,290,false,pan);
+      }
       return;
     }
     if(kind==='lever') {
