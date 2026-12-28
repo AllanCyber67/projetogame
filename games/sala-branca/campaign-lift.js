@@ -105,7 +105,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
   const black=document.createElement('aside');
   black.style.cssText='position:fixed;inset:0;background:black;opacity:0;pointer-events:none;z-index:1';
   document.body.append(black);
-  const floors=3+Math.floor(Math.random()*3);
+  const floors=4;
   const ray=new T.Raycaster();
   let state='idle',time=0,flash=0,arrived=false;
   function target() {

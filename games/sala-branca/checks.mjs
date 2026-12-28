@@ -1529,6 +1529,7 @@ for(const [origin,deskX] of [[atriumZ,32.25],[hallZ+4,42.5]]) {
   counter.updateMatrixWorld();
   const squad=createGuards(new Three.Scene(),[counter],player,origin===atriumZ?true:'hall');
   const g=squad.agents[1];
+  g.departed=true;
   g.root.position.set(deskX-50,0,origin+1);
   g.root.rotation.y=-Math.PI/2+1.25;
   squad.update(.02,0,true,()=>{});
@@ -1575,7 +1576,7 @@ for(const side of [-1,1]) {
 }
 
 // Entrada lateral, retorno fechado e obstáculos da espera.
-for(const [x,start,dir,limit] of [[47.12,4.8,-1,-1.065],[-25,6,1,6.71],[-20,5,1,5.98],[-23,-4,-1,-4.68],[-23.81,-5,-1,-5.98]]) {
+for(const [x,start,dir,limit] of [[47.12,4.8,-1,-1.065],[-13,6,1,6.71],[-23,5,1,5.98],[-23,-4,-1,-4.68],[-23.81,-5,-1,-5.98]]) {
   const p=Object.assign(new Player(),{x,z:hallZ+4+start});
   for(let i=0;i<300;i++) p.step({z:dir});
   if(p.y!==0 || Math.abs(p.z-hallZ-4-limit)>.06) throw Error('Colisão da recepção em x='+x);
@@ -1623,4 +1624,28 @@ for(const [x,start,dir,limit] of [[47.12,4.8,-1,-1.065],[-25,6,1,6.71],[-20,5,1,
       throw Error('Inspeção na porta lateral');
   }
   Object.assign(door,saved);
+}
+
+// Os dois lances se conectam em ambos os sentidos, inclusive no subsolo.
+for(const side of [-1,1]) {
+  const p=Object.assign(new Player(),{x:27-side*1.56,z:hallZ+4-10});
+  for(const [x,z,n,y] of [[0,-1,305,2.4],[side,0,110,2.4],[0,1,290,4.8],
+                         [0,-1,290,2.4],[-side,0,110,2.4],[0,1,305,0]]) {
+    for(let i=0;i<n;i++) p.step({x,z});
+    if(Math.abs(p.y-side*y)>.01 || !p.grounded) throw Error('Desnível no patamar');
+  }
+}
+
+// Em silêncio, a posição do jogador não adianta nem atrasa as saídas.
+for(const x of [-38,-13]) {
+  const player=Object.assign(new Player(),{x,z:hallZ+4});
+  const wall=new Three.Mesh(new Three.BoxGeometry(21,5,1));
+  wall.position.set(14,2,hallZ+4-8.5);
+  wall.updateMatrixWorld();
+  const squad=createGuards(new Three.Scene(),[wall],player,'hall');
+  for(let tick=1;tick<=450;tick++) {
+    squad.update(1/30,tick/30,true,()=>{});
+    for(const g of squad.agents.slice(1))
+      if(g.departed!==(tick>=150*g.room)) throw Error('Horário da ronda '+g.room);
+  }
 }

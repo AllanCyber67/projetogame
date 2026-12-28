@@ -412,8 +412,9 @@ function hallBox(x,y,z,w,h,d,paint) {
   hallShell.push({x,y,z,w,h,d,paint});
 }
 export const hallHeight=14.5,hallCenter=hallZ+4;
-export const hallDoors=[-13,7,27].map(x=>({x:x-.66,z:hallCenter-8,side:-1,
+export const hallExits=[-13,7,27].map((x,i)=>({open:i===2,departure:5*(i+1),x:x-.66,z:hallCenter-8,side:-1,
   angle:0,speed:0,hold:0,openSign:1,single:true}));
+export const hallDoors=hallExits.filter(exit=>!exit.open);
 const doorColumns=[-23,-3,17,37];
 export const hallPlants=doorColumns.map(x=>[x,-5.45]);
 for(const [x,z] of hallPlants) roundPot(x,hallCenter+z,.45,.78);
@@ -425,21 +426,56 @@ hallBox(6,hallHeight/2,8.5,84,hallHeight,1,'wall');
 for(const s of [-1,1]) hallBox(-36.5,1.6,s*4.85,1,3.2,6.3,'wall');
 hallBox(-36.5,(hallHeight+3.2)/2,0,1,hallHeight-3.2,16,'wall');
 let edgeX=-36;
-for(const door of hallDoors) {
-  const x=door.x+.66;
-  hallBox((edgeX+door.x)/2,hallHeight/2,-8.5,door.x-edgeX,hallHeight,1,'wall');
-  edgeX=x+.66;
-  hallBox(x,(hallHeight+2.65)/2,-8.5,1.32,hallHeight-2.65,1,'wall');
-  hallBox(x,-.5,-10,4,1,4,'floor');
-  hallBox(x,3.45,-10.5,4,.3,3,'ceiling');
-  hallBox(x,1.65,-12.25,4,3.3,.5,'wall');
-  for(const s of [-1,1]) hallBox(x+s*1.875,1.65,-10.5,.25,3.3,3,'wall');
+for(const door of hallExits) {
+  const x=door.x+.66,half=door.open?2.5:.66,height=door.open?4.5:2.65;
+  hallBox((edgeX+x-half)/2,hallHeight/2,-8.5,x-half-edgeX,hallHeight,1,'wall');
+  edgeX=x+half;
+  hallBox(x,(hallHeight+height)/2,-8.5,2*half,hallHeight-height,1,'wall');
+  if(door.open) continue;
+  hallBox(x,-.25,-14,12,.5,12,'floor');
+  hallBox(x,4.65,-14.5,12,.5,11,'ceiling');
+  hallBox(x,2.2,-20.25,12,4.4,.5,'wall');
+  for(const side of [-1,1]) hallBox(x+side*6.25,2.2,-14.5,.5,4.4,11,'wall');
+}
+// Sofá em meia-lua. O assento e o encosto seguem dois arcos concêntricos.
+for(let i=0;i<=36;i++) {
+  const a=Math.PI*i/36;
+  for(const [r,size,h] of [[1.94,.38,.46],[2.23,.15,.96]])
+    roundPot(-13+r*Math.cos(a),hallCenter-14.5-r*Math.sin(a),size,h);
+}
+roundPot(-13,hallCenter-14.5,.86,.105,.52);
+roundPot(-13,hallCenter-14.5,.2,.52);
+// Bancada e divisórias do banheiro.
+hallBox(1.59,.84,-14.5,1.18,.18,6,'porcelain');
+for(const x of [5,7.6,10.2,12.8]) hallBox(x,1.16,-18.45,.12,2.16,3.1,'partition');
+for(const x of [6.3,8.9,11.5]) {
+  hallBox(x,.66,-19.75,.77,1.32,.5,'porcelain');
+  roundPot(x,hallCenter-19,.4,.46);
+}
+// Caixa de escada com retornos de 180 graus acima e abaixo do corredor.
+for(const side of [-1,1]) {
+  hallBox(27+side*3.25,1,-14.5,.5,14,11,'wall');
+  hallBox(27+side*2.75,2.25,-9.25,.5,4.5,.5,'wall');
+}
+hallBox(27,1,-20.25,6,14,.5,'wall');
+hallBox(27,8.25,-14.5,6,.5,11,'ceiling');
+hallBox(27,-3,-8.75,6,6,.5,'wall');
+hallBox(27,0,-14.75,.24,11,5.5,'wall');
+hallBox(27,-.15,-10,6,.3,4,'floor');
+for(const sign of [-1,1]) {
+  hallBox(27,sign*4.8-.15,-10.5,6,.3,3,'floor');
+  hallBox(27,sign*2.4-.15,-18.75,6,.3,2.5,'floor');
+  for(let i=0;i<15;i++) {
+    const z=-12-(i+.5)*5.5/15;
+    hallBox(27-sign*1.56,sign*(i+1)*.16-.18,z,2.88,.36,5.5/15,'floor');
+    hallBox(27+sign*1.56,sign*(30-i)*.16-.18,z,2.88,.36,5.5/15,'floor');
+  }
 }
 hallBox((48+edgeX)/2,hallHeight/2,-8.5,48-edgeX,hallHeight,1,'wall');
-export const waitingSeats=[-25,-15,-5,5,15,25,35];
+export const waitingSeats=[-13,7,27];
 export const hallColumns=[];
 for(const side of [-1,1]) {
-  const centers=side<0 ? doorColumns : waitingSeats.slice(1).map(x=>x-5);
+  const centers=doorColumns;
   const width=1.86,base=1.35,top=4.25;
   for(const x of centers) {
     hallColumns.push({x,side,width,base,top});
@@ -449,7 +485,7 @@ for(const side of [-1,1]) {
 }
 // Os cortes horizontais seguem os mesmos contornos do assento e do balcão.
 export function seatExtent(d) {
-  return 2.72+Math.sqrt(Math.max(0,.48**2-Math.max(0,d-.48)**2));
+  return 7.92+Math.sqrt(Math.max(0,.48**2-Math.max(0,d-.48)**2));
 }
 for(const x of waitingSeats) {
   for(let i=0;i<8;i++) {

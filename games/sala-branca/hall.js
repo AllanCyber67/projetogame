@@ -2,7 +2,7 @@ import * as T from '../novo-jogo/vendor/three.module.js';
 import {hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station} from './campaign-lift.js?v=edge1';
+import {station} from './campaign-lift.js?v=route1';
 import {bindLeaf,pushLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -12,6 +12,11 @@ export function createHall(scene,solids,tree) {
   scene.add(site);
   const finish=finishes(site.position.z,true);
   const materials={
+    porcelain:new T.MeshStandardMaterial({color:0xf1ece0}),
+    partition:new T.MeshStandardMaterial({color:0x506161}),
+    fabric:new T.MeshStandardMaterial({color:0x914039,roughness:1}),
+    walnut:new T.MeshStandardMaterial({color:0x573321}),
+    mirror:new T.MeshStandardMaterial({color:0x97acb3}),
     bench:finish(0x9f9887,true),wall:finish(0xb4a78f,true),floor:finish(0x686962,true),ceiling:finish(0x958b78,true),
     trim:new T.MeshStandardMaterial({color:0x514c42,roughness:.85}),
     lamp:new T.MeshBasicMaterial({color:0xffefc9})
@@ -65,8 +70,8 @@ export function createHall(scene,solids,tree) {
       seat.push([side*(seatExtent(depth)-.035),8-depth+.035]);
     }
   }
-  seat.unshift([-3.165,7.99]);
-  seat.push([3.165,7.99]);
+  seat.unshift([-8.365,7.99]);
+  seat.push([8.365,7.99]);
   for(const x of waitingSeats) slab(seat,.34,.21,'bench',.035).position.x=x;
   for(const {x,side,width,base,top} of hallColumns) {
     const profile=new T.Shape([[0,0],[base,0],[top,hallHeight],[0,hallHeight]]
@@ -111,6 +116,59 @@ export function createHall(scene,solids,tree) {
     pot.rotation.y=side;
     pot.scale.setScalar(.32);
     site.add(pot);
+  }
+  // Arredondamento interno da passagem aberta.
+  const corner=new T.Shape();
+  corner.moveTo(0,0);
+  corner.lineTo(.9,0);
+  corner.absarc(.9,-.9,.9,Math.PI/2,Math.PI,false);
+  corner.closePath();
+  const arch=new T.ExtrudeGeometry(corner,{depth:1,bevelEnabled:false,curveSegments:20});
+  for(const side of [-1,1]) {
+    const mesh=new T.Mesh(arch,materials.wall);
+    mesh.position.set(27+2.5*side,4.5,-9);
+    mesh.scale.x=-side;
+    site.add(mesh);
+    solids.push(mesh);
+    for(const x of [-13,7]) box(x+side*3,4.36,-14.5,.26,.06,8,'lamp');
+    for(const y of [-3,1.8,6.6]) box(27+side*2.95,y,-18.8,.08,.16,1.8,'lamp');
+  }
+  function round(x,y,z,r,h,paint) {
+    const mesh=new T.Mesh(new T.CylinderGeometry(r,r,h,48),materials[paint]);
+    mesh.position.set(x,y,z);
+    site.add(mesh);
+    return mesh;
+  }
+  function sofa(inner,outer,y,h,paint) {
+    const shape=new T.Shape();
+    shape.absarc(0,0,outer,0,Math.PI,false);
+    shape.absarc(0,0,inner,Math.PI,0,true);
+    shape.closePath();
+    const geo=new T.ExtrudeGeometry(shape,{depth:h-.08,bevelSize:.04,bevelThickness:.04,bevelSegments:4,curveSegments:36});
+    geo.rotateX(-Math.PI/2);
+    const mesh=new T.Mesh(geo,materials[paint]);
+    mesh.position.set(-13,y+.04,-14.5);
+    site.add(mesh);
+  }
+  sofa(1.7,2.27,0,.17,'walnut');
+  sofa(1.6,2.27,.17,.29,'fabric');
+  sofa(2.12,2.34,.46,.5,'fabric');
+  round(-13,.26,-14.5,.2,.52,'trim');
+  round(-13,.565,-14.5,.86,.09,'walnut');
+  round(-13,.616,-14.5,.84,.018,'porcelain');
+  for(const x of [6.3,8.9,11.5]) {
+    round(x,.19,-19,.28,.38,'porcelain');
+    round(x,.39,-19,.4,.14,'porcelain');
+    round(x,.462,-19,.29,.008,'partition');
+    box(x,1.17,-19.492,.18,.07,.015,'trim');
+  }
+  for(const z of [-16.5,-14.5,-12.5]) {
+    box(1.025,1.94,z,.05,1.4,1.78,'trim');
+    box(1.06,1.94,z,.03,1.32,1.7,'mirror');
+    round(1.64,.958,z,.4,.08,'porcelain');
+    round(1.64,1,z,.32,.01,'mirror');
+    box(1.23,1.11,z,.055,.38,.055,'trim');
+    box(1.35,1.3,z,.29,.05,.055,'trim');
   }
   const pivots=hallDoors.map(leaf=>{
     const x=leaf.x+.66;
