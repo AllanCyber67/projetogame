@@ -7,7 +7,7 @@ import {bindLeaf,doorFocus,pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
 import {contact} from "./footprint.js";
-import {potBodies,pieces,surface,ruins,arrivalZ,liftStops,liftFloors,hallZ,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
+import {potBodies,pieces,surface,ruins,arrivalZ,liftStops,liftFloors,hallDoors,hallZ,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
 import {Player,tick} from './motion.js';
 import {createEntrance,deskDoor,floatRuins} from './entrance.js';
 
@@ -1557,7 +1557,7 @@ for(const side of [-1,1]) {
     squad.update(1/60,i/60,true,origin=>{
       if(origin.distanceTo(g.flash.getWorldPosition(new Three.Vector3()))>.001) return;
       if(origin.x<=-35.73 || g.head.getWorldPosition(new Three.Vector3()).x<=-35.73 ||
-         Math.abs(g.lean)<.95) throw Error('Tiro protegido pelo batente');
+         Math.abs(g.lean)>.05) throw Error('Tiro protegido pelo batente');
       fired=true;
     });
     if(g.root.position.x< -36.1 && g.visible>=3) throw Error('Visão através da moldura');
@@ -1575,8 +1575,52 @@ for(const side of [-1,1]) {
 }
 
 // Entrada lateral, retorno fechado e obstáculos da espera.
-for(const [x,start,dir,limit] of [[47.12,4.8,-1,-1.065],[-25,6,1,6.71],[-20,6,1,6.62]]) {
+for(const [x,start,dir,limit] of [[47.12,4.8,-1,-1.065],[-25,6,1,6.71],[-20,6,1,6.64]]) {
   const p=Object.assign(new Player(),{x,z:hallZ+4+start});
   for(let i=0;i<300;i++) p.step({z:dir});
   if(p.y!==0 || Math.abs(p.z-hallZ-4-limit)>.06) throw Error('Colisão da recepção em x='+x);
+}
+
+// Sem suspeita a dupla segue em frente. Sob suspeita só o mais próximo olha.
+{
+  const stop=liftStops[0],top=stop.top;
+  stop.top=-1;
+  const player=Object.assign(new Player(),{x:0,z:atriumZ+78});
+  const squad=createGuards(new Three.Scene(),[],player,true);
+  const [desk,a,b]=squad.agents;
+  const step=()=>squad.update(1/60,0,true,()=>{throw Error('Disparo sem alvo')});
+  for(let i=0;i<180;i++) step();
+  if(a.cornerTime || b.cornerTime || b.root.position.x< -35) throw Error('Inspeção sem suspeita');
+  squad.reset();
+  squad.hearShot(new Three.Vector3(-33,1,atriumZ+4));
+  let right=false,left=false;
+  for(let i=0;i<147;i++) {
+    step();
+    right ||= b.lean>.5;
+    left ||= b.lean<-.5;
+    if(a.cornerTime || a.root.position.x!==a.home.x) throw Error('Dois guardas na abertura');
+  }
+  if(!right || !left) throw Error('Inspeção incompleta');
+  desk.hp=0;
+  desk.root.position.set(-30,0,atriumZ+5);
+  b.bodyScan=0;
+  for(let i=0;i<12;i++) step();
+  if(!a.rush || !b.rush || !a.running || !b.found.has(desk)) throw Error('Dupla não reagiu ao corpo');
+  stop.top=top;
+}
+
+{
+  const door=hallDoors[0],saved={...door};
+  const player=Object.assign(new Player(),{x:-30,z:hallZ+84});
+  const squad=createGuards(new Three.Scene(),[],player,'hall');
+  const guard=squad.agents[1];
+  door.angle=1.5;
+  for(const suspicious of [false,true]) {
+    squad.reset();
+    if(suspicious) squad.hearShot(new Three.Vector3(-13,1,door.z+2));
+    for(let i=0;i<240;i++) squad.update(1/60,i/60,true,()=>{});
+    if((guard.cornerTime>1)!==suspicious || guard.root.position.z<=door.z)
+      throw Error('Inspeção na porta lateral');
+  }
+  Object.assign(door,saved);
 }

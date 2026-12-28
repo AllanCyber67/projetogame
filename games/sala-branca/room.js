@@ -416,6 +416,7 @@ export const hallDoors=[-13,7,27].map(x=>({x:x-.66,z:hallCenter-8,side:-1,
   angle:0,speed:0,hold:0,openSign:1,single:true}));
 export const hallPlants=[-23,-3,17,37].map(x=>[x,-6.98]);
 for(const [x,z] of hallPlants) roundPot(x,hallCenter+z,.45,.78);
+for(const side of [-1,1]) roundPot(43.55,hallCenter+side*2.05,.45*.32,.78*.32,.91);
 hallBox(6,-.5,0,84,1,16,'floor');
 hallBox(6,hallHeight+.5,0,84,1,16,'ceiling');
 hallBox(48.5,hallHeight/2,0,1,hallHeight,16,'wall');
@@ -437,7 +438,7 @@ hallBox((48+edgeX)/2,hallHeight/2,-8.5,48-edgeX,hallHeight,1,'wall');
 export const waitingSeats=[-25,-15,-5,5,15,25,35];
 export const hallColumns=waitingSeats.slice(1).map(x=>x-5);
 for(const x of hallColumns) {
-  atriumBox(x,hallCenter-atriumZ+7.48,3.6,1.04,hallHeight);
+  atriumBox(x,hallCenter-atriumZ+6.2,1.04,3.6,hallHeight);
   pieces.at(-1).taper=.68;
 }
 // Os cortes horizontais seguem os mesmos contornos do assento e do balcão.

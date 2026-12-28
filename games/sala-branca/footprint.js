@@ -10,8 +10,8 @@ export function contact(p,x,z,r=.32) {
     const low=surface(p,Math.max(c,p.back)),high=surface(p,Math.min(d,p.front));
     let ceiling=p.baseY ?? Math.min(low,high)-p.thickness;
     if(p.taper) {
-      const span=Math.max(0,Math.abs(x-p.x)-r)*2;
-      ceiling=p.top*Math.max(0,span-p.taper)/(p.width-p.taper);
+      const span=p.front-d;
+      ceiling=p.top*Math.max(0,span-p.taper)/(p.depth-p.taper);
     }
     if(p.soffit) {
       const outer=Math.max(Math.abs(Math.max(c,p.back)-p.cz),Math.abs(Math.min(d,p.front)-p.cz));

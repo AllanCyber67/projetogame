@@ -69,11 +69,12 @@ export function createHall(scene,solids,tree) {
   seat.push([3.165,7.99]);
   for(const x of waitingSeats) slab(seat,.34,.21,'bench',.035).position.x=x;
   for(const x of hallColumns) {
-    const profile=new T.Shape([[-.34,0],[.34,0],[1.8,hallHeight],[-1.8,hallHeight]]
+    const profile=new T.Shape([[0,0],[.68,0],[3.6,hallHeight],[0,hallHeight]]
       .map(([u,y])=>new T.Vector2(u,y)));
     const geometry=new T.ExtrudeGeometry(profile,{depth:1.04,bevelEnabled:false});
     const pillar=new T.Mesh(geometry,materials.bench);
-    pillar.position.set(x,0,6.96);
+    pillar.rotation.y=Math.PI/2;
+    pillar.position.set(x-.52,0,8);
     site.add(pillar);
     solids.push(pillar);
   }
