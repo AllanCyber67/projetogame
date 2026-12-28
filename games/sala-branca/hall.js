@@ -3,7 +3,7 @@ import {table,areca} from "./atelier.js";
 import {undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=impact6';
+import {station,cabin} from './campaign-lift.js?v=march7';
 import {bindLeaf,pushLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -111,6 +111,7 @@ export function createHall(scene,solids,tree) {
 
     bench:finish(0x9f9887,true),wall:finish(0xb4a78f,true),floor:finish(0x686962,true),ceiling:finish(0x958b78,true),
     trim:new T.MeshStandardMaterial({color:0x514c42,roughness:.85}),
+    stairLamp:new T.MeshBasicMaterial({color:0xf3f9ff}),
     lamp:new T.MeshBasicMaterial({color:0xe8d6b2})
   };
   const cube=new T.BoxGeometry();
@@ -264,20 +265,20 @@ export function createHall(scene,solids,tree) {
     solids.push(mesh);
 
 
-    const guide=new T.PointLight(0xb4c6cb,3.2,7);
+    const guide=new T.PointLight(0xeaf4ff,5.4,9);
     guide.position.set(side<0?21:40.04,side<0?12.48:3.96,-16.5);
     site.add(guide);
     const {x,y,z}=guide.position;
     box(x,y+.14,z,.52,.09,.31,'trim');
-    box(x,y+.075,z,.39,.05,.22,'lamp');
+    box(x,y+.075,z,.39,.05,.22,'stairLamp');
     if(side<0) box(x,(y+14.74)/2,z,.032,14.74-y,.032,'trim');
     else box(40.36,y+.14,z,.28,.09,.31,'trim');
   }
   for(const side of [-1,1]) {
     if(side<0) {
       box(31.25,1.68,-14.065,.38,.14,.13,"trim");
-      box(31.25,1.65,-14.14,.28,.055,.03,"lamp");
-      const marker=new T.PointLight(0xffdfb0,1.9,5.6);
+      box(31.25,1.65,-14.14,.28,.055,.03,"stairLamp");
+      const marker=new T.PointLight(0xecf4ff,3.2,7.4);
       marker.position.set(31.25,1.56,-14.34);
       site.add(marker);
     }
@@ -495,9 +496,9 @@ export function createHall(scene,solids,tree) {
     scene.background=null;
     ambient.color.setHex(0xfff2d8);
     ambient.groundColor.setHex(0xc4bcae);
-    ambient.intensity=1.48-1.427*stairShade;
-    ambient.color.lerp(new T.Color(0x869cb9),stairShade);
-    ambient.groundColor.lerp(new T.Color(0x344057),stairShade);
+    ambient.intensity=1.48-.93*stairShade;
+    ambient.color.lerp(new T.Color(0xe3edff),stairShade);
+    ambient.groundColor.lerp(new T.Color(0x98a5b4),stairShade);
     sun.intensity=0;
   }};
 }

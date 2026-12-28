@@ -17,18 +17,25 @@ export function response(agents) {
   const door=hallDoors[0];
   let lead,release=false,call=0,arrival=0,report,wave=0,delay=0;
   const requests=[0,0];
-  let target,entry,scout,scan,wait;
+  let target,entry,scout,scan,wait,outside;
+  const stack=new Set();
+  function clearStack() {
+    for(const g of stack) g.reinforce=false;
+    stack.clear();
+    outside=scout=null;
+    scan=wait=0;
+  }
   function investigate(point) {
     const next=hallDoors.find(d=>point.z<d.z && Math.abs(point.x-d.x-.66)<(d.x<0?9:6));
     if(next!==entry) {
       entry=next;
-      scout=null;
-      scan=wait=0;
+      clearStack();
     }
     target={x:point.x,z:point.z};
   }
   function reset() {
-    target=entry=scout=null;
+    clearStack();
+    target=entry=null;
     scan=wait=0;
     lead=null;
     release=false;
@@ -39,17 +46,33 @@ export function response(agents) {
   }
   function tick(dt) {
     delay=Math.max(0,delay-dt);
-    if(!report) return;
-    arrival+=dt;
+    if(report) arrival+=dt;
     const witness=agents.find(g=>g.hp && !g.dormant && g.visible>=3 && g.memory.last);
     if(witness) investigate(witness.memory.last);
-    if(!target) investigate(report);
-    if(entry && (!scout?.hp || scout.disarmed || scout.legs.size===2)) {
+    if(!target && report) investigate(report);
+    if(entry) {
+      for(const g of agents) {
+        if(!g.hp || !g.room || g.dormant || g.armored || g.disarmed || g.legs.size===2 || g.dazed) {
+          if(stack.delete(g) && outside && g!==outside) {
+            outside.reinforce=true;
+            outside=null;
+          }
+          continue;
+        }
+        if(!g.reserve && (!g.searching || g.root.position.z<entry.z+.88)) continue;
+        stack.add(g);
+      }
+      if(!stack.has(outside)) outside=null;
+    }
+    if(entry && !stack.has(scout)) {
       const dist=g=>Math.hypot(g.root.position.x-entry.x-.66,g.root.position.z-entry.z);
-      scout=agents.filter(g=>g.reserve && g.hp && !g.dormant && !g.disarmed && g.legs.size<2)
+      scout=[...stack]
         .sort((a,b)=>dist(a)-dist(b))[0];
     }
+    if(entry && !outside && stack.size>1)
+      outside=[...stack].find(g=>g!==scout && !g.reinforce && g.root.position.z>entry.z+1);
     if(scan>=1.12) wait+=dt;
+    if(!report) return;
     for(const g of agents) {
       if(!g.reserve || g.wave!==wave || !g.dormant || arrival<3.2+.34*g.index) continue;
       g.dormant=false;
@@ -110,13 +133,14 @@ export function response(agents) {
       else pos.x-=lane*(1-blend);
       return g.travel>=21+lane*.6?{}:{speed,waypoint:{x:pos.x-(horizontal?1:0),z:pos.z+(horizontal?0:1)}};
     }
-    if(g.reserve) {
-      const side=g.index%2?1:-1;
+    if(g.reserve || stack.has(g)) {
+      const rank=g.reserve?g.room-5:g.room+6;
+      const side=rank%2?1:-1;
       if(pos.x>40) return walk(39.9,hallCenter+(g.wave===1?5.25:-5.25)+side*.54,4.6);
       if(!target) return {};
       if(pos.x>38.35 && Math.abs(pos.z-hallCenter)>2.2)
         return walk(38.5,hallCenter+side*1.1,5.2);
-      const rate=5.35+.14*g.index;
+      const rate=4.88+.13*((rank*5)%7);
       const inside=hallDoors.find(d=>pos.z<d.z && Math.abs(pos.x-d.x-.66)<6);
       if(inside && inside!==entry) {
         inside.forced=true;
@@ -126,10 +150,17 @@ export function response(agents) {
       if(g.visible>=3 && !entry) return {};
       if(entry) {
         const x=entry.x+.66,z=entry.z;
-        if(Math.abs(pos.x-x)>3 && pos.z>z+1)
-          return walk(x+side*.7,hallCenter+side*(.7+.36*g.index),rate);
-        if(g!==scout && (scan<1.12 || wait<.19*(g.index+1)) && pos.z>z)
-          return walk(x+side*(1.2+.34*g.index),z+1.45+.48*g.index,rate);
+        if(Math.abs(pos.x-x)>3 && pos.z>z+1) {
+          const drift=.53*Math.sin(pos.x*.22+rank*2.8);
+          return walk(x+side*.7,hallCenter+side*(.7+.34*(rank%5))+drift,rate);
+        }
+        if(g===outside && g!==scout) {
+          const post=walk(x+side*1.45,z+1.62,rate);
+          if(post.speed<.1 && !g.visible) post.waypoint={x,z:z-.65};
+          return post;
+        }
+        if(g!==scout && (scan<1.12 || wait<.26*(rank+1)) && pos.z>z)
+          return walk(x+side*(1.65+.28*(rank%4)),z+2.1+.42*(rank%5),rate);
         if(pos.z>z+1) return walk(x,z+.92,rate);
         entry.forced=true;
         if(Math.abs(entry.angle)<1.34) {
@@ -144,7 +175,7 @@ export function response(agents) {
         }
         if(pos.z>z-1) return walk(x,z-1.1,rate);
         if(g.visible>=3 && pos.z<z-2) return {};
-        return walk(x+side*(.9+.45*g.index),Math.max(z-5.7,Math.min(z-2.4,target.z)),rate);
+        return walk(x+side*(.78+.33*(rank%4)),Math.max(z-5.7,Math.min(z-2.4,target.z))+.37*(rank%3),rate);
       }
       return walk(Math.max(-34,Math.min(38,target.x+side*(1+g.index))),Math.max(hallCenter-3,Math.min(hallCenter+3,target.z)),rate);
     }
@@ -179,5 +210,5 @@ export function response(agents) {
     const goal=g.memory.last;
     return walk(Math.max(-34,Math.min(40,goal.x+side)),Math.max(hallCenter-3,Math.min(hallCenter+3,goal.z)),4.1);
   }
-  return {investigate,tick,dispatch,route,reset,requests,get calling(){return call>0 && call<2.25;},get arrival(){return arrival;}};
+  return {entering:g=>stack.has(g),investigate,tick,dispatch,route,reset,requests,get calling(){return call>0 && call<2.25;},get arrival(){return arrival;}};
 }

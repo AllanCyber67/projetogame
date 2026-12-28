@@ -260,7 +260,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     dot.classList.toggle('armed',armed);
   }
   function cycle(direction) {
-    if(busy() || action || !direction || (Math.abs(direction)<50 && performance.now()-lastScroll<110)) return;
+    if(busy() || punch || action || !direction || (Math.abs(direction)<50 && performance.now()-lastScroll<110)) return;
     const slots=['empty'];
     if(held) slots.push('gun');
     if(cards) slots.push('card');
@@ -289,7 +289,6 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     time=0;
   }
   function key(code) {
-    if(code==='KeyF') return strike();
     if(busy()||action||punch) return;
     if(code==='KeyE') {
       select();
@@ -344,7 +343,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   }
   function fire() {
     if(wing.dead || busy() || action) return;
-    if(!armed || !rounds) return strike();
+    if(slot==='empty') return strike();
+    if(!armed || !rounds) return;
     if(punch) return;
     if(held.rifle) automatic=true;
     if(held.rifle?handling.age<.088:handling.cooldown) return;
@@ -360,7 +360,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const angle=Math.random()*2*Math.PI;
     camera.updateMatrixWorld();
     ray.setFromCamera(new T.Vector2(Math.cos(angle)*spread/camera.aspect,Math.sin(angle)*spread).add(sightOffset),camera);
-    shots.launch(ray.ray.origin,ray.ray.direction,0,held.rifle,resolve);
+    const muzzle=camera.localToWorld(new V(.11*(1-ads),-.105,-.58));
+    shots.launch(ray.ray.origin,ray.ray.direction,0,held.rifle,resolve,muzzle);
   }
   function resolve(segment,hit,distance) {
     if(bar.hit(segment,distance) || wing.hit(segment,distance)) return true;

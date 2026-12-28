@@ -18,19 +18,40 @@ export function projectiles(scene,solids,player) {
   const active=[],pool=[],ray=new T.Raycaster();
   const glow=new T.PointLight(0xffc373,0,3.2);
   scene.add(glow);
-  const geometry=new T.CylinderGeometry(.019,.004,1,6).rotateX(Math.PI/2);
+  const geometry=new T.CylinderGeometry(.008,.002,1,6).rotateX(Math.PI/2);
   const material=new T.MeshBasicMaterial({color:0xffe2ab,transparent:true,opacity:.96,blending:T.AdditiveBlending,depthWrite:false});
   const head=new T.Sphere(new V(),.171),body=new T.Box3(),point=new V();
-  function launch(origin,target,index,rifle,resolve=null) {
+  // Rastro visual deslocado até a boca da arma, sem alterar o raio de colisão.
+  const traces=[];
+  function launch(origin,target,index,rifle,resolve=null,muzzle=null) {
+    let trace;
+    if(muzzle) {
+      trace=traces.find(t=>!t.visible);
+      if(!trace) {
+        trace=new T.Line(new T.BufferGeometry().setFromPoints([new V(),new V()]),
+          new T.LineBasicMaterial({color:0xffdda6,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+        trace.frustumCulled=false;
+        traces.push(trace);
+        scene.add(trace);
+      }
+      trace.geometry.attributes.position.setXYZ(0,muzzle.x,muzzle.y,muzzle.z);
+      trace.visible=true;
+      trace.life=.09;
+    }
     const mesh=pool.pop()||new T.Mesh(geometry,material);
     mesh.position.copy(origin);
     scene.add(mesh);
     mesh.visible=false;
     const dir=resolve?target.clone().normalize():flight(origin,target,index,rifle);
-    active.push({mesh,pos:origin.clone(),dir,resolve,left:120,speed:resolve?(rifle?235:185):rifle?103:76});
+    active.push({mesh,trace,pos:origin.clone(),dir,resolve,left:120,speed:resolve?(rifle?235:185):rifle?172:134});
   }
   function step(dt,damage,sparks,whiz) {
     if(dt<=0) return;
+    for(const line of traces) if(line.visible) {
+      line.life-=dt;
+      line.visible=line.life>0;
+      line.material.opacity=Math.max(0,line.life*2.8);
+    }
     glow.intensity*=Math.exp(-dt*36);
     let nearest=Infinity;
     const {x,y,z,height}=player;
@@ -60,6 +81,16 @@ export function projectiles(scene,solids,player) {
           if(wall) sparks(wall.point,wall.face.normal.clone().transformDirection(wall.object.matrixWorld));
         }
       }
+      if(b.trace) {
+        const line=b.trace,attr=line.geometry.attributes.position;
+        ray.ray.at(Math.min(distance,ray.far),point);
+        attr.setXYZ(1,point.x,point.y,point.z);
+        attr.needsUpdate=true;
+        line.visible=true;
+        line.life=.085;
+        line.material.opacity=.23;
+        if(hit || wall || b.left<=length || b.left<101) b.trace=null;
+      }
       b.left-=length;
       if(hit || wall || b.left<=0) {
         b.mesh.removeFromParent();
@@ -67,15 +98,15 @@ export function projectiles(scene,solids,player) {
         active.splice(i,1);
         continue;
       }
-      const trail=Math.min(1.95,120-b.left);
+      const trail=Math.min(.86,120-b.left);
       b.pos.addScaledVector(b.dir,length);
       const range=b.pos.distanceToSquared(head.center);
       if(range<nearest) {
         nearest=range;
         glow.position.copy(b.pos);
-        glow.intensity=4.2;
+        glow.intensity=2.55;
       }
-      b.mesh.visible=true;
+      b.mesh.visible=!b.resolve;
       b.mesh.position.copy(b.pos).addScaledVector(b.dir,-trail*.5);
       b.mesh.scale.z=trail;
       b.mesh.lookAt(b.pos);
@@ -83,6 +114,7 @@ export function projectiles(scene,solids,player) {
   }
   function reset() {
     for(const b of active) { b.mesh.removeFromParent();pool.push(b.mesh); }
+    for(const line of traces) line.visible=false;
     glow.intensity=0;active.length=0;
   }
   return {step,launch,reset};

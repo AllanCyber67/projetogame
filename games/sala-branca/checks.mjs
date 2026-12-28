@@ -1373,7 +1373,7 @@ import {cabin as buildCabin,station} from './campaign-lift.js';
   squad.reset();
   stop.top=-1;
   run(38);
-  if(pair.some(g=>Math.abs(g.root.position.x-29.8)>.05 || g.draw)) throw Error('Rota da dupla');
+  if(pair.some(g=>Math.abs(g.root.position.x-(g.room===1?29.8:28.2))>.05 || g.draw)) throw Error('Rota da dupla');
   squad.reset();
   desk.hp=0;
   desk.root.position.set(-17,0,atriumZ+2);
@@ -1893,14 +1893,15 @@ import {flight,projectiles} from './ballistics.js';
   }
   if(!g.hp || g.unconscious || !g.rifle || !acquired || g.rounds!==13 || !g.searching) throw Error('Recuperação após nocaute');
 }
-{
+for(const door of hallDoors) {
+  const x=door.x+.66;
   const p=new Player(),squad=createGuards(new Three.Scene(),[],p,'hall');
-  const team=squad.team,door=hallDoors[0],saved={...door};
+  const team=squad.team,saved={...door};
   const group=squad.agents.filter(g=>g.reserve && g.wave===1);
   const desk=squad.agents[0];
-  desk.shot={x:-13,z:door.z-6};
+  desk.shot={x,z:door.z-6};
   for(let i=0;i<54;i++) team.dispatch(desk,1/30);
-  squad.hearShot(new Three.Vector3(-13,1.5,door.z-6));
+  squad.hearShot(new Three.Vector3(x,1.5,door.z-6));
   Object.assign(door,{angle:0,latched:0,forced:false});
   const scouts=new Set();
   for(let i=0;i<660;i++) {
@@ -1909,9 +1910,17 @@ import {flight,projectiles} from './ballistics.js';
       if(g.dormant) continue;
       if(team.route(g,1/30,1).checking) scouts.add(g);
     }
-    if(door.forced && door.latched) door.angle=-2.9;
+    pushLeaf(door,p,1/30);
   }
-  if(scouts.size!==1 || group.some(g=>g.root.position.z>door.z-2)) throw Error('Entrada coordenada na sala');
+  const outside=group.filter(g=>g.root.position.z>door.z);
+  if(scouts.size!==1 || outside.length!==1 || group.filter(g=>g.root.position.z<door.z-2).length!==3)
+    throw Error('Entrada coordenada na sala');
+  [...scouts][0].hp=0;
+  for(let i=0;i<120;i++) {
+    team.tick(1/30);
+    team.route(outside[0],1/30,1);
+  }
+  if(outside[0].root.position.z>door.z-2) throw Error('Cobertura não avançou');
   Object.assign(door,saved);
 }
 
@@ -1953,4 +1962,31 @@ import {flight,projectiles} from './ballistics.js';
   shots.launch(new Three.Vector3(.6,1.5,0),new Three.Vector3(.6,1.5,-3),0,false);
   shots.step(.06,()=>{throw Error('Tiro lateral acertou');},()=>walls++,()=>near++);
   if(near!==1 || walls!==1) throw Error('Passagem e impacto no mesmo quadro');
+}
+
+import {doorContacts} from './doors.js';
+for(const pace of [.45,8]) {
+  const player=Object.assign(new Player(),{x:.81,z:.38});
+  const squad=createGuards(new Three.Scene(),[],player);
+  const g=squad.agents[0],door={single:true,x:0,z:0,angle:0,speed:0,side:-1};
+  g.root.position.set(1,0,-.48);
+  for(let i=0;i<180 && !g.dazed;i++) {
+    player.z-=pace/120;
+    pushLeaf(door,player,1/120);
+    doorContacts([g]);
+  }
+  if(!g.dazed || !g.hp) throw Error('Sem atordoamento pela porta em '+pace);
+  const before=g.root.position.clone();
+  squad.update(.2,0,true,()=>{throw Error('Disparo atordoado')});
+  if(!before.equals(g.root.position)) throw Error('Andou atordoado');
+}
+{
+  const g=guardModel(new Three.Scene(),0);
+  let lift=0;
+  for(let i=0;i<100;i++) {
+    g.root.rotation.y+=.025;
+    g.pose(.016,0,1,0,0,0);
+    for(const l of g.limbs) lift=Math.max(lift,l.ankle.getWorldPosition(new Three.Vector3()).y);
+  }
+  if(lift<.12) throw Error('Giro sem levantar pés');
 }

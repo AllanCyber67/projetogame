@@ -2,12 +2,12 @@ import {projectiles} from './ballistics.js';
 import {updateAlert} from './alert.js';
 import {guardImpacts} from './guard-impact.js';
 import {createGuards} from './guards.js';
-import {acoustic} from './hall-response.js?v=impact6';
+import {acoustic} from './hall-response.js?v=march7';
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {gates,halfGate,atriumZ,startStep,hallCenter,hallDoors,stalls} from './room.js';
-import {bulkhead,swingDoors} from './doors.js';
+import {doorContacts,bulkhead,swingDoors} from './doors.js';
 import {box,group} from './pistol.js';
 
 const V=T.Vector3,steel=0x364557,dark=0x172431,trim=0x8195a9;
@@ -196,6 +196,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       }
     }
     if(!target || (punch && !target.memory)) return false;
+    shot.far=limit;
     if(target.memory) {
       if(punch) {
         if(impacts.knockout(target,shot.ray.direction,contactPoint.point)) burst('punch');
@@ -311,6 +312,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       } else b.fired=false;
     }
     const squad=active();
+    doorContacts(squad.agents);
     const before=squad.team?.requests.join();
     squad.update(dt,clock,hp.value,(origin,landed,headshot,suppressed,point,index,rifle)=>{
       hearShot(origin,suppressed,true);

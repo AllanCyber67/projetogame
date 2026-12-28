@@ -93,7 +93,34 @@ function atSeam(ray,pair) {
       Math.abs(ray.origin.x+t*ray.direction.x-(a.x+b.x)/2)<.085) return t;
 }
 
+const sweeps=[];
+export function doorContacts(agents) {
+  for(const {leaf,from,to,contacts} of sweeps) {
+    for(const g of agents) {
+      if(!g.hp || g.dormant || contacts.has(g)) continue;
+      const p=g.root.position,swap=leaf.origin!==undefined;
+      if(p.y>2.5 || p.y<-.9) continue;
+      const u=(leaf.x-(swap?p.z-leaf.origin:p.x))*leaf.side;
+      const v=(swap?p.x:p.z)-leaf.z;
+      if(u*u+v*v>2.56) continue;
+      const a=Math.max(Math.min(from,to),Math.min(Math.max(from,to),Math.atan2(v,u)));
+      const along=u*Math.cos(a)+v*Math.sin(a);
+      const across=v*Math.cos(a)-u*Math.sin(a);
+      if(along<.08 || Math.hypot(Math.max(0,along-1.32),across)>.27 || across*(to-from)<-.015) continue;
+      contacts.add(g);
+      g.dazed=.98;
+      g.sleeping=false;
+      g.warning=.5;
+      g.searching=true;
+      g.lock=null;
+      g.aim=g.exposed=0;
+    }
+  }
+  sweeps.length=0;
+}
+
 function openLeaf({leaf},position) {
+  leaf.contacts=new WeakSet();
   const normal=leaf.origin===undefined ? position.z : position.x;
   leaf.openSign=normal>leaf.z ? -1 : 1;
   if(leaf.single) {
@@ -173,13 +200,18 @@ export function pushLeaf(leaf,player,dt) {
     const side=leaf.angle>=center?1:-1;
     if((next-center)*side<gap) {
       next=center+side*gap;
+      if(Math.abs(next-leaf.angle)>.00001) leaf.contacts??=new WeakSet();
       if(leaf.single && !leaf.latched && Math.abs(next)>Math.abs(leaf.angle)+.001)
         leaf.latched=Math.sign(next);
       leaf.speed=side*Math.min(8,Math.max(0,side*(next-leaf.angle)/dt));
     }
   }
   const limit=leaf.forced || Math.abs(leaf.angle)>1.57?3.04:1.57;
+  const from=leaf.angle;
   leaf.angle=Math.max(-limit,Math.min(limit,next));
+  if(leaf.contacts && Math.abs(leaf.angle-from)>1e-6)
+    sweeps.push({leaf,from,to:leaf.angle,contacts:leaf.contacts});
+  if(Math.abs(leaf.speed)<.003 && !leaf.hold) leaf.contacts=null;
   if(Math.abs(next)>limit) leaf.speed=0;
 }
 

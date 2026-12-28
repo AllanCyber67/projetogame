@@ -134,7 +134,7 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
     m.quaternion.setFromUnitVectors(up,axis.normalize());
   }
   const legs=new Set();
-  let phase=style*2.17,moving=false;
+  let phase=style*2.17,moving=false,lastYaw,turnStep=0,readyPose=0;
   const cigarette=smoker ? group(coat):null;
   if(cigarette) {
     box(cigarette,0xecdabb,.013,.013,.11,0,0,-.046);
@@ -146,12 +146,19 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
     cigarette.traverse(m=>m.raycast=()=>{});
   }
   function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0,crawl=0,disarmed=false,rest=0,sit=0,smoke=0,time=0,hands=0,take=0,duck=0) {
+    const delta=root.rotation.y-(lastYaw??root.rotation.y);
+    lastYaw=root.rotation.y;
+    const turn=T.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta))/Math.max(dt,.001),-4,4);
+    const pivot=speed<.32 && !sit && !crawl && !rest?turn:0;
+    turnStep+=(pivot-turnStep)*(1-Math.exp(-dt*14));
+    const motion=Math.max(speed,Math.abs(turnStep)*.59);
+    const run=T.MathUtils.smoothstep(speed,2.3,5);
     if(speed>.05 && !moving && Math.abs(lateral)>Math.abs(forward)) phase=lateral>0?Math.PI:0;
     moving=speed>.05;
     const previous=phase;
     const side=Math.min(1,Math.abs(lateral)/Math.max(.35,speed));
-    const cadence=Math.min(16,Math.max(4+speed*(1.9+style*.09)+side*4,10*Math.abs(lateral)));
-    if(speed>.05) phase+=dt*cadence;
+    const cadence=Math.min(15,Math.max(4.3+motion*(1.68+style*.087)+side*3,10*Math.abs(lateral)));
+    if(motion>.05) phase+=dt*cadence*(1+.037*(1-side)*Math.sin(phase*.37+style));
     const landed=Math.floor(phase/Math.PI)!==Math.floor(previous/Math.PI);
     const travel=Math.PI/(2*cadence);
     const smooth=T.MathUtils.smoothstep;
@@ -160,8 +167,8 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
     const glance=reach*(1-smooth(draw,.44,.88));
     draw=smooth(draw,.56,1);
     aim*=smooth(draw,.48,1);
-    const stride=Math.min(1,speed/2);
-    const crouch=Math.min(1,speed)*(.037+.047*side+.022*Math.cos(phase*2));
+    const stride=Math.min(1,motion/2);
+    const crouch=Math.min(1,motion)*(.037+.047*side+.022*Math.cos(phase*2)+run*(.051+.029*Math.cos(phase*2)));
     const limp=legs.size===1 ? (legs.has('rightLeg')?-1:1):0;
     const hobble=limp*Math.min(1,speed)*Math.sin(phase);
     waist.position.y=.87-.68*crawl-.043*Math.max(0,hobble);
@@ -193,6 +200,13 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
       gun.rotation.z=take*1.5;
     } else gun.rotation.z=0;
     head.rotation.x-=take*.43;
+    const watch=draw*(1-aim)*(1-take)*(1-crawl)*(1-rest);
+    readyPose+=(watch*(1-smooth(speed,.1,1.3))-readyPose)*(1-Math.exp(-10*dt));
+    gun.rotation.x+=watch*.39+readyPose*.94;
+    gun.position.z+=readyPose*.19;
+    gun.position.y+=readyPose*.065;
+    head.rotation.y+=watch*.29*Math.sin(time*2.1+style);
+    waist.rotation.x-=run*.14*(1-aim);
     if(swap) gun.position.x*=-1;
     for(const {s,thigh,shin,ankle,upper,lower,hand} of limbs) {
       const step=s*Math.sin(phase)*stride;
@@ -204,8 +218,9 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
       const offset=u<=1 ? 1-2*u : 2*smooth(u,1,2)-1;
       const width=Math.min(.16,Math.abs(lateral)*travel);
       const dx=s*width+T.MathUtils.clamp(lateral*travel,-.16,.16)*offset;
-      const dz=-T.MathUtils.clamp(forward*travel,-.36,.36)*offset;
-      const lift=swing**1.5*(.057+.088*stride)*Math.min(1,speed)*(limp===s?.36:1);
+      const extension=.35+.17*run;
+      const dz=-T.MathUtils.clamp(forward*travel,-extension,extension)*offset+s*turnStep*.039*offset;
+      const lift=swing**1.35*(.065+.07*stride+.145*run)*Math.min(1,motion)*(limp===s?.36:1);
       const down=.873-crouch-lift-.47*duck;
       const length=Math.min(.875,Math.hypot(dx,down,dz));
       const bend=Math.acos(T.MathUtils.clamp((length*length-.426**2-.449**2)/(2*.426*.449),-1,1));
@@ -219,8 +234,8 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
       thigh.rotation.x=T.MathUtils.lerp(thigh.rotation.x,1.42,sit);
       shin.rotation.x=T.MathUtils.lerp(shin.rotation.x,-1.42,sit);
       ankle.quaternion.copy(thigh.quaternion).multiply(shin.quaternion).invert();
-      ankle.rotateY(-s*(.07+.21*side));
-      ankle.rotateX(-.21*swing*stride);
+      ankle.rotateY(-s*(.07+.21*side)+turnStep*.1*offset);
+      ankle.rotateX(-(.21+.45*run)*swing*stride);
       const shoulder=new V(s*.22,1.44,0);
       const elbow=new V(s*(.265+.04*draw),1.135+.2*aim,.024+.14*step*(1-draw)-.28*draw);
       hand.position.set(s*(s<0?.339:.258),.866,.28*step);
