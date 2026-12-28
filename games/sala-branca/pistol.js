@@ -126,3 +126,38 @@ function pad(parent,color,w,h,d,x,y,z) {
   const mesh=part(parent,geo,color,x,y,z);
   return mesh;
 }
+
+// Carabina compacta. Empunhadura e linha de mira compartilham a referência da pistola.
+export function carbine(parent) {
+  const root=group(parent),bronze=0x9e7548,olive=0x4c5044;
+  box(root,black,.052,.131,.063,0,-.081,.002).rotation.x=-.18;
+  box(root,olive,.067,.081,.277,0,-.006,-.078);
+  box(root,steel,.055,.022,.39,0,.025,-.14);
+  box(root,black,.042,.037,.143,0,-.038,.108);
+  box(root,olive,.065,.116,.057,0,-.079,.165);
+  box(root,black,.066,.12,.012,0,-.079,.198);
+  shaft(root,steel,.016,.27,0,.002,-.367);
+  shaft(root,black,.022,.067,0,.002,-.513);
+  shaft(root,bronze,.023,.01,0,.002,-.482);
+  box(root,black,.065,.064,.192,0,-.005,-.302);
+  for(let i=0;i<10;i++) box(root,olive,.07,.068,.011,0,-.005,-.218-i*.018);
+  for(let i=0;i<19;i++) box(root,black,.043,.006,.011,0,.038,.02-i*.018);
+  for(const side of [-1,1]) {
+    box(root,steel,.009,.021,.025,side*.022,.044,.022);
+    box(root,black,.004,.019,.119,side*.034,.004,-.116);
+    box(root,bronze,.006,.008,.062,side*.037,.004,-.115);
+    for(const z of [-.19,-.037,.022]) round(root,black,.008,.012,.012,side*.034,-.023,z);
+  }
+  box(root,black,.006,.028,.009,0,.038,-.368);
+  const mag=group(root);
+  mag.position.set(0,-.044,-.13);
+  box(mag,black,.051,.155,.077,0,-.073,0).rotation.x=.17;
+  for(let i=-1;i<=1;i++) box(mag,steel,.054,.115,.007,0,-.076,-.012+i*.019).rotation.x=.17;
+  box(mag,bronze,.056,.014,.082,0,-.15,-.025);
+  const indicators=[];
+  for(let i=0;i<24;i++) {
+    const y=-.02-i*.005;
+    indicators.push(box(mag,bronze,.056,.003,.011,0,y,.017+y*.17));
+  }
+  return {root,mag,fill(n){indicators.forEach((m,i)=>m.visible=i<n);}};
+}

@@ -1,4 +1,4 @@
-import {response,acoustic} from './hall-response.js';
+import {response,acoustic} from './hall-response.js?v=rewind4';
 import {capacity} from './pistol.js';
 import {smokeBreak,bathroom} from './hall-routines.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
@@ -22,13 +22,20 @@ export function createGuards(scene,solids,player,reception=false) {
   const posts=hall ? [[0,43.63,hallCenter+.36],[1,-13,hallCenter-10.1],[2,-14.5,hallCenter-19.73],[3,-11.5,hallCenter-19.73],[4,12.37,hallCenter-18]] : reception ? [[0,33.38,atriumZ+1.1],[1,-38.7,atriumZ+3.22],[2,-38.25,atriumZ+4.8]]
     : [[0,1.4,36],[1,8.5,61],[2,-9.8,87],[2,3.9,94]];
   if(hall) for(let i=0;i<4;i++) posts.push([5+i,49.25+Math.floor(i/2)*1.22,hallCenter+5.3+(i%2?.58:-.58)]);
-  const agents=posts.map(([room,x,z],style)=>{
-    const model=guardModel(scene,style%4,hall && room===1);
-    const home=new V(x,0,z);
+  if(hall) {
+    for(let i=0;i<3;i++) posts.push([9+i,49.25+Math.floor(i/2)*1.22,hallCenter-5.3+(i%2?.58:-.58)]);
+    for(const sign of [-1,1]) for(let i=0;i<3;i++) {
+      posts.push([12+i,sign>0?38:26+i,hallCenter+(sign>0?-15.4-i:-27.5),sign>0?12.8:-2.56,sign]);
+    }
+  }
+  const agents=posts.map(([room,x,z,y=0,sign=0],style)=>{
+    const armored=!!sign,rifle=hall && (armored || room===5 || room===9);
+    const model=guardModel(scene,style%4,hall && room===1,rifle,armored);
+    const home=new V(x,y,z);
     model.root.position.copy(home);
     const occupant=hall && room===4,seated=hall && (room===2 || room===3);
-    const facing=occupant ? Math.PI/2 : seated ? Math.sign(x+13)*(Math.PI-.714) : hall && room ? Math.PI : reception ? (room===0?1:-1)*Math.PI/2 : Math.atan2(x-gates[room].x,z-gates[room].z);
-    return {...model,reserve:hall && room>=5,index:room-5,reception,hall,seated,occupant,armedAtPost:!reception && style===0,accessCard:!hall && (reception ? room===0 : style===0 || style===3),room,home,facing,hp:1,crawl:0,disarmed:false};
+    const facing=armored?(sign>0?Math.PI/2:Math.PI):occupant ? Math.PI/2 : seated ? Math.sign(x+13)*(Math.PI-.714) : hall && room ? Math.PI : reception ? (room===0?1:-1)*Math.PI/2 : Math.atan2(x-gates[room].x,z-gates[room].z);
+    return {...model,armored,sign,rifle,reserve:hall && room>=5 && room<12,wave:room>=9?2:1,index:room>=9?room-9:room-5,reception,hall,seated,occupant,armedAtPost:armored || (!reception && style===0),accessCard:hall?room===0:(reception ? room===0 : style===0 || style===3),room,home,facing,hp:1,crawl:0,disarmed:false};
   });
   const team=hall?response(agents):null;
   function warn(g,origin) {
@@ -90,6 +97,7 @@ export function createGuards(scene,solids,player,reception=false) {
       const ear=g.head.getWorldPosition(new V());
       const range=ear.distanceTo(origin);
       if(hall ? acoustic(ear,origin)>radius : range>radius || (range>radius/2 && !clear(ear,origin))) continue;
+      if(hall && !g.room && !friendly) g.shot={x:origin.x,z:origin.z};
       warn(g,origin);
       g.memory.remaining=hall?12:6;
     }
@@ -116,16 +124,17 @@ export function createGuards(scene,solids,player,reception=false) {
     tableGuns.forEach((item,i)=>item.available=i!==0);
     for(const g of agents) {
       if(!g.hp) continue;
-      g.dormant=g.reserve;
+      g.dormant=g.reserve || g.armored;
+      g.shot=null;g.serial=g.room*7;
       g.root.visible=!g.dormant;
       g.root.position.copy(g.home);
       g.root.rotation.set(0,g.facing,0);
       Object.assign(g,{memory:{exposure:0,remaining:0},state:'guard',draw:g.armedAtPost?1:0,aim:0,
-        cover:null,lean:0,seek:0,peek:0,settle:0,exposed:0,deadline:1.55+Math.random()*.25,rush:false,cornerTime:0,headClear:false,
+        cover:null,lean:0,seek:0,peek:0,settle:0,exposed:0,deadline:1.55+.05*(g.room%5),rush:false,cornerTime:0,headClear:false,
         cooldown:0,recoil:0,scan:0,visible:0,lock:null});
-      g.rounds=capacity;
-      g.muzzle.visible=g.suppressed=hall;
-      g.flash.position.z=hall?-.375:-.218;
+      g.rounds=g.rifle?24:capacity;
+      g.muzzle.visible=g.suppressed=hall && !g.rifle;
+      g.flash.position.z=g.rifle?-.56:hall?-.375:-.218;
       g.flash.visible=g.tracer.visible=false;
       g.rest=reception && !g.room && !g.legs.size && !g.disarmed ? 1:0;
       Object.assign(g,{sleeping:!!g.rest,warning:0,searching:false,found:new Set(),investigate:null,role:null,wait:0,delay:g.room===2?.68:0,bodyScan:0,departed:false});
@@ -224,12 +233,18 @@ export function createGuards(scene,solids,player,reception=false) {
       }
     }
     for(const g of agents) {
+      if(g.dormant && g.armored && player.z<hallCenter-14 && player.x>24 &&
+        (g.sign>0 ? player.y>10.55 : player.y<-.34)) {
+        g.dormant=false;
+        g.root.visible=true;
+        warn(g,player);
+      }
       if(g.dormant) continue;
       const pos=g.root.position,gate=gates[g.room];
       g.footfall=false;
       g.recoil=Math.max(0,g.recoil-dt);
-      g.tracer.visible=!!g.hp && g.recoil>.076;
-      g.flash.visible=g.tracer.visible && !g.suppressed;
+      g.tracer.visible=false;
+      g.flash.visible=!!g.hp && g.recoil>.076 && !g.suppressed;
       if(!g.hp) {
         if(g.cigarette) g.cigarette.visible=false;
         g.shadow.visible=false;
@@ -258,7 +273,7 @@ export function createGuards(scene,solids,player,reception=false) {
         g.pose(dt,0,0,0,0,0,0,0,0,0,g.disarmed,0,g.sit,0,clock,g.hands);
         continue;
       }
-      const escort=!g.reserve && reception && g.room!==0 && !g.seated && !g.occupant;
+      const escort=!g.armored && !g.reserve && reception && g.room!==0 && !g.seated && !g.occupant;
       if(hall && escort) {
         const door=hallExits[g.room-1];
         if(!g.departed) {
@@ -267,6 +282,7 @@ export function createGuards(scene,solids,player,reception=false) {
         }
         if(!g.departed) continue;
         if(!door.open && pos.z<door.z+.9 && Math.abs(pos.x-g.home.x)<.7 && !door.latched) {
+          door.forced=g.searching;
           door.openSign=1;
           door.hold=.6;
         }
@@ -541,12 +557,12 @@ export function createGuards(scene,solids,player,reception=false) {
       const turn=heading-g.root.rotation.y;
       const limit=(sweep?1.35:6)*dt;
       g.root.rotation.y+=T.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-limit,limit);
-      const drawing=(!hall || g.room || team.arrival>0) && (alert || g.armedAtPost || g.draw>0) && !g.disarmed;
+      const drawing=(alert || g.armedAtPost || g.draw>0) && !g.disarmed;
       if(g.rest<.45) g.draw=approach(g.draw,drawing?1:0,dt/.85);
       g.aim=approach(g.aim,!g.disarmed && sighted && (!g.cover || ready)?1:0,dt*6);
       const aimingHigh=g.exposed>=g.deadline-.55;
       const target=new V(player.x,aimingHigh?player.eye:player.y+player.height*.69,player.z);
-      const pitch=Math.atan2(target.y-(prone ? .59 : 1.48),Math.max(.1,distance-(prone?1:0)));
+      const pitch=Math.atan2(target.y-pos.y-(prone ? .59 : 1.48),Math.max(.1,distance-(prone?1:0)));
       const yaw=g.root.rotation.y;
       const lateral=((pos.x-startX)*Math.cos(yaw)-(pos.z-startZ)*Math.sin(yaw))/dt;
       const forward=(-(pos.x-startX)*Math.sin(yaw)-(pos.z-startZ)*Math.cos(yaw))/dt;
@@ -579,11 +595,12 @@ export function createGuards(scene,solids,player,reception=false) {
 
       if(lethal) g.exposed=0;
       g.recoil=.14;
-      g.cooldown=(g.cover?1.03:.81)+Math.random()*.12;
-      g.tracer.visible=true;
+      g.cooldown=(g.cover?1.03:.81)+.03*(g.serial%5);
+      g.tracer.visible=false;
       g.flash.visible=!g.suppressed;
-      g.rounds=Math.max(0,g.rounds-1);
-      damage(origin,target.distanceTo(point)<.48 && clear(origin,target),lethal,g.suppressed);
+      if(g.rifle) g.cooldown=g.armored?.13:.21;
+      if(!g.armored) g.rounds=Math.max(0,g.rounds-1);
+      damage(origin,target.distanceTo(point)<.48 && clear(origin,target),lethal,g.suppressed,point,g.serial++,g.rifle);
     }
   }
   return {team,agents,concealed,sink,tableGuns,reset,update,hearShot,hearStep};

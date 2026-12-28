@@ -86,7 +86,7 @@ export function cabin(car,solids) {
   });
   lamp.visible=false;
   return {open(t){
-    if(t>0) lamp.visible=true;
+    lamp.visible=t>0;
     doors.forEach((m,i)=>m.position.z=(2*i-1)*(.85+1.71*t));
     car.updateWorldMatrix(true,true);
   }};
@@ -108,16 +108,23 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
   const floors=4;
   const ray=new T.Raycaster();
   let state='idle',time=0,flash=0,arrived=false;
-  let lifts,called=false,callAge=0,backupAge=0;
-  function connect(pair) { lifts=pair; }
+  let lifts,departing=-1,denied=0;
+  const upper=[[47.69,-7.28,1.35],[47.69,3.32,1.35],[18.31,-14.52,11.59]];
+  function connect(pair) {
+    lifts=pair;
+    for(const car of lifts) car.age=-1;
+  }
   function upperTarget() {
-    if(!lifts || state!=='done' || player.x>47.82) return false;
+    if(!lifts || state!=='done') return -1;
     camera.updateMatrixWorld();
     ray.setFromCamera({x:0,y:0},camera);
-    const t=(47.69-camera.position.x)/ray.ray.direction.x;
-    if(!(t>0 && t<3)) return false;
-    const p=ray.ray.at(t,new T.Vector3());
-    return Math.abs(p.z-hallCenter+7.28)<.14 && Math.abs(p.y-1.35)<.19;
+    return upper.findIndex(([x,z,y],i)=>{
+      if(ray.ray.direction.x*(i===2?-1:1)<=0) return false;
+      const t=(x-camera.position.x)/ray.ray.direction.x;
+      if(!(t>0 && t<3)) return false;
+      const p=ray.ray.at(t,new T.Vector3());
+      return Math.abs(p.z-hallCenter-z)<.14 && Math.abs(p.y-y)<.19;
+    });
   }
   function target() {
     if(arrived || player.x< -35.76 || player.x> -32.5 || Math.abs(player.z-atriumZ)>10) return;
@@ -134,9 +141,11 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     state=next;
     if(effect) sound(effect);
   }
-  function press() {
-    if(upperTarget()) {
-      if(!called) {called=true;sound('call');}
+  function press(pass=false) {
+    const index=upperTarget();
+    if(index>=0) {
+      if(index===2 && !pass) {denied=.35;sound('short');return true;}
+      if(lifts[index].age<0) {lifts[index].age=0;lifts[index].travel=1.4;sound('call');}
       return true;
     }
     const s=target();
@@ -146,55 +155,45 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     else if(state==='idle') change('calling','motor');
     return true;
   }
-  function step(dt,backup=0) {
+  function step(dt,backup=[]) {
     time+=dt;
-    if(lifts) {
-      const [left,right]=lifts;
-      if(backup>0 && !backupAge) sound('motor');
-      if(backupAge<2.5 && backup>=2.5) sound('doors');
-      backupAge=backup;
-      right.light(backup>0 && backup<3.2);
-      right.open(ease((backup-2.5)/.65));
-      hallStops[1].top=backup>=3.15?-1:3.2;
-      if(state==='done') {
-        if(called) {
-          callAge+=dt;
-          if(callAge>=1.4 && callAge-dt<1.4) sound('doors');
-          left.light(callAge<2);
-          left.open(ease((callAge-1.4)/.65));
-          if(callAge>=2.05) hallStops[0].top=-1;
-        }
-        if(player.grounded && player.y>=10.22 && player.y<10.3 &&
-          Math.abs(player.x-27)<2.45 && Math.abs(player.z-hallCenter+16.5)<2.45) change('stairs');
-        else if(hallStops[0].top<0 && player.x>49.1 && Math.abs(player.z-hallCenter+5.3)<1.65) {
-          hallStops[0].top=3.2;
+    if(lifts && state==='done') {
+      denied=Math.max(0,denied-dt);
+      for(const [i,lift] of lifts.entries()) {
+        if(backup[i] && lift.age<0) {lift.age=0;lift.travel=2.5;sound('motor');}
+        if(lift.age<0) {lift.light(i===2 && denied>0);continue;}
+        const travel=lift.travel;
+        const previous=lift.age;
+        lift.age+=dt;
+        if(previous<travel && lift.age>=travel) sound('doors');
+        const open=ease((lift.age-travel)/.65);
+        lift.light(open<1);
+        lift.open(open);
+        if(open<1) continue;
+        hallStops[i].top=-1;
+        const inside=i===2 ? player.x<16.94 && Math.abs(player.y-10.24)<.9 :
+          player.x>49.1 && player.y<2;
+        if(inside && Math.abs(player.z-hallCenter-[-5.3,5.3,-16.5][i])<1.65) {
+          departing=i;
+          hallStops[i].top=i===2?13.44:3.2;
           change('depart','doors');
+          break;
         }
-      }
-      if(state==='depart' || state==='stairs') {
-        const stairs=state==='stairs';
-        if(!stairs) {
-          left.open(1-ease(time/.64));
-          if(time>=.64 && time-dt<.64) sound('motor');
-        }
-        black.style.opacity=ease(stairs?time/.5:(time-.75)/1.45);
-        if(time>=(stairs?.55:2.3)) {
-          destination=arrivalZ;
-          Object.assign(player,new player.constructor(),{x:stairs?-34:-38,z:destination+4,eye:1.53});
-          car.position.z=destination+4;
-          car.updateWorldMatrix(true,true);
-          controls.open(stairs?1:0);
-          lifts=null;
-          onArrival(destination);
-          change(stairs?'landing':'arrival','chime');
-          if(stairs) liftStops[1].top=-1;
-        }
-        return;
       }
     }
-    if(state==='landing') {
-      black.style.opacity=1-ease(time/.55);
-      if(time>=.55) change('done');
+    if(state==='depart') {
+      lifts[departing].open(1-ease(time/.64));
+      if(time>=.64 && time-dt<.64) sound('motor');
+      black.style.opacity=ease((time-.75)/1.45);
+      if(time>=2.3) {
+        destination=arrivalZ;
+        Object.assign(player,new player.constructor(),{x:-38,z:destination+4,eye:1.53});
+        car.position.z=destination+4;
+        controls.open(0);
+        lifts=null;
+        onArrival(destination);
+        change('arrival','chime');
+      }
       return;
     }
     flash=Math.max(0,flash-dt);
@@ -253,7 +252,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     }
   }
   function view() {
-    if(lifts) lifts[0].focus.visible=upperTarget();
+    if(lifts) {const index=upperTarget();lifts.forEach((l,i)=>l.focus.visible=i===index);}
     const selected=target();
     for(const s of stations) s.focus.visible=s===selected;
     if(state==='rising' || state==='depart') {
@@ -263,10 +262,24 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     }
   }
   function restart() {
-    if(lifts) {called=false;callAge=backupAge=0;change("done");lifts[0].open(0);hallStops[0].top=3.2;}
     dead=false;
-    falling=0;
+    flash=falling=0;
     black.style.opacity=0;
+    if(!arrived) {
+      liftStops[0].top=3.2;
+      controls.open(0);
+      change('idle');
+      return;
+    }
+    if(lifts) lifts.forEach((l,i)=>{
+      l.age=-1;l.open(0);l.light(false);
+      hallStops[i].top=i===2?13.44:3.2;
+    });
+    departing=-1;
+    denied=0;
+    liftStops[liftFloors.indexOf(destination)].top=3.2;
+    controls.open(0);
+    change('arrival');
     Object.assign(player,new player.constructor(),{x:-38,z:destination+4,eye:1.53});
   }
   return {connect,press,step,view,restart,get arrived(){return arrived;},get dead(){return dead;}};

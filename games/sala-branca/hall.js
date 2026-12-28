@@ -3,7 +3,7 @@ import {table,areca} from "./atelier.js";
 import {undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=relay3';
+import {station,cabin} from './campaign-lift.js?v=rewind4';
 import {bindLeaf,pushLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -105,7 +105,7 @@ export function createHall(scene,solids,tree) {
   const materials={
     porcelain:new T.MeshStandardMaterial({color:0xf1ece0}),
     partition:new T.MeshStandardMaterial({color:0x506161}),
-    stall:limestone(0x535454),basalt:limestone(0x494c4c),honey:limestone(0xb1a087),carpet:rug(),marble:limestone(),
+    stall:limestone(0x515047),basalt:limestone(0x393c3c),honey:limestone(0xc4baa5),carpet:rug(),marble:limestone(),
     nickel:new T.MeshStandardMaterial({color:0x989287,metalness:.32,roughness:.32}),
     walnut:new T.MeshStandardMaterial({color:0x573321}),
 
@@ -161,6 +161,17 @@ export function createHall(scene,solids,tree) {
     lifts[s>0?0:1]={...panel,...doors};
     box(-35.94,1.61,s*1.81,.12,3.22,.22,'trim');
   }
+  const landing=new T.Group();
+  landing.position.set(54,10.24,-16.5);
+  site.add(landing);
+  const reader=station(landing,0,false,solids);
+  const upperCar=new T.Group();
+  landing.add(upperCar);
+  const upperDoors=cabin(upperCar,solids);
+  upperDoors.open(0);
+  lifts.push({...reader,...upperDoors});
+  box(18.28,11.29,-14.52,.055,.19,.23,'trim');
+  box(18.316,11.29,-14.52,.024,.034,.17,'brass');
   box(-35.94,3.32,0,.12,.22,3.84,'trim');
   for(const x of [-29.5,-18,-8,2,12,22,32,42.5]) {
     box(x,hallHeight-.04,0,.56,.08,12.6,'trim');
@@ -253,7 +264,9 @@ export function createHall(scene,solids,tree) {
     solids.push(mesh);
 
 
-    for(let i=-2;i<=2;i++) box(32.5+side*7.96,i*10.24+1.8,-22,.08,.16,5,'lamp');
+    const guide=new T.PointLight(0xb4c6cb,2.1,6);
+    guide.position.set(side<0?21:38,side<0?12.48:2.1,-16.5);
+    site.add(guide);
   }
   for(const side of [-1,1]) {
     const lamp=new T.PointLight(0xffe3b1,4.8,6.6);
@@ -396,6 +409,17 @@ export function createHall(scene,solids,tree) {
     box(1.517,1.146,z,.037,.067,.078,'nickel');
     box(1.26,1.31,z,.22,.024,.059,'nickel');
   }
+  // Rodapé de pedra escura e remate metálico sob a bancada.
+  for(const z of [-19.97,-9.03]) {
+    box(5.86,.104,z,7.1,.208,.055,'basalt');
+    box(5.86,.224,z,7.1,.018,.059,'brass');
+  }
+  box(1.05,.59,-14.5,.064,.064,9.72,'lamp');
+  for(const z of [-17.25,-11.75]) {
+    const glow=new T.PointLight(0xffcf89,.72,2.6);
+    glow.position.set(2.23,.48,z);
+    site.add(glow);
+  }
   const cubicles=stalls.map(leaf=>{
     const z=leaf.x+.66;
     // Louça suspensa com perfil contínuo e bacia rebaixada.
@@ -440,7 +464,7 @@ export function createHall(scene,solids,tree) {
   });
   site.updateMatrixWorld(true);
   function step(player,dt) {
-    stairShade=T.MathUtils.smoothstep(player.x,23,25)*T.MathUtils.smoothstep(hallCenter-player.z,9,16);
+    stairShade=T.MathUtils.smoothstep(player.x,14,18)*T.MathUtils.smoothstep(hallCenter-player.z,9,16);
 
     stalls.forEach((leaf,i)=>{
       pushLeaf(leaf,{x:player.z-hallCenter,z:player.x,y:player.y},dt);
@@ -459,7 +483,9 @@ export function createHall(scene,solids,tree) {
     scene.background=null;
     ambient.color.setHex(0xfff2d8);
     ambient.groundColor.setHex(0xc4bcae);
-    ambient.intensity=1.48-.81*stairShade;
+    ambient.intensity=1.48-1.29*stairShade;
+    ambient.color.lerp(new T.Color(0x869cb9),stairShade);
+    ambient.groundColor.lerp(new T.Color(0x344057),stairShade);
     sun.intensity=0;
   }};
 }

@@ -97,6 +97,7 @@ function openLeaf({leaf},position) {
   const normal=leaf.origin===undefined ? position.z : position.x;
   leaf.openSign=normal>leaf.z ? -1 : 1;
   if(leaf.single) {
+    leaf.forced=false;
     leaf.latched=leaf.latched ? 0 : leaf.openSign;
     leaf.hold=0;
   } else leaf.hold=.95;
@@ -157,8 +158,9 @@ export function pushLeaf(leaf,player,dt) {
       leaf.latched=leaf.openSign;
       leaf.hold=0;
     }
-    const target=(leaf.latched||0)*1.55;
-    leaf.speed+=(115*(target-leaf.angle)-19*leaf.speed)*dt;
+    const force=leaf.forced && leaf.latched;
+    const target=(leaf.latched||0)*(force?2.98:1.55);
+    leaf.speed+=((force?320:115)*(target-leaf.angle)-(force?29:19)*leaf.speed)*dt;
   } else if(leaf.hold>0) {
     leaf.hold=Math.max(0,leaf.hold-dt);
     leaf.speed+=(115*(leaf.openSign*1.5-leaf.angle)-19*leaf.speed)*dt;
@@ -176,8 +178,9 @@ export function pushLeaf(leaf,player,dt) {
       leaf.speed=side*Math.min(8,Math.max(0,side*(next-leaf.angle)/dt));
     }
   }
-  leaf.angle=Math.max(-1.57,Math.min(1.57,next));
-  if(Math.abs(next)>1.57) leaf.speed=0;
+  const limit=leaf.forced || Math.abs(leaf.angle)>1.57?3.04:1.57;
+  leaf.angle=Math.max(-limit,Math.min(limit,next));
+  if(Math.abs(next)>limit) leaf.speed=0;
 }
 
 export function swingDoors(lobby,solids,missionSet) {

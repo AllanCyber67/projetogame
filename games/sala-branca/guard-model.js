@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {box,group,suppressor} from './pistol.js';
+import {box,group,suppressor,carbine} from './pistol.js';
 
 const V=T.Vector3,white=0xfaf9f5,cloth=0xdce1e5,face=0xfff3df,ink=0x202831;
 const globe=new T.SphereGeometry(1,16,12),materials=new Map();
@@ -40,7 +40,7 @@ function hair(head,style) {
   }
 }
 
-export function guardModel(scene,style,smoker=false) {
+export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
   const root=group(scene),waist=group(root),coat=group(waist),head=group(coat);
   waist.position.y=.87;
   const shadow=new T.Mesh(new T.CircleGeometry(1,24),
@@ -99,6 +99,19 @@ export function guardModel(scene,style,smoker=false) {
   box(gun,ink,.057,.063,.236,0,0,-.075);
   box(gun,0x516072,.06,.033,.224,0,.018,-.076);
   box(gun,ink,.052,.129,.07,0,-.08,.002).rotation.x=-.14;
+  if(rifle) {
+    gun.clear();
+    carbine(gun);
+  }
+  if(armored) {
+    section(coat,ink,0,1.31,0,.283,.21,.48,.79);
+    for(const s of [-1,1]) {
+      box(coat,0x444945,.103,.26,.045,s*.115,1.33,-.179);
+      box(coat,ink,.087,.137,.064,s*.115,1.19,-.193);
+    }
+    oval(head,ink,0,.056,0,.148,.15,.159);
+    box(head,0x3e504e,.219,.071,.044,0,-.006,-.128);
+  }
   const muzzle=suppressor(gun);
   muzzle.position.z=-.191;
   const flash=oval(gun,white,0,0,-.375,.044,.044,.087);
@@ -203,7 +216,7 @@ export function guardModel(scene,style,smoker=false) {
       const shoulder=new V(s*.22,1.44,0);
       const elbow=new V(s*(.265+.04*draw),1.135+.2*aim,.024+.14*step*(1-draw)-.28*draw);
       hand.position.set(s*(s<0?.339:.258),.866,.28*step);
-      const grip=new V(s<0?0:.065,-.075,s<0?0:-.033).applyQuaternion(gun.quaternion).add(gun.position);
+      const grip=new V(s<0?0:.065,-.075,s<0?0:rifle?-.278:-.033).applyQuaternion(gun.quaternion).add(gun.position);
       if(s<0) {
         elbow.z+=.09*glance;
         elbow.x-=.105*glance;

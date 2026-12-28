@@ -1672,9 +1672,9 @@ for(const side of [-1,1]) {
   Object.assign(door,saved);
 }
 
-// Os boxes continuam com mola, mesmo após interação, e não usam a trava da sala.
+// O box fica aberto até a próxima interação, de qualquer lado.
 for(const side of [-1,1]) {
-  const leaf={origin:-656,x:-.66,z:0,side:-1,angle:0,speed:0,spring:true};
+  const leaf={...stalls[0],origin:-656,x:-.66,z:0,angle:0,speed:0,latched:0};
   const mesh=new Three.Mesh(new Three.BoxGeometry(.075,2.74,1.31));
   mesh.position.set(0,1.5,leaf.origin);
   bindLeaf(mesh,leaf);
@@ -1686,7 +1686,10 @@ for(const side of [-1,1]) {
   for(let i=0;i<90;i++) pushLeaf(leaf,far,1/120);
   if(leaf.angle*side> -1.4) throw Error('Sentido da porta do box');
   for(let i=0;i<350;i++) pushLeaf(leaf,far,1/120);
-  if(Math.abs(leaf.angle)>.003) throw Error('Retorno do box');
+  if(Math.abs(leaf.angle)<1.5) throw Error('Box fechou sozinho');
+  doorFocus(camera,[mesh])(true);
+  for(let i=0;i<180;i++) pushLeaf(leaf,far,1/120);
+  if(Math.abs(leaf.angle)>.003) throw Error('Box não fechou com E');
 }
 
 // A mureta tem inclinação contínua até o topo das junções dos patamares.
@@ -1809,4 +1812,67 @@ for(const side of [-1,1]) {
   }
   if(squad.team.arrival || squad.agents.some(g=>g.reserve && !g.dormant))
     throw Error('Chamada interrompida enviou reforços');
+}
+
+import {flight,projectiles} from './ballistics.js';
+{
+  const origin=new Three.Vector3(0,1.53,0);
+  const target=origin.clone().setZ(-5);
+  const player=Object.assign(new Player(),{z:-5});
+  const wall=new Three.Mesh(new Three.BoxGeometry(3,3,.05));
+  wall.position.set(0,1,-2);
+  wall.updateMatrixWorld();
+  const walls=[wall],shots=projectiles(new Three.Scene(),walls,player);
+  let impacts=0,heads=0;
+  const tick=()=>shots.step(.01,head=>heads+=Number(head),()=>impacts++);
+  shots.launch(origin,target,0,false);
+  tick();
+  if(impacts || heads) throw Error('Disparo instantâneo');
+  for(let i=0;i<10;i++) tick();
+  if(impacts!==1 || heads) throw Error('Projétil atravessou a parede');
+  walls.length=0;
+  shots.launch(origin,target,0,false);
+  for(let i=0;i<10;i++) tick();
+  if(heads!==1) throw Error('Falha no impacto de cabeça');
+  shots.launch(origin,target,0,false);
+  tick();
+  player.x=1;
+  for(let i=0;i<10;i++) tick();
+  if(heads!==1) throw Error('Projétil seguiu o jogador');
+  const misses=d=>Array.from({length:100},(_,i)=>flight(origin,target.clone().setZ(-d),i))
+    .filter(v=>Math.abs(v.x)*d>.23).length;
+  if(misses(55)<=misses(5)+40) throw Error('Dispersão insuficiente');
+}
+{
+  const p=Object.assign(new Player(),{x:40,z:hallZ+4});
+  const squad=createGuards(new Three.Scene(),[],p,'hall');
+  const desk=squad.agents[0];
+  desk.sleeping=false;
+  desk.rest=0;
+  const run=n=>{for(let i=0;i<n;i++) squad.update(1/30,i/30,true,()=>{});};
+  run(34);
+  if(desk.draw<.9 || squad.team.calling) throw Error('Prioridade do saque');
+  p.x=8;
+  run(240);
+  if(squad.agents.filter(g=>g.reserve && !g.dormant).length!==4) throw Error('Primeira onda');
+  run(600);
+  if(squad.agents.filter(g=>g.reserve && !g.dormant).length!==7 ||
+    squad.team.requests.join()!=='1,1') throw Error('Segunda onda');
+}
+{
+  const scene=new Three.Scene(),impacts=guardImpacts(scene);
+  const p=Object.assign(new Player(),{x:32,z:hallZ+4-16.5,y:11.5,eye:13.03});
+  const squad=createGuards(scene,[],p,'hall');
+  squad.update(.016,0,true,()=>{});
+  const heavy=squad.agents.filter(g=>g.armored && !g.dormant);
+  const dir=new Three.Vector3(1,0,0);
+  if(heavy.length!==3 || heavy.some(g=>!g.rifle || g.sign!==1)) throw Error('Patrulha da escada');
+  if(impacts.knockout(heavy[0],dir,heavy[0].home)) throw Error('Colete ignorado');
+  const rifle=squad.agents.find(g=>g.reserve && g.rifle);
+  rifle.rounds=17;
+  if(!impacts.knockout(rifle,dir,rifle.home) || !rifle.unconscious ||
+    !impacts.loot.some(i=>i.rifle && i.rounds===17)) throw Error('Desarme do fuzil');
+  const desk=squad.agents[0];
+  impacts.knockout(desk,dir,desk.home);
+  if(!impacts.loot.some(i=>i.card && i.pass)) throw Error('Cartão da escada ausente');
 }

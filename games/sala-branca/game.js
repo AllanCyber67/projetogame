@@ -1,10 +1,10 @@
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=arc7';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=relay3';
-import {createHall} from './hall.js?v=relay3';
+import {campaignLift} from './campaign-lift.js?v=rewind4';
+import {createHall} from './hall.js?v=rewind4';
 import {hallZ,hallCenter,hallStops} from './room.js';
-import {createEntrance} from './entrance.js?v=relay3';
+import {createEntrance} from './entrance.js?v=rewind4';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -179,6 +179,7 @@ let entrance=createEntrance(scene,solids,areca());
 const wind=createWind();
 const player=new Player();
 const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,destination=>{
+  weapon.checkpoint();
   scene.remove(entrance.site);
   if(destination===hallZ) {
     entrance=createHall(scene,solids,areca());
@@ -204,6 +205,7 @@ const mission=campaign(missionSet,lobby,strip,player,camera,(x,z,y)=>{
   yaw=0; pitch=.095; bob=recline=flex=landing=0;
   crouch=false; jump=0;
   weapon.startCampaign();
+  weapon.checkpoint();
 });
 buildStrips(lobby,strips.filter(p=>p.z>=-29));
 buildStrips(missionSet,strips.filter(p=>p.z< -29));
@@ -309,7 +311,7 @@ document.addEventListener('pointerlockchange',()=>{
   panel.hidden=document.pointerLockElement===renderer.domElement;
   button.textContent='Continuar';
   keys.clear();
-  weapon.aim(false);
+  weapon.aim(false);weapon.stop();
   if (!panel.hidden) {
     panel.scrollTop=0;
     wind.stop();
@@ -340,6 +342,7 @@ addEventListener('keydown',e=>{
   if(wing.dead || shuttle.dead) {
     if((e.code==="Enter" || e.code==="NumpadEnter") && !e.repeat) {
       if(shuttle.dead) {
+        wing.respawn();
         sluice?.reset();
         shuttle.restart();
         yaw=-Math.PI/2;
@@ -347,9 +350,12 @@ addEventListener('keydown',e=>{
         const ground=player.z< -170;
         const upstairs=shuttle.arrived;
         wing.respawn();
-        if(upstairs) shuttle.restart();
-        if(ground) weapon.startCampaign();
+        if(ground) shuttle.restart();
         yaw=upstairs?-Math.PI/2:ground?0:Math.PI;
+      }
+      if(player.z< -170) {
+        weapon.restore();
+        bar.reset(renderer.domElement);
       }
       pitch=-.08;
       bob=recline=flex=landing=0;
@@ -368,7 +374,7 @@ addEventListener('keydown',e=>{
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
     if (!player.startSlide()) crouch=!crouch;
   }
-  if(!e.repeat && !(e.code==="KeyE" && (sluice?.press()||focusDoor(true)||shuttle.press()||bar.press()||mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
+  if(!e.repeat && !(e.code==="KeyE" && (sluice?.press()||focusDoor(true)||shuttle.press(weapon.pass)||bar.press()||mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -454,6 +460,6 @@ addEventListener('mousedown',e=>{
   if(!panel.hidden) return;
   if(shuttle.dead) return;
   if(e.button===2) weapon.aim(true);
-  if(e.button===0 && !shuttle.press() && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
+  if(e.button===0 && !shuttle.press(weapon.pass) && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
 });
-addEventListener('mouseup',e=>{if(e.button===2) weapon.aim(false);});
+addEventListener('mouseup',e=>{if(e.button===0) weapon.stop();if(e.button===2) weapon.aim(false);});

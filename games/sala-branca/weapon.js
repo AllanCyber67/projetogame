@@ -1,7 +1,8 @@
+import {projectiles} from './ballistics.js';
 import {Handling} from './handling.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {bench,hallCenter} from './room.js';
-import {box,group,pistol,suppressor,magazine,capacity,glove,sleeve,connectArm} from './pistol.js';
+import {box,group,pistol,carbine,suppressor,magazine,capacity,glove,sleeve,connectArm} from './pistol.js';
 
 const V=T.Vector3, ease=T.MathUtils.smoothstep;
 function groundPistol(root,suppressed) {
@@ -58,6 +59,7 @@ function workbench(scene) {
 }
 
 export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
+  const shots=projectiles(scene,solids,player);
   const items=workbench(lobby),dot=document.querySelector('i');
   const ray=new T.Raycaster(),center=new T.Vector2(),marks=[];
   const markGeometry=new T.CircleGeometry(.026,12);
@@ -68,6 +70,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   view.add(light,new T.HemisphereLight(0xeaf6ff,0x909cb5,2));
   const rig=group(view);
   const grip=group(rig),gun=pistol(grip),mag=magazine(rig);
+  const longGun=carbine(grip);
+  let pass=false,punch=0,automatic=false;
   const silencer=suppressor(gun.root);
   silencer.position.set(0,.021,-.196);
   let loose=0,suppressed=false;
@@ -81,7 +85,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   const arms=[sleeve(view),sleeve(view)];
   const flash=new T.PointLight(0xffad42,0,.9);
   flash.position.set(0,.02,-.25);
-  gun.root.add(flash);
+  grip.add(flash);
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=128;
   const ctx=canvas.getContext('2d');
@@ -136,14 +140,18 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   }
   function gravity(dt) {
     while(wing.loot.length) {
-      const {position,gun,card,rounds,suppressed}=wing.loot.pop();
+      const {position,gun,card,rounds,suppressed,rifle,pass}=wing.loot.pop();
       const root=group(position.z< -170?scene:lobby);
-      if(card) accessCard(root);
+      if(card) {
+        accessCard(root);
+        if(pass) box(root,0xe3a333,.16,.003,.035,0,.008,0);
+      }
+      else if(rifle) carbine(root);
       else {
         groundPistol(root,suppressed);
         root.scale.setScalar(1.65);
       }
-      fall(root,{...pickup(root,gun,card),rounds,suppressed},position,Math.random()*Math.PI*2);
+      fall(root,{...pickup(root,gun,card),rounds,suppressed,rifle,pass},position,Math.random()*Math.PI*2);
     }
     for(let i=falling.length-1;i>=0;i--) {
       const f=falling[i];
@@ -202,6 +210,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   }
   let slot='empty',lastScroll=-Infinity;
   function equip(next) {
+    automatic=false;
     slot=next;
     armed=slot==='gun';
     aim=false;
@@ -240,7 +249,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     time=0;
   }
   function key(code) {
-    if(busy()||action) return;
+    if(busy()||action||punch) return;
     if(code==='KeyE') {
       select();
       if(!selected) return;
@@ -255,7 +264,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       if(selected.suppressor) {
         loose++;
       }
-      else if(selected.card) cards++;
+      else if(selected.card) {cards++;pass ||= !!selected.pass;}
       else if(selected.gun) {
 
         if(held) release();
@@ -265,7 +274,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         suppressed=!!held.suppressed;
       } else spare.push(capacity);
       selected=null;
-    } else if(code==='KeyB' && held && (suppressed || loose)) {
+    } else if(code==='KeyF') {
+      strike();
+    } else if(code==='KeyB' && held && !held.rifle && (suppressed || loose)) {
       fitSilencer();
     } else if(armed) {
       if(code==='KeyG') {
@@ -274,29 +285,41 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         handling=new Handling();
 
       }
-      if(code==='KeyQ'||(code==='KeyR'&&Math.max(...spare)>rounds)) {
+      if(code==='KeyQ'||(code==='KeyR'&&!held.rifle&&Math.max(...spare)>rounds)) {
         action=code;
         time=0;
       }
     }
   }
+  function strike() {
+    if(busy() || action || punch || wing.dead) return;
+    automatic=false;
+    aim=false;
+    punch=.39;
+    burst('swing');
+  }
   function fire() {
-    if(!armed||busy()||action||handling.cooldown) return;
-    if(!rounds) return burst();
+    if(wing.dead || busy() || punch || action) return;
+    if(!armed || !rounds) return strike();
+    if(held.rifle) automatic=true;
+    if(held.rifle?handling.age<.088:handling.cooldown) return;
+
     wing.hearShot(camera.position,suppressed);
-    burst(suppressed?'suppressed':true);
+    burst(held.rifle?'rifle':suppressed?'suppressed':true);
     firstFlash=true;
     rounds--;
 
     lift=Math.max(lift,.89);
-    const spread=handling.shoot(ads)*Math.sqrt(Math.random());
+    const spread=handling.shoot(ads)*Math.sqrt(Math.random())*(held.rifle?.62:1);
+    if(!rounds) automatic=false;
     const angle=Math.random()*2*Math.PI;
     camera.updateMatrixWorld();
     ray.setFromCamera(new T.Vector2(Math.cos(angle)*spread/camera.aspect,Math.sin(angle)*spread).add(sightOffset),camera);
-    const hit=ray.intersectObjects(solids,false)[0];
-    if(bar.hit(ray,hit?.distance??Infinity)) return;
-    if(wing.hit(ray,hit?.distance??Infinity) || hit?.object.userData.door) return;
-    if(!hit) return;
+    shots.launch(ray.ray.origin,ray.ray.direction,0,held.rifle,resolve);
+  }
+  function resolve(segment,hit,distance) {
+    if(bar.hit(segment,distance) || wing.hit(segment,distance)) return true;
+    if(!hit || hit.object.userData.door) return false;
     const mark=marks.length<32?new T.Mesh(markGeometry,markMaterial):marks.shift();
     const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
     scene.add(mark);
@@ -307,7 +330,17 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     marks.push(mark);
   }
   function update(dt,yaw,pitch) {
+    shots.step(dt);
     handling.update(dt,yaw,pitch,player,ads);
+    if(automatic && armed && held.rifle && !busy()) fire();
+    if(punch>0) {
+      if(punch>.24 && punch-dt<=.24 && !wing.dead && !busy()) {
+        camera.updateMatrixWorld();
+        ray.setFromCamera(center,camera);
+        wing.hit(ray,Math.min(1.65,ray.intersectObjects(solids,false)[0]?.distance??Infinity),true);
+      }
+      punch=Math.max(0,punch-dt);
+    }
     if(!armed||busy()) return;
     const {heat,kick,twist}=handling;
     camera.rotation.x+=kick*.033+heat*heat*.043;
@@ -479,7 +512,13 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       grip.position.x+=.105*lift;
       grip.rotation.y+=.24*lift;
     }
-    gun.root.visible=mag.root.visible=armed;
+    const rifle=armed && held.rifle;
+    gun.root.visible=armed && !rifle;
+    longGun.root.visible=!!rifle;
+    longGun.mag.position.y=-.044-.075*out;
+    longGun.fill(rounds);
+    if(rifle) grip.position.z-=.075;
+    flash.position.z=rifle?-.56:-.25;
     gun.slide.position.z=.045*(1-ease(age,.026,.095));
     const flashTime=firstFlash?Math.min(age,.025):age;
     firstFlash=false;
@@ -496,7 +535,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     silencer.position.set(-.12*approachBarrel,.021-.48*approachBarrel,
       -.196-.095*approachBarrel-(fitting?.014*(1-ease(progress,.44,.77)):0));
     silencer.rotation.z=twistAngle;
-    flash.visible=!suppressed && flashTime<.065;
+    flash.visible=armed && !suppressed && flashTime<.065;
     flash.intensity=3*(1-ease(flashTime,.01,.065));
     spark.scale.set(.19,.19,1).multiplyScalar(1-ease(flashTime,.015,.065));
     mag.fill(rounds);
@@ -523,7 +562,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       empty.root.quaternion.copy(drop.start);
       drop.speed=1.9;
     }
-    m.visible=armed && !emptyDrop;
+    m.visible=armed && !rifle && !emptyDrop;
     m.position.lerp(new V(-.11,-.44,-.34),pocket);
     m.rotation.set(-.16,0,0);
     m.quaternion.premultiply(grip.quaternion);
@@ -550,6 +589,17 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       left.quaternion.slerp(wrist.premultiply(grip.quaternion),reach);
     }
     if(carrying) left.position.copy(rest(-1));
+    if(rifle) {
+      left.position.copy(new V(-.013,-.002,-.273+.14*out).applyQuaternion(grip.quaternion)).add(grip.position);
+      left.rotateZ(-.86);
+    }
+    if(punch) {
+      const t=.39-punch,extend=ease(t,0,.145)*(1-ease(t,.16,.39));
+      grip.position.lerp(new V(.27,-.36,-.22),ease(t,0,.09)*(1-ease(t,.24,.39)));
+      left.position.lerp(new V(-.043,.046,-.55),extend);
+      left.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(.14,.1,-1.46)),extend);
+      for(const f of left.userData.fingers) f.rotation.x+=.45*extend;
+    }
     const elbow=.35-.105*ads+.14*pace*(1-inspect);
     connectArm(arms[0],left,new V(-elbow,-.47,.05));
     connectArm(arms[1],right,new V(elbow,-.47,.05));
@@ -558,7 +608,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     // Correndo, o tiro acompanha a posição visível da massa de mira.
     sightOffset.set(0,0);
     if(ads>.01) {
-      const tip=gun.slide.localToWorld(new V(0,.052,-.165)).project(lens);
+      const tip=(rifle?longGun.root:gun.slide).localToWorld(new V(0,.052,rifle?-.368:-.165)).project(lens);
       sightOffset.set(tip.x,tip.y+gap*ads).multiplyScalar(ease(ads,.7,.98));
       if(armed && ads>.92) {
         dot.classList.add("aimed");
@@ -571,7 +621,38 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     renderer.render(view,lens);
     renderer.autoClear=true;
   }
+  let saved;
+  function checkpoint() {
+    saved={held:!!held,rifle:!!held?.rifle,rounds,suppressed,loose,cards,pass,slot,spare:[...spare]};
+  }
+  function restore() {
+    shots.reset();
+    for(const m of marks.splice(0)) m.removeFromParent();
+    for(const f of falling.splice(0)) f.root.removeFromParent();
+    for(let i=items.length-1;i>=0;i--) {
+      const item=items[i];
+      if(item.root.position.z< -170 || item.source) {
+        item.root.removeFromParent();
+        if(item.source) item.source.item=null;
+        items.splice(i,1);
+      }
+    }
+    startCampaign();
+    if(!saved) return;
+    ({rounds,suppressed,loose,cards,pass}=saved);
+    spare.push(...saved.spare);
+    held=null;
+    if(saved.held) {
+      const root=new T.Group();
+      if(saved.rifle) carbine(root);
+      else { groundPistol(root,suppressed);root.scale.setScalar(1.65); }
+      held={...pickup(root,true),rifle:saved.rifle,suppressed};
+    }
+    equip(saved.slot);
+  }
   function startCampaign() {
+    punch=cards=0;
+    pass=false;
     const root=new T.Group();
     pistol(root);
     root.scale.setScalar(1.65);
@@ -585,7 +666,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     rounds=capacity;
     equip('gun');
   }
-  return {startCampaign,key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
+  return {startCampaign,restore,checkpoint,get pass(){return pass;},stop(){automatic=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
     aim(value){aim=armed && value;}
   };
 }

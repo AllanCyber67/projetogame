@@ -224,5 +224,12 @@ export function drinking(scene,camera,targets,discard) {
     const bandsPulse=smooth(cycle,1,1.8)*(1-smooth(cycle,2.2,3));
     render(renderer,scene,camera,extreme,clock,bandsPulse);
   }
-  return {focus,update,draw,start,walk,size,world,get active(){return time>0;}};
+  function reset(canvas) {
+    time=dose=strength=shock=pulse=volume=cycle=extreme=stumble=idle=0;
+    outline.visible=false;
+    canvas.style.filter='';
+    camera.fov=baseFov;
+    camera.updateProjectionMatrix();
+  }
+  return {reset,focus,update,draw,start,walk,size,world,get active(){return time>0;}};
 }

@@ -46,6 +46,26 @@ export function createEffects(ctx,noise,master=ctx.destination) {
   function burst(kind,distance=0,pan=0,muffled=false) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=(muffled?.74:1)/(1+.055*distance);
+    if(kind==='rifle') {
+      layer(t,.078,.52*level,muffled?1400:9200,510,false,pan);
+      layer(t,.22,.55*level,1950,105,false,pan);
+      layer(t,.24,.35*level,146,43,true,pan);
+      layer(t+.074,.41,.13*level,1190,120,false,pan);
+      return;
+    }
+    if(kind==='whiz') {
+      layer(t,.096,.071,4100,690);
+      layer(t,.073,.017,1330,565,true);
+      return;
+    }
+    if(kind==='swing' || kind==='punch') {
+      layer(t,.14,.12,710,200);
+      if(kind==='punch') {
+        layer(t,.135,.35,162,51,true);
+        layer(t,.089,.35,2580,175);
+      }
+      return;
+    }
     if(kind==='dispatch') {
       layer(t,.24,.08*level,1820,610,false,pan);
       layer(t,.08,.046*level,890,790,true,pan);

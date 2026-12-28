@@ -474,7 +474,7 @@ roundPot(-13,hallCenter-18,.16,.72);
 roundPot(-13,hallCenter-18,.57,.1);
 // Portas de retorno nos boxes, em coordenadas locais da parede direita.
 export const stalls=[-11,-14.5,-18].map(z=>({
-  x:z-.66,z:9.5,origin:hallCenter,side:-1,angle:0,speed:0,hold:0,spring:true
+  x:z-.66,z:9.5,origin:hallCenter,side:-1,angle:0,speed:0,hold:0,single:true,latched:0
 }));
 // Os boxes usam os limites do banheiro como paredes externas.
 for(const z of [-12.75,-16.25]) hallBox(11.33,1.55,z,3.34,3.1,.22,'wall');
@@ -493,7 +493,25 @@ export const parapets=[],undersides=[];
 hallBox(27,-.2,-11,5,.4,6,'floor');
 hallBox(27,4.75,-11.5,5,.5,5,'ceiling');
 for(const s of [-1,1]) hallBox(27+2.75*s,2.25,-11.5,.5,4.5,5,'wall');
-for(const x of [24.25,40.75]) hallBox(x,2,-22,.5,50,16,'wall');
+// Desembarque lateral no primeiro circuito completo.
+hallBox(40.75,2,-22,.5,50,16,'wall');
+hallBox(24.25,2,-24.5,.5,50,11,'wall');
+hallBox(24.25,-6.38,-16.5,.5,33.24,5,'wall');
+hallBox(24.25,20.87,-16.5,.5,12.26,5,'wall');
+hallBox(21.25,9.99,-16.5,6.5,.5,5,'floor');
+hallBox(21.25,14.99,-16.5,6.5,.5,5,'ceiling');
+for(const s of [-1,1]) {
+  hallBox(21.25,12.49,-16.5+s*2.75,6.5,4.5,.5,'wall');
+  hallBox(17.75,11.84,-16.5+s*2.1,.5,3.2,.8,'wall');
+}
+hallBox(17.75,14.09,-16.5,.5,1.3,5,'wall');
+const stairStop=hallCenter-atriumZ-16.5;
+atriumBox(16,stairStop,4,3.4,10.24,9.74);
+atriumBox(16,stairStop,4,3.4,13.74,13.44);
+atriumBox(13.9,stairStop,.2,3.8,13.74,10.24);
+for(const s of [-1,1]) atriumBox(16,stairStop+s*1.8,4,.2,13.74,10.24);
+atriumBox(17.88,stairStop,.22,3.4,13.44,10.24);
+hallStops.push(pieces.at(-1));
 hallBox(32.5,2,-30.25,16,50,.5,'wall');
 hallBox(35,2,-13.75,11,50,.5,'wall');
 hallBox(27,-11.7,-13.75,5,22.6,.5,'wall');

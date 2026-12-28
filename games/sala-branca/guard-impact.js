@@ -60,14 +60,27 @@ export function guardImpacts(scene) {
 
   function dropGun(g) {
     if(g.disarmed) return;
-    loot.push({position:g.gun.getWorldPosition(new T.Vector3()),gun:true,rounds:g.rounds,suppressed:g.suppressed});
+    loot.push({position:g.gun.getWorldPosition(new T.Vector3()),gun:true,rifle:g.rifle,rounds:g.rounds,suppressed:g.suppressed});
     g.gun.visible=false;
     g.disarmed=true;
     g.lock=null;
     g.flash.visible=g.tracer.visible=false;
   }
 
+  function knockout(g,direction,point) {
+    if(g.armored || !g.hp) return false;
+    dropGun(g);
+    if(g.accessCard) {
+      loot.push({position:g.reception?g.home.clone().add(new T.Vector3(-1.36,1.19,.42)):point.clone(),card:true,pass:g.hall});
+      g.accessCard=false;
+    }
+    g.hp=0;
+    g.unconscious=true;
+    falls.start(g,direction,point);
+    return true;
+  }
   function hit(g,contact,direction) {
+    if(g.armored) return 'armor';
     const zone=impactZone(contact.object);
     const head=zone==='head';
     const radius=head ? .62 : zone==='chest' ? .49 : .19;
@@ -83,7 +96,7 @@ export function guardImpacts(scene) {
         // O crachá escorrega sobre o tampo, ao alcance de quem está na frente.
         const position=g.reception ? g.home.clone().add(new T.Vector3(-1.36,1.19,.42))
           : g.root.localToWorld(new T.Vector3(.29,.95,.06));
-        loot.push({position,card:true});
+        loot.push({position,card:true,pass:g.hall});
         g.accessCard=false;
       }
       g.hp=0;
@@ -143,5 +156,5 @@ export function guardImpacts(scene) {
     blood.instanceMatrix.needsUpdate=true;
 
   }
-  return {hit,update,loot};
+  return {hit,knockout,update,loot};
 }

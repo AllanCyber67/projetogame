@@ -23,7 +23,8 @@ function labelMap({paper,ink,name,type}) {
 
 export function createBar(scene,player,camera,solids,lamps) {
   const flicker=barDamage(scene,lamps);
-  const sim=barPhysics(),batches=[],targets=[];
+  let sim=barPhysics();
+  const batches=[],targets=[];
   const mat=(color,metalness=.15)=>new T.MeshStandardMaterial({color,metalness,roughness:.33});
   const brass=mat(0xd6a263,.54),steel=mat(0x343032,.38),red=mat(0xb72b24);
   const glass=new T.MeshPhongMaterial({color:0xc9e5ed,transparent:true,opacity:.34,
@@ -199,7 +200,25 @@ export function createBar(scene,player,camera,solids,lamps) {
     return interact(hand,Math.min(1.85,hand.intersectObjects(solids,false)[0]?.distance??Infinity),false,probe);
   }
   sync();
-  return {step,drink,sync,press:()=>reach(false),focus:()=>drink.focus(reach(true)),hit:(ray,distance)=>interact(ray,distance,true)};
+  const pack=[...cigarettes];
+  function reset(canvas) {
+    held=null;
+    drink.reset(canvas);
+    const old=sim;
+    sim=barPhysics();
+    for(const list of new Set(batches.map(b=>b.bodies))) {
+      if(list===cigarettes) list.splice(0,list.length,...pack);
+      else if(list===old.shards) {
+        for(const b of batches) if(b.bodies===list) b.bodies=sim.shards;
+      } else {
+        const kind=initial.get(list);
+        if(kind) list.splice(0,list.length,...[...sim.items].filter(b=>b.kind===kind));
+      }
+    }
+    sync();
+  }
+  const initial=new Map(batches.map(b=>[b.bodies,b.bodies[0]?.kind]));
+  return {reset,step,drink,sync,press:()=>reach(false),focus:()=>drink.focus(reach(true)),hit:(ray,distance)=>interact(ray,distance,true)};
 }
 
 // Os fragmentos antigos permanecem no tapete sem ocupar o conjunto de cacos físicos.

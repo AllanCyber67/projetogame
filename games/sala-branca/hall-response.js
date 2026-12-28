@@ -15,18 +15,22 @@ export function acoustic(a,b) {
 
 export function response(agents) {
   const door=hallDoors[0];
-  let lead,release=false,call=0,arrival=0,report;
+  let lead,release=false,call=0,arrival=0,report,wave=0,delay=0;
+  const requests=[0,0];
   function reset() {
     lead=null;
     release=false;
     call=arrival=0;
     report=null;
+    requests.fill(0);
+    wave=delay=0;
   }
   function tick(dt) {
+    delay=Math.max(0,delay-dt);
     if(!report) return;
     arrival+=dt;
     for(const g of agents) {
-      if(!g.reserve || !g.dormant || arrival<3.2+.34*g.index) continue;
+      if(!g.reserve || g.wave!==wave || !g.dormant || arrival<3.2+.34*g.index) continue;
       g.dormant=false;
       g.root.visible=true;
       g.searching=true;
@@ -37,10 +41,23 @@ export function response(agents) {
     }
   }
   function dispatch(g,dt) {
-    if(g.visible<3 && !call) return false;
-    if(call>=2.25) return false;
+    if(call>=2.25) {call=0;delay=4.25;}
+    if(delay || (wave>=2 && !call)) return false;
+    if(!call) {
+      const clue=g.visible>=3?g.memory.last:g.shot;
+      if(!clue) return false;
+      g.shot=null;
+      if(Math.hypot(clue.x-g.home.x,clue.z-g.home.z)<7) return false;
+      g.report={...clue};
+    }
+    const previous=call;
     call+=dt;
-    if(!report && call>=1.65) report={...g.memory.last};
+    if(previous<1.65 && call>=1.65) {
+      report=g.report;
+      arrival=0;
+      requests[wave===0?1:0]++;
+      wave++;
+    }
     return true;
   }
   function route(g,dt,pace) {
@@ -56,7 +73,7 @@ export function response(agents) {
     }
     if(g.reserve) {
       const side=g.index%2?1:-1;
-      if(pos.x>40) return walk(39.9,hallCenter+5.25+side*.54,4.6);
+      if(pos.x>40) return walk(39.9,hallCenter+(g.wave===1?5.25:-5.25)+side*.54,4.6);
       if(g.visible>=3 && pos.x<36) return {};
       return walk(8+g.index*3,hallCenter+side*(1+g.index*.38),4.25+.14*g.index);
     }
@@ -76,6 +93,7 @@ export function response(agents) {
     if(pos.z<door.z-1.1) return walk(-13+side*.31,door.z-1.08,4.9);
     if(g!==lead && !release) return {};
     if(pos.z<door.z+.9) {
+      door.forced=true;
       door.latched=1;
       if(Math.abs(door.angle)<1.34) return {};
       if(g===lead && !release && pos.z>=door.z-.09) {
@@ -90,5 +108,5 @@ export function response(agents) {
     const goal=g.memory.last;
     return walk(Math.max(-34,Math.min(40,goal.x+side)),Math.max(hallCenter-3,Math.min(hallCenter+3,goal.z)),4.1);
   }
-  return {tick,dispatch,route,reset,get arrival(){return arrival;}};
+  return {tick,dispatch,route,reset,requests,get calling(){return call>0 && call<2.25;},get arrival(){return arrival;}};
 }
