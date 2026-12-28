@@ -1,6 +1,6 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {table,areca} from "./atelier.js";
-import {parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
+import {table,areca,paintings} from "./atelier.js";
+import {undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
 import {station} from './campaign-lift.js?v=loop1';
@@ -61,7 +61,7 @@ function rug() {
 }
 
 function limestone() {
-  const material=new T.MeshStandardMaterial({color:0xe2c89d,roughness:.53});
+  const material=new T.MeshStandardMaterial({color:0xc0af91,roughness:.53});
   material.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 stone;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nstone=(modelMatrix*vec4(position,1.)).xyz;');
@@ -115,8 +115,8 @@ export function createHall(scene,solids,tree) {
     parts.forEach(({x,y,z,w,h,d},i)=>batch.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)));
     site.add(batch);
   }
-  for(const {x,y,z,w,d,riseX,riseZ} of parapets) {
-    const geo=new T.BoxGeometry(w,1.22,d);
+  for(const {x,y,z,w,d,riseX,riseZ,thickness=1.22} of [...parapets,...undersides]) {
+    const geo=new T.BoxGeometry(w,thickness,d);
     geo.applyMatrix4(new T.Matrix4().makeShear(riseX,0,0,0,0,riseZ));
     const mesh=new T.Mesh(geo,materials.bench);
     mesh.position.set(x,y,z);
@@ -269,6 +269,7 @@ export function createHall(scene,solids,tree) {
     geo.rotateX(-Math.PI/2);
     const mesh=new T.Mesh(geo,materials[paint]);
     mesh.position.set(-13,y+bevel,-18);
+    solids.push(mesh);
     site.add(mesh);
   }
   arc(2.06,2.81,0,.18,'walnut');
@@ -286,6 +287,41 @@ export function createHall(scene,solids,tree) {
   pedestal.position.set(-13,0,-18);
   pedestal.children[3].material=textile(0x456460,52);
   site.add(pedestal);
+  // Moldura única para o tríptico do ateliê.
+  materials.brass=new T.MeshStandardMaterial({color:0xb0894d,roughness:.38});
+  box(-13,4.72,-26.88,8.54,5.87,.22,'walnut');
+  box(-13,4.72,-26.739,8.31,5.64,.072,'brass');
+  box(-13,4.72,-26.684,8.13,5.46,.04,'walnut');
+  const artwork=new T.Mesh(new T.PlaneGeometry(8,5.33),new T.MeshBasicMaterial({map:paintings}));
+  artwork.position.set(-13,4.72,-26.65);
+  site.add(artwork);
+  // Caixotões octogonais concêntricos e nervuras radiais.
+  for(const [r,h,y,paint] of [[8.55,.34,10.77,'bench'],[7.65,.17,10.52,'trim'],
+    [7.31,.4,10.24,'bench'],[5.71,.08,10.0,'lamp'],[5.54,.22,9.86,'wall'],[3.24,.1,9.69,'brass'],[3.04,.16,9.55,'bench']]) {
+    const mesh=new T.Mesh(new T.CylinderGeometry(r,r,h,8,1,false,Math.PI/8),materials[paint]);
+    mesh.position.set(-13,y,-18);
+    site.add(mesh);
+  }
+  for(let i=0;i<8;i++) {
+    const a=i*Math.PI/4+Math.PI/8;
+    box(-13+4.16*Math.cos(a),9.66,-18+4.16*Math.sin(a),2.72,.2,.13,'bench').rotation.y=-a;
+  }
+  const amber=new T.MeshStandardMaterial({color:0x914312,roughness:.2});
+  const glass=new T.MeshStandardMaterial({color:0xf9edd9,transparent:true,opacity:.32,depthWrite:false,roughness:.14,side:T.DoubleSide});
+  function lathe(x,z,profile,material) {
+    const geometry=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),36);
+    const mesh=new T.Mesh(geometry,material);
+    mesh.position.set(x,.801,z);
+    site.add(mesh);
+  }
+  lathe(-13,-18.16,[[0,0],[.084,0],[.095,.025],[.095,.26],[.082,.284],[.036,.312],[.032,.398],[0,.398]],amber);
+  lathe(-13,-18.16,[[.096,.064],[.096,.214]],materials.walnut);
+  for(const y of [.065,.204]) lathe(-13,-18.16,[[.097,y],[.097,y+.009]],materials.brass);
+  round(-13,1.19,-18.16,.039,.054,'brass');
+  for(const x of [-13.31,-12.69]) {
+    lathe(x,-17.84,[[0,0],[.068,0],[.076,.16],[.069,.16],[.061,.018],[0,.018]],glass);
+    lathe(x,-17.84,[[0,.02],[.062,.02],[.065,.077],[0,.077]],amber);
+  }
   // Cuba única, suspensa e com um rasgo longitudinal de drenagem.
   function ledge(x,z,w,d,y,h,r,paint) {
     const shape=new T.Shape();
@@ -335,14 +371,23 @@ export function createHall(scene,solids,tree) {
   }
   const cubicles=stalls.map(leaf=>{
     const z=leaf.x+.66;
-    ledge(12.49,z,1.02,.82,.25,.23,.36,'porcelain');
-    ledge(12.34,z,.59,.53,.482,.01,.25,'partition');
+    // Louça suspensa com perfil contínuo e bacia rebaixada.
+    const shell=new T.LatheGeometry([[.01,.2],[.19,.2],[.28,.235],[.38,.34],[.406,.454],
+      [.403,.481],[.38,.498],[.319,.498],[.294,.48],[.28,.413],[.21,.32],[.12,.295],[.01,.295]]
+      .map(([r,h])=>new T.Vector2(r,h)),56);
+    const bowl=new T.Mesh(shell,materials.marble);
+    bowl.position.set(12.47,0,z);
+    bowl.scale.x=1.26;
+    site.add(bowl);
+    round(12.47,.303,z,.14,.012,'partition').scale.x=1.26;
+    ledge(12.85,z,.28,.76,.48,.29,.06,'marble');
     box(12.975,1.21,z,.055,.19,.42,'trim');
     const pivot=new T.Group();
     pivot.position.set(leaf.z,0,leaf.x);
     pivot.rotation.y=-Math.PI/2;
     site.add(pivot);
     const door=detail(pivot,0x726b5e,1.31,2.55,.075,.66,1.625,0);
+    door.material=materials.wall;
     bindLeaf(door,leaf);
     solids.push(door);
     for(const side of [-1,1]) detail(door,0xc0ab84,.035,.57,.06,.51,-.2,side*.058);

@@ -125,7 +125,7 @@ export function guardModel(scene,style,smoker=false) {
     }
     cigarette.traverse(m=>m.raycast=()=>{});
   }
-  function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0,crawl=0,disarmed=false,rest=0,sit=0,smoke=0,time=0) {
+  function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0,crawl=0,disarmed=false,rest=0,sit=0,smoke=0,time=0,hands=0,take=0,duck=0) {
     if(speed>.05 && !moving && Math.abs(lateral)>Math.abs(forward)) phase=lateral>0?Math.PI:0;
     moving=speed>.05;
     const previous=phase;
@@ -145,13 +145,13 @@ export function guardModel(scene,style,smoker=false) {
     const limp=legs.size===1 ? (legs.has('rightLeg')?-1:1):0;
     const hobble=limp*Math.min(1,speed)*Math.sin(phase);
     waist.position.y=.87-.68*crawl-.043*Math.max(0,hobble);
-    waist.position.y-=.345*sit;
-    waist.rotation.x=-1.23*crawl+.14*smoke;
+    waist.position.y-=.345*sit+.47*duck;
+    waist.rotation.x=-1.23*crawl+.14*smoke-.77*duck-.28*take;
     const puff=smoke*smooth(Math.sin(time*1.35),-.2,.75);
-    if(cigarette) cigarette.visible=smoke>.1;
+    if(cigarette) cigarette.visible=smoke>.27;
     // Flexão a partir do quadril, com a têmpora apoiada a 91 cm do chão.
     waist.rotation.x-=1.355*rest;
-    head.rotation.set(1.07*crawl+.26*rest-.83*glance,.58*rest+.46*glance,.19*rest);
+    head.rotation.set(1.07*crawl+.77*duck+.26*rest-.83*glance,.58*rest+.46*glance,.19*rest);
     waist.rotation.z=-lean*.62+.11*hobble;
     waist.position.x=lean*.11+.026*stride*Math.sin(phase);
     waist.rotation.y=.105*stride*Math.sin(phase)*(1-aim);
@@ -178,7 +178,7 @@ export function guardModel(scene,style,smoker=false) {
       const dx=s*width+T.MathUtils.clamp(lateral*travel,-.16,.16)*offset;
       const dz=-T.MathUtils.clamp(forward*travel,-.36,.36)*offset;
       const lift=swing**1.5*(.057+.088*stride)*Math.min(1,speed)*(limp===s?.36:1);
-      const down=.873-crouch-lift;
+      const down=.873-crouch-lift-.47*duck;
       const length=Math.min(.875,Math.hypot(dx,down,dz));
       const bend=Math.acos(T.MathUtils.clamp((length*length-.426**2-.449**2)/(2*.426*.449),-1,1));
       const flex=Math.atan2(.449*Math.sin(bend),.426+.449*Math.cos(bend));
@@ -187,7 +187,7 @@ export function guardModel(scene,style,smoker=false) {
       thigh.rotation.set(T.MathUtils.lerp(pitchLeg,-1.55+.07*wave,crawl),0,
         T.MathUtils.lerp(Math.atan2(dx,down),s*.13,crawl),'ZXY');
       shin.rotation.x=-bend*(1-crawl);
-      thigh.position.y-=.345*sit;
+      thigh.position.y-=.345*sit+.47*duck;
       thigh.rotation.x=T.MathUtils.lerp(thigh.rotation.x,1.42,sit);
       shin.rotation.x=T.MathUtils.lerp(shin.rotation.x,-1.42,sit);
       ankle.quaternion.copy(thigh.quaternion).multiply(shin.quaternion).invert();
@@ -217,6 +217,7 @@ export function guardModel(scene,style,smoker=false) {
       }
       if(s>0 && cigarette && smoke) {
         elbow.lerp(new V(.33,1.18,-.13),smoke);
+        hand.position.lerp(new V(.25,1.1,-.28),smoke);
         hand.position.lerp(new V(.07,1.625,-.173),puff);
         cigarette.position.copy(hand.position);
         for(let i=0;i<7;i++) {
@@ -225,6 +226,14 @@ export function guardModel(scene,style,smoker=false) {
           m.scale.setScalar(.009+.055*t);
           m.material.opacity=.32*(1-t)*smoke;
         }
+      }
+      if(hands) {
+        elbow.lerp(new V(s*.46,1.56,0),hands);
+        hand.position.lerp(new V(s*.41,1.91,-.05),hands);
+      }
+      if(take && s<0) {
+        elbow.lerp(new V(-.27,1.22,-.24),take);
+        hand.position.lerp(new V(-.06,1.12,-.46),take);
       }
       link(upper,shoulder,elbow);
       link(lower,elbow,hand.position);

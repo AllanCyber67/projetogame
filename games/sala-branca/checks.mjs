@@ -7,7 +7,7 @@ import {bindLeaf,doorFocus,pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
 import {contact} from "./footprint.js";
-import {potBodies,pieces,surface,ruins,arrivalZ,liftStops,liftFloors,hallDoors,hallZ,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
+import {stalls,potBodies,pieces,surface,ruins,arrivalZ,liftStops,liftFloors,hallDoors,hallZ,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
 import {Player,tick} from './motion.js';
 import {createEntrance,deskDoor,floatRuins} from './entrance.js';
 
@@ -1659,7 +1659,7 @@ for(const side of [-1,1]) {
 {
   const player=Object.assign(new Player(),{x:-34,z:hallZ+4});
   const squad=createGuards(new Three.Scene(),[],player,'hall');
-  const [desk,smoker,...guests]=squad.agents,door=hallDoors[0];
+  const [desk,smoker,...guests]=squad.agents.slice(0,4),door=hallDoors[0];
   const saved={...door};
   for(let i=0;i<720;i++) {
     squad.update(1/60,i/60,false,()=>{});
@@ -1690,7 +1690,7 @@ for(const side of [-1,1]) {
 }
 
 // A mureta tem inclinação contínua até o topo das junções dos patamares.
-const rails=pieces.filter(p=>p.railX!==undefined);
+const rails=pieces.filter(p=>p.railX!==undefined && !p.underside);
 if(rails.length!==16) throw Error('Faltam muretas');
 for(const [i,p] of rails.entries()) {
   const dx=Math.sign(p.railX),dz=-Math.sign(p.slope);
@@ -1702,4 +1702,34 @@ for(const [i,p] of rails.entries()) {
     if(Math.abs(t)===3 && !pieces.some(q=>q.width===.24 && q.depth===.24 &&
       Math.abs(q.top-expected)<.0001 && contact(q,x,z,.001))) throw Error('Quina aberta '+i);
   }
+}
+
+// Rotinas sem combate, interrupção no box e ausência da pistola.
+for(const scenario of ['quiet','open','taken']) {
+  const player=Object.assign(new Player(),{x:-38,z:hallZ+4});
+  const squad=createGuards(new Three.Scene(),[],player,'hall');
+  const [,smoker,,,occupant]=squad.agents;
+  const leaf=stalls.at(-1),doors=[...hallDoors,leaf],saved=doors.map(d=>({...d}));
+  if(scenario==='open') leaf.angle=.4;
+  if(scenario==='taken') squad.sink.available=false;
+  for(let i=0;i<65*30;i++) {
+    squad.update(1/30,i/30,false,()=>{throw Error('Disparo sem alvo')});
+    for(const d of hallDoors) pushLeaf(d,player,1/30);
+    pushLeaf(leaf,{x:0,z:-38,y:0},1/30);
+    if(i===12*30 && (!smoker.smoke || smoker.root.position.x>=-13)) throw Error('Fumante fora da posição');
+    if(i===34*30 && smoker.sit!==1) throw Error('Lugar do meio vazio');
+    if(i===34*30 && scenario==='quiet' && (!occupant.sit || !occupant.disarmed)) throw Error('Saída antes da hora');
+    if(occupant.root.position.distanceTo(new Three.Vector3(17,0,hallZ+4-5.45))<.78) throw Error('Rota atravessou vaso');
+  }
+  if(scenario==='quiet') {
+    if(occupant.phase!=='watch' || occupant.disarmed || squad.sink.available) throw Error('Posto desguarnecido');
+  } else if(!occupant.disarmed || occupant.hands!==1 || occupant.gun.visible) throw Error('Rendição sem arma');
+  if(scenario==='open' && (!occupant.sit || !squad.sink.available)) throw Error('Saiu do box após rendição');
+  doors.forEach((d,i)=>Object.assign(d,saved[i]));
+}
+const sofa=pieces.filter(p=>p.sofa);
+for(let i=0;i<120;i++) {
+  const angle=-.6+i*4.34/120;
+  const hits=r=>sofa.some(p=>contact(p,-13+r*Math.cos(angle),hallZ+4-18-r*Math.sin(angle),.01));
+  if(hits(1.8) || !hits(2.3) || !hits(2.8) || hits(3.1)) throw Error('Contorno irregular do sofá');
 }

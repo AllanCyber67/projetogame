@@ -2,7 +2,7 @@ import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=arc7';
 import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=loop1';
-import {createHall} from './hall.js?v=stone1';
+import {createHall} from './hall.js?v=break1';
 import {hallZ} from './room.js';
 import {createEntrance} from './entrance.js?v=loop1';
 import {createBar} from "./bar.js";
@@ -55,7 +55,7 @@ for (const p of pieces) {
   mesh.castShadow=!p.shell;
   if(p.display) mesh.visible=false;
   if(p.roundRadius) p.proxy=mesh;
-  if(p.taper) mesh.raycast=()=>{}; // A malha inclinada visível recebe os tiros.
+  if(p.taper || p.sofa) mesh.raycast=()=>{}; // A malha inclinada visível recebe os tiros.
   // O bloqueio de passagem só vale para o corpo. Os tiros usam a cabine real.
   if(liftStops.includes(p)) mesh.raycast=()=>{};
   mesh.receiveShadow=true;

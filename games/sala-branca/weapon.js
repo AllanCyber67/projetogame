@@ -1,6 +1,6 @@
 import {Handling} from './handling.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {bench} from './room.js';
+import {bench,hallCenter} from './room.js';
 import {box,group,pistol,suppressor,magazine,capacity,glove,sleeve,connectArm} from './pistol.js';
 
 const V=T.Vector3, ease=T.MathUtils.smoothstep;
@@ -152,7 +152,25 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       }
     }
   }
+  let sinkWeapon;
+  function syncSink() {
+    if(!wing.sink) return;
+    if(wing.sink.available && !sinkWeapon && Math.abs(player.z-hallCenter)<32) {
+      const root=group(scene);
+      pistol(root);
+      root.scale.setScalar(1.4);
+      root.rotation.set(0,Math.PI/2,Math.PI/2,"YXZ");
+      root.position.set(2.07,.981,hallCenter-19.69);
+      sinkWeapon=pickup(root,true);
+      items.push(sinkWeapon);
+    } else if(!wing.sink.available && sinkWeapon) {
+      sinkWeapon.root.removeFromParent();
+      items.splice(items.indexOf(sinkWeapon),1);
+      sinkWeapon=null;
+    }
+  }
   function select() {
+    syncSink();
     selected=null;
     if(!items.length) return;
     if(busy()) {
@@ -208,6 +226,10 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       select();
       if(!selected) return;
       burst();
+      if(selected===sinkWeapon) {
+        wing.sink.available=false;
+        sinkWeapon=null;
+      }
       selected.root.removeFromParent();
       items.splice(items.indexOf(selected),1);
       if(selected.suppressor) {
@@ -279,6 +301,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   }
   function draw(renderer,dt,yaw,pitch,gait,holdingQ) {
     dot.classList.remove("aimed");
+    syncSink();
     gravity(dt);
     turn=T.MathUtils.clamp(turn*Math.exp(-4*dt)+yaw-(lastYaw??yaw),-1,1);
     lastYaw=yaw;

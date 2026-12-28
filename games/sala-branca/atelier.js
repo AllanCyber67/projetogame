@@ -182,7 +182,7 @@ export function showroom(scene,missionSet) {
   return lamps;
 }
 
-const paintings=new T.TextureLoader().load(new URL('./renaissance.png',import.meta.url).href);
+export const paintings=new T.TextureLoader().load(new URL('./renaissance.png',import.meta.url).href);
 function mount(parent,x,y,z) {
   const p=group(parent);p.position.set(x,y,z);return p;
 }
