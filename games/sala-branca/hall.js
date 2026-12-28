@@ -68,13 +68,14 @@ export function createHall(scene,solids,tree) {
   seat.unshift([-3.165,7.99]);
   seat.push([3.165,7.99]);
   for(const x of waitingSeats) slab(seat,.34,.21,'bench',.035).position.x=x;
-  for(const x of hallColumns) {
-    const profile=new T.Shape([[0,0],[.68,0],[3.6,hallHeight],[0,hallHeight]]
+  for(const {x,side,width,base,top} of hallColumns) {
+    const profile=new T.Shape([[0,0],[base,0],[top,hallHeight],[0,hallHeight]]
       .map(([u,y])=>new T.Vector2(u,y)));
-    const geometry=new T.ExtrudeGeometry(profile,{depth:1.04,bevelEnabled:false});
+    const geometry=new T.ExtrudeGeometry(profile,{depth:width,bevelEnabled:false});
+    // As normais e a projeção do concreto precisam usar os mesmos eixos da sala.
+    geometry.rotateY(side*Math.PI/2);
     const pillar=new T.Mesh(geometry,materials.bench);
-    pillar.rotation.y=Math.PI/2;
-    pillar.position.set(x-.52,0,8);
+    pillar.position.set(x-side*width/2,0,side*8);
     site.add(pillar);
     solids.push(pillar);
   }

@@ -2,7 +2,7 @@ import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=arc7';
 import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=edge1';
-import {createHall} from './hall.js?v=profile2';
+import {createHall} from './hall.js?v=profile3';
 import {hallZ} from './room.js';
 import {createEntrance} from './entrance.js?v=watch3';
 import {createBar} from "./bar.js";
