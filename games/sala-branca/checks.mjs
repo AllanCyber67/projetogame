@@ -1573,3 +1573,10 @@ for(const side of [-1,1]) {
   if(g.lock || g.exposed) throw Error('Mira persistiu atrás da quina');
   stop.top=top;
 }
+
+// Entrada lateral, retorno fechado e obstáculos da espera.
+for(const [x,start,dir,limit] of [[47.12,4.8,-1,-1.065],[-25,6,1,6.71],[-20,6,1,6.62]]) {
+  const p=Object.assign(new Player(),{x,z:hallZ+4+start});
+  for(let i=0;i<300;i++) p.step({z:dir});
+  if(p.y!==0 || Math.abs(p.z-hallZ-4-limit)>.06) throw Error('Colisão da recepção em x='+x);
+}

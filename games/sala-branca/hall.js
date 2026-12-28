@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats} from './room.js';
+import {hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
 import {station} from './campaign-lift.js?v=edge1';
@@ -44,20 +44,73 @@ export function createHall(scene,solids,tree) {
     const plant=tree.clone();
     plant.position.set(x,0,z);
     plant.rotation.y=x*.6;
-    plant.scale.setScalar(1.77);
     site.add(plant);
   }
-  for(const x of waitingSeats) {
-    for(const side of [-1,1]) {
-      detail(site,0x615d51,.062,.26,.062,x+side*2.68,.71,6.86);
-      detail(site,0x615d51,.065,.056,.63,x+side*2.68,.858,7.14);
-    }
-    for(const offset of [-1.4,0,1.4]) detail(site,0x645f53,.012,.004,.83,x+offset,.581,7.02);
+  // O eixo vertical da extrusão é Y. O desenho em planta usa X e Z.
+  function slab(points,y,h,paint,bevel=0) {
+    const shape=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)));
+    const geometry=new T.ExtrudeGeometry(shape,{depth:h-2*bevel,bevelEnabled:!!bevel,
+      bevelSize:bevel,bevelThickness:bevel,bevelSegments:3});
+    geometry.rotateX(-Math.PI/2);
+    const mesh=new T.Mesh(geometry,materials[paint]);
+    mesh.position.y=y+bevel;
+    site.add(mesh);
+    return mesh;
   }
-  const paintings=new T.TextureLoader().load(new URL('./renaissance.png',import.meta.url).href);
-  paintings.colorSpace=T.SRGBColorSpace;
-  const art=new T.MeshBasicMaterial({map:paintings});
-  const pivots=hallDoors.map((leaf,i)=>{
+  const seat=[];
+  for(const side of [-1,1]) {
+    for(let i=0;i<=20;i++) {
+      const d=side<0?i/20:1-i/20;
+      const depth=.48+.48*Math.sin(d*Math.PI/2);
+      seat.push([side*(seatExtent(depth)-.035),8-depth+.035]);
+    }
+  }
+  seat.unshift([-3.165,7.99]);
+  seat.push([3.165,7.99]);
+  for(const x of waitingSeats) slab(seat,.34,.21,'bench',.035).position.x=x;
+  for(const x of hallColumns) {
+    const profile=new T.Shape([[-.34,0],[.34,0],[1.8,hallHeight],[-1.8,hallHeight]]
+      .map(([u,y])=>new T.Vector2(u,y)));
+    const geometry=new T.ExtrudeGeometry(profile,{depth:1.04,bevelEnabled:false});
+    const pillar=new T.Mesh(geometry,materials.bench);
+    pillar.position.set(x,0,6.96);
+    site.add(pillar);
+    solids.push(pillar);
+  }
+  function counter(y,h,paint,inset) {
+    const points=[];
+    for(const side of [-1,1]) {
+      const end=deskEnds[side>0?1:0];
+      const half=[[end,side*(2.9-inset)]];
+      for(let i=0;i<=32;i++) {
+        const z=.48+(2.42-inset)*Math.cos(i*Math.PI/64);
+        half.push([deskEdge(z,false,inset),side*z]);
+      }
+      points.push(...(side<0?half:half.reverse()));
+    }
+    for(const side of [1,-1]) {
+      const end=deskEnds[side>0?1:0];
+      const half=[[end,side*(1.4+inset)]];
+      for(let i=0;i<=32;i++) {
+        const z=.48+(.92+inset)*Math.cos(i*Math.PI/64);
+        half.push([deskEdge(z,true,inset),side*z]);
+      }
+      points.push(...(side>0?half:half.reverse()));
+    }
+    slab(points,y,h,paint);
+  }
+  counter(0,.11,'trim',.12);
+  counter(.11,.67,'bench',.055);
+  counter(.78,.04,'trim',.04);
+  counter(.82,.09,'wall',0);
+  for(const side of [-1,1]) {
+    const pot=tree.clone();
+    pot.position.set(43.55,.91,side*2.05);
+    pot.rotation.y=side;
+    pot.scale.setScalar(.32);
+    site.add(pot);
+  }
+  const pivots=hallDoors.map(leaf=>{
     const x=leaf.x+.66;
     const pivot=new T.Group();
     pivot.position.set(leaf.x,0,-8);
@@ -73,16 +126,6 @@ export function createHall(scene,solids,tree) {
     }
     box(x,2.705,-7.98,1.53,.11,.1,'trim');
     detail(door,0xa39e91,1.28,.23,.018,0,-1.18,.045);
-    for(const side of [-1,1]) {
-      const px=x+side*4.1;
-      detail(site,0x403629,1.94,3.21,.1,px,2.22,-7.945);
-      detail(site,0xb29868,1.84,3.11,.04,px,2.22,-7.874);
-      const plane=new T.PlaneGeometry(1.76,3.03),uv=plane.attributes.uv;
-      for(let k=0;k<uv.count;k++) uv.setX(k,((i+(side>0?1:0))%3+.01+.98*uv.getX(k))/3);
-      const portrait=new T.Mesh(plane,art);
-      portrait.position.set(px,2.22,-7.847);
-      site.add(portrait);
-    }
     return pivot;
   });
   site.updateMatrixWorld(true);

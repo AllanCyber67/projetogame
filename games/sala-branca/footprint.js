@@ -9,6 +9,10 @@ export function contact(p,x,z,r=.32) {
     if(p.roundRadius && (x-p.x)**2+(z-(p.front+p.back)/2)**2 >= (p.roundRadius+r)**2) return;
     const low=surface(p,Math.max(c,p.back)),high=surface(p,Math.min(d,p.front));
     let ceiling=p.baseY ?? Math.min(low,high)-p.thickness;
+    if(p.taper) {
+      const span=Math.max(0,Math.abs(x-p.x)-r)*2;
+      ceiling=p.top*Math.max(0,span-p.taper)/(p.width-p.taper);
+    }
     if(p.soffit) {
       const outer=Math.max(Math.abs(Math.max(c,p.back)-p.cz),Math.abs(Math.min(d,p.front)-p.cz));
       ceiling=p.soffit.height-Math.max(0,outer-p.soffit.edge+p.soffit.cut);

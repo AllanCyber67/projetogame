@@ -414,8 +414,8 @@ function hallBox(x,y,z,w,h,d,paint) {
 export const hallHeight=14.5,hallCenter=hallZ+4;
 export const hallDoors=[-13,7,27].map(x=>({x:x-.66,z:hallCenter-8,side:-1,
   angle:0,speed:0,hold:0,openSign:1,single:true}));
-export const hallPlants=[[-20,-6.95],[0,-6.95],[20,-6.95],[42.5,-3.92],[42.5,3.92]];
-for(const [x,z] of hallPlants) roundPot(x,hallCenter+z,.8,1.38);
+export const hallPlants=[-23,-3,17,37].map(x=>[x,-6.98]);
+for(const [x,z] of hallPlants) roundPot(x,hallCenter+z,.45,.78);
 hallBox(6,-.5,0,84,1,16,'floor');
 hallBox(6,hallHeight+.5,0,84,1,16,'ceiling');
 hallBox(48.5,hallHeight/2,0,1,hallHeight,16,'wall');
@@ -435,15 +435,34 @@ for(const door of hallDoors) {
 }
 hallBox((48+edgeX)/2,hallHeight/2,-8.5,48-edgeX,hallHeight,1,'wall');
 export const waitingSeats=[-25,-15,-5,5,15,25,35];
-for(const x of waitingSeats) {
-  hallBox(x,.49,7.12,5.6,.18,1.05,'bench');
-  for(const s of [-1,1]) hallBox(x+2.1*s,.2,7.12,.28,.4,.84,'bench');
-  hallBox(x,1,7.55,5.6,.84,.19,'bench');
+export const hallColumns=waitingSeats.slice(1).map(x=>x-5);
+for(const x of hallColumns) {
+  atriumBox(x,hallCenter-atriumZ+7.48,3.6,1.04,hallHeight);
+  pieces.at(-1).taper=.68;
 }
-hallBox(42.5,.065,0,1.36,.13,5.86,'trim');
-hallBox(42.5,.46,0,1.42,.66,5.92,'bench');
-hallBox(42.5,.81,0,1.46,.04,5.96,'trim');
-hallBox(42.5,.87,0,1.5,.08,6,'wall');
+// Os cortes horizontais seguem os mesmos contornos do assento e do balcão.
+export function seatExtent(d) {
+  return 2.72+Math.sqrt(Math.max(0,.48**2-Math.max(0,d-.48)**2));
+}
+for(const x of waitingSeats) {
+  for(let i=0;i<8;i++) {
+    const depth=i===0?.48:.48/7,d=i===0?.24:.48+(i-.5)*depth;
+    atriumBox(x,hallCenter-atriumZ+8-d,2*seatExtent(d),depth,.55,.34);
+  }
+}
+// Retorno esquerdo até a parede. À direita ficam 1,7 m livres para entrar.
+export function deskEdge(z,inner=false,inset=0) {
+  const radius=inner?.92+inset:2.42-inset;
+  return 44.17-Math.sqrt(Math.max(0,radius**2-Math.max(0,z-.48)**2));
+}
+export const deskEnds=[48,46.3];
+for(const side of [-1,1]) {
+  const end=deskEnds[side>0?1:0];
+  for(let i=0;i<29;i++) {
+    const d=(i+.5)/10,front=deskEdge(d),back=d<1.4?deskEdge(d,true):end;
+    atriumBox((front+back)/2,hallCenter-atriumZ+side*d,back-front,.1,.91);
+  }
+}
 atriumBox(0,36.5,72,1,atriumHeight,10);
 for(const {z,y} of stairRun) {
   add(0,atriumZ+z+.4,20,.8,y,.4,0,false,true);
