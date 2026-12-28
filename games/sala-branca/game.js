@@ -190,7 +190,7 @@ const mission=campaign(missionSet,lobby,strip,player,camera,(x,z,y)=>{
   Object.assign(player,new Player(),{x,z,y,eye:y+1.53});
   yaw=0; pitch=.095; bob=recline=flex=landing=0;
   crouch=false; jump=0;
-  weapon.aim(false);
+  weapon.startCampaign();
 });
 buildStrips(lobby,strips.filter(p=>p.z>=-29));
 buildStrips(missionSet,strips.filter(p=>p.z< -29));
@@ -313,8 +313,10 @@ addEventListener('keydown',e=>{
         shuttle.restart();
         yaw=-Math.PI/2;
       } else {
+        const ground=player.z< -170;
         wing.respawn();
-        yaw=Math.PI;
+        if(ground) weapon.startCampaign();
+        yaw=ground?0:Math.PI;
       }
       pitch=-.08;
       bob=recline=flex=landing=0;
@@ -375,7 +377,7 @@ function frame(now) {
     player.step(input);
     if(player.boostedLaunch && !player.impact) wind.arc();
     wing.push(player,tick);
-    if(player.z< -170) { entrance.step(player,tick); shuttle.step(tick); }
+    if(player.z< -170) { entrance.step(player,tick); if(!wing.dead) shuttle.step(tick); }
     else bar.step(x,z,tick);
     elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;

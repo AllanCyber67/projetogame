@@ -80,7 +80,10 @@ export function guardImpacts(scene) {
     if(head || zone==='chest') {
       dropGun(g);
       if(g.accessCard) {
-        loot.push({position:g.root.localToWorld(new T.Vector3(.29,.95,.06)),card:true});
+        // O crachá escorrega sobre o tampo, ao alcance de quem está na frente.
+        const position=g.reception ? g.home.clone().add(new T.Vector3(-1.36,1.19,.42))
+          : g.root.localToWorld(new T.Vector3(.29,.95,.06));
+        loot.push({position,card:true});
         g.accessCard=false;
       }
       g.hp=0;

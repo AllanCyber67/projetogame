@@ -4,7 +4,7 @@ import {createGuards} from './guards.js';
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {gates,halfGate} from './room.js';
+import {gates,halfGate,atriumZ,startStep,liftStops,pieces} from './room.js';
 import {bulkhead,swingDoors} from './doors.js';
 import {box,group} from './pistol.js';
 
@@ -70,18 +70,31 @@ function sentinel(scene,x,z,index) {
 export function createWing(scene,camera,solids,player,burst,missionSet) {
   const push=swingDoors(scene,solids,missionSet);
   const entries=gates.map((gate,i)=>gateway(scene,solids,gate,i));
-  const impacts=guardImpacts(scene);
+  const world=scene.parent||scene;
+  const impacts=guardImpacts(world);
+  const floor=group(world);
+  const watch=createGuards(floor,solids,player,true);
+  const onGround=()=>Math.abs(player.z-atriumZ)<100;
+  const stop=solids[pieces.indexOf(liftStops[0])];
+  function hearShot(origin,suppressed) {
+    (onGround()?watch:guards).hearShot(origin,suppressed);
+  }
   const guards=createGuards(scene,solids,player);
   const bots=[sentinel(scene,-6,entries[1].z+22,0),sentinel(scene,0,entries[2].z+22,1)];
-  const enemies=[...bots,...guards.agents];
+  const enemies=[...bots,...guards.agents,...watch.agents];
   const ray=new T.Raycaster(),center=new T.Vector2();
   const hp=new Health(),effects=combatEffects(scene);
   let clock=0,checkpoint=0;
   function respawn() {
+    const returnToStairs=onGround();
     const gate=entries[checkpoint];
     Object.assign(player,new player.constructor(),{x:gate.x,z:gate.z+2});
+    if(returnToStairs) {
+      Object.assign(player,{x:0,z:atriumZ+startStep.z,y:startStep.y,eye:startStep.y+1.53});
+      watch.reset();
+    }
     guards.reset();
-    for(const g of guards.agents) {
+    for(const g of [...guards.agents,...watch.agents]) {
       g.notice=false;
       g.signalAge=1;
       if(g.signal) g.signal.visible=false;
@@ -156,6 +169,12 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   }
   function update(dt,yaw) {
     clock+=dt;
+    floor.visible=onGround();
+    if(floor.visible && stop) {
+      // O raycaster também testa a malha invisível usada pela física da porta.
+      stop.position.y=liftStops[0].top-liftStops[0].thickness/2;
+      stop.updateMatrixWorld(true);
+    }
     const wasAlive=hp.value>0;
     hp.update(dt);
     impacts.update(dt,player,yaw);
@@ -240,8 +259,9 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
         }
       } else b.fired=false;
     }
-    guards.update(dt,clock,hp.value,(origin,landed,headshot)=>{
-      guards.hearShot(origin);
+    const squad=floor.visible?watch:guards;
+    squad.update(dt,clock,hp.value,(origin,landed,headshot)=>{
+      hearShot(origin);
       burst(true,origin.distanceTo(camera.position));
       if(!landed || !hp.value || player.impact) return;
       if(headshot) { hp.value=0; burst('head'); }
@@ -253,9 +273,9 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
         player.knockDown(true,1,1,-fx,-fz,5.5,0,0,fx,fz);
       }
     });
-    for(const g of guards.agents) updateAlert(scene,g,dt);
+    for(const g of squad.agents) updateAlert(floor.visible?floor:scene,g,dt);
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
-  return {push,focus,press,hit,update,respawn,loot:impacts.loot,hearShot:guards.hearShot,get combat(){return guards.agents.some(g=>g.hp && g.state==="chase");},get dead(){return hp.value===0;}};
+  return {push,focus,press,hit,update,respawn,loot:impacts.loot,hearShot,get combat(){return (onGround()?watch:guards).agents.some(g=>g.hp && g.state==="chase");},get dead(){return hp.value===0;}};
 }

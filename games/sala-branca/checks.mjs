@@ -1295,3 +1295,34 @@ for(const crawl of [0,1]) {
   const fatal=shots.find(s=>s.head);
   if(!fatal || fatal.time<1.53 || fatal.time>=2) throw Error('Tempo da mira fatal');
 }
+
+// Térreo: o crachá pertence apenas ao vigia do balcão.
+{
+  const scene=new Three.Scene();
+  const player=Object.assign(new Player(),{x:24,z:atriumZ+1.1});
+  const squad=createGuards(scene,[],player,true);
+  const [desk,...cabin]=squad.agents;
+  const y=desk.head.getWorldPosition(new Three.Vector3()).y;
+  if(Math.abs(y-1.05)>.02) throw Error('Cabeça fora do balcão');
+  const advance=()=>squad.update(1/60,0,true,()=>{});
+  advance();
+  if(desk.state!=='chase') throw Error('Alerta da recepção');
+  for(let i=0;i<30;i++) advance();
+  if(desk.rest || !desk.aim) throw Error('Guarda não levantou');
+  Object.assign(player,{x:-32,z:atriumZ+4});
+  advance();
+  if(cabin.some(g=>g.visible)) throw Error('Visão através da cabine fechada');
+  const stop=liftStops[0],top=stop.top;
+  stop.top=-1;
+  advance();
+  stop.top=top;
+  if(cabin.length!==2 || cabin.some(g=>!g.visible)) throw Error('Dupla do elevador');
+  const impacts=guardImpacts(scene);
+  for(const g of squad.agents) {
+    const point=g.head.getWorldPosition(new Three.Vector3());
+    impacts.hit(g,{object:g.head,point},new Three.Vector3(1,0,0));
+  }
+  const cards=impacts.loot.filter(item=>item.card);
+  if(cards.length!==1 || cards[0].position.x<31.5 || cards[0].position.x>33)
+    throw Error('O único cartão precisa cair sobre o balcão');
+}

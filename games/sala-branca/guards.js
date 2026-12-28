@@ -1,25 +1,27 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {gates} from './room.js';
+import {gates,atriumZ,liftStops} from './room.js';
 import {guardModel} from './guard-model.js';
 import {observe,patrolRoute,coverSpot,combatStep} from './guard-ai.js';
 
 const V=T.Vector3;
 const approach=(value,target,step)=>value+T.MathUtils.clamp(target-value,-step,step);
 
-export function createGuards(scene,solids,player) {
+export function createGuards(scene,solids,player,reception=false) {
   const routes=gates.map(patrolRoute);
-  const agents=[[0,1.4,36],[1,8.5,61],[2,-9.8,87],[2,3.9,94]].map(([room,x,z],style)=>{
+  const posts=reception ? [[0,33.38,atriumZ+1.1],[1,-38.7,atriumZ+3.22],[2,-38.25,atriumZ+4.8]]
+    : [[0,1.4,36],[1,8.5,61],[2,-9.8,87],[2,3.9,94]];
+  const agents=posts.map(([room,x,z],style)=>{
     const model=guardModel(scene,style);
     const home=new V(x,0,z);
     model.root.position.copy(home);
-    const facing=Math.atan2(x-gates[room].x,z-gates[room].z);
-    return {...model,accessCard:style===0 || style===3,room,home,facing,hp:1,crawl:0,disarmed:false};
+    const facing=reception ? (room===0?1:-1)*Math.PI/2 : Math.atan2(x-gates[room].x,z-gates[room].z);
+    return {...model,reception,accessCard:reception ? room===0 : style===0 || style===3,room,home,facing,hp:1,crawl:0,disarmed:false};
   });
   // O som revela só a origem do disparo. A confirmação ainda depende da visão.
   function hearShot(origin,suppressed=false) {
     const radius=suppressed ? 6 : 24;
     for(const g of agents) {
-      if(!g.hp || g.visible || g.memory.confirmed) continue;
+      if((reception && g.room && liftStops[0].top>0) || !g.hp || g.visible || g.memory.confirmed) continue;
       const ear=g.head.getWorldPosition(new V());
       const range=ear.distanceTo(origin);
       if(range>radius || (range>radius/2 && !clear(ear,origin))) continue;
@@ -36,7 +38,8 @@ export function createGuards(scene,solids,player) {
         cover:null,lean:0,seek:0,peek:0,settle:0,exposed:0,deadline:1.55+Math.random()*.25,peekEye:null,headClear:false,
         cooldown:0,recoil:0,scan:0,visible:0,lock:null});
       g.flash.visible=g.tracer.visible=false;
-      g.pose(0,0,0,0,0,0,0,0,0,g.crawl,g.disarmed);
+      g.rest=reception && !g.room && !g.legs.size && !g.disarmed ? 1:0;
+      g.pose(0,0,0,0,0,0,0,0,0,g.crawl,g.disarmed,g.rest);
     }
   }
   reset();
@@ -70,7 +73,9 @@ export function createGuards(scene,solids,player) {
       const prone=g.legs.size===2;
       const mobility=prone ? .14 : g.legs.size ? .43 : 1;
       g.crawl=approach(g.crawl,prone?1:0,dt*2.5);
-      const nearby=alive && !player.impact && player.z>=gate.z-3 && player.z<=gate.z+27;
+      const nearby=alive && !player.impact && (reception ?
+        (!g.room || liftStops[0].top<0) && Math.hypot(player.x-pos.x,player.z-pos.z)<27 :
+        player.z>=gate.z-3 && player.z<=gate.z+27);
       if(!nearby && !g.memory.last && !g.draw && pos.distanceTo(g.home)<.15) continue;
       g.scan-=dt;
       if(!nearby) {
@@ -88,6 +93,7 @@ export function createGuards(scene,solids,player) {
         g.headClear=seen>=3 && clear(sight,new V(player.x,player.eye,player.z));
         g.scan=.075;
       }
+      if(reception && g.visible) g.memory.confirmed=true;
       g.state=observe(g.memory,g.visible,g.visible?Math.min(dt,.1):dt,player);
       g.exposed=g.headClear ? g.exposed+dt : 0;
       const lethal=g.exposed>=g.deadline;
@@ -99,7 +105,7 @@ export function createGuards(scene,solids,player) {
       g.settle=Math.max(0,g.settle-dt);
       if(prone || !chase || distance<2.2) g.cover=null;
       if(!g.cover) g.peekEye=null;
-      if(!prone && chase && !g.cover && g.visible>=3 && g.seek<=0 && distance>=2.2 && !g.lock) {
+      if(!reception && !prone && chase && !g.cover && g.visible>=3 && g.seek<=0 && distance>=2.2 && !g.lock) {
         const occupied=agents.filter(b=>b!==g && b.hp && b.cover).map(b=>b.cover);
         const chest=new V(goal.x,player.y+player.height*.69,goal.z);
         g.cover=coverSpot(gate,pos,goal,occupied,(x,z)=>clear(new V(x,1.48,z),chest));
@@ -114,7 +120,10 @@ export function createGuards(scene,solids,player) {
       const combat=chase && !g.cover && sighted;
       let speed=0,waypoint;
       const startX=pos.x,startZ=pos.z;
-      if(hidden) {
+      if(reception) {
+        // Mantém o posto dentro da cabine ou atrás do balcão.
+        g.rest=approach(g.rest,alert || prone || g.disarmed ? 0:g.rest,dt*2.6);
+      } else if(hidden) {
         // O guarda se recolhe logo após o tiro, inclusive se perder a mira.
         if(g.cooldown<=.28 || g.exposed>=g.deadline-.53) g.peek+=dt;
         if(g.peek>1.05) {
@@ -148,7 +157,7 @@ export function createGuards(scene,solids,player) {
       g.lean=approach(g.lean,peek?g.cover.side:0,dt*5);
       const ready=!g.disarmed && (!prone || g.crawl===1) && !g.settle && (combat || (peek && Math.abs(g.lean)>.94));
       const look=waypoint || goal;
-      const heading=distance>.15 ? Math.atan2(pos.x-look.x,pos.z-look.z) :
+      const heading=reception && !alert ? g.facing : distance>.15 ? Math.atan2(pos.x-look.x,pos.z-look.z) :
         g.facing+.38*Math.sin(clock*1.05+g.room);
       const turn=heading-g.root.rotation.y;
       g.root.rotation.y+=T.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-6*dt,6*dt);
@@ -160,8 +169,8 @@ export function createGuards(scene,solids,player) {
       const yaw=g.root.rotation.y;
       const lateral=((pos.x-startX)*Math.cos(yaw)-(pos.z-startZ)*Math.sin(yaw))/dt;
       const forward=(-(pos.x-startX)*Math.sin(yaw)-(pos.z-startZ)*Math.cos(yaw))/dt;
-      g.pose(dt,speed,g.draw,g.aim,pitch,g.recoil/.14,g.lean,lateral,forward,g.crawl,g.disarmed);
-      if(!ready || !nearby || g.visible<3 || !chase || g.draw<.99 || g.aim<1 || (!aimingHigh && g.cooldown>0) || Math.cos(turn)<.98) {
+      g.pose(dt,speed,g.draw,g.aim,pitch,g.recoil/.14,g.lean,lateral,forward,g.crawl,g.disarmed,g.rest);
+      if(g.rest>0 || !ready || !nearby || g.visible<3 || !chase || g.draw<.99 || g.aim<1 || (!aimingHigh && g.cooldown>0) || Math.cos(turn)<.98) {
         g.lock=null;
         continue;
       }

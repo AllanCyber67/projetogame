@@ -129,7 +129,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   function gravity(dt) {
     while(wing.loot.length) {
       const {position,gun,card}=wing.loot.pop();
-      const root=group(lobby);
+      const root=group(position.z< -170?scene:lobby);
       if(card) accessCard(root);
       else {
         pistol(root);
@@ -504,7 +504,20 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     renderer.render(view,lens);
     renderer.autoClear=true;
   }
-  return {key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
+  function startCampaign() {
+    const root=new T.Group();
+    pistol(root);
+    root.scale.setScalar(1.65);
+    held=pickup(root,true);
+    spare.length=0;
+    hasSilencer=suppressed=false;
+    action='';
+    selected=null;
+    handling=new Handling();
+    rounds=capacity;
+    equip('gun');
+  }
+  return {startCampaign,key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
     aim(value){aim=armed && value;}
   };
 }

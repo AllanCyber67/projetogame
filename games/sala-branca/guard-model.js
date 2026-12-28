@@ -103,14 +103,16 @@ export function guardModel(scene,style) {
   }
   const legs=new Set();
   let phase=0;
-  function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0,crawl=0,disarmed=false) {
+  function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0,crawl=0,disarmed=false,rest=0) {
     phase+=dt*Math.min(12,speed*(3.5+6*crawl));
     const stride=Math.min(1,speed/4);
     const limp=legs.size===1 ? (legs.has('rightLeg')?-1:1):0;
     const hobble=limp*Math.min(1,speed)*Math.sin(phase);
     waist.position.y=.87-.68*crawl-.043*Math.max(0,hobble);
     waist.rotation.x=-1.23*crawl;
-    head.rotation.x=1.07*crawl;
+    // Flexão a partir do quadril, com a têmpora apoiada a 91 cm do chão.
+    waist.rotation.x-=1.355*rest;
+    head.rotation.set(1.07*crawl+.26*rest,.58*rest,.19*rest);
     waist.rotation.z=-lean*.62+.11*hobble;
     waist.position.x=lean*.11;
     coat.position.y=-.87+.034*stride*Math.cos(phase*2);
@@ -143,6 +145,10 @@ export function guardModel(scene,style) {
         if(s>0 || disarmed) hand.position.lerp(new V(s*.29,1.72+.16*wave*Math.min(1,speed*3),-.42),crawl);
       }
       if(disarmed && s<0 && !crawl) hand.position.set(-.26,.85,.05);
+      if(rest) {
+        elbow.lerp(new V(s*.29,1.36,.062),rest);
+        hand.position.lerp(new V(s*.12,1.66,-.052),rest);
+      }
       link(upper,shoulder,elbow);
       link(lower,elbow,hand.position);
     }
