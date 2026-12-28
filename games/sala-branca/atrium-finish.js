@@ -82,6 +82,8 @@ export function finishes(origin=atriumZ,indoor=false) {
         }
         diffuseColor.rgb*=tone;
       `);
+      if(stone==='leaf') s.fragmentShader=s.fragmentShader.replace('diffuseColor.rgb*=tone;',
+        'diffuseColor.rgb*=.98+.32*(pores-.5)+.14*(mottling-1.)+.11*(runs-.5);');
       if(stone==='smooth') s.fragmentShader=s.fragmentShader.replace('diffuseColor.rgb*=tone;',`
         if(axis.x>.8 && abs(localPoint.x-36.)<.01) diffuseColor.rgb*=tone;
         else {

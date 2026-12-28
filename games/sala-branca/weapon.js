@@ -4,6 +4,11 @@ import {bench,hallCenter} from './room.js';
 import {box,group,pistol,suppressor,magazine,capacity,glove,sleeve,connectArm} from './pistol.js';
 
 const V=T.Vector3, ease=T.MathUtils.smoothstep;
+function groundPistol(root,suppressed) {
+  const gun=pistol(root);
+  if(suppressed) suppressor(gun.root).position.set(0,.021,-.196);
+}
+
 function pickup(root,gun,card=false) {
   const white=new T.MeshBasicMaterial({color:0xffffff,side:T.BackSide});
   const parts=[],outline=group(root);
@@ -65,7 +70,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   const grip=group(rig),gun=pistol(grip),mag=magazine(rig);
   const silencer=suppressor(gun.root);
   silencer.position.set(0,.021,-.196);
-  let hasSilencer=false,suppressed=false;
+  let loose=0,suppressed=false;
+  const looseView=suppressor(grip);
+  looseView.position.set(-.025,-.075,.055);
   const cardView=group(grip);
   accessCard(cardView);
   cardView.rotation.x=1.22;
@@ -129,14 +136,14 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   }
   function gravity(dt) {
     while(wing.loot.length) {
-      const {position,gun,card}=wing.loot.pop();
+      const {position,gun,card,rounds,suppressed}=wing.loot.pop();
       const root=group(position.z< -170?scene:lobby);
       if(card) accessCard(root);
       else {
-        pistol(root);
+        groundPistol(root,suppressed);
         root.scale.setScalar(1.65);
       }
-      fall(root,pickup(root,gun,card),position,Math.random()*Math.PI*2);
+      fall(root,{...pickup(root,gun,card),rounds,suppressed},position,Math.random()*Math.PI*2);
     }
     for(let i=falling.length-1;i>=0;i--) {
       const f=falling[i];
@@ -157,11 +164,12 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     for(const slot of wing.pickups??[]) {
       if(slot.available && !slot.item) {
         const root=group(scene);
-        pistol(root);
+        groundPistol(root,slot.suppressed);
         root.scale.setScalar(1.4);
-        root.rotation.set(0,slot.yaw,Math.PI/2,"YXZ");
+        root.rotation.set(slot.tilt??0,slot.yaw,Math.PI/2,"YXZ");
         root.position.set(slot.x,slot.y??.84,hallCenter+slot.z);
         slot.item=pickup(root,true);
+        slot.item.suppressed=slot.suppressed;
         slot.item.source=slot;
         items.push(slot.item);
       } else if(!slot.available && slot.item) {
@@ -207,15 +215,24 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const slots=['empty'];
     if(held) slots.push('gun');
     if(cards) slots.push('card');
+    if(loose) slots.push('suppressor');
     if(slots.length===1) return;
     lastScroll=performance.now();
     equip(slots[(slots.indexOf(slot)+Math.sign(direction)+slots.length)%slots.length]);
   }
   function release() {
+    if(!!held.suppressed!==suppressed) {
+      const root=group(scene);
+      groundPistol(root,suppressed);
+      root.scale.copy(held.root.scale);
+      held=pickup(root,true);
+    }
+    held.suppressed=suppressed;
     held.rounds=rounds;
     held.outline.visible=false;
     toss(held.root,true);
     held=null;
+    suppressed=false;
   }
   function fitSilencer() {
     if(!armed) equip('gun');
@@ -236,26 +253,21 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       selected.root.removeFromParent();
       items.splice(items.indexOf(selected),1);
       if(selected.suppressor) {
-        hasSilencer=true;
-        if(held) fitSilencer();
+        loose++;
       }
       else if(selected.card) cards++;
       else if(selected.gun) {
-        const mount=hasSilencer && !held;
+
         if(held) release();
         held=selected;
         equip('gun');
         rounds=selected.rounds??capacity;
-        if(mount) {
-          suppressed=false;
-          fitSilencer();
-        }
+        suppressed=!!held.suppressed;
       } else spare.push(capacity);
       selected=null;
+    } else if(code==='KeyB' && held && (suppressed || loose)) {
+      fitSilencer();
     } else if(armed) {
-      if(code==='KeyB' && hasSilencer) {
-        fitSilencer();
-      }
       if(code==='KeyG') {
         release();
         equip('empty');
@@ -331,6 +343,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     } else if(fitting) {
       const click=duration*(attaching?.76:.24);
       if(time<click && time+dt>=click) {
+        loose+=attaching?-1:1;
         suppressed=attaching;
         burst();
       }
@@ -460,6 +473,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     }
     grip.rotation.x+=pump*.31;
     grip.rotation.z-=pump*.14;
+    looseView.visible=slot==='suppressor';
     cardView.visible=slot==='card';
     if(carrying) {
       grip.position.x+=.105*lift;
@@ -563,7 +577,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     root.scale.setScalar(1.65);
     held=pickup(root,true);
     spare.length=0;
-    hasSilencer=suppressed=false;
+    loose=0;
+    suppressed=false;
     action='';
     selected=null;
     handling=new Handling();

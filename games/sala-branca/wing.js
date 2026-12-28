@@ -264,9 +264,9 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       } else b.fired=false;
     }
     const squad=active();
-    squad.update(dt,clock,hp.value,(origin,landed,headshot)=>{
-      hearShot(origin,false,true);
-      burst(true,origin.distanceTo(camera.position));
+    squad.update(dt,clock,hp.value,(origin,landed,headshot,suppressed)=>{
+      hearShot(origin,suppressed,true);
+      burst(suppressed?'suppressed':true,origin.distanceTo(camera.position));
       if(!landed || !hp.value || player.impact) return;
       if(headshot) { hp.value=0; burst('head'); }
       else { hp.hit(); burst('body'); }
@@ -289,5 +289,5 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
-  return {pickups:[patrol.sink,...patrol.tableGuns],push,focus,press,hit,update,respawn,loot:impacts.loot,hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
+  return {concealed:()=>active().concealed(),pickups:[patrol.sink,...patrol.tableGuns],push,focus,press,hit,update,respawn,loot:impacts.loot,hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
 }

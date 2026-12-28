@@ -22,6 +22,8 @@ main{box-sizing:border-box;width:min(406px,88vw);max-height:96vh;overflow:auto}
 label{display:flex;align-items:center;gap:12px;padding:8px 0 14px;font-weight:600}
 #volume{flex:1;min-width:0;accent-color:#1854cc;cursor:pointer}
 output{width:5ch;text-align:right;font-variant-numeric:tabular-nums}
+#cover{display:none;position:fixed;bottom:9%;left:50%;transform:translateX(-50%);pointer-events:none;opacity:.8;filter:drop-shadow(0 1px 2px #111)}
+main[hidden]~#cover:not([hidden]){display:block}
 </style>
 <main>
 <h1>Sala Branca</h1>
@@ -48,6 +50,7 @@ output{width:5ch;text-align:right;font-variant-numeric:tabular-nums}
 <div>Pausar e liberar cursor<b>Esc</b></div>
 <button disabled>Carregando…</button>
 </main><i></i>
-<script type="importmap">{"imports":{"./plants.js":"./plants.js?v=salon1","./bar.js":"./bar.js?v=salon1","./drinking.js":"./drinking.js?v=salon1","./bar-physics.js":"./bar-physics.js?v=salon1","./atelier.js":"./atelier.js?v=break1","./guard-ai.js":"./guard-ai.js?v=watch3","./alert.js":"./alert.js?v=guard2","./wing.js":"./wing.js?v=salon1","./weapon.js":"./weapon.js?v=salon1","./guards.js":"./guards.js?v=salon1","./guard-model.js":"./guard-model.js?v=salon1","./guard-impact.js":"./guard-impact.js?v=shots2","./guard-fall.js":"./guard-fall.js?v=salon1","./blood-trails.js":"./blood-trails.js?v=hall2","./footprint.js":"./footprint.js?v=break1","./doors.js":"./doors.js?v=loop1","./ragdoll.js":"./ragdoll.js?v=watch3","./ledge.js":"./ledge.js?v=tip1","./room.js":"./room.js?v=salon1","./atrium-finish.js":"./atrium-finish.js?v=salon1","./wind.js":"./wind.js?v=volume1","./motion.js":"./motion.js?v=salon1","./palm.js":"./palm.js?v=support2","./gloves.js":"./gloves.js?v=support2","./body.js":"./body.js?v=support2","./pistol.js":"./pistol.js?v=ring1"}}</script>
-<script type="module" src="./game.js?v=salon1"></script>
+<svg id="cover" hidden aria-label="Oculto" width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="#e5f4ea" stroke-width="1.6" stroke-linecap="round"><path d="M2 6Q14 18 26 6M6 10l-2 3m10-1v4m8-6 2 3"/></svg>
+<script type="importmap">{"imports":{"./plants.js":"./plants.js?v=quiet2","./bar.js":"./bar.js?v=quiet2","./drinking.js":"./drinking.js?v=quiet2","./bar-physics.js":"./bar-physics.js?v=quiet2","./atelier.js":"./atelier.js?v=break1","./guard-ai.js":"./guard-ai.js?v=watch3","./alert.js":"./alert.js?v=guard2","./wing.js":"./wing.js?v=quiet2","./weapon.js":"./weapon.js?v=quiet2","./guards.js":"./guards.js?v=quiet2","./guard-model.js":"./guard-model.js?v=quiet2","./guard-impact.js":"./guard-impact.js?v=quiet2","./guard-fall.js":"./guard-fall.js?v=quiet2","./blood-trails.js":"./blood-trails.js?v=hall2","./footprint.js":"./footprint.js?v=break1","./doors.js":"./doors.js?v=loop1","./ragdoll.js":"./ragdoll.js?v=watch3","./ledge.js":"./ledge.js?v=tip1","./room.js":"./room.js?v=quiet2","./atrium-finish.js":"./atrium-finish.js?v=quiet2","./wind.js":"./wind.js?v=volume1","./motion.js":"./motion.js?v=quiet2","./palm.js":"./palm.js?v=support2","./gloves.js":"./gloves.js?v=support2","./body.js":"./body.js?v=support2","./pistol.js":"./pistol.js?v=ring1"}}</script>
+<script type="module" src="./game.js?v=quiet2"></script>
 </html>

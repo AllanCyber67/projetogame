@@ -416,7 +416,7 @@ export const hallExits=[-13,7,27].map((x,i)=>({open:i===2,departure:5*(i+1),x:x-
   angle:0,speed:0,hold:0,latched:0,openSign:1,single:true}));
 export const hallDoors=hallExits.filter(exit=>!exit.open);
 const doorColumns=[-23,-3,17,37];
-export const hallPlants=doorColumns.map(x=>[x,-5.45]);
+export const hallPlants=doorColumns.flatMap(x=>[[x,-5.45],[x,5.45]]);
 for(const [x,z] of hallPlants) roundPot(x,hallCenter+z,.45,.78);
 for(const side of [-1,1]) roundPot(43.55,hallCenter+side*2.05,.45*.32,.78*.32,.91);
 hallBox(6,-.5,0,84,1,16,'floor');
@@ -432,12 +432,14 @@ for(const door of hallExits) {
   edgeX=x+half;
   hallBox(x,(hallHeight+height)/2,-8.5,2*half,hallHeight-height,1,'wall');
   if(door.open) continue;
-  const lounge=x<0,w=lounge?18:12,d=lounge?18:11,h=lounge?11:5;
+  const lounge=x<0,w=lounge?18:12,d=lounge?18:11,h=lounge?11:7;
   hallBox(x,-.25,-8.5-d/2,w,.5,d+1,lounge?'carpet':'floor');
   hallBox(x,h+.25,-9-d/2,w,.5,d,'ceiling');
   hallBox(x,h/2,-9.25-d,w,h,.5,'wall');
   for(const side of [-1,1]) hallBox(x+side*(w/2+.25),h/2,-9-d/2,.5,h,d,'wall');
 }
+for(const x of [1.29,12.71]) for(const z of [-9.29,-19.71])
+  hallBox(x,3.5,z,.58,7,.58,'wall');
 export const loungePlants=[];
 for(const sx of [-1,1]) for(const sz of [-1,1]) {
   const x=-13+sx*6.45,z=-18+sz*6.45;

@@ -15,7 +15,7 @@ function rug() {
   const ctx=canvas.getContext('2d');
   ctx.scale(100,100);
   ctx.translate(9,9);
-  ctx.fillStyle='#2c6284';
+  ctx.fillStyle='#344954';
   ctx.fillRect(-9,-9,18,19);
   function border(inset,width,color) {
     const r=9-inset,s=6-inset*(Math.SQRT2-1);
@@ -41,8 +41,8 @@ function rug() {
     ctx.save();
     ctx.translate(x,y);
     ctx.rotate(Math.PI/4);
-    ctx.strokeStyle=(i+j)%2?'#81b6d0':'#659cbe';
-    ctx.lineWidth=.028;
+    ctx.strokeStyle=(i+j)%2?'#536c78':'#496471';
+    ctx.lineWidth=.021;
     ctx.strokeRect(-.185,-.185,.37,.37);
     ctx.fillRect(-.065,-.065,.13,.13);
     ctx.beginPath();
@@ -227,7 +227,7 @@ export function createHall(scene,solids,tree) {
     site.add(mesh);
     solids.push(mesh);
 
-    box(7+side*3,4.95,-14.5,.22,.08,8,'lamp');
+
     for(let i=-2;i<=2;i++) box(32.5+side*7.96,i*10.24+1.8,-22,.08,.16,5,'lamp');
   }
   function round(x,y,z,r,h,paint) {
@@ -237,7 +237,7 @@ export function createHall(scene,solids,tree) {
     return mesh;
   }
   for(const [x,z] of loungePlants) {
-    const palm=areca(x< -13 ? (z< -18 ? 0:6) : (z< -18 ? 5:7));
+    const palm=areca(5);
     palm.position.set(x,0,z);
     palm.scale.setScalar(1.25);
     site.add(palm);
@@ -311,6 +311,12 @@ export function createHall(scene,solids,tree) {
   for(let i=0;i<8;i++) {
     const a=i*Math.PI/4+Math.PI/8;
     box(-13+4.16*Math.cos(a),9.66,-18+4.16*Math.sin(a),2.72,.2,.13,'bench').rotation.y=-a;
+  }
+  for(const [r,h,y,paint] of [[5.72,.23,6.89,'bench'],[5.3,.17,6.7,'trim'],
+    [5.19,.23,6.51,'wall'],[4.32,.08,6.36,'lamp'],[4.19,.17,6.25,'bench'],[2.9,.1,6.14,'brass'],[2.81,.15,6.04,'ceiling']]) {
+    const ring=new T.Mesh(new T.CylinderGeometry(r,r,h,8,1,false,Math.PI/8),materials[paint]);
+    ring.position.set(7,y,-14.5);
+    site.add(ring);
   }
   // Cuba única, suspensa e com um rasgo longitudinal de drenagem.
   function ledge(x,z,w,d,y,h,r,paint) {

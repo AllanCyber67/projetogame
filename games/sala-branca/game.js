@@ -2,7 +2,7 @@ import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=arc7';
 import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=loop1';
-import {createHall} from './hall.js?v=salon1';
+import {createHall} from './hall.js?v=quiet2';
 import {hallZ,hallCenter} from './room.js';
 import {createEntrance} from './entrance.js?v=loop1';
 import {createBar} from "./bar.js";
@@ -434,6 +434,7 @@ function frame(now) {
     elapsed-=tick;
   }
   wing.update(dt,yaw);
+  document.querySelector('#cover').toggleAttribute('hidden',wing.dead || !wing.concealed());
   soundtrack(dt);
   if(player.z<=-69 && (player.z> -170 || Math.abs(player.z-hallCenter)<32)) bar.sync();
   wind.slide(player.slide && player.grounded && !player.impact ? player.speed : 0);

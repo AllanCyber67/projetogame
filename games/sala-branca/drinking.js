@@ -74,11 +74,18 @@ export function drinking(scene,camera,targets,discard) {
     models[kind].model.visible=true;
     cup.clear().add(models[kind].model,hand);
     const size=kind==='goblet'?.86:(drinks[kind]?.r??.073)*20;
+    hand.rotation.set(0,0,0);
+    hand.userData.fingers[0].position.y=-.059;
+    hand.userData.fingers[1].position.y=-.080;
     hand.position.set(.009,kind==='goblet'?.055:drinks[kind]? .035:.085,0);
     hand.scale.set(size,1.1,size);
     if(kind==='cigarette') {
       hand.scale.setScalar(1);
-      hand.position.set(.046,.008,-.036);
+      // A haste atravessa o espaço entre o indicador e o médio.
+      hand.userData.fingers[0].position.y=-.052;
+      hand.userData.fingers[1].position.y=-.087;
+      hand.rotation.set(0,Math.PI/2,0);
+      hand.position.set(.043,.0695,.067);
     }
   }
   function update(dt,canvas) {
@@ -189,8 +196,11 @@ export function drinking(scene,camera,targets,discard) {
       wisp.material.opacity=.16*(1-t);
     }
     if(kind==='cigarette') {
-      cup.rotation.set(1.36,-.25,.12);
-      cup.position.set(.23-.196*raise,-.55+.478*raise,-.39+.19*raise);
+      cup.rotation.set(.12,.74,-.24);
+      model.rotation.x=Math.PI/2;
+      model.scale.set(.68,.68,.68);
+      model.position.z=.008;
+      cup.position.set(.23-.196*raise,-.55+.475*raise,-.39+.135*raise);
       ember.material.color.setHex(time>.65 && time<1.25?0xffab32:0x882b12);
     } else if(!drinks[kind]) {
       const liquid=model.children[2];

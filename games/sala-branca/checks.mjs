@@ -1517,7 +1517,7 @@ for(const side of [-1,1]) {
   }
 }
 {
-  const p=Object.assign(new Player(),{x:-35,z:hallZ+9.55});
+  const p=Object.assign(new Player(),{x:-35,z:hallZ+8.45});
   for(let i=0;i<2200;i++) p.step({x:1,run:true});
   if(p.y!==0 || p.x<47 || p.x>=48) throw Error('Corredor fechado sem piso ou limite');
 }
@@ -1577,7 +1577,7 @@ for(const side of [-1,1]) {
 }
 
 // Entrada lateral, retorno fechado e obstáculos da espera.
-for(const [x,start,dir,limit] of [[47.12,4.8,-1,-1.065],[-13,6,1,6.71],[-23,5,1,5.98],[-23,-4,-1,-4.68],[-23.81,-5,-1,-5.98]]) {
+for(const [x,start,dir,limit] of [[47.12,4.8,-1,-1.065],[-13,6,1,6.71],[-23,4,1,4.68],[-23.81,5,1,5.98],[-23,-4,-1,-4.68],[-23.81,-5,-1,-5.98]]) {
   const p=Object.assign(new Player(),{x,z:hallZ+4+start});
   for(let i=0;i<300;i++) p.step({z:dir});
   if(p.y!==0 || Math.abs(p.z-hallZ-4-limit)>.06) throw Error('Colisão da recepção em x='+x);
@@ -1759,4 +1759,18 @@ for(const [start,z] of [[-16.5,-1],[-22,1]]) {
   }
   if(a.disarmed || squad.tableGuns[1].available || !b.disarmed || b.hands!==1)
     throw Error('Reação à arma na mesa');
+}
+for(const side of [-1,1]) {
+  const player=Object.assign(new Player(),{x:-23.83,z:hallZ+4+side*5.45,height:.96,eye:.84,bend:1});
+  const squad=createGuards(new Three.Scene(),[],player,'hall');
+  const g=squad.agents[2];
+  squad.agents[3].sleeping=true; // Isola o vigia alinhado com o vaso.
+  g.root.position.set(-13,0,player.z);
+  g.root.rotation.y=Math.PI/2;
+  squad.hearStep(false);
+  squad.update(.016,0,true,()=>{});
+  if(g.visible || g.searching || !squad.concealed()) throw Error('Vaso não ocultou jogador');
+  player.z+=1;
+  squad.update(.1,.1,true,()=>{});
+  if(!g.visible || squad.concealed()) throw Error('Vaso ocultou lateral exposta');
 }

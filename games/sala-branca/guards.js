@@ -1,6 +1,7 @@
+import {capacity} from './pistol.js';
 import {smokeBreak,bathroom} from './hall-routines.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {gates,atriumZ,liftStops,hallExits,hallCenter} from './room.js';
+import {gates,atriumZ,liftStops,hallPlants,loungePlants,hallExits,hallCenter} from './room.js';
 import {guardModel} from './guard-model.js';
 import {observe,patrolRoute,coverSpot,combatStep} from './guard-ai.js';
 
@@ -11,7 +12,7 @@ const approach=(value,target,step)=>value+T.MathUtils.clamp(target-value,-step,s
 export function createGuards(scene,solids,player,reception=false) {
   const routes=gates.map(patrolRoute);
   const hall=reception==='hall';
-  const sink={available:true,x:2.07,y:.981,z:-19.69,yaw:Math.PI/2};
+  const sink={available:true,x:2.06,y:.99,z:-19.12,yaw:.92,tilt:.09};
   const tableGuns=[
     {x:-13,z:-18.63,yaw:1.23},
     {x:-13.56,z:-18.48,yaw:-1.02},
@@ -28,7 +29,7 @@ export function createGuards(scene,solids,player,reception=false) {
     return {...model,reception,hall,seated,occupant,armedAtPost:!reception && style===0,accessCard:!hall && (reception ? room===0 : style===0 || style===3),room,home,facing,hp:1,crawl:0,disarmed:false};
   });
   function warn(g,origin) {
-    if(g.occupant && g.disarmed) return;
+    if(g.phase==='surrender' || (g.occupant && g.disarmed)) return;
     if(!g.searching || g.sleeping) g.warning=.55;
     g.sleeping=false;
     g.searching=true;
@@ -37,6 +38,7 @@ export function createGuards(scene,solids,player,reception=false) {
     g.scan=0;
   }
   function hearStep(running) {
+    if(!running && lowProfile()) return;
     const origin=new V(player.x,player.y+.2,player.z);
     for(const g of agents) {
       if(!g.hp || g.visible || (g.sleeping && !running)) continue;
@@ -101,6 +103,7 @@ export function createGuards(scene,solids,player,reception=false) {
     checked=false;
     hallTime=0;
     sink.available=true;
+    for(const slot of [sink,...tableGuns]) slot.suppressed=hall;
     tableGuns.forEach((item,i)=>item.available=i!==0);
     for(const g of agents) {
       if(!g.hp) continue;
@@ -109,6 +112,9 @@ export function createGuards(scene,solids,player,reception=false) {
       Object.assign(g,{memory:{exposure:0,remaining:0},state:'guard',draw:g.armedAtPost?1:0,aim:0,
         cover:null,lean:0,seek:0,peek:0,settle:0,exposed:0,deadline:1.55+Math.random()*.25,rush:false,cornerTime:0,headClear:false,
         cooldown:0,recoil:0,scan:0,visible:0,lock:null});
+      g.rounds=capacity;
+      g.muzzle.visible=g.suppressed=hall;
+      g.flash.position.z=hall?-.375:-.218;
       g.flash.visible=g.tracer.visible=false;
       g.rest=reception && !g.room && !g.legs.size && !g.disarmed ? 1:0;
       Object.assign(g,{sleeping:!!g.rest,warning:0,searching:false,found:new Set(),investigate:null,role:null,wait:0,delay:g.room===2?.68:0,bodyScan:0,departed:false});
@@ -148,12 +154,40 @@ export function createGuards(scene,solids,player,reception=false) {
     const shoulder=g.coat.localToWorld(new V(0,1.43,0));
     return lane(shoulder,origin,.038) && lane(eye,point,.07) && lane(origin,point,.045);
   }
+  const pots=hall?[...hallPlants,...loungePlants].map(([x,z])=>({x,z:hallCenter+z,r:z< -9?.56:.45})):[];
+  const lowProfile=()=>player.grounded && player.height<=1.04 && !player.slide;
+  function nearPot() {
+    return pots.some(p=>Math.hypot(player.x-p.x,player.z-p.z)<p.r+.84);
+  }
+  function screened(eye,dx,dz,d) {
+    if(d<1.45) return false;
+    for(const p of pots) {
+      const x=player.x-p.x,z=player.z-p.z,along=(x*dx+z*dz)/d;
+      if(along>.18 && along<d && x*x+z*z<(p.r+.84)**2 &&
+         Math.abs(x*dz-z*dx)<d*(p.r+.045) && player.y<.12) return true;
+    }
+    // Uma pequena faixa da cabeça pode passar da borda. Uma lateral
+    // exposta ainda denuncia o jogador ao vigia que contornar a cobertura.
+    const y=player.y+player.height*.66;
+    return [-.13,0,.13].every(s=>!clear(eye,new V(player.x+s*dz/d,y,player.z-s*dx/d)));
+  }
+  function concealed() {
+    if(!lowProfile() || agents.some(g=>g.hp && !g.sleeping && !g.hands && g.visible)) return false;
+    if(player.y<.12 && nearPot()) return true;
+    const origin=new V(player.x,player.y+player.height*.74,player.z);
+    for(let i=0;i<8;i++) {
+      const a=i*Math.PI/4;
+      if(!clear(origin,origin.clone().add(new V(Math.cos(a),0,Math.sin(a))))) return true;
+    }
+    return false;
+  }
   function sense(g,eye) {
     const dx=player.x-eye.x,dz=player.z-eye.z,d=Math.hypot(dx,dz);
     const yaw=g.root.rotation.y;
     if(d>sightRange || d<.001 || -dx*Math.sin(yaw)-dz*Math.cos(yaw)<d*peripheral) return 0;
     // Uma fresta sobre a testa ou um único ombro só gera suspeita.
     const low=player.height<=1.04;
+    if(lowProfile() && screened(eye,dx,dz,d)) return 0;
     let count=0;
     for(const [offset,height] of [[0,low?.82:.94],[0,.63],[-.21,.7],[.21,.7],[0,.26]]) {
       const sample=new V(player.x+offset*dz/d,player.y+player.height*height,player.z-offset*dx/d);
@@ -182,7 +216,8 @@ export function createGuards(scene,solids,player,reception=false) {
       const pos=g.root.position,gate=gates[g.room];
       g.footfall=false;
       g.recoil=Math.max(0,g.recoil-dt);
-      g.tracer.visible=g.flash.visible=!!g.hp && g.recoil>.076;
+      g.tracer.visible=!!g.hp && g.recoil>.076;
+      g.flash.visible=g.tracer.visible && !g.suppressed;
       if(!g.hp) {
         if(g.cigarette) g.cigarette.visible=false;
         g.shadow.visible=false;
@@ -191,9 +226,24 @@ export function createGuards(scene,solids,player,reception=false) {
       if(g.sleeping && g.memory.last) warn(g,g.memory.last);
       if(g.sleeping) continue;
       g.warning=Math.max(0,g.warning-dt);
-      if(g.occupant && g.disarmed) {
+      if(g.occupant && g.disarmed && g.phase!=='surrender' && !g.armedAtPost) {
+        if(g.phase!=='idle' && alive && sense(g,g.head.getWorldPosition(new V()))>=3) g.phase='surrender';
         bathroom(g,dt,hallTime,sink);
         g.footfall=g.pose(dt,g.routeSpeed,0,0,0,0,0,0,g.routeSpeed,0,g.disarmed,0,g.sit,0,hallTime,g.hands,g.reach);
+        continue;
+      }
+      if(g.phase==='surrender' || (hall && g.disarmed && !g.tableGun) || (!g.rounds && !g.lock && g.recoil<=0)) {
+        g.phase='surrender';
+        g.visible=g.aim=g.draw=g.reach=g.smoke=g.warning=0;
+        g.searching=false;
+        g.lock=null;
+        g.state='guard';
+        g.hands=approach(g.hands,1,dt*3);
+        g.footfall=false;
+        const angle=Math.atan2(pos.x-player.x,pos.z-player.z)-g.root.rotation.y;
+        if(alive && !g.sit && clear(g.head.getWorldPosition(new V()),new V(player.x,player.eye,player.z)))
+          g.root.rotation.y+=T.MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-dt*2,dt*2);
+        g.pose(dt,0,0,0,0,0,0,0,0,0,g.disarmed,0,g.sit,0,clock,g.hands);
         continue;
       }
       const escort=reception && g.room!==0 && !g.seated && !g.occupant;
@@ -284,12 +334,12 @@ export function createGuards(scene,solids,player,reception=false) {
         speed=g.routeSpeed;
       } else if(hall) {
         g.sit=approach(g.sit,g.seated && !alert && !prone ? 1:0,dt*2);
-        if(g.seated) {
+        if(g.seated && !g.grabTime) {
           const rise=T.MathUtils.smoothstep(1-g.sit,0,.88);
           pos.x=g.home.x-.48*rise*Math.sign(g.home.x+13);
           pos.z=g.home.z+.56*rise;
         }
-        if(escort && g.phase==='sit') pos.z=hallCenter-19.58-.71*g.sit;
+        if(escort && g.phase==='sit' && !g.grabTime) pos.z=hallCenter-19.58-.71*g.sit;
         g.smoke=approach(g.smoke,0,dt*3);
         g.reach=0;
         if(g.tableGun && alert && !prone && g.grabTime<1.54) {
@@ -314,10 +364,11 @@ export function createGuards(scene,solids,player,reception=false) {
           } else g.reach=0;
         }
         if(g.tableGun && g.grabTime>=1.54 && g.disarmed) {
+          g.phase="surrender";
           g.hands=approach(g.hands,1,dt*3);
         }
         g.rest=approach(g.rest,alert || prone || g.disarmed ? 0:g.rest,dt*2.6);
-        if(escort && !prone && pos.z>hallCenter-12) {
+        if(escort && !prone && pos.z>hallCenter-12 && !g.hands) {
           const door=hallExits[0],exiting=pos.z<door.z+2 && Math.abs(pos.x-g.home.x)<.7;
           if(!door.open && pos.z>=door.z-.19 && pos.z<door.z+.12 && Math.abs(door.angle)>1.28 &&
              g.searching && !g.visible && !g.rush && g.cornerTime<1.12) {
@@ -475,7 +526,7 @@ export function createGuards(scene,solids,player,reception=false) {
       const forward=(-(pos.x-startX)*Math.sin(yaw)-(pos.z-startZ)*Math.cos(yaw))/dt;
       g.running=speed>3;
       g.footfall=g.pose(dt,speed,g.draw,g.aim,pitch,g.recoil/.14,g.lean,lateral,forward,g.crawl,g.disarmed,g.rest,g.sit,g.smoke,hallTime,g.hands,g.reach,g.duck);
-      if(checking || (Math.abs(g.lean)>.05 && !peek) || g.rest>0 || !ready || !nearby || g.visible<3 || !chase || g.draw<.99 || g.aim<1 || (!aimingHigh && g.cooldown>0) || Math.cos(turn)<.98) {
+      if(!g.rounds || checking || (Math.abs(g.lean)>.05 && !peek) || g.rest>0 || !ready || !nearby || g.visible<3 || !chase || g.draw<.99 || g.aim<1 || (!aimingHigh && g.cooldown>0) || Math.cos(turn)<.98) {
         g.lock=null;
         continue;
       }
@@ -503,9 +554,11 @@ export function createGuards(scene,solids,player,reception=false) {
       if(lethal) g.exposed=0;
       g.recoil=.14;
       g.cooldown=(g.cover?1.03:.81)+Math.random()*.12;
-      g.flash.visible=g.tracer.visible=true;
-      damage(origin,target.distanceTo(point)<.48 && clear(origin,target),lethal);
+      g.tracer.visible=true;
+      g.flash.visible=!g.suppressed;
+      g.rounds=Math.max(0,g.rounds-1);
+      damage(origin,target.distanceTo(point)<.48 && clear(origin,target),lethal,g.suppressed);
     }
   }
-  return {agents,sink,tableGuns,reset,update,hearShot,hearStep};
+  return {agents,concealed,sink,tableGuns,reset,update,hearShot,hearStep};
 }

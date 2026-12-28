@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {box,group} from './pistol.js';
+import {box,group,suppressor} from './pistol.js';
 
 const V=T.Vector3,white=0xfaf9f5,cloth=0xdce1e5,face=0xfff3df,ink=0x202831;
 const globe=new T.SphereGeometry(1,16,12),materials=new Map();
@@ -99,7 +99,9 @@ export function guardModel(scene,style,smoker=false) {
   box(gun,ink,.057,.063,.236,0,0,-.075);
   box(gun,0x516072,.06,.033,.224,0,.018,-.076);
   box(gun,ink,.052,.129,.07,0,-.08,.002).rotation.x=-.14;
-  const flash=oval(gun,white,0,0,-.218,.044,.044,.087);
+  const muzzle=suppressor(gun);
+  muzzle.position.z=-.191;
+  const flash=oval(gun,white,0,0,-.375,.044,.044,.087);
   flash.material=new T.MeshBasicMaterial({color:0xffda78});
   flash.visible=false;
   const tracer=new T.Mesh(new T.CylinderGeometry(.004,.009,1,5),flash.material);
@@ -245,5 +247,5 @@ export function guardModel(scene,style,smoker=false) {
     }
     return landed && speed>.1 && !crawl && !rest;
   }
-  return {root,cigarette,head,coat,pelvis,limbs,gun,legs,pose,flash,tracer,shadow};
+  return {root,cigarette,head,coat,pelvis,limbs,gun,legs,pose,muzzle,flash,tracer,shadow};
 }

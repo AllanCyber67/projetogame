@@ -60,7 +60,7 @@ export function guardImpacts(scene) {
 
   function dropGun(g) {
     if(g.disarmed) return;
-    loot.push({position:g.gun.getWorldPosition(new T.Vector3()),gun:true});
+    loot.push({position:g.gun.getWorldPosition(new T.Vector3()),gun:true,rounds:g.rounds,suppressed:g.suppressed});
     g.gun.visible=false;
     g.disarmed=true;
     g.lock=null;
