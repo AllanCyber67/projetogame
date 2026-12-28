@@ -1,4 +1,4 @@
-import {response,acoustic} from './hall-response.js?v=patrol5';
+import {response,acoustic} from './hall-response.js?v=impact6';
 import {capacity} from './pistol.js';
 import {smokeBreak,bathroom} from './hall-routines.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
@@ -228,24 +228,41 @@ export function createGuards(scene,solids,player,reception=false) {
       memory:{exposure:0,remaining:0},armedAtPost:false});
     g.shadow.visible=true;
   }
+  function retreat(g,dt,speed) {
+    const p=g.root.position;
+    const away=new V(p.x-player.x,0,p.z-player.z).normalize();
+    g.root.rotation.y=Math.atan2(away.x,away.z);
+    const dir=g.stun>0?g.pushDir:away;
+    const from=p.clone().setY(p.y+.72);
+    if(speed && !g.crawl && lane(from,from.clone().addScaledVector(dir,.36+speed*dt),.19))
+      p.addScaledVector(dir,speed*dt);
+  }
   function recover(g,dt,clock,inventory) {
     const pos=g.root.position;
     g.recovery+=dt;
     g.warning=Math.max(0,g.warning-dt);
     const up=T.MathUtils.smoothstep(g.recovery,0,.85);
-    let speed=0,take=0;
+    let speed=0,take=0,backing=false;
     if(up===1) {
       const items=inventory?.groundGuns?.()??[];
-      const gun=items.filter(i=>Math.abs(i.root.position.y-pos.y)<.6 && pos.distanceTo(i.root.position)<9)
+      const gun=items.filter(i=>Math.abs(i.root.position.y-pos.y)<1.25 && pos.distanceTo(i.root.position)<9)
         .sort((a,b)=>pos.distanceToSquared(a.root.position)-pos.distanceToSquared(b.root.position))
-        .find(i=>clear(pos.clone().setY(pos.y+.48),i.root.position.clone().add(new V(0,.38,0))));
+        .find(i=>{
+          const p=i.root.position;
+          const height=p.y-pos.y>.55?1.28:.48;
+          return clear(pos.clone().setY(pos.y+height),p.clone().add(new V(0,.28,0)));
+        });
       if(gun) {
         const delta=gun.root.position.clone().sub(pos).setY(0),d=delta.length();
         g.root.rotation.y=Math.atan2(-delta.x,-delta.z);
-        if(d>.53) {
+        const reach=gun.root.position.y-pos.y>.55?1.26:.53;
+        if(d>reach) {
           g.pickTime=0;
-          speed=Math.min(2.6,(d-.5)/dt);
-          pos.addScaledVector(delta,speed*dt/d);
+          speed=Math.min(2.6,(d-reach+.02)/dt);
+          const hip=pos.clone().setY(pos.y+.64);
+          if(lane(hip,hip.clone().addScaledVector(delta,(speed*dt+.24)/d),.16))
+            pos.addScaledVector(delta,speed*dt/d);
+          else speed=0;
         } else {
           g.pickTime=(g.pickTime||0)+dt;
           take=Math.min(1,g.pickTime/.42);
@@ -253,7 +270,7 @@ export function createGuards(scene,solids,player,reception=false) {
             g.disarmed=false;
             g.rifle=!!gun.rifle;
             g.changeWeapon(g.rifle);
-            g.rounds=gun.rounds;
+            g.rounds=gun.rounds??capacity;g.tableGun=null;g.grabTime=2;
             g.muzzle.visible=g.suppressed=!!gun.suppressed;
             g.flash.position.z=g.rifle?-.56:g.suppressed?-.375:-.218;
             g.phase='alert';g.draw=1;g.armedAtPost=true;g.settle=.28;
@@ -262,12 +279,19 @@ export function createGuards(scene,solids,player,reception=false) {
         }
       } else {
         g.pickTime=0;
-        g.root.rotation.y+=dt*.72;
-        g.hands=approach(g.hands,1,dt*2);
+        if(g.injury) {
+          backing=true;
+          speed=g.recovery<3?.92:0;
+          retreat(g,dt,speed);
+          if(g.recovery>2 && g.room%4===1) g.phase='surrender';
+        } else {
+          g.root.rotation.y+=dt*.72;
+          g.hands=approach(g.hands,1,dt*2);
+        }
       }
     }
     if(speed || take) g.hands=0;
-    g.footfall=g.pose(dt,speed,g.draw,0,0,0,0,0,speed,1-up,g.disarmed,0,0,0,clock,g.hands,take,take);
+    g.footfall=g.pose(dt,speed,g.draw,0,0,0,0,0,backing?-speed:speed,1-up,g.disarmed,0,0,0,clock,g.hands,take,take);
   }
   function update(dt,clock,alive,damage,inventory) {
     if(dt<=0) return;
@@ -299,6 +323,19 @@ export function createGuards(scene,solids,player,reception=false) {
       if(g.unconscious) {
         g.wakeIn-=dt;
         if(g.wakeIn<=0) revive(g);
+      }
+      if(g.hp && g.stun>0) {
+        g.stun=Math.max(0,g.stun-dt);
+        const speed=.52+1.82*(g.stun/.83)**3;
+        retreat(g,dt,speed);
+        g.coat.userData.bracing=true;
+        g.footfall=g.pose(dt,speed,0,0,0,0,.24*g.injury,0,-speed,g.crawl,g.disarmed,0,0,0,clock,0,0,.42);
+        if(!g.stun) {
+          g.coat.userData.bracing=false;
+          g.phase=g.disarmed?'recover':'alert';
+          g.recovery=.86;g.departed=true;
+        }
+        continue;
       }
       if(g.phase==='recover' && g.hp) {
         recover(g,dt,clock,inventory);

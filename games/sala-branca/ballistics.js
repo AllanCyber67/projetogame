@@ -16,8 +16,10 @@ export function flight(origin,target,index,trained=false) {
 
 export function projectiles(scene,solids,player) {
   const active=[],pool=[],ray=new T.Raycaster();
-  const geometry=new T.CylinderGeometry(.012,.003,1,6).rotateX(Math.PI/2);
-  const material=new T.MeshBasicMaterial({color:0xffd394,transparent:true,opacity:.86});
+  const glow=new T.PointLight(0xffc373,0,3.2);
+  scene.add(glow);
+  const geometry=new T.CylinderGeometry(.019,.004,1,6).rotateX(Math.PI/2);
+  const material=new T.MeshBasicMaterial({color:0xffe2ab,transparent:true,opacity:.96,blending:T.AdditiveBlending,depthWrite:false});
   const head=new T.Sphere(new V(),.171),body=new T.Box3(),point=new V();
   function launch(origin,target,index,rifle,resolve=null) {
     const mesh=pool.pop()||new T.Mesh(geometry,material);
@@ -29,6 +31,8 @@ export function projectiles(scene,solids,player) {
   }
   function step(dt,damage,sparks,whiz) {
     if(dt<=0) return;
+    glow.intensity*=Math.exp(-dt*36);
+    let nearest=Infinity;
     const {x,y,z,height}=player;
     head.center.set(x,y+height-.12,z);
     body.min.set(x-.225,y,z-.225);
@@ -46,11 +50,14 @@ export function projectiles(scene,solids,player) {
         const chest=ray.ray.intersectBox(body,point)?point.distanceTo(b.pos):Infinity;
         hit=Math.min(h,chest)<=distance;
         if(hit) damage(h<chest);
-        else if(wall) sparks(wall.point);
-        else if(!b.passed && ray.ray.distanceToPoint(head.center)<1.25 &&
-            b.pos.distanceTo(head.center)<length+1.25) {
-          b.passed=true;
-          whiz?.();
+        else {
+          const along=point.subVectors(head.center,b.pos).dot(b.dir);
+          if(!b.passed && along>=0 && along<=distance) {
+            const offset=ray.ray.at(along,new V()).sub(head.center);
+            if(offset.length()<1.55) whiz?.(offset);
+            b.passed=true;
+          }
+          if(wall) sparks(wall.point,wall.face.normal.clone().transformDirection(wall.object.matrixWorld));
         }
       }
       b.left-=length;
@@ -60,8 +67,14 @@ export function projectiles(scene,solids,player) {
         active.splice(i,1);
         continue;
       }
-      const trail=Math.min(1.28,length);
+      const trail=Math.min(1.95,120-b.left);
       b.pos.addScaledVector(b.dir,length);
+      const range=b.pos.distanceToSquared(head.center);
+      if(range<nearest) {
+        nearest=range;
+        glow.position.copy(b.pos);
+        glow.intensity=4.2;
+      }
       b.mesh.visible=true;
       b.mesh.position.copy(b.pos).addScaledVector(b.dir,-trail*.5);
       b.mesh.scale.z=trail;
@@ -70,7 +83,7 @@ export function projectiles(scene,solids,player) {
   }
   function reset() {
     for(const b of active) { b.mesh.removeFromParent();pool.push(b.mesh); }
-    active.length=0;
+    glow.intensity=0;active.length=0;
   }
   return {step,launch,reset};
 }

@@ -2,7 +2,7 @@ import {projectiles} from './ballistics.js';
 import {Handling} from './handling.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {bench,hallCenter} from './room.js';
-import {box,group,pistol,carbine,suppressor,magazine,capacity,glove,sleeve,connectArm} from './pistol.js';
+import {box,group,pistol,carbine,suppressor,rifleMagazine,magazine,capacity,glove,sleeve,connectArm} from './pistol.js';
 
 const V=T.Vector3, ease=T.MathUtils.smoothstep;
 function groundPistol(root,suppressed) {
@@ -50,6 +50,13 @@ function workbench(scene) {
     else magazine(root);
     items.push(pickup(root,gun));
   }
+  for(let i=0;i<2;i++) {
+    const root=group(scene);
+    rifleMagazine(root).fill(24);
+    root.position.set(x-.46+i*.24,y+.044,z-.215);
+    root.rotation.z=Math.PI/2;
+    items.push({...pickup(root,false),rifleMag:true});
+  }
   const testGun=group(scene);
   carbine(testGun);
   testGun.position.set(x+.24,y+.065,z+.205);
@@ -75,7 +82,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   view.add(light,new T.HemisphereLight(0xeaf6ff,0x909cb5,2));
   const rig=group(view);
   const grip=group(rig),gun=pistol(grip),mag=magazine(rig);
-  const longGun=carbine(grip);
+  const longGun=carbine(grip),longMag=rifleMagazine(rig);
+  longGun.mag.visible=false;
   let pass=false,punch=0,automatic=false,nextHand=-1,hand=-1,queued=false;
   const silencer=suppressor(gun.root);
   silencer.position.set(0,.021,-.196);
@@ -122,7 +130,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   let diameter=18;
   let armed=false,aim=false,rounds=0,selected=null;
   let action='',time=0,lift=0,ads=0,turn=0,lastYaw=null;
-  const spare=[];
+  const spare=[],rifleSpare=[];
   let amplitude=0,lastFoot=0;
   const shock=new T.Vector3(),speed=new T.Vector3();
   const sightOffset=new T.Vector2();
@@ -130,10 +138,14 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   const busy=()=>bar.drink.active||player.impact||player.climb||player.onWall;
   let held=null,cards=0;
   // Uma única lista para o jogador e os guardas. Só entram armas já assentadas.
-  wing.groundGuns=()=>items.filter(i=>i.gun && !i.source && i.rounds>0);
+  wing.groundGuns=()=>items.filter(i=>i.gun && (i.source?i.source.available:i.rounds>0));
   wing.takeGun=item=>{
     const index=items.indexOf(item);
     if(index<0) return false;
+    if(item.source) {
+      item.source.available=false;
+      item.source.item=null;
+    }
     items.splice(index,1);
     item.root.removeFromParent();
     if(selected===item) selected=null;
@@ -301,7 +313,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         equip('gun');
         rounds=selected.rounds??capacity;
         suppressed=!!held.suppressed;
-      } else spare.push(capacity);
+      } else if(selected.rifleMag) rifleSpare.push(24);
+      else spare.push(capacity);
       selected=null;
 
     } else if(code==='KeyB' && held && !held.rifle && (suppressed || loose)) {
@@ -313,7 +326,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         handling=new Handling();
 
       }
-      if(code==='KeyQ'||(code==='KeyR'&&!held.rifle&&Math.max(...spare)>rounds)) {
+      if(code==='KeyQ'||(code==='KeyR'&&Math.max(...(held.rifle?rifleSpare:spare))>rounds)) {
         action=code;
         time=0;
       }
@@ -337,7 +350,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     if(held.rifle?handling.age<.088:handling.cooldown) return;
 
     wing.hearShot(camera.position,suppressed);
-    burst(held.rifle?'rifle':suppressed?'suppressed':true);
+    burst(held.rifle?'rifle':suppressed?'suppressed':true,0,0,false,wing.echo(camera.position));
     firstFlash=true;
     rounds--;
 
@@ -351,7 +364,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   }
   function resolve(segment,hit,distance) {
     if(bar.hit(segment,distance) || wing.hit(segment,distance)) return true;
-    if(!hit || hit.object.userData.door) return false;
+    if(!hit) return false;
+    wing.impact(hit.point,hit.face.normal.clone().transformDirection(hit.object.matrixWorld));
+    if(hit.object.userData.door) return false;
     const mark=marks.length<32?new T.Mesh(markGeometry,markMaterial):marks.shift();
     const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
     scene.add(mark);
@@ -375,8 +390,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       if(!punch && queued) {queued=false;strike();}
     }
     if(!armed||busy()) return;
-    const {heat,kick,twist}=handling;
-    camera.rotation.x+=kick*.033+heat*heat*.043;
+    const {heat,twist}=handling,kick=handling.kick*(held.rifle?.29:1);
+    camera.rotation.x+=kick*.033+heat*heat*(held.rifle?.011:.043);
     camera.rotation.y+=kick*twist*.24;
     camera.rotation.z+=kick*twist*.36;
   }
@@ -397,9 +412,10 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const reload=action==='KeyR',duration=fitting?1.12:reload?1.65:1.6;
     const eject=reload && !rounds && time<duration*.23 && time+dt>=duration*.23;
     if(reload && time<duration*.42 && time+dt>=duration*.42) {
-      const i=spare.indexOf(Math.max(...spare));
-      if(!rounds) rounds=spare.splice(i,1)[0];
-      else [rounds,spare[i]]=[spare[i],rounds];
+      const stock=held.rifle?rifleSpare:spare;
+      const i=stock.indexOf(Math.max(...stock));
+      if(!rounds) rounds=stock.splice(i,1)[0];
+      else [rounds,stock[i]]=[stock[i],rounds];
     }
     if(reload) {
       for(const point of [.18,.79]) {
@@ -430,7 +446,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const carrying=!armed && slot!=='empty';
     lift=approach(lift,armed || carrying);
     const {phase}=gait;
-    const {kick,glide,air,lagX,lagY,twist,age}=handling;
+    const {glide,air,lagX,lagY,twist,age}=handling,kick=handling.kick*(armed && held.rifle?.29:1);
     const steps=player.slide?0:1-glide;
     const motion=gait.motion*steps,pace=gait.run*steps;
     if(armed) {
@@ -549,8 +565,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const rifle=armed && held.rifle;
     gun.root.visible=armed && !rifle;
     longGun.root.visible=!!rifle;
-    longGun.mag.position.y=-.044-.075*out;
-    longGun.fill(rounds);
+
     if(rifle) grip.position.z-=.075;
     flash.position.z=rifle?-.56:-.25;
     gun.slide.position.z=.045*(1-ease(age,.026,.095));
@@ -572,17 +587,21 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     flash.visible=armed && !suppressed && flashTime<.065;
     flash.intensity=3*(1-ease(flashTime,.01,.065));
     spark.scale.set(.19,.19,1).multiplyScalar(1-ease(flashTime,.015,.065));
-    mag.fill(rounds);
-    const m=mag.root;
+    const loaded=rifle?longMag:mag;
+    loaded.fill(rounds);
+    mag.root.visible=longMag.root.visible=false;
+    const m=loaded.root;
     // Q mantém o topo dentro da empunhadura e segue o eixo do encaixe.
     const pull=reload ? .15*ease(t,.16,.29)*(1-ease(t,.66,.8)) : .106*out;
-    m.position.set(0,-.098-pull,.018+.161*pull).applyQuaternion(grip.quaternion).add(grip.position);
+    if(rifle) m.position.set(0,-.044-pull*1.23,-.13-.15*pull);
+    else m.position.set(0,-.098-pull,.018+.161*pull);
+    m.position.applyQuaternion(grip.quaternion).add(grip.position);
     // Na troca, a mão busca o novo carregador abaixo do campo de visão.
     const emptyDrop=reload && !rounds && t>=.23;
     const pocket=reload ? ease(t,.24,.4)*(1-ease(t,.45,.64)) : 0;
     if(eject) {
       // Converte a saída do cabo da câmera da arma para a câmera do mundo.
-      const empty=magazine(scene);
+      const empty=rifle?rifleMagazine(scene):magazine(scene);
       empty.fill(0);
       const origin=rig.localToWorld(m.position.clone());
       const ratio=Math.tan(camera.fov*Math.PI/360)/Math.tan(lens.fov*Math.PI/360);
@@ -596,9 +615,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       empty.root.quaternion.copy(drop.start);
       drop.speed=1.9;
     }
-    m.visible=armed && !rifle && !emptyDrop;
+    m.visible=armed && !emptyDrop;
     m.position.lerp(new V(-.11,-.44,-.34),pocket);
-    m.rotation.set(-.16,0,0);
+    m.rotation.set(rifle?0:-.16,0,0);
     m.quaternion.premultiply(grip.quaternion);
     right.position.set(0,.016*lift,-.003*lift);
     left.position.copy(rest(-1)).lerp(new V(-.013,-.005,-.024).applyQuaternion(grip.quaternion).add(grip.position),lift)
@@ -624,8 +643,11 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     }
     if(carrying) left.position.copy(rest(-1));
     if(rifle) {
-      left.position.copy(new V(-.013,-.002,-.273+.14*out).applyQuaternion(grip.quaternion)).add(grip.position);
-      left.rotateZ(-.86);
+      const hold=new T.Quaternion().setFromEuler(new T.Euler(.04,.04,1.39)).premultiply(grip.quaternion);
+      const under=new V(-.038,-.062,-.295).applyQuaternion(grip.quaternion).add(grip.position);
+      under.sub(new V(-.04,-.09,.016).applyQuaternion(hold));
+      left.position.copy(under).lerp(m.position.clone().add(new V(0,.012,.012).applyQuaternion(grip.quaternion)),inspect);
+      left.quaternion.copy(hold).slerp(grip.quaternion,inspect);
     }
     palmMesh.morphTargetInfluences[0]=0;
     if(punch) {
@@ -686,7 +708,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   }
   let saved;
   function checkpoint() {
-    saved={held:!!held,rifle:!!held?.rifle,rounds,suppressed,loose,cards,pass,slot,spare:[...spare]};
+    saved={held:!!held,rifle:!!held?.rifle,rounds,suppressed,loose,cards,pass,slot,rifleSpare:[...rifleSpare],spare:[...spare]};
   }
   function restore() {
     shots.reset();
@@ -704,6 +726,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     if(!saved) return;
     ({rounds,suppressed,loose,cards,pass}=saved);
     spare.push(...saved.spare);
+    rifleSpare.push(...saved.rifleSpare);
     held=null;
     if(saved.held) {
       const root=new T.Group();
@@ -720,7 +743,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     pistol(root);
     root.scale.setScalar(1.65);
     held=pickup(root,true);
-    spare.length=0;
+    spare.length=rifleSpare.length=0;
     loose=0;
     suppressed=false;
     action='';

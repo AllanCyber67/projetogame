@@ -50,7 +50,7 @@ function stain(mesh,point,radius,growth,head) {
 
 export function guardImpacts(scene) {
   const falls=guardFalls(),trails=bloodTrails(scene),growth=new Map();
-  const drops=[],loot=[];
+  const drops=[],loot=[],bleeding=new Set();
   const particle=new T.Object3D();
   const blood=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
     new T.MeshStandardMaterial({color:0x951321,roughness:.53}),480);
@@ -94,7 +94,13 @@ export function guardImpacts(scene) {
       if(m===contact.object || new T.Box3().setFromObject(m).distanceToPoint(contact.point)<radius)
         stain(m,contact.point,radius,growth,head);
     });
-    if(head || zone==='chest') {
+    const arm=zone==='gunArm' || zone==='supportArm';
+    if(arm) g.armHits=(g.armHits||0)+1;
+    if(!g.hp) g.hitFallen?.(contact.point,direction);
+    if((g.hp || g.unconscious) && (head || zone==='chest' || g.armHits>=2)) {
+      const standing=!!g.hp;
+      g.unconscious=g.sleeping=false;
+      g.recoverRig=null;
       dropGun(g);
       if(g.accessCard) {
         // O crachá escorrega sobre o tampo, ao alcance de quem está na frente.
@@ -111,9 +117,20 @@ export function guardImpacts(scene) {
         g.head.add(inside);
       }
       trails.pool(g,head);
-      falls.start(g,direction,contact.point);
+      if(standing) falls.start(g,direction,contact.point);
       g.flash.visible=g.tracer.visible=false;
-    } else if(zone==='gunArm' && !g.disarmed) dropGun(g);
+    } else if(g.hp && arm) {
+      if(zone==='gunArm') dropGun(g);
+      g.injury=g.coat.userData.injury=zone==='gunArm'?-1:1;
+      g.stun=.83;
+      g.pushDir=direction.clone().setY(0).normalize();
+      g.sleeping=false;
+      g.searching=true;
+      g.draw=g.aim=g.rest=g.sit=g.hands=0;
+      g.lock=g.cover=null;
+      g.bleed=4.5;g.drip=0;
+      bleeding.add(g);
+    }
     else if(zone==='leftLeg' || zone==='rightLeg') {
       g.legs.add(zone);
       if(g.legs.size===2) g.cover=null;
@@ -138,6 +155,16 @@ export function guardImpacts(scene) {
       const t=Math.min(1,state.age/3.8);
       mark.w=.055+(state.radius-.055)*Math.sqrt(t);
       if(t===1) growth.delete(mark);
+    }
+    for(const g of bleeding) {
+      g.bleed-=dt;
+      if(!g.hp || g.bleed<=0) {bleeding.delete(g);continue;}
+      g.drip-=dt;
+      if(g.drip<=0 && drops.length<blood.instanceMatrix.count) {
+        g.drip=.115;
+        const p=g.limbs.find(l=>l.s===g.injury).upper.getWorldPosition(new T.Vector3());
+        drops.push({p,v:new T.Vector3(0,-1,0),r:.026,age:0});
+      }
     }
     if(!drops.length) return;
     let n=0;

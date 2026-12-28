@@ -149,8 +149,13 @@ export function carbine(parent) {
     for(const z of [-.19,-.037,.022]) round(root,black,.008,.012,.012,side*.034,-.023,z);
   }
   box(root,black,.006,.028,.009,0,.038,-.368);
-  const mag=group(root);
+  const {root:mag,fill}=rifleMagazine(root);
   mag.position.set(0,-.044,-.13);
+  return {root,mag,fill};
+}
+
+export function rifleMagazine(parent) {
+  const mag=group(parent),bronze=0x9e7548;
   box(mag,black,.051,.155,.077,0,-.073,0).rotation.x=.17;
   for(let i=-1;i<=1;i++) box(mag,steel,.054,.115,.007,0,-.076,-.012+i*.019).rotation.x=.17;
   box(mag,bronze,.056,.014,.082,0,-.15,-.025);
@@ -159,5 +164,5 @@ export function carbine(parent) {
     const y=-.02-i*.005;
     indicators.push(box(mag,bronze,.056,.003,.011,0,y,.017+y*.17));
   }
-  return {root,mag,fill(n){indicators.forEach((m,i)=>m.visible=i<n);}};
+  return {root:mag,fill(n){indicators.forEach((m,i)=>m.visible=i<n);}};
 }

@@ -46,9 +46,21 @@ export function createEffects(ctx,noise,master=ctx.destination) {
     layer(t+.052-.02*run,.13,power*.26,850*pitch,230,false,pan);
   }
 
-  function burst(kind,distance=0,pan=0,muffled=false) {
+  function burst(kind,distance=0,pan=0,muffled=false,echo=1) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=(muffled?.57:1)/(1+.084*distance);
+    if(kind==='wall') {
+      layer(t,.046,.53*level,10900*pitch,1450,false,pan);
+      layer(t,.128,.23*level,510*pitch,99,true,pan);
+      layer(t+.015,.22,.075*level,2760*pitch,2050,true,pan);
+      layer(t+.063*echo,.33*echo,.17*level,2400,190,false,-pan*.65);
+      return;
+    }
+    if(kind===true || kind==='rifle') {
+      layer(t,.064,.34*level,305,72,true,pan);
+      for(const [delay,gain] of [[.086,.22],[.164,.13],[.296,.073]])
+        layer(t+delay*echo,.49*echo,gain*level,muffled?670:3200/(1+delay*6),125,false,delay<.15?-.7:.65);
+    }
     if(kind==='rifle') {
       layer(t,.078,.52*level,muffled?1400:9200,510,false,pan);
       layer(t,.22,.55*level,1950,105,false,pan);
@@ -57,8 +69,10 @@ export function createEffects(ctx,noise,master=ctx.destination) {
       return;
     }
     if(kind==='whiz') {
-      layer(t,.096,.071,4100,690);
-      layer(t,.073,.017,1330,565,true);
+      const force=.45+.55*Math.max(0,1-distance/1.55);
+      layer(t,.036,.45*force,12400,3400,false,pan);
+      layer(t,.18,.29*force,6500,390,false,pan);
+      layer(t+.006,.118,.072*force,2140*pitch,470,true,pan);
       return;
     }
     if(kind==='swing' || kind==='punch') {
@@ -264,7 +278,7 @@ export function createEffects(ctx,noise,master=ctx.destination) {
       layer(t,.31,.43*level,154*pitch,46,true);
       layer(t+.059,.09,.26*level,5800,750);
       for(const side of [-1,1])
-        layer(t+.095+side*.019,.66,.21*level,2550,310,false,side*.67);
+        layer(t+(.095+side*.019)*echo,.66*echo,.16*level,2550,310,false,side*.67);
     } else layer(t,.055,.12,2400,900);
   }
   let friction;

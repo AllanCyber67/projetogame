@@ -176,6 +176,8 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
     waist.position.x=lean*.11+.026*stride*Math.sin(phase);
     waist.rotation.y=.105*stride*Math.sin(phase)*(1-aim);
     coat.position.y=-.87-crouch;
+    const {injury,bracing}=coat.userData;
+    const swap=injury===-1;
     gun.visible=!disarmed;
     gun.position.copy(holster.position);
     gun.position.y+=.214*extract;
@@ -191,6 +193,7 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
       gun.rotation.z=take*1.5;
     } else gun.rotation.z=0;
     head.rotation.x-=take*.43;
+    if(swap) gun.position.x*=-1;
     for(const {s,thigh,shin,ankle,upper,lower,hand} of limbs) {
       const step=s*Math.sin(phase)*stride;
       const wave=s*Math.sin(phase);
@@ -252,11 +255,20 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
           m.material.opacity=.32*(1-t)*smoke;
         }
       }
+      if(injury && !hands) {
+        if(s===injury) {
+          elbow.set(s*.28,1.11,-.06);
+          hand.position.set(s*.079,1.05,-.24);
+        } else if(bracing || disarmed) {
+          elbow.set(s*.29,1.13,-.19);
+          hand.position.set(injury*.21,1.34,-.11);
+        } else hand.position.copy(gun.position).add(new V(0,-.075,0));
+      }
       if(hands) {
         elbow.lerp(new V(s*.46,1.56,0),hands);
         hand.position.lerp(new V(s*.41,1.91,-.05),hands);
       }
-      if(take && s<0) {
+      if(take && (swap?s>0:s<0)) {
         elbow.lerp(new V(-.27,1.22,-.24),take);
         hand.position.lerp(new V(-.06,1.12,-.46),take);
       }

@@ -96,10 +96,17 @@ export function guardFalls() {
     const lever=vec(point).vsub(torso.position);
     lever.y=Math.min(.26,Math.max(.04,lever.y));
     torso.applyImpulse(dir.scale(force*.48),lever);
+    g.hitFallen=(point,direction)=>{
+      const p=vec(point);
+      const closest=links.reduce((a,b)=>a.body.position.distanceSquared(p)<b.body.position.distanceSquared(p)?a:b);
+      closest.body.wakeUp();
+      closest.body.applyImpulse(vec(direction).scale(5),p.vsub(closest.body.position));
+    };
     const fall={links,frame,inverse};
     falls.push(fall);
     const joints=world.constraints.slice(first);
     return ()=>{
+      g.hitFallen=null;
       falls.splice(falls.indexOf(fall),1);
       for(const joint of joints) world.removeConstraint(joint);
       for(const {object,parent,matrix} of rest) {

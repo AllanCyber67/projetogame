@@ -33,12 +33,19 @@ export function combatEffects(scene) {
   const particles=[],up=new T.Vector3(0,1,0);
   const geometry=new T.BoxGeometry(.021,1,.021);
   const colors=[0xff820e,0xffeb79,0xfffbea].map(color=>new T.MeshBasicMaterial({color}));
-  function sparks(point) {
+  const flash=new T.PointLight(0xffb65e,0,3.8);
+  scene.add(flash);
+  function sparks(point,normal=up) {
+    flash.position.copy(point).addScaledVector(normal,.19);
+    flash.intensity=9;
     for(let i=0;i<24;i++) {
       const spark=new T.Mesh(geometry,colors[i%3]);
       spark.position.copy(point);
       scene.add(spark);
-      particles.push({spark,v:new T.Vector3(Math.random()*10-5,Math.random()*8-2,Math.random()*10-5),life:.17+Math.random()*.28});
+      const v=new T.Vector3().randomDirection().multiplyScalar(2+Math.random()*5);
+      if(v.dot(normal)<0) v.reflect(normal);
+      v.addScaledVector(normal,1.4);
+      particles.push({spark,v,life:.13+Math.random()*.21});
     }
   }
   const blackout=document.createElement('div');
@@ -46,6 +53,7 @@ export function combatEffects(scene) {
   document.body.append(blackout);
   let fade=0;
   function update(dt,hp) {
+    flash.intensity*=Math.exp(-dt*29);
     fade=hp>0?0:Math.min(1,fade+dt/.48);
     blackout.style.opacity=fade*fade;
     const wound=1-hp/100;

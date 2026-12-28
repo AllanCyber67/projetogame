@@ -1187,7 +1187,7 @@ import {guardImpacts,impactZone} from './guard-impact.js';
   impacts.hit(a,{object:arm,point:arm.getWorldPosition(new Three.Vector3())},new Three.Vector3(0,0,1));
   simulate();
   if(!a.disarmed || shots!==count) throw Error('Disparo após perder a pistola');
-  shoot(d,0,1.32,'chest');
+  shoot(d,0,1.47,'chest');
   impacts.hit(a,{object:a.head,point:a.head.getWorldPosition(new Three.Vector3())},new Three.Vector3(0,0,1));
   if(impacts.loot.filter(item=>item.gun).length!==4 || impacts.loot.filter(item=>item.card).length!==2)
     throw Error('Armas duplicadas ou cartões ausentes');
@@ -1913,4 +1913,44 @@ import {flight,projectiles} from './ballistics.js';
   }
   if(scouts.size!==1 || group.some(g=>g.root.position.z>door.z-2)) throw Error('Entrada coordenada na sala');
   Object.assign(door,saved);
+}
+
+// O segundo impacto soma mesmo quando troca de lado. O corpo continua físico.
+{
+  const scene=new Three.Scene(),p=Object.assign(new Player(),{x:1.4,z:31});
+  const squad=createGuards(scene,[],p);
+  const impacts=guardImpacts(scene),dir=new Three.Vector3(0,0,1);
+  const [a,b,c]=squad.agents;
+  const hit=(g,object)=>impacts.hit(g,{object,point:object.getWorldPosition(new Three.Vector3())},dir);
+  const arm=(g,s)=>g.limbs.find(l=>l.s===s).upper;
+  hit(a,arm(a,1));
+  if(!a.hp || !a.stun || a.disarmed) throw Error('Impacto no braço de apoio');
+  squad.update(.05,0,true,()=>{});
+  if(a.root.position.z<=a.home.z) throw Error('Sem impulso no ombro');
+  hit(a,arm(a,-1));
+  if(a.hp || !a.hitFallen) throw Error('Dano não acumulou nos braços');
+  const drops=impacts.loot.length;
+  hit(a,a.head);
+  if(impacts.loot.length!==drops) throw Error('Saque duplicado no corpo');
+  impacts.knockout(b,dir,b.home);
+  hit(b,b.head);
+  if(b.unconscious || b.hp || b.sleeping) throw Error('Nocaute continuou após tiro fatal');
+  hit(c,arm(c,-1));
+  const item={root:new Three.Group(),rounds:9};
+  item.root.position.copy(c.home);
+  let taken=false;
+  const inventory={groundGuns:()=>taken?[]:[item],takeGun:()=>taken=true};
+  for(let i=0;i<90;i++) squad.update(1/30,i/30,false,()=>{},inventory);
+  if(!taken || c.disarmed || c.injury!==-1 || c.rounds!==9) throw Error('Falha ao retomar a arma');
+}
+{
+  const scene=new Three.Scene(),p=Object.assign(new Player(),{x:0,z:-3});
+  const wall=new Three.Mesh(new Three.BoxGeometry(4,4,.1));
+  wall.position.set(0,1,-3.4);
+  wall.updateMatrixWorld();
+  const shots=projectiles(scene,[wall],p);
+  let near=0,walls=0;
+  shots.launch(new Three.Vector3(.6,1.5,0),new Three.Vector3(.6,1.5,-3),0,false);
+  shots.step(.06,()=>{throw Error('Tiro lateral acertou');},()=>walls++,()=>near++);
+  if(near!==1 || walls!==1) throw Error('Passagem e impacto no mesmo quadro');
 }

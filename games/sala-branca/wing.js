@@ -2,7 +2,7 @@ import {projectiles} from './ballistics.js';
 import {updateAlert} from './alert.js';
 import {guardImpacts} from './guard-impact.js';
 import {createGuards} from './guards.js';
-import {acoustic} from './hall-response.js?v=patrol5';
+import {acoustic} from './hall-response.js?v=impact6';
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
@@ -90,7 +90,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   const bots=[sentinel(scene,-6,entries[1].z+22,0),sentinel(scene,0,entries[2].z+22,1)];
   let enemies=[...bots,...guards.agents,...watch.agents,...patrol.agents];
   const ray=new T.Raycaster(),center=new T.Vector2();
-  const hp=new Health(),effects=combatEffects(scene);
+  const hp=new Health(),effects=combatEffects(world);
   let clock=0,checkpoint=0;
   function respawn() {
     clock=0;
@@ -153,10 +153,21 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     burst();
     return true;
   }
+  function echo(point) {
+    if(onGround()) return 1.42;
+    if(!upstairs()) return 1;
+    return point.z>hallCenter-8?1.08:point.x>18?1.32:.55;
+  }
+  function impact(point,normal) {
+    const delta=point.clone().sub(camera.position),d=delta.length();
+    const side=delta.applyQuaternion(camera.quaternion.clone().invert()).x;
+    effects.sparks(point,normal);
+    burst('wall',d,side/Math.max(1,d),false,echo(point));
+  }
   function hit(shot,limit,punch=false) {
     let target=null,contactPoint;
     for(const b of enemies) {
-      if(!b.hp || b.dormant || (b.memory && !active().agents.includes(b))) continue;
+      if((!b.hp && (punch || !b.memory)) || b.dormant || (b.memory && !active().agents.includes(b))) continue;
       const contact=shot.intersectObject(b.root,true).find(({object})=>{
         if(object===b.shadow || object===b.flash) return false;
         for(let part=object;part;part=part.parent) if(!part.visible) return false;
@@ -305,7 +316,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       hearShot(origin,suppressed,true);
       const delta=origin.clone().sub(camera.position);
       const d=upstairs()?acoustic(origin,camera.position):delta.length();
-      burst(rifle?'rifle':suppressed?'suppressed':true,d,.8*(delta.x*Math.cos(yaw)-delta.z*Math.sin(yaw))/Math.max(1,d),d>delta.length()+4);
+      burst(rifle?'rifle':suppressed?'suppressed':true,d,.8*(delta.x*Math.cos(yaw)-delta.z*Math.sin(yaw))/Math.max(1,d),d>delta.length()+4,echo(origin));
       shots.launch(origin,point,index,rifle);
     },api);
     shots.step(dt,headshot=>{
@@ -318,7 +329,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
         player.climb=null;
         player.knockDown(true,1,1,-fx,-fz,5.5,0,0,fx,fz);
       }
-    },point=>effects.sparks(point),()=>burst('whiz'));
+    },impact,(offset)=>burst("whiz",offset.length(),Math.tanh(3*(offset.x*Math.cos(yaw)-offset.z*Math.sin(yaw)))));
     if(before!==squad.team?.requests.join()) burst('dispatch',camera.position.distanceTo(squad.agents[0].root.position));
     for(const g of squad.agents) {
       if(g.dormant) continue;
@@ -334,6 +345,6 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
-  const api={get arrival(){return patrol.team.requests;},concealed:()=>active().concealed(),get pickups(){return [patrol.sink,...patrol.tableGuns];},push,focus,press,hit,update,respawn,get loot(){return impacts.loot;},hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
+  const api={echo,impact,get arrival(){return patrol.team.requests;},concealed:()=>active().concealed(),get pickups(){return [patrol.sink,...patrol.tableGuns];},push,focus,press,hit,update,respawn,get loot(){return impacts.loot;},hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
   return api;
 }
