@@ -2,7 +2,7 @@ import * as T from '../novo-jogo/vendor/three.module.js';
 import {hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station} from './campaign-lift.js?v=hall2';
+import {station} from './campaign-lift.js?v=edge1';
 import {bindLeaf,pushLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -22,6 +22,7 @@ export function createHall(scene,solids,tree) {
     mesh.position.set(x,y,z);
     mesh.scale.set(w,h,d);
     site.add(mesh);
+    if(paint==='trim') solids.push(mesh);
     return mesh;
   }
   for(const {x,y,z,w,h,d,paint} of hallShell) box(x,y,z,w,h,d,paint);
@@ -31,7 +32,7 @@ export function createHall(scene,solids,tree) {
     end.rotation.y=Math.PI;
     end.position.set(12,0,0);
     site.add(end);
-    station(end,s*5.3,true);
+    station(end,s*5.3,true,solids);
     box(-35.94,1.61,s*1.81,.12,3.22,.22,'trim');
   }
   box(-35.94,3.32,0,.12,.22,3.84,'trim');

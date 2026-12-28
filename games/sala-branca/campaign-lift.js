@@ -25,7 +25,7 @@ function door(parent,s,x) {
   return leaf;
 }
 
-export function station(site,z,closed=z<0) {
+export function station(site,z,closed=z<0,solids=[]) {
   const frame=new T.Group();
   frame.position.z=z;
   site.add(frame);
@@ -56,6 +56,8 @@ export function station(site,z,closed=z<0) {
   disk(.107,.183,new T.MeshStandardMaterial({color:brass}));
   for(const s of [-1,1]) slab(plate,.2,0,s*.029,.013,.016,.08,coal).rotation.x=s*.72;
   slab(plate,.13,.23,0,.02,.026,.17,ring);
+  frame.updateWorldMatrix(true,true);
+  frame.traverse(m=>{if(m.isMesh && m!==focus) solids.push(m);});
   return {focus,z,light:on=>ring.color.setHex(on?0xff2915:0x692f25)};
 }
 
@@ -93,7 +95,7 @@ export function cabin(car,solids) {
 const floorSeconds=3, startup=1.2, riseSeconds=4.8;
 
 export function campaignLift(scene,site,camera,player,sound,onArrival,solids,destination=hallZ) {
-  const stations=[station(site,4),station(site,-4)];
+  const stations=[station(site,4,false,solids),station(site,-4,true,solids)];
   const car=new T.Group();
   car.position.set(0,0,atriumZ+4);
   scene.add(car);

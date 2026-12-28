@@ -1296,7 +1296,7 @@ for(const crawl of [0,1]) {
   if(!fatal || fatal.time<1.53 || fatal.time>=2) throw Error('Tempo da mira fatal');
 }
 
-import {cabin as buildCabin} from './campaign-lift.js';
+import {cabin as buildCabin,station} from './campaign-lift.js';
 {
   const car=new Three.Group(),solids=[];
   const doors=buildCabin(car,solids);
@@ -1537,4 +1537,39 @@ for(const [origin,deskX] of [[atriumZ,32.25],[hallZ+4,42.5]]) {
   g.scan=0;
   squad.update(.02,.02,true,()=>{});
   if(g.visible<3 || !g.memory.confirmed) throw Error('Alvo exposto passou despercebido');
+}
+
+// Na quina da cabine o guarda precisa expor cabeça e arma antes do disparo.
+for(const side of [-1,1]) {
+  const scene=new Three.Scene(),solids=[],stop=liftStops[0],top=stop.top;
+  const site=new Three.Group(),car=new Three.Group();
+  site.position.z=atriumZ;
+  car.position.z=atriumZ+4;
+  station(site,4,false,solids);
+  const doors=buildCabin(car,solids);
+  doors.open(1);
+  stop.top=-1;
+  const player=Object.assign(new Player(),{x:-35.65,z:car.position.z+side*2.4});
+  const squad=createGuards(scene,solids,player,true);
+  const g=squad.agents[side<0?1:2];
+  let fired=false;
+  for(let i=0;i<240 && !fired;i++) {
+    squad.update(1/60,i/60,true,origin=>{
+      if(origin.distanceTo(g.flash.getWorldPosition(new Three.Vector3()))>.001) return;
+      if(origin.x<=-35.73 || g.head.getWorldPosition(new Three.Vector3()).x<=-35.73 ||
+         Math.abs(g.lean)<.95) throw Error('Tiro protegido pelo batente');
+      fired=true;
+    });
+    if(g.root.position.x< -36.1 && g.visible>=3) throw Error('Visão através da moldura');
+  }
+  if(!fired) throw Error('Guarda não abriu a quina '+side);
+  squad.reset();
+  Object.assign(player,{x:-32,z:car.position.z});
+  for(let i=0;i<120 && !g.lock;i++) squad.update(1/60,i/60,true,()=>{});
+  if(!g.lock) throw Error('Sem mira antes do recuo');
+  player.x=-35.65;
+  player.z=car.position.z+side*2.4;
+  for(let i=0;i<15;i++) squad.update(1/60,i/60,true,()=>{throw Error('Tiro após recuo para trás da quina')});
+  if(g.lock || g.exposed) throw Error('Mira persistiu atrás da quina');
+  stop.top=top;
 }
