@@ -119,7 +119,7 @@ for (const [x,z,y] of [[-4.55,14.85,53],[14.55,14.85,61],[10.4,-12.6,69],
 
 export const surface = (p,z,x=p.x) => p.yaw
   ? p.top+p.gradeX*(x-p.x)-p.slope*(z-p.cz)
-  : p.top+p.slope*(p.front-z);
+  : p.top+p.slope*(p.front-z)+(p.railX||0)*(x-p.x);
 
 // Bancada ao lado do ponto de entrada, com vão livre entre os pés.
 export const bench={x:-1.85,z:14.7,y:.94};
@@ -462,16 +462,19 @@ roundPot(-13,hallCenter-18,.57,.1);
 export const stalls=[-11,-14.5,-18].map(z=>({
   x:z-.66,z:9.5,origin:hallCenter,side:-1,angle:0,speed:0,hold:0,spring:true
 }));
-for(const z of [-9.31,-12.75,-16.25,-19.69])
-  hallBox(11.25,1.55,z,3.5,3.1,.12,'partition');
+// Os boxes usam os limites do banheiro como paredes externas.
+for(const z of [-12.75,-16.25]) hallBox(11.33,1.55,z,3.34,3.1,.22,'wall');
+let jamb=-9;
 for(const leaf of stalls) {
   const z=leaf.x+.66;
-  for(const s of [-1,1]) hallBox(9.5,1.55,z+s*1.18,.14,3.1,1.04,'partition');
-  hallBox(12.78,1.55,z,.44,3.1,3.34,'wall');
-  roundPot(12.15,hallCenter+z,.43,.28,.22);
-  hallBox(12.48,.37,z,.4,.26,.64,'porcelain');
+  hallBox(9.55,1.55,(jamb+z+.66)/2,.22,3.1,jamb-z-.66,'wall');
+  jamb=z-.66;
+  roundPot(12.46,hallCenter+z,.43,.28,.22);
+  hallBox(12.82,.37,z,.36,.26,.64,'porcelain');
 }
-atriumBox(1.68,hallCenter-atriumZ-14.5,1.36,10.98,.94,.7);
+hallBox(9.55,1.55,(jamb-20)/2,.22,3.1,jamb+20,'wall');
+atriumBox(1.68,hallCenter-atriumZ-14.5,1.36,11,.94,.64);
+export const parapets=[];
 // Quatro lances ao redor do vazio, dois circuitos em cada sentido.
 hallBox(27,-.2,-11,5,.4,6,'floor');
 hallBox(27,4.75,-11.5,5,.5,5,'ceiling');
@@ -479,7 +482,7 @@ for(const s of [-1,1]) hallBox(27+2.75*s,2.25,-11.5,.5,4.5,5,'wall');
 for(const x of [24.25,40.75]) hallBox(x,2,-22,.5,50,16,'wall');
 hallBox(32.5,2,-30.25,16,50,.5,'wall');
 hallBox(35,2,-13.75,11,50,.5,'wall');
-hallBox(27,-11.5,-13.75,5,23,.5,'wall');
+hallBox(27,-11.7,-13.75,5,22.6,.5,'wall');
 hallBox(27,15.75,-13.75,5,22.5,.5,'wall');
 hallBox(32.5,27.25,-22,16,.5,16,'ceiling');
 hallBox(32.5,-22.75,-22,16,.5,16,'floor');
@@ -488,16 +491,26 @@ for(let flight=-8;flight<=8;flight++) {
   const k=(flight+8)%4,[x,z]=corners[k],[nx,nz]=corners[(k+1)%4];
   const dx=Math.sign(nx-x),dz=Math.sign(nz-z),y=flight*2.56;
   hallBox(x,y-.18,z,5,.36,5,'floor');
+  // Junção horizontal comum aos dois lances, sem faces superiores sobrepostas.
+  const cx=x+Math.sign(32.5-x)*2.38,cz=z+Math.sign(-22-z)*2.38;
+  hallBox(cx,y+.52,cz,.24,1.04,.24,'bench');
   if(flight===8) {
-    hallBox(x+2.4,y+.5,z,.2,1,5,'bench');
+    hallBox(x+2.38,y+.52,z+.12,.24,1.04,4.76,'bench');
     continue;
   }
-  if(flight===-8) hallBox(x,y+.5,z-2.4,5,1,.2,'bench');
+  if(flight===-8) hallBox(x-.12,y+.52,z-2.38,4.76,1.04,.24,'bench');
+  const w=dx?6:.24,d=dz?6:.24,px=cx+dx*3.12,pz=cz+dz*3.12;
+  const h=y+1.28+1.04;
+  atriumBox(px,hallCenter-atriumZ+pz,w,d,h,h-1.22);
+  const rail=pieces.at(-1);
+  rail.railX=dx*2.56/6;
+  rail.slope=-dz*2.56/6;
+  rail.top-=rail.slope*d/2;
+  parapets.push({x:px,y:h-.61,z:pz,w,d,riseX:rail.railX,riseZ:-rail.slope});
   for(let i=0;i<16;i++) {
     const t=2.5+(i+.5)*.375,h=y+(i+1)*.16;
     const px=x+dx*t,pz=z+dz*t;
-    hallBox(px,h-.18,pz,dx?.375:5,.36,dz?.375:5,'floor');
-    hallBox(px+dz*2.38,h+.5,pz-dx*2.38,dx?.375:.24,1,dz?.375:.24,'bench');
+    hallBox(px-dz*.12,h-.18,pz+dx*.12,dx?.375:4.76,.36,dz?.375:4.76,'floor');
   }
 }
 hallBox((48+edgeX)/2,hallHeight/2,-8.5,48-edgeX,hallHeight,1,'wall');

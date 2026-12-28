@@ -1688,3 +1688,18 @@ for(const side of [-1,1]) {
   for(let i=0;i<350;i++) pushLeaf(leaf,far,1/120);
   if(Math.abs(leaf.angle)>.003) throw Error('Retorno do box');
 }
+
+// A mureta tem inclinação contínua até o topo das junções dos patamares.
+const rails=pieces.filter(p=>p.railX!==undefined);
+if(rails.length!==16) throw Error('Faltam muretas');
+for(const [i,p] of rails.entries()) {
+  const dx=Math.sign(p.railX),dz=-Math.sign(p.slope);
+  for(const t of [-3,-1.5,0,1.5,3]) {
+    const x=p.x+dx*t,z=(p.front+p.back)/2+dz*t;
+    const expected=(i-8)*2.56+1.04+(t+3)*2.56/6;
+    if(Math.abs((contact(p,x,z,.00001)?.floor??Infinity)-expected)>.0001)
+      throw Error('Inclinação da mureta '+i);
+    if(Math.abs(t)===3 && !pieces.some(q=>q.width===.24 && q.depth===.24 &&
+      Math.abs(q.top-expected)<.0001 && contact(q,x,z,.001))) throw Error('Quina aberta '+i);
+  }
+}

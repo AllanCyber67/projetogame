@@ -2,7 +2,7 @@ import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=arc7';
 import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=loop1';
-import {createHall} from './hall.js?v=loop1';
+import {createHall} from './hall.js?v=stone1';
 import {hallZ} from './room.js';
 import {createEntrance} from './entrance.js?v=loop1';
 import {createBar} from "./bar.js";
@@ -48,7 +48,7 @@ const focusDoor=doorFocus(camera,solids);
 for (const p of pieces) {
   const geometry=p.roundRadius ? new T.CylinderGeometry(p.roundRadius,p.roundRadius,p.thickness,40)
     : new T.BoxGeometry(p.width,p.thickness,p.depth);
-  geometry.applyMatrix4(new T.Matrix4().makeShear(0,0,0,0,0,-p.slope));
+  geometry.applyMatrix4(new T.Matrix4().makeShear(p.railX||0,0,0,0,0,-p.slope));
   const color=p.shell && p.top===0?0xcbd3dd:0xffffff;
   const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color:p.color??color}));
   mesh.position.set(p.x,p.top-p.thickness/2+p.depth*p.slope/2,p.front-p.depth/2);

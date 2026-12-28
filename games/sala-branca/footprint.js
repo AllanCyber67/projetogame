@@ -7,7 +7,8 @@ export function contact(p,x,z,r=.32) {
   if(!p.yaw) {
     if(b<=p.left || a>=p.right || d<=p.back || c>=p.front) return;
     if(p.roundRadius && (x-p.x)**2+(z-(p.front+p.back)/2)**2 >= (p.roundRadius+r)**2) return;
-    const low=surface(p,Math.max(c,p.back)),high=surface(p,Math.min(d,p.front));
+    const low=surface(p,Math.max(c,p.back),Math.max(a,p.left));
+    const high=surface(p,Math.min(d,p.front),Math.min(b,p.right));
     let ceiling=p.baseY ?? Math.min(low,high)-p.thickness;
     if(p.taper) {
       const span=p.wallSide>0 ? p.front-d : c-p.back;

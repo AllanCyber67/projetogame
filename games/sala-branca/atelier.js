@@ -945,8 +945,8 @@ function recessedBar(scene) {
   batchBoxes(bay);
 }
 
-export function areca() {
+export function areca(species=1) {
   const pot=new T.Group();
-  floorPlant(pot,1,{mount,turn,disc});
+  floorPlant(pot,species,{mount,turn,disc});
   return pot;
 }

@@ -1,11 +1,88 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {table} from "./atelier.js";
-import {sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
+import {table,areca} from "./atelier.js";
+import {parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
 import {station} from './campaign-lift.js?v=loop1';
 import {bindLeaf,pushLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
+
+// Tapete com trama e frisos que acompanham os quatro chanfros do salão.
+function rug() {
+  const canvas=document.createElement('canvas');
+  canvas.width=1800;
+  canvas.height=1900;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(100,100);
+  ctx.translate(9,9);
+  ctx.fillStyle='#174340';
+  ctx.fillRect(-9,-9,18,19);
+  function border(inset,width,color) {
+    const r=9-inset,s=6-inset*(Math.SQRT2-1);
+    ctx.beginPath();
+    for(const [x,y] of [[r,s],[s,r],[-s,r],[-r,s],[-r,-s],[-s,-r],[s,-r],[r,-s]]) ctx.lineTo(x,y);
+    ctx.closePath();
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.stroke();
+  }
+  border(.58,.76,'#102d31');
+  border(.23,.035,'#c29c65');
+  border(.35,.025,'#89a69a');
+  border(.81,.025,'#89a69a');
+  border(.94,.045,'#c29c65');
+  border(1.08,.02,'#be9165');
+  ctx.setLineDash([.06,.07]);
+  border(.58,.17,'#b19261');
+  ctx.setLineDash([]);
+  for(let j=-12;j<=12;j++) for(let i=-12;i<=12;i++) {
+    const x=i*.66,y=j*.66;
+    if(Math.max(Math.abs(x),Math.abs(y))>7.7 || Math.abs(x)+Math.abs(y)>13) continue;
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(Math.PI/4);
+    ctx.strokeStyle=(i+j)%2?'#28514b':'#204944';
+    ctx.lineWidth=.018;
+    ctx.strokeRect(-.12,-.12,.24,.24);
+    ctx.restore();
+  }
+  const pixels=ctx.getImageData(0,0,1800,1900);
+  let seed=571;
+  for(let i=0;i<pixels.data.length;i+=4) {
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const fiber=(seed/4294967296-.5)*31+((i/4)%2?4:-4);
+    for(let c=0;c<3;c++) pixels.data[i+c]+=fiber;
+  }
+  ctx.putImageData(pixels,0,0);
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  map.anisotropy=8;
+  return new T.MeshStandardMaterial({map,roughness:1});
+}
+
+function limestone() {
+  const material=new T.MeshStandardMaterial({color:0xe2c89d,roughness:.53});
+  material.onBeforeCompile=s=>{
+    s.vertexShader='varying vec3 stone;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nstone=(modelMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader=`varying vec3 stone;
+      float grains(vec2 p) {
+        vec2 f=fract(p);
+        f=f*f*(3.-2.*f);
+        vec4 a=dot(floor(p),vec2(53.7,177.3))+vec4(0.,53.7,177.3,231.);
+        vec4 b=fract(sin(a)*4183.);
+        return mix(mix(b.x,b.y,f.x),mix(b.z,b.w,f.x),f.y);
+      }
+    `+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 st=vec2(stone.z+.37*stone.y,stone.x+.8*stone.y);
+      float cloud=grains(st*3.)+.48*grains(st*12.)+.26*grains(st*46.);
+      float vein=abs(sin(3.7*st.x+st.y+4.*cloud));
+      diffuseColor.rgb*=.83+.19*cloud+.10*grains(st*138.)-.12*(1.-smoothstep(.0,.12,vein));
+    `);
+  };
+  return material;
+}
 
 export function createHall(scene,solids,tree) {
   const site=new T.Group();
@@ -15,7 +92,8 @@ export function createHall(scene,solids,tree) {
   const materials={
     porcelain:new T.MeshStandardMaterial({color:0xf1ece0}),
     partition:new T.MeshStandardMaterial({color:0x506161}),
-    carpet:textile(0x355555,1700),
+    carpet:rug(),marble:limestone(),
+    nickel:new T.MeshStandardMaterial({color:0x989287,metalness:.32,roughness:.32}),
     walnut:new T.MeshStandardMaterial({color:0x573321}),
 
     bench:finish(0x9f9887,true),wall:finish(0xb4a78f,true),floor:finish(0x686962,true),ceiling:finish(0x958b78,true),
@@ -36,6 +114,13 @@ export function createHall(scene,solids,tree) {
     const batch=new T.InstancedMesh(cube,materials[paint],parts.length);
     parts.forEach(({x,y,z,w,h,d},i)=>batch.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)));
     site.add(batch);
+  }
+  for(const {x,y,z,w,d,riseX,riseZ} of parapets) {
+    const geo=new T.BoxGeometry(w,1.22,d);
+    geo.applyMatrix4(new T.Matrix4().makeShear(riseX,0,0,0,0,riseZ));
+    const mesh=new T.Mesh(geo,materials.bench);
+    mesh.position.set(x,y,z);
+    site.add(mesh);
   }
   for(const s of [-1,1]) {
     if(s>0) box(6,.095,7.987,84,.19,.024,'trim');
@@ -147,7 +232,7 @@ export function createHall(scene,solids,tree) {
     return mesh;
   }
   for(const [x,z] of loungePlants) {
-    const palm=tree.clone();
+    const palm=(x+13)*(z+18)>0 ? areca(0):tree.clone();
     palm.position.set(x,0,z);
     palm.scale.setScalar(1.25);
     site.add(palm);
@@ -214,24 +299,50 @@ export function createHall(scene,solids,tree) {
     site.add(mesh);
     return mesh;
   }
-  ledge(1.67,-14.5,1.34,10.96,.72,.2,.27,'porcelain');
-  ledge(1.73,-14.5,.72,10.36,.939,.005,.28,'partition');
-  ledge(1.73,-14.5,.09,9.96,.963,.004,.04,'trim');
+  // Seção transversal da bancada. A curva fica só na espessura frontal.
+  function counterSection(z,length,basin) {
+    const profile=new T.Shape();
+    profile.moveTo(1,.64);
+    profile.lineTo(2.26,.64);
+    profile.quadraticCurveTo(2.36,.64,2.36,.74);
+    profile.lineTo(2.36,.87);
+    profile.quadraticCurveTo(2.36,.94,2.29,.94);
+    if(basin) {
+      profile.lineTo(2.15,.94);
+      profile.lineTo(1.4,.745);
+      profile.lineTo(1.365,.745);
+      profile.lineTo(1.365,.94);
+    }
+    profile.lineTo(1.045,.94);
+    profile.lineTo(1.045,1.085);
+    profile.lineTo(1,1.085);
+    profile.closePath();
+    const geometry=new T.ExtrudeGeometry(profile,{depth:length,bevelEnabled:false,curveSegments:12});
+    const mesh=new T.Mesh(geometry,materials.marble);
+    mesh.position.z=z;
+    site.add(mesh);
+  }
+  counterSection(-20,.44,false);
+  counterSection(-19.56,10.12,true);
+  counterSection(-9.44,.44,false);
+  box(1.3825,.746,-14.5,.034,.003,10.12,'trim');
   for(const z of [-18.25,-15.75,-13.25,-10.75]) {
-    const pipe=new T.CatmullRomCurve3([[1,1.52],[1.36,1.52],[1.62,1.46],[1.73,1.24]].map(([x,y])=>new T.Vector3(x,y,z)));
-    site.add(new T.Mesh(new T.TubeGeometry(pipe,20,.047,12,false),materials.trim));
-    round(1.73,1.245,z,.061,.044,'walnut');
+    round(1.21,1.112,z,.052,.344,'nickel');
+    round(1.21,.951,z,.074,.022,'nickel');
+    box(1.36,1.164,z,.32,.046,.078,'nickel');
+    box(1.517,1.146,z,.037,.067,.078,'nickel');
+    box(1.26,1.31,z,.22,.024,.059,'nickel');
   }
   const cubicles=stalls.map(leaf=>{
     const z=leaf.x+.66;
-    ledge(12.19,z,1.02,.82,.25,.23,.36,'porcelain');
-    ledge(12.04,z,.59,.53,.482,.01,.25,'partition');
-    box(12.545,1.21,z,.055,.19,.42,'trim');
+    ledge(12.49,z,1.02,.82,.25,.23,.36,'porcelain');
+    ledge(12.34,z,.59,.53,.482,.01,.25,'partition');
+    box(12.975,1.21,z,.055,.19,.42,'trim');
     const pivot=new T.Group();
     pivot.position.set(leaf.z,0,leaf.x);
     pivot.rotation.y=-Math.PI/2;
     site.add(pivot);
-    const door=detail(pivot,0x65746f,1.31,2.74,.075,.66,1.5,0);
+    const door=detail(pivot,0x726b5e,1.31,2.55,.075,.66,1.625,0);
     bindLeaf(door,leaf);
     solids.push(door);
     for(const side of [-1,1]) detail(door,0xc0ab84,.035,.57,.06,.51,-.2,side*.058);
