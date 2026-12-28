@@ -327,9 +327,14 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const steps=player.slide?0:1-glide;
     const motion=gait.motion*steps,pace=gait.run*steps;
     if(armed) {
-      const targetDiameter=18+14*pace+(player.grounded?0:20);
+      // Dois apoios por ciclo. No ar e no deslize a abertura acompanha a velocidade.
+      const pulse=Math.cos(2*phase);
+      const stride=18+motion*(13+4*pulse)+pace*(31+5*pulse);
+      const momentum=ease(player.speed,0,11);
+      const targetDiameter=!player.grounded ? 66+16*momentum :
+        player.slide ? 56+18*momentum : stride;
       diameter=approach(diameter,targetDiameter);
-      dot.style.setProperty("--diameter",Math.round(diameter)+"px");
+      dot.style.setProperty("--diameter",diameter.toFixed(1)+"px");
     }
     ads=approach(ads,armed&&aim&&!action);
     if(armed) {
