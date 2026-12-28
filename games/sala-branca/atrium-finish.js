@@ -65,6 +65,7 @@ export function finishes(origin=atriumZ,indoor=false) {
         bool flatFace=axis.y>.8;
         vec2 uv=flatFace?texPoint.xz:(axis.x>.8?texPoint.zy:texPoint.xy);
         ${standard?'':'if(axis.x>.8 && abs(localPoint.x-36.)<.01) uv=localPoint.zy;'}
+        ${indoor?'uv=flatFace?localPoint.xz:(axis.x>.8?localPoint.zy:localPoint.xy);':''}
         vec2 grid=uv/(flatFace?vec2(3.,2.):vec2(2.,4.));
         vec2 edge=abs(fract(grid+.5)-.5);
         vec2 joint=smoothstep(vec2(.001),vec2(.003)+fwidth(grid),edge);

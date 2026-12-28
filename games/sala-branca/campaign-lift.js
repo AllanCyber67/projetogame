@@ -25,14 +25,14 @@ function door(parent,s,x) {
   return leaf;
 }
 
-function station(site,z) {
+export function station(site,z,closed=z<0) {
   const frame=new T.Group();
   frame.position.z=z;
   site.add(frame);
   for(const s of [-1,1]) {
     slab(frame,-35.88,1.71,s*1.98,.24,3.42,.56,steel);
     slab(frame,-35.746,1.71,s*1.75,.035,3.42,.06,brass);
-    if(z<0) door(frame,s,-35.88);
+    if(closed) door(frame,s,-35.88);
   }
   slab(frame,-35.88,3.38,0,.25,.36,4.52,steel);
   const plate=new T.Group();

@@ -114,7 +114,7 @@ export function doorFocus(camera,solids) {
       const swing=swings.get(mesh);
       if(!swing) continue;
       const {leaf,pair}=swing;
-      const distance=pair ? Math.hypot(camera.position.x-leaf.x,camera.position.z-leaf.z)
+      const distance=pair || leaf.single ? Math.hypot(camera.position.x-leaf.x,camera.position.z-leaf.z)
         : Math.hypot(camera.position.x-leaf.z,camera.position.z-leaf.origin-leaf.x);
       if(distance>reach+1.4) continue;
       mesh.updateWorldMatrix(true,false);

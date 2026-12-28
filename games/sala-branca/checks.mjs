@@ -1516,7 +1516,25 @@ for(const side of [-1,1]) {
   }
 }
 {
-  const p=Object.assign(new Player(),{x:-35,z:hallZ+4});
+  const p=Object.assign(new Player(),{x:-35,z:hallZ+9.55});
   for(let i=0;i<2200;i++) p.step({x:1,run:true});
   if(p.y!==0 || p.x<47 || p.x>=48) throw Error('Corredor fechado sem piso ou limite');
+}
+
+// Uma pessoa abaixada atrás do balcão fica oculta mesmo em visão periférica.
+for(const [origin,deskX] of [[atriumZ,32.25],[hallZ+4,42.5]]) {
+  const player=Object.assign(new Player(),{x:deskX+1.8,z:origin,height:.96,eye:.84,bend:1});
+  const counter=new Three.Mesh(new Three.BoxGeometry(1.5,.91,6));
+  counter.position.set(deskX,.455,origin);
+  counter.updateMatrixWorld();
+  const squad=createGuards(new Three.Scene(),[counter],player,origin===atriumZ?true:'hall');
+  const g=squad.agents[1];
+  g.root.position.set(deskX-50,0,origin+1);
+  g.root.rotation.y=-Math.PI/2+1.25;
+  squad.update(.02,0,true,()=>{});
+  if(g.visible || g.memory.confirmed) throw Error('Detecção através do balcão');
+  Object.assign(player,{height:1.65,eye:1.53,bend:0});
+  g.scan=0;
+  squad.update(.02,.02,true,()=>{});
+  if(g.visible<3 || !g.memory.confirmed) throw Error('Alvo exposto passou despercebido');
 }

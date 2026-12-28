@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,gates,atriumZ,liftStops} from './room.js';
+import {pieces,gates,atriumZ,liftStops,hallCenter} from './room.js';
 
 const V=T.Vector3,front=new V(0,0,1);
 function blot() {
@@ -45,7 +45,7 @@ export function bloodTrails(scene) {
   const tracks=batch(sole(),96,0x80141d,true);
   const puddles=[],steps=[];
   let index=0,wet=0,side=1,previous=null,stride=0;
-  const surfaces=pieces.filter(p=>((p.front>=24 && p.back<=103) || (p.front>=atriumZ-10 && p.back<=atriumZ+10 && !liftStops.includes(p))) && p.top>=0 && p.top-p.thickness<6);
+  const surfaces=pieces.filter(p=>((p.front>=24 && p.back<=103) || (((p.front>=atriumZ-10 && p.back<=atriumZ+10) || Math.abs(p.front-hallCenter)<15) && !liftStops.includes(p))) && p.top>=0 && p.top-p.thickness<6);
   const ray=new T.Ray(),normal=new V(),point=new V();
   const bounds=new T.Box3();
   const leaves=new Set(gates.flatMap(g=>g.leaves));
@@ -90,7 +90,7 @@ export function bloodTrails(scene) {
   function pool(g,head) {
     // Marca no tampo visível mesmo quando o corpo cai atrás do balcão.
     if(g.reception && !g.room) {
-      g.deskStain=new V(32.15,.91,g.home.z);
+      g.deskStain=new V(g.home.x-1.23,.91,g.home.z);
       splash(g.deskStain,new V(0,1,0),.28);
     }
     puddles.push({g,head,age:0,at:new V(),radius:0});
@@ -119,7 +119,7 @@ export function bloodTrails(scene) {
     const {x,z}=player;
     const distance=previous?Math.hypot(x-previous.x,z-previous.z):0;
     previous={x,z};
-    const combatFloor=z>=24 || Math.abs(z-atriumZ)<36;
+    const combatFloor=z>=24 || Math.abs(z-atriumZ)<36 || Math.abs(z-hallCenter)<15;
     if(distance>2 || !combatFloor) wet=stride=0;
     if(combatFloor && player.grounded && player.y<.05 && !player.impact) {
       if(puddles.some(p=>Math.hypot(x-p.at.x,z-p.at.z)<p.radius*.82)) wet=10;

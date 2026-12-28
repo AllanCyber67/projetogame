@@ -4,7 +4,7 @@ import {createGuards} from './guards.js';
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {gates,halfGate,atriumZ,startStep} from './room.js';
+import {gates,halfGate,atriumZ,startStep,hallCenter,hallDoors} from './room.js';
 import {bulkhead,swingDoors} from './doors.js';
 import {box,group} from './pistol.js';
 
@@ -74,17 +74,26 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   const impacts=guardImpacts(world);
   const floor=group(world);
   const watch=createGuards(floor,solids,player,true);
+  const waiting=group(world);
+  waiting.visible=false;
+  const patrol=createGuards(waiting,solids,player,'hall');
+  const upstairs=()=>Math.abs(player.z-hallCenter)<32;
+  const active=()=>upstairs()?patrol:onGround()?watch:guards;
   const onGround=()=>Math.abs(player.z-atriumZ)<100;
   function hearShot(origin,suppressed,friendly) {
-    (onGround()?watch:guards).hearShot(origin,suppressed,friendly);
+    active().hearShot(origin,suppressed,friendly);
   }
   const guards=createGuards(scene,solids,player);
   const bots=[sentinel(scene,-6,entries[1].z+22,0),sentinel(scene,0,entries[2].z+22,1)];
-  const enemies=[...bots,...guards.agents,...watch.agents];
+  const enemies=[...bots,...guards.agents,...watch.agents,...patrol.agents];
   const ray=new T.Raycaster(),center=new T.Vector2();
   const hp=new Health(),effects=combatEffects(scene);
   let clock=0,checkpoint=0;
   function respawn() {
+    if(upstairs()) {
+      patrol.reset();
+      for(const door of hallDoors) door.angle=door.speed=door.hold=0;
+    }
     const returnToStairs=onGround();
     const gate=entries[checkpoint];
     Object.assign(player,new player.constructor(),{x:gate.x,z:gate.z+2});
@@ -93,7 +102,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       watch.reset();
     }
     guards.reset();
-    for(const g of [...guards.agents,...watch.agents]) {
+    for(const g of [...guards.agents,...watch.agents,...patrol.agents]) {
       g.notice=false;
       g.signalAge=1;
       if(g.signal) g.signal.visible=false;
@@ -169,6 +178,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   function update(dt,yaw) {
     clock+=dt;
     floor.visible=onGround();
+    waiting.visible=upstairs();
     const wasAlive=hp.value>0;
     hp.update(dt);
     impacts.update(dt,player,yaw);
@@ -253,7 +263,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
         }
       } else b.fired=false;
     }
-    const squad=floor.visible?watch:guards;
+    const squad=active();
     squad.update(dt,clock,hp.value,(origin,landed,headshot)=>{
       hearShot(origin,false,true);
       burst(true,origin.distanceTo(camera.position));
@@ -268,7 +278,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       }
     });
     for(const g of squad.agents) {
-      const cue=updateAlert(floor.visible?floor:scene,g,dt);
+      const cue=updateAlert(waiting.visible?waiting:floor.visible?floor:scene,g,dt);
       if(dt<=0 || !g.hp || !hp.value || (!cue && !g.footfall)) continue;
       const delta=g.root.position.clone().sub(camera.position);
       const distance=delta.length();
@@ -279,5 +289,5 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
-  return {push,focus,press,hit,update,respawn,loot:impacts.loot,hearShot,hearStep(running){(onGround()?watch:guards).hearStep(running);},get combat(){return (onGround()?watch:guards).agents.some(g=>g.hp && g.state==="chase");},get dead(){return hp.value===0;}};
+  return {push,focus,press,hit,update,respawn,loot:impacts.loot,hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
 }

@@ -1,8 +1,8 @@
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=arc7';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=hall1';
-import {createHall} from './hall.js';
+import {campaignLift} from './campaign-lift.js?v=hall2';
+import {createHall} from './hall.js?v=hall2';
 import {hallZ} from './room.js';
 import {createEntrance} from './entrance.js?v=watch3';
 import {createBar} from "./bar.js";
@@ -180,7 +180,7 @@ const player=new Player();
 const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,destination=>{
   scene.remove(entrance.site);
   if(destination===hallZ) {
-    entrance=createHall(scene);
+    entrance=createHall(scene,solids,areca());
     return;
   }
   entrance=createEntrance(scene,solids,areca(),1);
@@ -324,9 +324,11 @@ addEventListener('keydown',e=>{
         yaw=-Math.PI/2;
       } else {
         const ground=player.z< -170;
+        const upstairs=shuttle.arrived;
         wing.respawn();
+        if(upstairs) shuttle.restart();
         if(ground) weapon.startCampaign();
-        yaw=ground?0:Math.PI;
+        yaw=upstairs?-Math.PI/2:ground?0:Math.PI;
       }
       pitch=-.08;
       bob=recline=flex=landing=0;

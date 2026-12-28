@@ -1,6 +1,6 @@
 import * as C from './vendor/cannon-es.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,gates,atriumZ,liftStops} from './room.js';
+import {pieces,gates,atriumZ,liftStops,hallCenter} from './room.js';
 
 const V=C.Vec3;
 export function guardFalls() {
@@ -9,7 +9,7 @@ export function guardFalls() {
   world.broadphase=new C.SAPBroadphase(world);
   world.defaultContactMaterial.friction=.55;
   for(const p of pieces) {
-    const ground=p.front>=atriumZ-10 && p.back<=atriumZ+10 && !liftStops.includes(p);
+    const ground=((p.front>=atriumZ-10 && p.back<=atriumZ+10) || Math.abs(p.front-hallCenter)<15) && !liftStops.includes(p);
     if((!ground && (p.front<24 || p.back>103)) || p.top-p.thickness>3) continue;
     const b=new C.Body({mass:0,shape:p.roundRadius ? new C.Cylinder(p.roundRadius,p.roundRadius,p.thickness,24) : new C.Box(new V(p.width/2,p.thickness/2,p.depth/2)),
       position:new V(p.x,p.top-p.thickness/2,p.front-p.depth/2)});

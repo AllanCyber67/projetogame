@@ -411,14 +411,39 @@ function hallBox(x,y,z,w,h,d,paint) {
   atriumBox(x,hallZ-atriumZ+4+z,w,d,y+h/2,y-h/2);
   hallShell.push({x,y,z,w,h,d,paint});
 }
+export const hallHeight=14.5,hallCenter=hallZ+4;
+export const hallDoors=[-13,7,27].map(x=>({x:x-.66,z:hallCenter-8,side:-1,
+  angle:0,speed:0,hold:0,openSign:1,single:true}));
+export const hallPlants=[[-20,-6.95],[0,-6.95],[20,-6.95],[42.5,-3.92],[42.5,3.92]];
+for(const [x,z] of hallPlants) roundPot(x,hallCenter+z,.8,1.38);
 hallBox(6,-.5,0,84,1,16,'floor');
-hallBox(6,16.5,0,84,1,16,'ceiling');
-hallBox(48.5,8,0,1,16,16,'wall');
-for(const s of [-1,1]) {
-  hallBox(6,8,s*8.5,84,16,1,'wall');
-  hallBox(-36.5,1.6,s*4.85,1,3.2,6.3,'wall');
+hallBox(6,hallHeight+.5,0,84,1,16,'ceiling');
+hallBox(48.5,hallHeight/2,0,1,hallHeight,16,'wall');
+hallBox(6,hallHeight/2,8.5,84,hallHeight,1,'wall');
+for(const s of [-1,1]) hallBox(-36.5,1.6,s*4.85,1,3.2,6.3,'wall');
+hallBox(-36.5,(hallHeight+3.2)/2,0,1,hallHeight-3.2,16,'wall');
+let edgeX=-36;
+for(const door of hallDoors) {
+  const x=door.x+.66;
+  hallBox((edgeX+door.x)/2,hallHeight/2,-8.5,door.x-edgeX,hallHeight,1,'wall');
+  edgeX=x+.66;
+  hallBox(x,(hallHeight+2.65)/2,-8.5,1.32,hallHeight-2.65,1,'wall');
+  hallBox(x,-.5,-10,4,1,4,'floor');
+  hallBox(x,3.45,-10.5,4,.3,3,'ceiling');
+  hallBox(x,1.65,-12.25,4,3.3,.5,'wall');
+  for(const s of [-1,1]) hallBox(x+s*1.875,1.65,-10.5,.25,3.3,3,'wall');
 }
-hallBox(-36.5,9.6,0,1,12.8,16,'wall');
+hallBox((48+edgeX)/2,hallHeight/2,-8.5,48-edgeX,hallHeight,1,'wall');
+export const waitingSeats=[-25,-15,-5,5,15,25,35];
+for(const x of waitingSeats) {
+  hallBox(x,.49,7.12,5.6,.18,1.05,'bench');
+  for(const s of [-1,1]) hallBox(x+2.1*s,.2,7.12,.28,.4,.84,'bench');
+  hallBox(x,1,7.55,5.6,.84,.19,'bench');
+}
+hallBox(42.5,.065,0,1.36,.13,5.86,'trim');
+hallBox(42.5,.46,0,1.42,.66,5.92,'bench');
+hallBox(42.5,.81,0,1.46,.04,5.96,'trim');
+hallBox(42.5,.87,0,1.5,.08,6,'wall');
 atriumBox(0,36.5,72,1,atriumHeight,10);
 for(const {z,y} of stairRun) {
   add(0,atriumZ+z+.4,20,.8,y,.4,0,false,true);

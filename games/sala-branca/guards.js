@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {gates,atriumZ,liftStops} from './room.js';
+import {gates,atriumZ,liftStops,hallDoors,hallCenter} from './room.js';
 import {guardModel} from './guard-model.js';
 import {observe,patrolRoute,coverSpot,combatStep} from './guard-ai.js';
 
@@ -9,14 +9,15 @@ const approach=(value,target,step)=>value+T.MathUtils.clamp(target-value,-step,s
 
 export function createGuards(scene,solids,player,reception=false) {
   const routes=gates.map(patrolRoute);
-  const posts=reception ? [[0,33.38,atriumZ+1.1],[1,-38.7,atriumZ+3.22],[2,-38.25,atriumZ+4.8]]
+  const hall=reception==='hall';
+  const posts=hall ? [[0,43.63,hallCenter+.36],...hallDoors.map((door,i)=>[i+1,door.x+.66,door.z-2.1])] : reception ? [[0,33.38,atriumZ+1.1],[1,-38.7,atriumZ+3.22],[2,-38.25,atriumZ+4.8]]
     : [[0,1.4,36],[1,8.5,61],[2,-9.8,87],[2,3.9,94]];
   const agents=posts.map(([room,x,z],style)=>{
     const model=guardModel(scene,style);
     const home=new V(x,0,z);
     model.root.position.copy(home);
-    const facing=reception ? (room===0?1:-1)*Math.PI/2 : Math.atan2(x-gates[room].x,z-gates[room].z);
-    return {...model,reception,armedAtPost:!reception && style===0,accessCard:reception ? room===0 : style===0 || style===3,room,home,facing,hp:1,crawl:0,disarmed:false};
+    const facing=hall && room ? Math.PI : reception ? (room===0?1:-1)*Math.PI/2 : Math.atan2(x-gates[room].x,z-gates[room].z);
+    return {...model,reception,hall,armedAtPost:!reception && style===0,accessCard:!hall && (reception ? room===0 : style===0 || style===3),room,home,facing,hp:1,crawl:0,disarmed:false};
   });
   function warn(g,origin) {
     if(!g.searching || g.sleeping) g.warning=.55;
@@ -30,7 +31,7 @@ export function createGuards(scene,solids,player,reception=false) {
     const origin=new V(player.x,player.y+.2,player.z);
     for(const g of agents) {
       if(!g.hp || g.visible || (g.sleeping && !running)) continue;
-      if(reception && g.room && !g.departed && liftStops[0].top>0) continue;
+      if(reception && !hall && g.room && !g.departed && liftStops[0].top>0) continue;
       const ear=g.head.getWorldPosition(new V());
       if(ear.distanceTo(origin)>(running?14:5)) continue;
       if(clear(ear,origin) || clear(ear,new V(player.x,player.eye,player.z))) warn(g,origin);
@@ -47,12 +48,12 @@ export function createGuards(scene,solids,player,reception=false) {
         if(clue.isVector3) point.y+=.02;
         const dx=point.x-eye.x,dz=point.z-eye.z;
         if(eye.distanceTo(point)>37 || -dx*Math.sin(yaw)-dz*Math.cos(yaw)<peripheral*Math.hypot(dx,dz) || !clear(eye,point)) continue;
-        const team=reception && g.room ? agents.filter(b=>b.hp && b.room && b.departed):[g];
+        const team=reception && !hall && g.room ? agents.filter(b=>b.hp && b.room && b.departed):[g];
         for(const b of team) {
           b.found.add(body);
           if(!b.visible && !b.memory.confirmed) warn(b,point);
           b.warning=.55;
-          if(!reception || !b.room) continue;
+          if(!reception || hall || !b.room) continue;
           b.role=b===g?'inspect':'cover';
           b.investigate=b===g ? T.MathUtils.clamp(point.x-1.6,-33,29.8):Math.max(-33,b.root.position.x);
           b.wait=0;
@@ -65,7 +66,7 @@ export function createGuards(scene,solids,player,reception=false) {
   function hearShot(origin,suppressed=false,friendly=false) {
     const radius=suppressed ? 6 : reception ? 82 : 24;
     for(const g of agents) {
-      if((reception && g.room && !g.departed && liftStops[0].top>0) || !g.hp || g.visible || (friendly && g.memory.confirmed)) continue;
+      if((reception && !hall && g.room && !g.departed && liftStops[0].top>0) || !g.hp || g.visible || (friendly && g.memory.confirmed)) continue;
       const ear=g.head.getWorldPosition(new V());
       const range=ear.distanceTo(origin);
       if(range>radius || (range>radius/2 && !clear(ear,origin))) continue;
@@ -98,10 +99,13 @@ export function createGuards(scene,solids,player,reception=false) {
     const dx=player.x-eye.x,dz=player.z-eye.z,d=Math.hypot(dx,dz);
     const yaw=g.root.rotation.y;
     if(d>sightRange || d<.001 || -dx*Math.sin(yaw)-dz*Math.cos(yaw)<d*peripheral) return 0;
+    // Uma fresta sobre a testa ou um único ombro só gera suspeita.
+    const low=player.height<=1.04;
     let count=0;
-    for(const [offset,height] of [[0,.96],[0,.65],[-.24,.73],[.24,.73],[0,.26]]) {
+    for(const [offset,height] of [[0,low?.82:.94],[0,.63],[-.21,.7],[.21,.7],[0,.26]]) {
       const sample=new V(player.x+offset*dz/d,player.y+player.height*height,player.z-offset*dx/d);
-      if(clear(eye,sample)) count++;
+      const sx=sample.x-eye.x,sz=sample.z-eye.z;
+      if(-sx*Math.sin(yaw)-sz*Math.cos(yaw)>=Math.hypot(sx,sz)*peripheral && clear(eye,sample)) count++;
     }
     return count;
   }
@@ -120,7 +124,15 @@ export function createGuards(scene,solids,player,reception=false) {
       if(g.sleeping) continue;
       g.warning=Math.max(0,g.warning-dt);
       const escort=reception && g.room!==0;
-      if(escort && liftStops[0].top<0) g.departed=true;
+      if(hall && escort) {
+        const door=hallDoors[g.room-1];
+        if(!g.departed && (player.x>g.home.x-11 || g.memory.last || Math.abs(door.angle)>.2)) g.departed=true;
+        if(!g.departed) continue;
+        if(pos.z<door.z+.9) {
+          door.openSign=1;
+          door.hold=.6;
+        }
+      } else if(escort && liftStops[0].top<0) g.departed=true;
       g.bodyScan-=dt;
       if(g.bodyScan<=0 && !g.visible && !g.memory.confirmed && (!escort || g.departed)) {
         findBody(g);
@@ -130,7 +142,7 @@ export function createGuards(scene,solids,player,reception=false) {
       const mobility=prone ? .14 : g.legs.size ? .43 : 1;
       g.crawl=approach(g.crawl,prone?1:0,dt*2.5);
       const nearby=alive && !player.impact && (reception ?
-        (!g.room || player.x>=-37.05 || liftStops[0].top<0) && Math.hypot(player.x-pos.x,player.z-pos.z)<sightRange+.5 :
+        (hall || !g.room || player.x>=-37.05 || liftStops[0].top<0) && Math.hypot(player.x-pos.x,player.z-pos.z)<sightRange+.5 :
         player.z>=gate.z-3 && player.z<=gate.z+27);
       if(!nearby && !g.departed && !g.searching && !g.memory.last && !g.draw && pos.distanceTo(g.home)<.15) continue;
       g.scan-=dt;
@@ -151,7 +163,7 @@ export function createGuards(scene,solids,player,reception=false) {
       }
       if(g.visible) {
         g.searching=true;
-        if(reception || g.visible>=3) g.memory.confirmed=true;
+        if(g.visible>=3) g.memory.confirmed=true;
       }
       g.state=observe(g.memory,g.visible,g.visible?Math.min(dt,.1):dt,player);
       if(g.memory.confirmed) {
@@ -185,7 +197,26 @@ export function createGuards(scene,solids,player,reception=false) {
       let speed=0,waypoint;
       const startX=pos.x,startZ=pos.z;
       let scanning=false;
-      if(reception) {
+      if(hall) {
+        g.rest=approach(g.rest,alert || prone || g.disarmed ? 0:g.rest,dt*2.6);
+        if(escort && !prone) {
+          const door=hallDoors[g.room-1],exiting=pos.z<door.z+2;
+          if(exiting || (!sighted && !g.lock)) {
+            const x=exiting ? g.home.x : alert && g.memory.last ?
+              T.MathUtils.clamp(goal.x,-35,40) : g.home.x-3;
+            const z=exiting ? door.z+2.05 : alert && g.memory.last ?
+              T.MathUtils.clamp(goal.z,hallCenter-5.5,hallCenter+5.5) : hallCenter+(g.room-2)*2;
+            const dx=x-pos.x,dz=z-pos.z,d=Math.hypot(dx,dz);
+            if(d>(exiting?.01:.22) && (pos.z>=door.z+.9 || door.angle>1.28)) {
+              speed=Math.min(d/dt,mobility*(exiting?1.95:chase?5.2:1.54));
+              pos.x+=dx*speed*dt/d;
+              pos.z+=dz*speed*dt/d;
+              g.settle=.14;
+              if(!g.visible) waypoint={x,z};
+            } else scanning=!exiting && !g.visible;
+          }
+        } else scanning=chase && !g.visible && !g.memory.remaining;
+      } else if(reception) {
         // Duas faixas atravessam o vão antes de se abrirem rumo ao balcão.
         if(g.departed) g.delay=Math.max(0,g.delay-dt);
         if(g.role==='cover' && !agents.some(b=>b.hp && (b.role==='inspect' || b.role==='hold'))) {
@@ -267,7 +298,7 @@ export function createGuards(scene,solids,player,reception=false) {
       const look=waypoint || goal;
       const sweep=scanning || (g.searching && !g.visible && !waypoint && (!g.memory.last ||
         (chase && !g.cover && !reception && remaining<=.15)));
-      let heading=g.facing;
+      let heading=hall && escort && pos.z>hallCenter-6.1 ? Math.PI/2:g.facing;
       if(sweep) {
         if(chase && distance>.15) heading=Math.atan2(pos.x-goal.x,pos.z-goal.z);
         heading+=(reception && !g.room ? 1.22:2.65)*Math.sin(clock*.61+g.room*1.9);
