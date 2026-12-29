@@ -1,6 +1,6 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {table,areca} from "./atelier.js";
-import {upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
+import {lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
 import {station,cabin} from './campaign-lift.js?v=flow17';
@@ -241,6 +241,17 @@ export function createHall(scene,solids,tree,blank=false) {
         }
       }
     }
+    waterStations(lowerStations,lowerPots,[-1,1]);
+    const bench=[];
+    for(const side of [-1,1]) {
+      for(let j=0;j<=16;j++) {
+        const a=(side<0?j:16-j)*Math.PI/32;
+        bench.push([side*(.96+.225*Math.cos(a)),7.46-.225*Math.sin(a)]);
+      }
+    }
+    bench.unshift([-1.185,7.99]);
+    bench.push([1.185,7.99]);
+    for(const x of lowerStations) slab(bench,.34,.21,'bench',.035).position.x=x;
     site.updateMatrixWorld(true);
     return {site,light,step(){}};
   }
@@ -340,15 +351,18 @@ export function createHall(scene,solids,tree,blank=false) {
     }
   }
   } else {
+    waterStations(fountains,fountainPots,[-1]);
+  }
+  function waterStations(stations,pots,sides) {
     const fern=areca(5);
-    for(const x of fountainPots) {
+    for(const x of pots) for(const side of sides) {
       const pot=fern.clone();
-      pot.position.set(x,0,-7.48);
+      pot.position.set(x,0,side*7.48);
       pot.scale.setScalar(.64);
       pot.rotation.y=x;
       site.add(pot);
     }
-    for(const cx of fountains) {
+    for(const cx of stations) {
       box(cx,1.21,-7.96,2.44,.39,.078,'bench');
       box(cx,1.04,-7.62,2.46,.05,.76,'nickel');
       box(cx,1.07,-7.59,2.23,.015,.46,'basalt');

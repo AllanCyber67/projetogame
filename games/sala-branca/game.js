@@ -3,7 +3,7 @@ import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=flow17';
-import {createHall} from './hall.js?v=flow20';
+import {createHall} from './hall.js?v=flow21';
 import {blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
 import {createEntrance} from './entrance.js?v=flow13';
 import {createBar} from "./bar.js";

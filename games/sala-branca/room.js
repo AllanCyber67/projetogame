@@ -431,7 +431,7 @@ function blankBox(x,y,z,w,h,d,paint) {
   blankShell.push({x,y,z,w,h,d,paint});
 }
 // Dois lances por lado. Degraus, corrimãos e colisões compartilham o perfil.
-export const upperDeck={start:-3,count:24,tread:.56,rise:.16,inner:4.4,landing:3.2};
+export const upperDeck={start:-16,count:24,tread:.56,rise:.16,inner:4.4,landing:3.2};
 const {start,count,tread,rise,inner,landing}=upperDeck;
 const mid=start+count/2*tread,edge=mid+landing+count/2*tread,level=count*rise;
 const profile=[[start,0],[mid,level/2],[mid+landing,level/2],[edge,level]];
@@ -455,6 +455,15 @@ for(const side of [-1,1]) {
 }
 atriumBox(edge,blankZ+4-atriumZ,.1,2*inner,level+1.103,level-.16);
 pieces.at(-1).handrail=true;
+// Mobiliário do patamar inferior, espelhado em torno do eixo do corredor.
+export const lowerStations=[-32.5,-27.5,-19.5];
+export const lowerPots=[-34.8,-30,-25.2,-21.45,-17.55];
+for(const x of lowerStations) {
+  blankBox(x,.51,-7.62,2.44,1.02,.76,'bench');
+  atriumBox(x,blankZ+4-atriumZ+7.6,2.44,.8,.55,.34);
+}
+for(const x of lowerPots) for(const side of [-1,1])
+  roundPot(x,blankZ+4+side*7.48,.288,.5);
 blankBox(6,hallHeight+.5,0,84,1,16,'ceiling');
 blankBox(48.5,hallHeight/2,0,1,hallHeight,16,'wall');
 for(const s of [-1,1]) {
@@ -623,7 +632,7 @@ for(const side of [-1,1]) {
     hallColumns.push({x,side,width,base,top});
     atriumBox(x,hallCenter-atriumZ+side*(8-top/2),width,top,hallHeight);
     Object.assign(pieces.at(-1),{taper:base,wallSide:side});
-    if(x===start) continue;
+    if(x===doorColumns[1]) continue;
     const bottom=x>edge?level:0;
     const cut=base+(top-base)*bottom/hallHeight;
     upperColumns.push({x,side,width,base:cut,top,bottom});

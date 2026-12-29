@@ -2136,9 +2136,9 @@ import {blankZ,hallColumns,hallHeight,upperDeck,upperColumns} from './room.js';
   const center=blankZ+4;
   const {start,inner,level,edge,mid,landing}=upperDeck;
   const columns=pieces.filter(p=>p.taper && Math.abs(p.front-center)<10);
-  if(columns.length!==6 || upperColumns.length!==6 || columns.some(p=>p.x===start))
+  if(columns.length!==6 || upperColumns.length!==6 || columns.some(p=>p.x===-3))
     throw Error('Segundo par de pilares não removido');
-  for(const c of hallColumns.filter(c=>c.x!==start)) {
+  for(const c of hallColumns.filter(c=>c.x!==-3)) {
     const base=c.x>edge?level:0;
     if(!columns.some(p=>p.x===c.x && p.wallSide===c.side && p.taper===c.base &&
       p.depth===c.top && p.width===c.width && p.top===hallHeight && Math.abs(p.thickness+base-hallHeight)<1e-6))
@@ -2160,8 +2160,8 @@ import {blankZ,hallColumns,hallHeight,upperDeck,upperColumns} from './room.js';
     for(let i=0;i<130;i++) p.step({x:-1});
     if(p.x<edge || p.y!==level) throw Error('Queda na quina do guarda-corpo');
     for(const run of [false,true]) {
-      for(const x of [0,mid+landing/2,10]) {
-        const q=Object.assign(new Player(),{x,z:center+side*(inner+.38),y:x===0?.96:x===10?3.04:level/2});
+      for(const [x,y] of [[start+3,.96],[mid+landing/2,level/2],[start+13,3.04]]) {
+        const q=Object.assign(new Player(),{x,z:center+side*(inner+.38),y});
         for(let i=0;i<65;i++) q.step({jump:i===0,z:-side,run,fz:-side,grab:true});
         if(Math.abs(q.z-center)>=inner-.32 || q.impact) throw Error('Salto sobre corrimão '+x);
       }
