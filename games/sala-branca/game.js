@@ -1,4 +1,4 @@
-import {createAccess} from './access.js?v=44';
+import {createAccess} from './access.js?v=45';
 import {accessDemo} from './access-demo.js';
 import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
@@ -219,7 +219,7 @@ const access=createAccess(camera,solids,weapon,wind.burst);
 let demo;
 function readPanel(){
   if(wing.dead || player.impact || !access.open())return false;
-  keys.clear();jump=0;
+  if(access.active){keys.clear();jump=0;}
   return true;
 }
 
@@ -277,6 +277,7 @@ function draw(dt=0) {
     wing.focus();
     elevator.focus();
     focusDoor();
+    access.focus();
   }
   if(inAtrium) { shuttle.view(); sluice?.view(); }
   if(inAtrium && Math.abs(player.z-blankZ)>32 && Math.abs(player.z-hallCenter)>32) renderField(renderer,scene,camera,sluice);

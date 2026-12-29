@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {accessCard} from './weapon.js';
+import {nearAim} from './interaction.js';
 
 const cube=new T.BoxGeometry(), green=0x36ff97, red=0xff3322;
 function block(parent,x,y,z,w,h,d,color){
@@ -46,7 +46,11 @@ export function createAccess(camera,solids,weapon,sound){
       block(root,0,-.094,.062,.34,.046,.02,0x737880);
       block(root,0,-.094,.073,.31,.016,.004,0x08090a);
     }
-    panels.push({root,keys,sequence,led,onUnlock,accept});
+    const outline=block(root,0,0,.022,.462,.482,.043,0xffffff);
+    outline.material.dispose();
+    outline.material=new T.MeshBasicMaterial({color:0xffffff,side:T.BackSide});
+    outline.visible=false;
+    panels.push({root,keys,sequence,led,onUnlock,accept,outline});
     return root;
   }
   function move(dx,dy){
@@ -67,55 +71,56 @@ export function createAccess(camera,solids,weapon,sound){
   function cancel(){
     if(!current)return;
     if(!current.granted)paint(0);
-    current.card?.removeFromParent();
     current=null;
     cursor.hidden=true;
     document.body.classList.remove('reading');
   }
-  function open(){
+  const center=new T.Vector3(),normal=new T.Vector3(),aim=new T.Vector2();
+  let pending,delay;
+  function focus(){
+    if(!panels.length)return;
     camera.updateWorldMatrix(true,false);
+    ray.setFromCamera(aim,camera);
+    let target,best=Infinity;
     for(const p of panels){
-      if(p.granted)continue;
-      const center=p.root.localToWorld(new T.Vector3(0,0,.08));
-      const distance=center.distanceTo(camera.position);
-      if(distance>(p.sequence?3.4:1.65))continue;
-      ray.setFromCamera(mouse.set(0,0),camera);
-      const hit=ray.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(p.root.getWorldDirection(new T.Vector3()),center),new T.Vector3());
-      if(!hit || ray.ray.direction.dot(p.root.getWorldDirection(new T.Vector3()))>=0)continue;
-      p.root.worldToLocal(hit);
-      if(Math.max(Math.abs(hit.x),Math.abs(hit.y))>.29)continue;
-      ray.set(camera.position,center.sub(camera.position).normalize());
-      ray.far=distance-.012;
-      const blocked=ray.intersectObjects(solids,false).length;
-      ray.far=Infinity;
-      if(blocked)continue;
-      if(!p.sequence && (!weapon.cardInHand || !p.accept(weapon))){
-        sound('denied');
-        return true;
-      }
-      current=p;
-      time=progress=flash=result=exit=0;
-      wrong=false;
-      weapon.stop();weapon.aim(false);
-      document.body.classList.add('reading');
-      move(0,0);
-      if(!p.sequence){
-        p.card=new T.Group();
-        accessCard(p.card);
-        p.card.rotation.x=Math.PI/2;
-        p.root.add(p.card);
-        sound('swing');
+      if(p.granted || p===pending)continue;
+      p.root.localToWorld(center.set(0,0,.08));
+      if(ray.ray.direction.dot(p.root.getWorldDirection(normal))>=0)continue;
+      const score=nearAim(ray.ray,center,p.sequence?3.4:1.65,solids);
+      if(score<best){target=p;best=score;}
+    }
+    for(const p of panels)p.outline.visible=p===target;
+    return target;
+  }
+  function open(){
+    const p=focus();
+    if(!p)return false;
+    if(!p.sequence){
+      if(!weapon.cardInHand || !p.accept(weapon))sound('denied');
+      else{
+        pending=p;
+        delay=.14;
+        p.outline.visible=false;
+        weapon.swipeCard();
       }
       return true;
     }
-    return false;
+    p.outline.visible=false;
+    current=p;
+    time=progress=flash=result=exit=0;
+    wrong=false;
+    weapon.stop();weapon.aim(false);
+    document.body.classList.add('reading');
+    move(0,0);
+    return true;
   }
   function reject(){paint(red);sound('denied');result=time+.42;progress=0;wrong=false;}
-  function grant(){
-    current.granted=true;
-    paint(green);sound('chime');
-    exit=time+.66;
-    current.onUnlock();
+  function grant(p){
+    p.granted=true;
+    if(p.sequence){paint(green);exit=time+.66;}
+    else p.led.material.emissive.setHex(green);
+    sound('chime');
+    p.onUnlock();
   }
   function click(button){
     if(button===2)return close();
@@ -132,21 +137,18 @@ export function createAccess(camera,solids,weapon,sound){
     flash=time+.145;
   }
   function step(dt){
+    if(pending && (delay-=dt)<=0){
+      if(weapon.cardInHand)grant(pending);
+      pending=null;
+    }
     if(!current)return;
     time+=dt;
-    const {root,sequence,card}=current;
+    const {root,sequence}=current;
     if(flash && time>=flash){
       flash=0;paint(0);
-      if(progress===sequence.length)wrong?reject():grant();
+      if(progress===sequence.length)wrong?reject():grant(current);
     }
     if(result && time>=result){paint(0);result=0;}
-    if(card?.parent){
-      const t=T.MathUtils.smoothstep(time,0,.24);
-      card.position.set(.34-.68*t,.045-.16*t,.11+.16*(2*t-1)**2);
-      card.rotation.y=.24-.48*t;
-      if(t===1){card.removeFromParent();grant();cancel();}
-    }
-    if(!sequence)return;
     if(exit && time>=exit)return cancel();
     const approach=exit?Math.min(time,exit-.28):time;
     const mix=T.MathUtils.smoothstep(approach,0,.32)*(exit?T.MathUtils.smoothstep(exit-time,0,.28):1);
@@ -156,7 +158,7 @@ export function createAccess(camera,solids,weapon,sound){
     camera.updateMatrixWorld();
     cursor.hidden=!sequence||time<.32||!!exit||progress===sequence.length;
   }
-  return {mount,open,close,move,click,cancel,step,
+  return {mount,focus,open,close,move,click,cancel,step,
     get active(){return !!current;},
     get idle(){return !!current?.sequence && time>=.32 && !flash && !exit && !result;}
   };

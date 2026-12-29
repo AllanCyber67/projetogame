@@ -268,9 +268,12 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     for(const item of items) item.outline.visible=item===selected;
     return selected;
   }
+  let swipe=.34;
+  function swipeCard(){swipe=0;burst('swing');}
   let slot='empty',lastScroll=-Infinity;
   function equip(next) {
     automatic=false;
+    swipe=.34;
     slot=next;
     armed=slot==='gun';
     aim=false;
@@ -758,6 +761,16 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         f.scale.z+=((i===0 && hand>0?.54:.73)-f.scale.z)*pose;
       });
     }
+    // Move o mesmo punho que prende o cartão antes de resolver o cotovelo.
+    if(swipe<.34){
+      swipe=Math.min(.34,swipe+dt);
+      const reach=ease(swipe,0,.105)*(1-ease(swipe,.19,.34));
+      const sweep=ease(swipe,.065,.22);
+      grip.position.lerp(new V(.22-.36*sweep,-.025-.05*sweep,-.57),reach);
+      grip.rotation.z+=reach*(.24-.52*sweep);
+      grip.rotation.y-=reach*(.15+.28*sweep);
+      grip.rotation.x+=reach*.18;
+    }
     const twistBody=driveShoulder*hand-.52*(running?jogging:0)*Math.cos(phase-.07);
     const elbow=.35-.105*ads+.14*pace*(1-inspect);
     for(let i=0;i<2;i++) {
@@ -839,7 +852,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     rounds=capacity;
     equip(testCard?'card':'gun');
   }
-  return {get cardInHand(){return slot==='card' && cards>0;},startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
+  return {swipeCard,get cardInHand(){return slot==='card' && cards>0;},startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
     aim(value){aim=armed && value;}
   };
 }
