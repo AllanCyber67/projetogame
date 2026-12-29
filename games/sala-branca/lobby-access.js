@@ -3,7 +3,7 @@ import {pieces} from './room.js';
 import {group,box} from './pistol.js';
 import {bindLeaf,pushLeaf} from './doors.js';
 import {station,cabin} from './campaign-lift.js?v=flow41';
-import {createLock} from './locks.js';
+import {createLock} from './locks.js?v=49';
 
 const z=19.55, steel=0x526778, trim=0x263644, stone=0xd3dce2;
 function collider(x,cz,w,d,h){
@@ -14,7 +14,7 @@ function collider(x,cz,w,d,h){
 }
 
 export function lobbyAccess(lobby,solids,access,camera,weapon,sound){
-  const targets=new Map(),locks=[],leaves=[],motors=[];
+  const targets=[],locks=[],leaves=[],motors=[];
   function wall(x,w,h,b=0,cz=z,d=.32){
     collider(x,cz,w,d,h).thickness=h-b;
     solids.push(box(lobby,stone,w,h-b,d,x,(h+b)/2,cz));
@@ -100,7 +100,16 @@ export function lobbyAccess(lobby,solids,access,camera,weapon,sound){
       lock.panel.position.set(lift?x+1.98:x-w/2-.43,1.36,z-(lift?.4:.162));
     }
     for(const leaf of hinges)leaf.lock=lock;
-    assembly.traverse(m=>{if(m.isMesh)targets.set(m,lock);});
+    // Um alvo fixo evita que a vibração ou a emenda entre folhas interrompa o foco.
+    const border=group(lobby);
+    border.position.set(x,h/2,z);
+    border.visible=false;
+    const white=new T.MeshBasicMaterial({color:0xffffff,toneMapped:false});
+    for(const side of [-1,1]){
+      box(border,trim,.032,h,.012,side*(w/2-.026),0,0).material=white;
+      box(border,trim,w-.02,.032,.012,0,side*(h/2-.026),0).material=white;
+    }
+    targets.push({lock,border,x,w,h,lift});
     locks.push(lock);
     if(moving.length)motors.push(dt=>{
       if(lock.locked || travel>=1)return;
@@ -118,14 +127,30 @@ export function lobbyAccess(lobby,solids,access,camera,weapon,sound){
   wall((edge+24)/2,24-edge,4.5);
   const ray=new T.Raycaster(),center=new T.Vector2();
   ray.far=6;
+  const point=new T.Vector3();
+  let highlighted;
+  function focus(skip=false){
+    if(highlighted)highlighted.visible=false;
+    if(skip || Math.abs(camera.position.z-z)>6 || camera.position.x< -3)return;
+    camera.updateWorldMatrix(true,false);
+    ray.setFromCamera(center,camera);
+    const {origin,direction}=ray.ray;
+    const t=(z-origin.z)/direction.z;
+    if(!(t>0 && t<=6))return;
+    ray.ray.at(t,point);
+    const match=targets.find(p=>p.lock.locked && Math.abs(point.x-p.x)<=p.w/2+.025 &&
+      point.y>=0 && point.y<=p.h);
+    if(!match)return;
+    ray.far=Math.max(0,t-.21/Math.abs(direction.z));
+    if(ray.intersectObjects(solids,false).length)return;
+    highlighted=match.border;
+    highlighted.position.z=z+Math.sign(origin.z-z)*(match.lift?.31:.13);
+    highlighted.visible=true;
+    return match.lock;
+  }
   return {
-    press(){
-      if(Math.abs(camera.position.z-z)>6 || camera.position.x< -3)return false;
-      camera.updateWorldMatrix(true,false);
-      ray.setFromCamera(center,camera);
-      const hit=ray.intersectObjects(solids,false)[0];
-      return targets.get(hit?.object)?.tryOpen(weapon.hasKey);
-    },
+    focus,
+    press(){return focus()?.tryOpen(weapon.keyInHand);},
     step(player,dt){
       for(const lock of locks)lock.step(dt);
       for(const motor of motors)motor(dt);

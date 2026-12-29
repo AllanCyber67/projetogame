@@ -30,6 +30,15 @@ function pickup(root,gun,card=false) {
   return {root,gun,card,parts,outline};
 }
 
+function keyModel(root){
+  const brass=0xd79c41;
+  const ring=new T.Mesh(new T.TorusGeometry(.039,.009,8,24),new T.MeshStandardMaterial({color:brass,metalness:.4}));
+  ring.rotation.x=Math.PI/2;
+  root.add(ring);
+  box(root,brass,.16,.014,.025,.11,0,0);
+  for(const u of [.112,.147,.181])box(root,brass,.016,.012,.022,u,0,.021);
+}
+
 export function accessCard(root) {
   const profile=new T.Shape();
   for(const [x,y,start] of [[.083,.048,0],[-.083,.048,1],[-.083,-.048,2],[.083,-.048,3]])
@@ -99,6 +108,10 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   let loose=0,suppressed=false;
   const looseView=suppressor(grip);
   looseView.position.set(-.025,-.075,.055);
+  const keyView=group(grip);
+  keyModel(keyView);
+  keyView.position.set(-.012,-.012,-.036);
+  keyView.rotation.set(1.14,2.5,0);
   const cardView=group(grip);
   accessCard(cardView);
   cardView.rotation.x=1.22;
@@ -154,10 +167,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     key.position.set(x-.32,y,z);
     accessCard(card);
     items.push({...pickup(card,false,true),lobbyCard:true});
-    const brass=0xd79c41;
-    box(key,brass,.16,.022,.03,0,0,0);
-    box(key,brass,.079,.024,.089,-.088,0,0);
-    for(const u of [.035,.073])box(key,brass,.018,.022,.035,u,0,.024);
+    keyModel(key);
     items.push({...pickup(key,false),key:true});
   }
   // Uma única lista para o jogador e os guardas. Só entram armas já assentadas.
@@ -306,6 +316,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     const slots=['empty'];
     if(held) slots.push('gun');
     if(cards) slots.push('card');
+    if(hasKey) slots.push('key');
     if(loose) slots.push('suppressor');
     if(slots.length===1) return;
     lastScroll=performance.now();
@@ -347,7 +358,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       if(selected.suppressor) {
         loose++;
       }
-      else if(selected.key)hasKey=true;
+      else if(selected.key){hasKey=true;if(!armed)equip('key');}
       else if(selected.card) {cards++;pass ||= !!selected.pass;if(selected.lobbyCard && !armed)equip('card');}
       else if(selected.gun) {
 
@@ -618,6 +629,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     grip.rotation.x+=pump*.31;
     grip.rotation.z-=pump*.14;
     looseView.visible=slot==='suppressor';
+    keyView.visible=slot==='key';
     cardView.visible=slot==='card';
     if(carrying) {
       grip.position.x+=.105*lift;
@@ -758,7 +770,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         right.position.set(0,.016*lift,-.003*lift);
         if(armed || carrying) {
           gun.root.visible=longGun.root.visible=m.visible=false;
-          cardView.visible=looseView.visible=false;
+          keyView.visible=cardView.visible=looseView.visible=false;
         }
         left.position.lerp(new V(-.19,-.17,-.35),pose);
       }
@@ -830,7 +842,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   }
   let saved;
   function checkpoint() {
-    saved={held:!!held,rifle:!!held?.rifle,rounds,suppressed,loose,cards,pass,slot,rifleSpare:[...rifleSpare],spare:[...spare]};
+    saved={held:!!held,rifle:!!held?.rifle,rounds,suppressed,loose,cards,hasKey,pass,slot,rifleSpare:[...rifleSpare],spare:[...spare]};
   }
   function restore() {
     shots.reset();
@@ -846,7 +858,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     }
     startCampaign();
     if(!saved) return;
-    ({rounds,suppressed,loose,cards,pass}=saved);
+    ({rounds,suppressed,loose,cards,hasKey,pass}=saved);
     spare.push(...saved.spare);
     rifleSpare.push(...saved.rifleSpare);
     held=null;
@@ -874,7 +886,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     rounds=capacity;
     equip('gun');
   }
-  return {placeCredentials,get hasKey(){return hasKey;},swipeCard,get cardInHand(){return slot==='card' && cards>0;},startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
+  return {placeCredentials,get keyInHand(){return hasKey && slot==='key';},swipeCard,get cardInHand(){return slot==='card' && cards>0;},startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
     aim(value){aim=armed && value;}
   };
 }

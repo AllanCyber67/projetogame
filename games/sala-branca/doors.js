@@ -147,7 +147,7 @@ export function doorFocus(camera,solids) {
     let best=reach;
     for(const mesh of solids) {
       const swing=swings.get(mesh);
-      if(!swing) continue;
+      if(!swing || swing.leaf.lock?.locked) continue;
       const {leaf,pair}=swing;
       const distance=leaf.origin===undefined ? Math.hypot(camera.position.x-leaf.x,camera.position.z-leaf.z)
         : Math.hypot(camera.position.x-leaf.z,camera.position.z-leaf.origin-leaf.x);
@@ -168,7 +168,7 @@ export function doorFocus(camera,solids) {
     if(!selected.length) {
       let score=Infinity;
       for(const mesh of solids) {
-        if(!swings.has(mesh)) continue;
+        if(!swings.has(mesh) || swings.get(mesh).leaf.lock?.locked) continue;
         local.copy(ray.ray).applyMatrix4(inv.copy(mesh.matrixWorld).invert());
         const g=mesh.geometry;
         if(!g.boundingBox) g.computeBoundingBox();

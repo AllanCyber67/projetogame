@@ -14,7 +14,8 @@ export function createLock({access,parent,sound,credential,unlock,shake}){
     tryOpen(hasKey){
       if(!locked)return false;
       if(credential==='key' && hasKey){release();sound('relay');return true;}
-      if(age>.48){age=0;sound('locked');}
+      age=0;
+      sound('locked');
       return true;
     },
     step(dt){

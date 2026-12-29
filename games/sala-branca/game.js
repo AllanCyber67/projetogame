@@ -1,5 +1,5 @@
 import {createAccess} from './access.js?v=48';
-import {lobbyAccess} from './lobby-access.js';
+import {lobbyAccess} from './lobby-access.js?v=49';
 import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
@@ -222,7 +222,7 @@ function setupLobby(){
 }
 function readPanel(){
   if(wing.dead || player.impact || !access.open())return false;
-  if(access.active){keys.clear();jump=0;}
+  if(access.active){lockTests?.focus(true);keys.clear();jump=0;}
   return true;
 }
 
@@ -279,7 +279,8 @@ function draw(dt=0) {
     wing.focus();
     elevator.focus();
     focusDoor();
-    access.focus();
+    const panelTarget=access.focus();
+    lockTests?.focus(!!panelTarget);
   }
   if(inAtrium) { shuttle.view(); sluice?.view(); }
   if(inAtrium && Math.abs(player.z-blankZ)>32 && Math.abs(player.z-hallCenter)>32) renderField(renderer,scene,camera,sluice);
