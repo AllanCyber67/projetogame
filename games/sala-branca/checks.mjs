@@ -1269,7 +1269,7 @@ for(const crawl of [0,1]) {
   squad.hearShot(new Three.Vector3(1.4,player.eye,43),true);
   if(guard.memory.last) throw Error('Disparo abafado ouvido a sete metros');
   squad.hearShot(source,true);
-  if(!guard.memory.last) throw Error('Disparo abafado ignorado a três metros');
+  if(guard.memory.last || guard.searching) throw Error('Silenciador alertou guarda próximo');
   squad.reset();
   squad.hearShot(source);
   source.z=0;
@@ -1612,7 +1612,7 @@ for(const [x,start,dir,limit] of [[47.12,4.8,-1,-1.065],[-13,6,1,6.71],[-23,4,1,
 }
 
 {
-  const door=hallDoors[0],saved={...door};
+  const door=hallDoors[0],saved={...door},leaf=stalls.at(-1),savedLeaf={...leaf};
   const player=Object.assign(new Player(),{x:-30,z:hallZ+84});
   const squad=createGuards(new Three.Scene(),[],player,'hall');
   const guard=squad.agents[1];
@@ -1624,7 +1624,7 @@ for(const [x,start,dir,limit] of [[47.12,4.8,-1,-1.065],[-13,6,1,6.71],[-23,4,1,
     if((guard.cornerTime>1)!==suspicious || guard.root.position.z<=door.z)
       throw Error('Inspeção na porta lateral');
   }
-  Object.assign(door,saved);
+  Object.assign(door,saved); Object.assign(leaf,savedLeaf);
 }
 
 if(!hallStaircase) {
@@ -2259,7 +2259,10 @@ for(const side of arrivalSides){
 }
 {
   const p=Object.assign(new Player(),{x:-16,z:blankZ+4,eye:1.53});
-  const squad=createGuards(new Three.Scene(),[],p,{side:arrivalSides[0]});
+  const screen=new Three.Mesh(new Three.BoxGeometry(.2,8,16));
+  screen.position.set(1,4,blankZ+4);
+  screen.updateMatrixWorld();
+  const squad=createGuards(new Three.Scene(),[screen],p,{side:arrivalSides[0]});
   const posts=squad.agents.filter(g=>!g.dormant);
   const desk=posts.find(g=>!g.rifle);
   if(posts.length!==3 || desk.sleeping || posts.filter(g=>g.rifle && g.home.y===upperDeck.level).length!==2) throw Error('Postos do segundo andar');
@@ -2285,7 +2288,7 @@ for(const side of arrivalSides){
         throw Error('Sentinela atravessou o corrimão');
     }
   }
-  if(sentries.some(g=>g.root.position.x>-21 || g.root.position.y!==0)) throw Error('Investigação do disparo');
+  if(sentries.some(g=>Math.abs(g.root.position.x+22)>2 || g.root.position.y!==0)) throw Error('Investigação do disparo');
   if(!shots || high<1 || desk.root.position.x>=postDesk.front || desk.root.position.y!==0 ||
     squad.agents.filter(g=>g.dormant).length!==2) throw Error('Salto do guarda');
   squad.deploy();
@@ -2326,4 +2329,77 @@ for(const x of [-1,1]) for(const run of [false,true]){
     if(x>0?p.x>73.6:p.x<71.8) break;
   }
   if(x>0?p.x<=73.6:p.x>=71.8) throw Error('Salto bloqueado no balcão');
+}
+import {rollingChair} from './chair.js';
+import {chairParts} from './room.js';
+{
+  const model=new Three.Group(),chair=rollingChair(model);
+  const p=Object.assign(new Player(),{x:74.4,z:blankZ+4.83,y:upperDeck.level});
+  const input={x:1,z:0,fx:1,fz:0,run:true};
+  for(let i=0;i<60;i++){chair.push(p,input,tick);p.step(input);}
+  if(model.position.x<76 || model.position.x>76.55 || Math.abs(model.rotation.y+Math.PI/2)<.1 ||
+     chairParts[0].x!==model.position.x) throw Error('Rodízios, giro ou colisão da cadeira');
+  for(let i=0;i<600;i++) chair.push(p,{x:0,z:0},tick);
+  const rest=model.rotation.y;
+  chair.push(p,{x:0,z:0},tick);
+  if(rest!==model.rotation.y) throw Error('Cadeira não parou');
+  chair.reset();
+  if(chairParts[0].x!==75.68) throw Error('Cadeira fora do ponto inicial');
+}
+{
+  const squad=createGuards(new Three.Scene(),[],new Player(),{side:arrivalSides[0]});
+  const g=squad.agents.at(-1);
+  const point=g.home.clone();
+  squad.hearShot(point,true);
+  if(squad.agents.some(a=>a.searching || a.inquiry)) throw Error('Silenciador denunciou jogador');
+  squad.hearShot(point);
+  point.x=11;
+  squad.hearShot(point);
+  if(g.inquiry.at(-1)[0]!==11 || g.memory.last.x!==11) throw Error('Origem anterior do disparo');
+}
+for(const count of [1,3,4,7]){
+  const p=new Player(),squad=createGuards(new Three.Scene(),[],p,'hall');
+  const door=hallDoors[1], saved={...door},x=door.x+.66;
+  const group=squad.agents.filter(g=>g.reserve).slice(0,count);
+  for(const [i,g] of group.entries()){
+    g.root.position.set(x+i*.34,0,door.z+4+i*.6);
+    g.dormant=false;
+    g.searching=true;
+  }
+  const point=new Three.Vector3(x,1.5,door.z-4);
+  const step=()=>{
+    squad.team.tick(1/30);
+    for(const g of group) squad.team.route(g,1/30,1);
+    pushLeaf(door,p,1/30);
+  };
+  squad.team.investigate(point);
+  for(let i=0;i<240;i++) step();
+  const held=group.filter(g=>g.root.position.z>door.z);
+  if(held.length!==Math.max(0,Math.min(count-3,Math.floor(count/2)))) throw Error('Divisão da equipe '+count+' '+held.length);
+  squad.hearShot(point);
+  for(let i=0;i<150;i++) step();
+  if(group.some(g=>g.root.position.z>=door.z)) throw Error('Cobertura não reagiu ao novo tiro');
+  Object.assign(door,saved);
+}
+for(const n of [0,1,3]){
+  const player=Object.assign(new Player(),{x:-90,z:hallZ+4});
+  const squad=createGuards(new Three.Scene(),[],player,'hall');
+  const group=squad.agents.filter(g=>g.reserve).slice(0,3);
+  const body=squad.agents[0];
+  body.hp=0;
+  for(const other of squad.agents.slice(1,5)) other.dormant=true;
+  body.root.position.set(0,0,hallZ+4);
+  for(const [i,g] of group.entries()){
+    g.dormant=false;
+    g.rifle=i>=n;
+    g.root.position.set(5,0,hallZ+4+i*.6);
+    g.root.rotation.y=Math.PI/2;
+  }
+  const inspectors=new Set();
+  for(let i=0;i<75;i++){
+    squad.update(1/30,i/30,true,()=>{});
+    for(const g of group) if(g.duck>.45) inspectors.add(g);
+  }
+  if(inspectors.size!==Math.min(1,n) || [...inspectors].some(g=>g.rifle) || group.some(g=>!g.searching))
+    throw Error('Inspeção de corpo '+n+' '+inspectors.size);
 }

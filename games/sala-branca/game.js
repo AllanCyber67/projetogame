@@ -3,7 +3,7 @@ import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=flow41';
-import {createHall} from './hall.js?v=flow40';
+import {createHall} from './hall.js?v=flow42';
 import {upperDeck,shutterX,blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
 import {createEntrance} from './entrance.js?v=flow13';
 import {createBar} from "./bar.js";
@@ -477,6 +477,7 @@ function frame(now) {
       crouch,jump:launch,edgeLaunch:launch && !grounded
     };
     const feetY=player.y;
+    entrance.pushChair?.(player,input,tick);
     player.step(input);
     climbSounds(player,player.y-feetY);
     if(player.pipe) { crouch=false; yaw+=player.pipe.delta; }

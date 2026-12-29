@@ -1,3 +1,4 @@
+import {rollingChair} from './chair.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {table,areca} from "./atelier.js";
 import {waitingHall,receptionArc,cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,postDesk,deskEdge,deskEnds,seatExtent} from './room.js';
@@ -302,9 +303,13 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
         portal.position.set(x,level,s*(14-36));
         site.add(portal);
         station(portal,0,true,solids);
+        // A luz hemisférica dos portais pertence à sala, mesmo vista do corredor.
+        portal.traverse(m=>{
+          if(m.material?.isMeshStandardMaterial) m.material.onBeforeCompile=portalLighting;
+        });
       }
     }
-    officeChair(site,level);
+    const chair=rollingChair(officeChair(site,level));
     for(const [y,h,paint,inset] of [[0,.11,'trim',.12],[.11,.7,'bench',.055],[.81,.05,'trim',.035],[.86,.1,'wall',0]]){
       const rim=[],inside=[];
       for(let i=-46;i<=46;i++){
@@ -337,7 +342,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     });
     for(const m of art.parts) m.userData.shootCamera=cycle.shoot;
     site.updateMatrixWorld(true);
-    return {site,light,...cycle,step(player,dt){
+    return {site,light,...cycle,pushChair:chair.push,reset(){cycle.reset();chair.reset();},step(player,dt){
       stairShade=T.MathUtils.smoothstep(player.x,36.5,39.5);
       cycle.step(player,dt);
       art.update(dt);
@@ -690,8 +695,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
 function officeChair(site,level){
   const chair=new T.Group();
   site.add(chair);
-  chair.position.set(75.68,level,.95);
-  chair.rotation.y=-Math.PI/2;
+  chair.position.y=level;
   const finish=(color,metalness=0)=>new T.MeshStandardMaterial({color,metalness,roughness:metalness?.48:.87});
   const frame=finish(0x353639,.4),rubber=finish(0x1e2022),cloth=finish(0x777778),steel=finish(0x999999,.55);
   function add(parent,geo,mat,x,y,z){
@@ -735,4 +739,14 @@ function officeChair(site,level){
     pad(chair,.036,.282,.082,.012,frame,side*.298,.575,-.043);
     pad(chair,.076,.052,.32,.02,rubber,side*.298,.728,.016);
   }
+  return chair;
+}
+
+function portalLighting(shader){
+  const sky=new T.Color(0xe3edff).multiplyScalar(.55);
+  const ground=new T.Color(0x98a5b4).multiplyScalar(.55);
+  const chunk=T.ShaderChunk.lights_fragment_begin.replace(
+    'getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )',
+    `mix(vec3(${ground.toArray()}),vec3(${sky.toArray()}),.5+.5*dot(geometryNormal,hemisphereLights[i].direction))`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',chunk);
 }

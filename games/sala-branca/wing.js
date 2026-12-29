@@ -3,7 +3,7 @@ import {projectiles} from './ballistics.js';
 import {updateAlert} from './alert.js';
 import {guardImpacts} from './guard-impact.js';
 import {createGuards} from './guards.js';
-import {acoustic} from './hall-response.js?v=flow10';
+import {acoustic} from './hall-response.js?v=flow42';
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';

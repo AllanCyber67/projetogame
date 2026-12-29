@@ -15,7 +15,7 @@ export function guardFalls() {
     if(second ? p.top-p.thickness>upperDeck.level+2 : (!ground && (p.front<24 || p.back>103)) || p.top-p.thickness>3) continue;
     const b=loungeBody(p);
     world.addBody(b);
-    if(p===shutter || gates.some(g=>g.leaves.includes(p))) doors.push({p,b});
+    if(p.offset!==undefined || p===shutter || gates.some(g=>g.leaves.includes(p))) doors.push({p,b});
   }
 
   world.solver.iterations=18;

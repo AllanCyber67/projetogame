@@ -974,6 +974,7 @@ for(const side of [-1,1]){
 }
 
 // Coordenadas locais da sala de espera, a partir do piso elevado.
+export const chairParts=[];
 export const waitingHall={seat:40.1,fern:42.7,water:45.3,lifts:[54.15,59.85],palm:57};
 export const receptionArc=z=>72.25+2.15*(z/3.45)**2;
 {
@@ -986,8 +987,12 @@ export const receptionArc=z=>72.25+2.15*(z/3.45)**2;
     roundPot(waitingHall.palm,center+s*13.14,.54,.936,level);
     for(const x of waitingHall.lifts) solid(x,s*13.88,4.4,.24,3.7);
   }
-  roundPot(75.68,center+.95,.34,.54,level);
-  solid(75.96,.95,.12,.55,1.19,.54);
+  for(const offset of [0,-.15,.15]){
+    const part=offset ? roundPot(75.95,center+.95+offset,.134,.65,level+.54)
+                      : roundPot(75.68,center+.95,.34,.54,level);
+    part.offset=offset;
+    chairParts.push(part);
+  }
   for(let i=-23;i<23;i++){
     const z=(i+.5)*.15,front=receptionArc(z);
     const back=Math.min(front+.94,74.4);

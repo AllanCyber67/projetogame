@@ -17,20 +17,26 @@ export function response(agents) {
   const door=hallDoors[0];
   let lead,release=false,call=0,arrival=0,report,wave=0,delay=0;
   const requests=[0,0];
-  let target,entry,scout,scan,wait,outside;
+  let target,entry,scout,scan,wait,commit;
+  const outside=new Set();
+  function advance(){
+    commit=true;
+    outside.clear();
+  }
   const stack=new Set();
   function clearStack() {
-    for(const g of stack) g.reinforce=false;
+    outside.clear();
     stack.clear();
-    outside=scout=null;
+    scout=null;
+    commit=false;
     scan=wait=0;
   }
-  function investigate(point) {
+  function investigate(point,shot=false) {
     const next=hallDoors.find(d=>point.z<d.z && Math.abs(point.x-d.x-.66)<(d.x<0?9:6));
     if(next!==entry) {
       entry=next;
       clearStack();
-    }
+    } else if(shot && entry && scan>=1.12) advance();
     target={x:point.x,z:point.z};
   }
   function reset() {
@@ -44,33 +50,35 @@ export function response(agents) {
     requests.fill(0);
     wave=delay=0;
   }
-  function tick(dt) {
+  function tick(dt,witness) {
     delay=Math.max(0,delay-dt);
     if(report) arrival+=dt;
-    const witness=agents.find(g=>g.hp && !g.dormant && g.visible>=3 && g.memory.last);
     if(witness) investigate(witness.memory.last);
     if(!target && report) investigate(report);
     if(entry) {
       for(const g of agents) {
         if(!g.hp || !g.room || g.dormant || g.armored || g.disarmed || g.legs.size===2 || g.dazed) {
-          if(stack.delete(g) && outside && g!==outside) {
-            outside.reinforce=true;
-            outside=null;
-          }
+          if(stack.delete(g) && !outside.delete(g)) advance();
           continue;
         }
         if(!g.reserve && (!g.searching || g.root.position.z<entry.z+.88)) continue;
+        if(!stack.has(g)) g.entryOrder=stack.size;
         stack.add(g);
       }
-      if(!stack.has(outside)) outside=null;
     }
     if(entry && !stack.has(scout)) {
       const dist=g=>Math.hypot(g.root.position.x-entry.x-.66,g.root.position.z-entry.z);
       scout=[...stack]
         .sort((a,b)=>dist(a)-dist(b))[0];
     }
-    if(entry && !outside && stack.size>1)
-      outside=[...stack].find(g=>g!==scout && !g.reinforce && g.root.position.z>entry.z+1);
+    if(entry && !commit){
+      outside.delete(scout);
+      const count=Math.max(0,Math.min(stack.size-3,Math.floor(stack.size/2)));
+      if(outside.size<count) for(const g of stack){
+        if(g!==scout && g.root.position.z>entry.z+1) outside.add(g);
+        if(outside.size>=count) break;
+      }
+    }
     if(scan>=1.12) wait+=dt;
     if(!report) return;
     for(const g of agents) {
@@ -113,7 +121,7 @@ export function response(agents) {
         pos.x+=(x-pos.x)*speed*dt/distance;
         pos.z+=(z-pos.z)*speed*dt/distance;
       }
-      return {speed,waypoint: g.visible>=3?null:{x,z}};
+      return {speed,waypoint: g.visible>=3 || distance<.05 ? null:{x,z}};
     }
     if(g.armored) {
       // Distância ao longo dos dois lances, com o mesmo perfil dos degraus de room.js.
@@ -154,12 +162,13 @@ export function response(agents) {
           const drift=.53*Math.sin(pos.x*.22+rank*2.8);
           return walk(x+side*.7,hallCenter+side*(.7+.34*(rank%5))+drift,rate);
         }
-        if(g===outside && g!==scout) {
-          const post=walk(x+side*1.45,z+1.62,rate);
+        if(outside.has(g)) {
+          const slot=[...outside].indexOf(g);
+          const post=walk(x+(slot%2?1:-1)*1.45,z+1.62+.9*Math.floor(slot/2),rate);
           if(post.speed<.1 && !g.visible) post.waypoint={x,z:z-.65};
           return post;
         }
-        if(g!==scout && (scan<1.12 || wait<.26*(rank+1)) && pos.z>z)
+        if(g!==scout && (scan<1.12 || wait<.19*(1+g.entryOrder)) && pos.z>z)
           return walk(x+side*(1.65+.28*(rank%4)),z+2.1+.42*(rank%5),rate);
         if(pos.z>z+1) return walk(x,z+.92,rate);
         entry.forced=true;
@@ -174,11 +183,13 @@ export function response(agents) {
           return {checking:1};
         }
         if(pos.z>z-1) return walk(x,z-1.1,rate);
-        if(g.visible>=3 && pos.z<z-2) return {};
+        if(pos.z<z-2 && (g.visible>=3 || g.role==='inspect')) return {};
         return walk(x+side*(.78+.33*(rank%4)),Math.max(z-5.7,Math.min(z-2.4,target.z))+.37*(rank%3),rate);
       }
-      return walk(Math.max(-34,Math.min(38,target.x+side*(1+g.index))),Math.max(hallCenter-3,Math.min(hallCenter+3,target.z)),rate);
+      return walk(Math.max(-34,Math.min(38,target.x+side*(.7+.48*(rank%4)))),Math.max(hallCenter-3,Math.min(hallCenter+3,target.z)),rate);
     }
+    if(g.room && g.searching && !g.disarmed && pos.z>=door.z+2 && !g.visible && target && !entry)
+      return walk(Math.max(-34,Math.min(38,target.x)),Math.max(hallCenter-4,Math.min(hallCenter+4,target.z)),4.65);
     if(!g.seated || g.disarmed || g.grabTime<1.54 || !g.searching) return null;
     const side=g.room===2?-1:1;
     if(g.memory.last?.z<door.z && pos.z<door.z) return {};
@@ -210,5 +221,5 @@ export function response(agents) {
     const goal=g.memory.last;
     return walk(Math.max(-34,Math.min(40,goal.x+side)),Math.max(hallCenter-3,Math.min(hallCenter+3,goal.z)),4.1);
   }
-  return {entering:g=>stack.has(g),investigate,tick,dispatch,route,reset,requests,get calling(){return call>0 && call<2.25;},get arrival(){return arrival;}};
+  return {covering:g=>outside.has(g),entering:g=>stack.has(g),investigate,tick,dispatch,route,reset,requests,get calling(){return call>0 && call<2.25;},get arrival(){return arrival;}};
 }
