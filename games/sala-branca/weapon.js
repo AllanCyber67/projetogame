@@ -30,7 +30,7 @@ function pickup(root,gun,card=false) {
   return {root,gun,card,parts,outline};
 }
 
-function accessCard(root) {
+export function accessCard(root) {
   box(root,0xfff6dd,.19,.008,.12,0,0,0);
   box(root,0x123039,.19,.002,.032,0,.005,-.034);
   box(root,0x00cbb6,.043,.002,.12,-.073,.007,0);
@@ -822,8 +822,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     }
     equip(saved.slot);
   }
-  function startCampaign() {
-    punch=cards=0;nextHand=-1;queued=false;
+  function startCampaign(testCard=false) {
+    punch=0;cards=testCard?1:0;nextHand=-1;queued=false;
     pass=false;
     const root=new T.Group();
     pistol(root);
@@ -836,9 +836,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     selected=null;
     handling=new Handling();
     rounds=capacity;
-    equip('gun');
+    equip(testCard?'card':'gun');
   }
-  return {startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
+  return {get cardInHand(){return slot==='card' && cards>0;},startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
     aim(value){aim=armed && value;}
   };
 }

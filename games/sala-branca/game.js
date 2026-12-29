@@ -1,3 +1,5 @@
+import {createAccess} from './access.js';
+import {accessDemo} from './access-demo.js';
 import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
@@ -213,6 +215,14 @@ const elevator=createElevator(lobby,solids,camera,player,wind.burst);
 const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
 const bar=createBar(scene,player,camera,solids,lamps);
 const weapon=createWeapon(scene,camera,solids,player,wind.burst,wing,lobby,bar);
+const access=createAccess(camera,solids,weapon,wind.burst);
+let demo;
+function readPanel(){
+  if(wing.dead || player.impact || !access.open())return false;
+  keys.clear();jump=0;
+  return true;
+}
+
 let recline=0,bob=0,flex=0,landing=0,depth=0;
 const body=createBody(scene);
 const panel=document.querySelector('main'), button=document.querySelector('button');
@@ -257,7 +267,9 @@ function draw(dt=0) {
     T.MathUtils.clamp(pitch-body.tilt+lookUp+(spin?.x ?? 0)+.018*shake*Math.sin(phase)+.083*jolt*Math.sin(pulse),-1.56,1.56),
     yaw+(spin?.y ?? 0)-.09*lean+.014*shake*Math.sin(phase*1.37)+.052*jolt*Math.sin(pulse*.73),
     body.roll+(spin?.z ?? 0)-.23*lean+.03*shake*Math.sin(phase*.81)-1.12*sideFall+.065*jolt*Math.sin(pulse*1.23),'YXZ');
-  if(panel.hidden) {
+  demo?.(dt);
+  access.step(dt);
+  if(panel.hidden && !access.active) {
     weapon.update(dt,yaw,pitch);
     bar.drink.update(dt,renderer.domElement,weapon.zoom);
     bar.focus();
@@ -270,7 +282,7 @@ function draw(dt=0) {
   if(inAtrium && Math.abs(player.z-blankZ)>32 && Math.abs(player.z-hallCenter)>32) renderField(renderer,scene,camera,sluice);
   else bar.drink.world(renderer,scene);
   if(panel.hidden) bar.drink.draw(renderer);
-  if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
+  if(panel.hidden && !access.active) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
 }
 function resize() {
   renderer.setSize(innerWidth,innerHeight);
@@ -282,7 +294,7 @@ const stage=document.querySelector('#stage');
 let started=false;
 function jumpToStage(id) {
   if(id==='lobby') return;
-  weapon.startCampaign();
+  weapon.startCampaign(id==='acessos');
   weapon.checkpoint();
   pitch=0;
   if(id==='ground') {
@@ -290,6 +302,13 @@ function jumpToStage(id) {
     yaw=0; pitch=.095;
   } else {
     yaw=-Math.PI/2;
+    if(id==='acessos'){
+      shuttle.startAt(blankZ,true);
+      Object.assign(player,{x:64.1,z:blankZ+4,y:upperDeck.level,eye:upperDeck.level+1.53});
+      pitch=-.06;
+      demo=accessDemo(scene,solids,access);
+      return;
+    }
     if(id==='recepcao'){
       shuttle.startAt(blankZ,true);
       Object.assign(player,{x:73.95,z:blankZ+4,y:upperDeck.level,eye:upperDeck.level+1.53});
@@ -374,6 +393,7 @@ document.addEventListener('pointerlockchange',()=>{
   keys.clear();
   weapon.aim(false);weapon.stop();
   if (!panel.hidden) {
+    access.cancel();
     panel.scrollTop=0;
     wind.stop();
     music.pause();
@@ -391,6 +411,7 @@ document.addEventListener('pointerlockchange',()=>{
 addEventListener('blur',()=>document.exitPointerLock());
 addEventListener('mousemove',e=>{
   if (!panel.hidden) return;
+  if(access.active)return access.move(e.movementX,e.movementY);
   // Resposta imediata, com sensibilidade menor conforme a corrida acelera.
   const sensitivity=.002*(player.impact ? .58:1)*(1-.2*smooth((player.sprintTime-2.4)/.8));
   yaw-=e.movementX*sensitivity;
@@ -400,6 +421,11 @@ addEventListener('keydown',e=>{
   if (!panel.hidden) return;
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
+  if(access.active){
+    if(!e.repeat && e.code==='KeyE')access.cancel();
+    return;
+  }
+  if(!e.repeat && e.code==='KeyE' && !shuttle.dead && readPanel())return;
   if(wing.dead || shuttle.dead) {
     if((e.code==="Enter" || e.code==="NumpadEnter") && !e.repeat) {
       if(shuttle.dead) {
@@ -444,6 +470,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!panel.hidden) return;
   const dt=Math.min(.25,Math.max(0,(now-last)/1000));
+  if(access.active){last=now;elapsed=0;draw(dt);return;}
   elapsed+=dt;
   last=now;
   const right=keys.has('KeyD')-keys.has('KeyA');
@@ -521,7 +548,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 addEventListener('wheel',e=>{
-  if(!panel.hidden || wing.dead || shuttle.dead || e.ctrlKey) return;
+  if(!panel.hidden || wing.dead || shuttle.dead || e.ctrlKey || access.active) return;
   e.preventDefault();
   weapon.cycle(e.deltaY);
 },{passive:false});
@@ -529,6 +556,8 @@ addEventListener('contextmenu',e=>{if(panel.hidden) e.preventDefault();});
 addEventListener('mousedown',e=>{
   if(!panel.hidden) return;
   if(shuttle.dead) return;
+  if(access.active)return access.click(e.button);
+  if(e.button===0 && readPanel())return;
   if(e.button===2) weapon.aim(true);
   if(e.button===0 && !shuttle.press(weapon.pass) && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
 });
