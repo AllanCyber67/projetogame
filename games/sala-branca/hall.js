@@ -3,7 +3,7 @@ import {table,areca} from "./atelier.js";
 import {cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=flow30';
+import {station,cabin} from './campaign-lift.js?v=flow31';
 import {bindLeaf,pushLeaf,pushSideLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -98,7 +98,7 @@ stone=(position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),lengt
 }
 
 import {securityCycle,scanX,scanRadius} from './security.js';
-import {warehouse} from './warehouse.js';
+import {warehouse} from './warehouse.js?v=iron1';
 import {checkpointArt} from './checkpoint-art.js';
 
 export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSides[0],alarm=()=>{}) {

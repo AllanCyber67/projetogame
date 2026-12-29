@@ -2274,6 +2274,13 @@ for(const side of arrivalSides){
   go('x',56,false,[],true);
   go('x',62,true,[57.65]);
   if(Math.abs(p.y-upperDeck.level-8.92)>.001) throw Error('Ilha do fundo');
+  for(let i=0;i<60;i++) p.step({});
+  go('x',63.9);
+  go('z',0);
+  go('z',-9,false,[-.66,-3.2,-5.66]);
+  go('x',54,false,[63.7,57.35]);
+  go('x',40.5,false,[51.35,44.65]);
+  if(Math.abs(p.y-upperDeck.level-17.82)>.001) throw Error('Topo do armazém');
   Object.assign(p,new Player(),{x:41,z:center-9,y:upperDeck.level});
   go('x',38);
   for(let i=0;i<50;i++) p.step({x:1,fx:1,fz:0});

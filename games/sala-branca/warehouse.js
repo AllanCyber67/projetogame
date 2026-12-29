@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {cargoModels} from './cargo.js?v=bulk2';
+import {cargoModels} from './cargo.js?v=iron1';
 import {stock,upperDeck,warehouseHeight,parkourOffset,racks,rackLevels,rackPitch} from './room.js';
 
 
@@ -117,6 +117,14 @@ export function warehouse(site){
   }
   models.build();
   const roof=warehouseHeight-level;
+  for(const s of [-1,1]){
+    for(const x of [50,64]){
+      for(const t of [-1,1]) panel(dark,x+t*1.42,roof/2,s*11.37,.065,roof,.035);
+      for(const y of [.55,roof-.55]) panel(frame,x,y,s*11.35,3.6,1.1,.09);
+    }
+    for(const t of [-1,1]) panel(dark,74.39,roof/2,s*4.35+t*1.26,.035,roof,.065);
+    for(const y of [.55,roof-.55]) panel(frame,74.36,y,s*4.35,.09,1.1,3.2);
+  }
   for(const x of [40,46,52,58,64,70,76]){
     panel(frame,x,roof-.5,0,.32,.72,28);
     panel(dark,x,roof-.94,0,.5,.16,10);

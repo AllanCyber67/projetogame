@@ -992,10 +992,15 @@ function rack(x,z,alongZ,count,pitch,face){
   }
 }
 for(const side of [-1,1]){
-  rack(57,side*12.94,false,10,3.52,-side);
+  for(const x of [50,64])
+    blankBox(x,(level+warehouseHeight)/2,side*12.69,3.6,warehouseHeight-level,2.62,'bench');
+  blankBox(75.7,(level+warehouseHeight)/2,side*4.35,2.6,warehouseHeight-level,3.2,'bench');
+  for(const x of [43.7,70.3]) rack(x,side*12.94,false,2,4.28,-side);
+  rack(57,side*12.94,false,3,3.31,-side);
+  rack(75.9,side*8.85,true,2,2.69,-1);
   rack(38.22,side*7.3,true,3,2.97,1);
 }
-rack(75.9,0,true,7,3.34,-1);
+rack(75.9,0,true,1,5.12,-1);
 function routeCargo(x,...args){cargo(x+parkourOffset,...args);}
 // Subida pela esquerda. As divisórias alternam a passagem interna e externa.
 routeCargo(40,2.62,2.48,2.52,0,1.18,3);
@@ -1065,3 +1070,24 @@ cargo(71.7,9,5.2,3.4,0,8.92,0);
 cargo(72.9,6.3,2.8,2,0,8.92,2);
 cargo(72.9,3.3,2.8,4,0,8.92,1);
 cargo(72.9,0,2.8,2.6,0,8.92,2);
+
+// Retorno superior: os vãos sobre a pista inferior ficam livres.
+for(let i=0;i<3;i++){
+  const z=-2.55-i*2.5;
+  cargo(72.9,z,2.8,2.5,0,8.92,1);
+  for(let j=0;j<=i;j++) cargo(72.9,z,2.8,2.5,8.92+j*1.3,1.3,j);
+}
+cargo(72.9,-9.8,2.8,2,0,12.82,2);
+const upperSpans=[71.5,65.7,59.7,53,46];
+for(let i=1;i<upperSpans.length;i++){
+  const x=upperSpans[i],width=upperSpans[i-1]-x,base=12.82+1.25*(i-1);
+  // Cavaletes de carga dos dois lados do trajeto inferior.
+  for(const side of [-1,1]){
+    const z=-9+side*1.94;
+    for(let k=0;k<3;k++) cargo(x,z,1.52,.74,k*(base-.58)/3,(base-.58)/3,k);
+  }
+  cargo(x,-9,1.52,4.62,base-.58,.58,1);
+  const bearing=i===1?.55:0;
+  cargo(x+(width+bearing)/2,-9,width+bearing,2.76,base,1.25,i%3);
+  if(i>1) cargo(x+width-.38,-9,.76,2.76,base-1.25,1.25,1);
+}

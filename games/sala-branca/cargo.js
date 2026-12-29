@@ -1,4 +1,4 @@
-import {freight} from './freight.js';
+import {freight} from './freight.js?v=iron1';
 import * as T from '../novo-jogo/vendor/three.module.js';
 
 // Cada acabamento compartilha textura e geometria entre as cargas do mesmo tipo.
