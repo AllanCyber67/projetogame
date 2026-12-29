@@ -1,7 +1,7 @@
 import {loungeBody} from './lounge-physics.js';
 import * as C from './vendor/cannon-es.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,gates,atriumZ,liftStops,hallCenter} from './room.js';
+import {pieces,gates,atriumZ,liftStops,hallCenter,blankZ,upperDeck,shutter} from './room.js';
 
 const V=C.Vec3;
 export function guardFalls() {
@@ -11,10 +11,11 @@ export function guardFalls() {
   world.defaultContactMaterial.friction=.55;
   for(const p of pieces) {
     const ground=((p.front>=atriumZ-10 && p.back<=atriumZ+10) || (p.front>=hallCenter-28 && p.back<=hallCenter+9 && p.left<20)) && !liftStops.includes(p);
-    if((!ground && (p.front<24 || p.back>103)) || p.top-p.thickness>3) continue;
+    const second=p.front>=blankZ+4-14.01 && p.back<=blankZ+4+14.01 && !liftStops.includes(p);
+    if(second ? p.top-p.thickness>upperDeck.level+2 : (!ground && (p.front<24 || p.back>103)) || p.top-p.thickness>3) continue;
     const b=loungeBody(p);
     world.addBody(b);
-    if(gates.some(g=>g.leaves.includes(p))) doors.push({p,b});
+    if(p===shutter || gates.some(g=>g.leaves.includes(p))) doors.push({p,b});
   }
 
   world.solver.iterations=18;
@@ -124,7 +125,7 @@ export function guardFalls() {
   function update(dt) {
     if(!falls.length || dt<=0) return;
     for(const {p,b} of doors) {
-      b.position.set(p.x,b.position.y,p.front-p.depth/2);
+      b.position.set(p.x,p.top-p.thickness/2,p.front-p.depth/2);
       b.aabbNeedsUpdate=true;
     }
     world.step(1/120,dt,30);

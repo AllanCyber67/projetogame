@@ -2287,3 +2287,26 @@ for(const side of arrivalSides){
   squad.deploy();
   if(squad.agents.some(g=>g.dormant)) throw Error('Reforço da câmera');
 }
+{
+  const scene=new Three.Scene(), impacts=guardImpacts(scene), p=new Player();
+  const squad=createGuards(scene,[],p,{side:arrivalSides[0]});
+  squad.deploy();
+  const [stairs,lower,desk,left,right]=squad.agents;
+  const center=blankZ+4;
+  stairs.root.position.set(upperDeck.mid+1.5,upperDeck.level/2,center+6);
+  lower.root.position.set(-21,0,center);
+  const floors=[upperDeck.level/2,0,0,upperDeck.level,upperDeck.level];
+  for(const g of squad.agents){
+    const point=g.head.getWorldPosition(new Three.Vector3());
+    const dir=new Three.Vector3(-1,0,0);
+    if(g===right || g===lower) impacts.hit(g,{object:g.head,point},dir);
+    else impacts.knockout(g,dir,point);
+    if(g.hp) throw Error('Queda não iniciada');
+  }
+  for(let i=0;i<120;i++) impacts.update(1/30,p);
+  for(const [i,g] of squad.agents.entries()){
+    const y=g.pelvis.getWorldPosition(new Three.Vector3()).y;
+    if(!(y>=floors[i] && y<=floors[i]+(g===desk?1.35:.65)))
+      throw Error('Queda no segundo andar '+i+' altura '+y);
+  }
+}
