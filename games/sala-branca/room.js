@@ -1033,7 +1033,7 @@ function caseSteps(start,z,base,count){
     const x=start+.56*(i+.5);
     cargo(x,z,.56,2.38,base,(i+1)*.17,i%3);
     Object.assign(pieces.at(-1),{stairs:true,stepRise:.17,stepRun:.56});
-    stock.at(-1).layers=i+1;
+    stock.at(-1).step={index:i,count};
   }
 }
 // Faces inclinadas com a mesma inclinação no modelo, na mira e nos pés.

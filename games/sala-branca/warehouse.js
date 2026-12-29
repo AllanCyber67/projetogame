@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {cargoModels} from './cargo.js?v=bulk1';
+import {cargoModels} from './cargo.js?v=bulk2';
 import {stock,upperDeck,warehouseHeight,parkourOffset,racks,rackLevels,rackPitch} from './room.js';
 
 
@@ -54,7 +54,7 @@ export function warehouse(site){
       }
     }
   }
-  for(const {x,z,w,d,h,base,kind,single,layers:rows,grade} of stock){
+  for(const {x,z,w,d,h,base,kind,single,step,grade} of stock){
     if(kind==='post'||kind==='rackDeck') continue;
     if(kind==='shelf'){
       panel(frame,x,base+h/2,z,w,h,d);
@@ -69,11 +69,22 @@ export function warehouse(site){
       models.add(x,base+h/2,z,w,h,d,kind);
       continue;
     }
-    if(rows){
-      // Uma mala por piso. As bases seguem o perfil da colisão dos degraus.
-      const tread=h/rows;
-      if(rows>1) models.bulk(x,base+(h-tread)/2,z,w,h-tread,d,0);
-      models.add(x,base+h-tread/2,z,w,tread,d,kind);
+    if(step){
+      // Empilhamento em amarração. Cada retângulo sustenta uma sequência
+      // de degraus e a união das peças reproduz o perfil físico da escada.
+      if(step.index) continue;
+      const start=x-w/2;
+      function pile(first,n){
+        if(n===1){
+          models.add(start+(first+.5)*w,base+(first+.5)*h,z,w,h,d,[1,2,0,0,2,1,2,0][first%8]);
+          return;
+        }
+        const low=n===8?4:Math.ceil(n/2),span=n-low;
+        models.bulk(start+(first+low+span/2)*w,base+(first+low/2)*h,z,span*w,low*h,d,(first+low)%3);
+        pile(first,low);
+        pile(first+low,span);
+      }
+      pile(0,step.count);
       continue;
     }
     if(kind==='foundation'){
