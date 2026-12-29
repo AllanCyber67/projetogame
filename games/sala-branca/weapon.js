@@ -31,9 +31,15 @@ function pickup(root,gun,card=false) {
 }
 
 export function accessCard(root) {
-  box(root,0xfff6dd,.19,.008,.12,0,0,0);
-  box(root,0x123039,.19,.002,.032,0,.005,-.034);
-  box(root,0x00cbb6,.043,.002,.12,-.073,.007,0);
+  const profile=new T.Shape();
+  for(const [x,y,start] of [[.083,.048,0],[-.083,.048,1],[-.083,-.048,2],[.083,-.048,3]])
+    profile.absarc(x,y,.011,start*Math.PI/2,(start+1)*Math.PI/2);
+  const plastic=new T.ExtrudeGeometry(profile,{depth:.006,curveSegments:5,
+    bevelSegments:2,bevelThickness:.001,bevelSize:.001});
+  plastic.translate(0,0,-.003).rotateX(-Math.PI/2);
+  root.add(new T.Mesh(plastic,new T.MeshStandardMaterial({color:0xfff6dd,roughness:.42})));
+  box(root,0x123039,.188,.002,.03,0,.005,-.033);
+  box(root,0x00cbb6,.036,.002,.118,-.063,.007,0);
   box(root,0xe9ad38,.034,.002,.026,-.02,.005,.019);
   for(let i=0;i<9;i++) box(root,0x123039,.003,.002,.028,.02+i*.007,.005,.022);
 }
@@ -95,8 +101,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   looseView.position.set(-.025,-.075,.055);
   const cardView=group(grip);
   accessCard(cardView);
-  cardView.rotation.set(1.39,-1.72,0);
-  cardView.position.set(-.004,.043,-.041);
+  cardView.rotation.x=1.22;
+  cardView.position.set(-.056,-.013,-.035);
   const right=glove(grip,1),left=glove(rig,-1);
   // Recolhe o polegar que normalmente envolve o cabo, sem deformar o punho.
   const palmMesh=right.children[0],shape=palmMesh.geometry.clone();
@@ -268,12 +274,13 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     for(const item of items) item.outline.visible=item===selected;
     return selected;
   }
-  let swipe=.34;
+  const swipeDuration=.43;
+  let swipe=swipeDuration;
   function swipeCard(){swipe=0;burst('swing');}
   let slot='empty',lastScroll=-Infinity;
   function equip(next) {
     automatic=false;
-    swipe=.34;
+    swipe=swipeDuration;
     slot=next;
     armed=slot==='gun';
     aim=false;
@@ -762,14 +769,16 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       });
     }
     // Move o mesmo punho que prende o cartão antes de resolver o cotovelo.
-    if(swipe<.34){
-      swipe=Math.min(.34,swipe+dt);
-      const reach=ease(swipe,0,.105)*(1-ease(swipe,.19,.34));
-      const sweep=ease(swipe,.065,.22);
-      grip.position.lerp(new V(.22-.36*sweep,-.025-.05*sweep,-.57),reach);
-      grip.rotation.z+=reach*(.24-.52*sweep);
+    cardView.rotation.x=1.22;
+    if(swipe<swipeDuration){
+      swipe=Math.min(swipeDuration,swipe+dt);
+      const reach=ease(swipe,0,.155)*(1-ease(swipe,.275,swipeDuration));
+      const sweep=ease(swipe,.14,.28);
+      grip.position.lerp(new V(.30-.53*sweep,-.025-.035*sweep,-.56),reach);
+      grip.rotation.z+=reach*(.44-.17*sweep);
       grip.rotation.y-=reach*(.15+.28*sweep);
-      grip.rotation.x+=reach*.18;
+      grip.rotation.x-=reach*.39;
+      cardView.rotation.x-=reach*.75;
     }
     const twistBody=driveShoulder*hand-.52*(running?jogging:0)*Math.cos(phase-.07);
     const elbow=.35-.105*ads+.14*pace*(1-inspect);

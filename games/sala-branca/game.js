@@ -1,4 +1,4 @@
-import {createAccess} from './access.js?v=46';
+import {createAccess} from './access.js?v=47';
 import {accessDemo} from './access-demo.js';
 import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
@@ -423,7 +423,7 @@ addEventListener('keydown',e=>{
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
   if(access.active){
-    if(e.repeat && access.locked)return;
+    if(access.entering || (e.repeat && access.locked))return;
     access.close();
     if(e.code==='KeyE' || e.code==='Escape')return;
   }

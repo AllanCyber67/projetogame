@@ -63,7 +63,7 @@ export function createAccess(camera,solids,weapon,sound){
     current.led.material.emissive.setHex(color||0xffad48);
   }
   function close(){
-    if(!current || (exit && exit-time<=.28))return;
+    if(!current || time<.32 || (exit && exit-time<=.28))return;
     cursor.hidden=true;
     exit=time+.28;
     flash=result=0;
@@ -76,7 +76,7 @@ export function createAccess(camera,solids,weapon,sound){
     document.body.classList.remove('reading');
   }
   const center=new T.Vector3(),normal=new T.Vector3(),aim=new T.Vector2();
-  let pending,delay;
+  let pending,delay,denied,retry;
   function focus(){
     if(!panels.length)return;
     camera.updateWorldMatrix(true,false);
@@ -96,10 +96,10 @@ export function createAccess(camera,solids,weapon,sound){
     const p=focus();
     if(!p)return false;
     if(!p.sequence){
-      if(!weapon.cardInHand || !p.accept(weapon))sound('denied');
+      if(!weapon.cardInHand)sound('denied');
       else{
         pending=p;
-        delay=.14;
+        delay=.21;
         p.outline.visible=false;
         weapon.swipeCard();
       }
@@ -137,8 +137,20 @@ export function createAccess(camera,solids,weapon,sound){
     flash=time+.145;
   }
   function step(dt){
+    if(denied && (retry-=dt)<=0){
+      if(!denied.granted)denied.led.material.emissive.setHex(0xffad48);
+      denied=null;
+    }
     if(pending && (delay-=dt)<=0){
-      if(weapon.cardInHand)grant(pending);
+      if(weapon.cardInHand){
+        if(pending.accept(weapon))grant(pending);
+        else{
+          denied=pending;
+          retry=.5;
+          denied.led.material.emissive.setHex(red);
+          sound('denied');
+        }
+      }
       pending=null;
     }
     if(!current)return;
@@ -159,6 +171,7 @@ export function createAccess(camera,solids,weapon,sound){
     cursor.hidden=!sequence||time<.32||!!exit||progress===sequence.length;
   }
   return {mount,focus,open,close,move,click,cancel,step,
+    get entering(){return !!current && time<.32;},
     get locked(){return !!current && (!exit || exit-time>.28);},
     get active(){return !!current;},
     get idle(){return !!current?.sequence && time>=.32 && !flash && !exit && !result;}
