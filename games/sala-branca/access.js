@@ -63,7 +63,7 @@ export function createAccess(camera,solids,weapon,sound){
     current.led.material.emissive.setHex(color||0xffad48);
   }
   function close(){
-    if(!current?.sequence || exit)return;
+    if(!current || (exit && exit-time<=.28))return;
     cursor.hidden=true;
     exit=time+.28;
     flash=result=0;
@@ -159,6 +159,7 @@ export function createAccess(camera,solids,weapon,sound){
     cursor.hidden=!sequence||time<.32||!!exit||progress===sequence.length;
   }
   return {mount,focus,open,close,move,click,cancel,step,
+    get locked(){return !!current && (!exit || exit-time>.28);},
     get active(){return !!current;},
     get idle(){return !!current?.sequence && time>=.32 && !flash && !exit && !result;}
   };

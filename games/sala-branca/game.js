@@ -1,4 +1,4 @@
-import {createAccess} from './access.js?v=45';
+import {createAccess} from './access.js?v=46';
 import {accessDemo} from './access-demo.js';
 import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
@@ -412,7 +412,7 @@ document.addEventListener('pointerlockchange',()=>{
 addEventListener('blur',()=>document.exitPointerLock());
 addEventListener('mousemove',e=>{
   if (!panel.hidden) return;
-  if(access.active)return access.move(e.movementX,e.movementY);
+  if(access.locked)return access.move(e.movementX,e.movementY);
   // Resposta imediata, com sensibilidade menor conforme a corrida acelera.
   const sensitivity=.002*(player.impact ? .58:1)*(1-.2*smooth((player.sprintTime-2.4)/.8));
   yaw-=e.movementX*sensitivity;
@@ -423,8 +423,9 @@ addEventListener('keydown',e=>{
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
   if(access.active){
-    if(!e.repeat && e.code==='KeyE')access.close();
-    return;
+    if(e.repeat && access.locked)return;
+    access.close();
+    if(e.code==='KeyE' || e.code==='Escape')return;
   }
   if(!e.repeat && e.code==='KeyE' && !shuttle.dead && readPanel())return;
   if(wing.dead || shuttle.dead) {
@@ -471,7 +472,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!panel.hidden) return;
   const dt=Math.min(.25,Math.max(0,(now-last)/1000));
-  if(access.active){last=now;elapsed=0;if(!access.idle)draw(Math.min(dt,.1));return;}
+  if(access.locked){last=now;elapsed=0;if(!access.idle)draw(Math.min(dt,.1));return;}
   elapsed+=dt;
   last=now;
   const right=keys.has('KeyD')-keys.has('KeyA');

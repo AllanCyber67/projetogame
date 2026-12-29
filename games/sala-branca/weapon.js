@@ -95,8 +95,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   looseView.position.set(-.025,-.075,.055);
   const cardView=group(grip);
   accessCard(cardView);
-  cardView.rotation.x=1.22;
-  cardView.position.set(-.056,-.013,-.035);
+  cardView.rotation.set(1.39,-1.72,0);
+  cardView.position.set(-.004,.043,-.041);
   const right=glove(grip,1),left=glove(rig,-1);
   // Recolhe o polegar que normalmente envolve o cabo, sem deformar o punho.
   const palmMesh=right.children[0],shape=palmMesh.geometry.clone();
