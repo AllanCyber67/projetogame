@@ -474,7 +474,7 @@ for(const x of lowerPots) for(const side of [-1,1])
   roundPot(x,blankZ+4+side*7.28,.45,.78);
 export const cornerPots=[-1,1].map(side=>[edge-.93,side*(inner-.93)]);
 for(const [x,z] of cornerPots) roundPot(x,blankZ+4+z,.54,.936);
-export const warehouseHeight=30,parkourOffset=9;
+export const warehouseHeight=30;
 blankBox(57,level-.065,0,40,.13,28,'floor');
 blankBox(.5,hallHeight+.5,0,73,1,16,'ceiling');
 blankBox(57,warehouseHeight+.5,0,40,1,28,'ceiling');
@@ -961,133 +961,9 @@ blankBox(shutterX,(hallHeight+level+shutterHeight)/2,0,.36,hallHeight-level-shut
 atriumBox(shutterX,blankZ+4-atriumZ,.16,4,level+2*shutterHeight,level+shutterHeight);
 export const shutter=pieces.at(-1);
 
-// Armazém. A malha de cada carga usa as mesmas medidas da colisão.
-export const stock=[];
-function cargo(x,z,w,d,base,h,kind){
-  atriumBox(x,blankZ+4-atriumZ+z,w,d,level+base+h,level+base);
-  pieces.at(-1).shell=false;
-  stock.push({x,z,w,d,base,h,kind});
-}
-// Módulos ao longo das quatro paredes, com vão livre junto à porta.
-export const racks=[],rackPitch=2.65,rackLevels=9;
-function rack(x,z,alongZ,count,pitch,face){
-  const length=count*pitch;
-  part(0,length,1.96,rackPitch*rackLevels,.23,'rackDeck');
-  racks.push({x,z,alongZ,count,pitch,face});
-  function part(u,w,d,y,h,kind){
-    if(alongZ) cargo(x,z+u,d,w,y,h,kind);
-    else cargo(x+u,z,w,d,y,h,kind);
-  }
-  for(let i=0;i<=count;i++) part(i*pitch-length/2,.26,1.94,0,rackPitch*rackLevels,'post');
-  for(let j=0;j<rackLevels;j++){
-    const y=j*rackPitch;
-    part(0,length,1.96,y,.23,'rackDeck');
-    for(let i=0;i<count;i++){
-      const u=(i+.5)*pitch-length/2,seed=13*i+7*j+(face+1)*2+(alongZ?1:0);
-      if(seed%3===0){
-        part(u-pitch*.27,pitch*.33,1.64,y+.23,2.08,2);
-        part(u+pitch*.17,pitch*.52,1.62,y+.23,1.38,seed%4);
-      } else part(u,pitch-.49,1.65,y+.23,1.32+.16*(seed%6),seed%4);
-    }
-  }
-}
+// Sala vazia. Dois pilares por parede, exceto na entrada.
 for(const side of [-1,1]){
   for(const x of [50,64])
     blankBox(x,(level+warehouseHeight)/2,side*12.69,3.6,warehouseHeight-level,2.62,'bench');
   blankBox(75.7,(level+warehouseHeight)/2,side*4.35,2.6,warehouseHeight-level,3.2,'bench');
-  for(const x of [43.7,70.3]) rack(x,side*12.94,false,2,4.28,-side);
-  rack(57,side*12.94,false,3,3.31,-side);
-  rack(75.9,side*8.85,true,2,2.69,-1);
-  rack(38.22,side*7.3,true,3,2.97,1);
-}
-rack(75.9,0,true,1,5.12,-1);
-function routeCargo(x,...args){cargo(x+parkourOffset,...args);}
-// Subida pela esquerda. As divisórias alternam a passagem interna e externa.
-routeCargo(40,2.62,2.48,2.52,0,1.18,3);
-routeCargo(40,-2.91,2.45,2.55,0,2.48,1);
-routeCargo(42.53,-3.25,2.56,2.8,0,3.46,2);
-for(const side of [-1,1]){
-  routeCargo(52.85,side*3.97,18,4.34,0,3.94,'foundation');
-  routeCargo(52.85,side*3.97,18,4.34,3.94,.14,'shelf');
-}
-for(const [x,z,w,d,h,k] of [
-  [46.7,-3.1,1.6,2.6,4,2],[50.4,-4.84,1.6,2.6,4.6,1],
-  [54.2,-3.1,1.6,2.6,4.2,0],[55.6,-2.55,1.2,1.5,3.6,2],
-  [60.95,-4,1.72,4.26,5.5,1],[60.95,4,1.72,4.26,4.6,0],
-  [55.2,4.8,2.3,2.6,3.9,1],[54.6,2.65,1.8,1.68,1.3,3],
-  [52.75,2.65,1.86,1.68,2.64,2],[50.5,3.8,2.6,4,3.98,0],
-  [47,3.8,4.38,4,3.98,1]
-]) routeCargo(x,z,w,d,4.08,h,k);
-
-// Pilhas baixas com malas atravessadas de um apoio ao outro.
-function stack(x,z,w,d,base,h,kind){
-  cargo(x,z,w,d,base,h,kind);
-  stock.at(-1).single=true;
-}
-function crawlway(x,z,floor,length){
-  for(const s of [-1,1]){
-    for(let i=0;i<2;i++) stack(x,z+s*1.17,length,.74,floor+i*.55,.55,1+i);
-  }
-  for(const s of [-1,1]){
-    stack(x+s*length/4,z,length/2,3.08,floor+1.1,.48,2);
-    cargo(x+s*length/4,z,length/2,2.9,floor+1.58,1.58,s+1);
-  }
-}
-function caseSteps(start,z,base,count){
-  for(let i=0;i<count;i++){
-    const x=start+.56*(i+.5);
-    cargo(x,z,.56,2.38,base,(i+1)*.17,i%3);
-    Object.assign(pieces.at(-1),{stairs:true,stepRise:.17,stepRun:.56});
-    stock.at(-1).step={index:i,count};
-  }
-}
-// Faces inclinadas com a mesma inclinação no modelo, na mira e nos pés.
-function caseRamp(start,z,base,rise){
-  const grade=rise/4;
-  stack(start+2,z,4,2.48,base+rise/2-.44,.44,1);
-  Object.assign(pieces.at(-1),{railX:grade,gradeX:grade});
-  stock.at(-1).grade=grade;
-  for(let i=0;i<4;i++) cargo(start+i+.5,z,1,2.32,0,base+grade*i-.44,i%3);
-}
-// Atalho esquerdo até a curva do labirinto.
-caseSteps(42,-9,0,8);
-cargo(49.74,-9,6.52,3.12,0,1.36,1);
-crawlway(49.75,-9,1.36,3.2);
-caseRamp(53,-9,1.36,1.36);
-cargo(58,-9,2,3.1,0,2.72,2);
-cargo(62.6,-9,3.2,3.5,0,3.23,1);
-cargo(61.7,-6.7,1.4,1.1,0,3.74,2);
-// Passagem baixa na pista central.
-for(const z of [-3.36,-1.98]) stack(59.4,z,1.6,.36,4.08,1.1,1);
-stack(59.4,-2.67,1.6,1.74,5.18,.49,2);
-cargo(59.4,-2.67,1.5,1.48,5.67,1.82,0);
-// Do topo direito, salto para a fileira externa e subida até o fundo.
-cargo(55,9.46,4,4.32,0,7.65,1);
-caseRamp(57,9,7.65,1.55);
-cargo(64,9,6,3.4,0,9.2,2);
-crawlway(63,9,9.2,2.9);
-cargo(71.7,9,5.2,3.4,0,8.92,0);
-cargo(72.9,6.3,2.8,2,0,8.92,2);
-cargo(72.9,3.3,2.8,4,0,8.92,1);
-cargo(72.9,0,2.8,2.6,0,8.92,2);
-
-// Retorno superior: os vãos sobre a pista inferior ficam livres.
-for(let i=0;i<3;i++){
-  const z=-2.55-i*2.5;
-  cargo(72.9,z,2.8,2.5,0,8.92,1);
-  for(let j=0;j<=i;j++) cargo(72.9,z,2.8,2.5,8.92+j*1.3,1.3,j);
-}
-cargo(72.9,-9.8,2.8,2,0,12.82,2);
-const upperSpans=[71.5,65.7,59.7,53,46];
-for(let i=1;i<upperSpans.length;i++){
-  const x=upperSpans[i],width=upperSpans[i-1]-x,base=12.82+1.25*(i-1);
-  // Cavaletes de carga dos dois lados do trajeto inferior.
-  for(const side of [-1,1]){
-    const z=-9+side*1.94;
-    for(let k=0;k<3;k++) cargo(x,z,1.52,.74,k*(base-.58)/3,(base-.58)/3,k);
-  }
-  cargo(x,-9,1.52,4.62,base-.58,.58,1);
-  const bearing=i===1?.55:0;
-  cargo(x+(width+bearing)/2,-9,width+bearing,2.76,base,1.25,i%3);
-  if(i>1) cargo(x+width-.38,-9,.76,2.76,base-1.25,1.25,1);
 }
