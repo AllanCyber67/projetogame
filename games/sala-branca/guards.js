@@ -24,7 +24,7 @@ export function createGuards(scene,solids,player,reception=false) {
   const posts=backup ? [1,2].map((id,i)=>[id,-37.45-i,center+reception.side+(i-.5)*1.1]) : hall ? [[0,43.63,hallCenter+.36],[1,-13,hallCenter-10.1],[2,-14.5,hallCenter-19.73],[3,-11.5,hallCenter-19.73],[4,12.37,hallCenter-18]] : reception ? [[0,33.38,atriumZ+1.1],[1,-38.7,atriumZ+3.22],[2,-38.25,atriumZ+4.8]]
     : [[0,1.4,36],[1,8.5,61],[2,-9.8,87],[2,3.9,94]];
   if(backup) posts.push([3,postDesk.front+1.64,center],
-    ...[-1,1].map(s=>[4,shutterX-.91,center+s*2.94,upperDeck.level]));
+    ...[-1,1].map(s=>[4,shutterX-.91,center+s*2.94,upperDeck.level]),[5,80.76,center+.28,upperDeck.level]);
   if(hall) for(let i=0;i<4;i++) posts.push([5+i,49.25+Math.floor(i/2)*1.22,hallCenter+5.3+(i%2?.58:-.58)]);
   if(hall) {
     for(let i=0;i<3;i++) posts.push([9+i,49.25+Math.floor(i/2)*1.22,hallCenter-5.3+(i%2?.58:-.58)]);
@@ -39,7 +39,7 @@ export function createGuards(scene,solids,player,reception=false) {
     model.root.position.copy(home);
     const occupant=hall && room===4,seated=hall && (room===2 || room===3);
     const facing=backup && room>=3?Math.PI/2:armored?(sign>0?Math.PI/2:Math.PI):occupant ? Math.PI/2 : seated ? Math.sign(x+13)*(Math.PI-.714) : hall && room ? Math.PI : reception ? (room===0?1:-1)*Math.PI/2 : Math.atan2(x-gates[room].x,z-gates[room].z);
-    return {...model,style,armored,sign,rifle,reserve:hall && room>=5 && room<12,wave:room>=9?2:1,index:room>=9?room-9:room-5,reception,hall,seated,occupant,armedAtPost:backup || armored || (!reception && style===0),accessCard:hall?room===0:(reception ? room===0 : style===0 || style===3),room,home,facing,hp:1,crawl:0,disarmed:false};
+    return {...model,clerk:backup && room===5,style,armored,sign,rifle,reserve:hall && room>=5 && room<12,wave:room>=9?2:1,index:room>=9?room-9:room-5,reception,hall,seated,occupant,armedAtPost:backup || armored || (!reception && style===0),accessCard:hall?room===0:(reception ? room===0 : style===0 || style===3),room,home,facing,hp:1,crawl:0,disarmed:false};
   });
   const team=hall?response(agents):null;
   function warn(g,origin) {
@@ -210,6 +210,10 @@ export function createGuards(scene,solids,player,reception=false) {
         g.disarmed=true;
         g.armedAtPost=false;
         g.draw=0;
+      }
+      if(g.clerk){
+        g.disarmed=true;g.draw=g.rounds=0;g.sit=1;
+        g.holster.visible=false;g.phase='surrender';
       }
       g.smoke=0;
       g.pose(0,0,g.draw,0,0,0,0,0,0,g.crawl,g.disarmed,g.rest,g.sit,g.smoke,hallTime,g.hands,g.reach,g.duck);
@@ -456,6 +460,13 @@ export function createGuards(scene,solids,player,reception=false) {
       if(g.unconscious) {
         g.wakeIn-=dt;
         if(g.wakeIn<=0) revive(g);
+      }
+      if(g.clerk && g.hp){
+        g.phase='surrender';g.sit=1;g.disarmed=true;g.warning=0;
+        if(g.badgeTaken || (Math.hypot(pos.x-player.x,pos.z-player.z)<5.2 && clear(g.head.getWorldPosition(new V()),new V(player.x,player.eye,player.z))))
+          g.hands=approach(g.hands,1,dt*3);
+        g.pose(dt,0,0,0,0,0,0,0,0,0,true,0,1,0,clock,g.hands);
+        continue;
       }
       if(g.hp && g.dazed>0) {
         g.dazed=Math.max(0,g.dazed-dt);

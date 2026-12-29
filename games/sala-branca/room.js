@@ -479,7 +479,17 @@ blankBox(57,level-.065,0,40,.13,28,'floor');
 blankBox(.5,hallHeight+.5,0,73,1,16,'ceiling');
 blankBox(57,warehouseHeight+.5,0,40,1,28,'ceiling');
 blankBox(37,(warehouseHeight+hallHeight)/2,0,.36,warehouseHeight-hallHeight,16,'wall');
-blankBox(77.5,warehouseHeight/2,0,1,warehouseHeight,28,'wall');
+// Sanitário individual da recepção, além da parede do fundo.
+for(const side of [-1,1]){
+  blankBox(77.5,warehouseHeight/2,side*7.33,1,warehouseHeight,13.34,'wall');
+  blankBox(79.55,level+1.65,side*1.5,3.1,3.3,.2,'wall');
+}
+blankBox(77.5,(warehouseHeight+level+2.65)/2,0,1,warehouseHeight-level-2.65,1.32,'wall');
+blankBox(79.05,level-.1,0,4.1,.2,2.8,'floor');
+blankBox(79.05,level+3.25,0,4.1,.2,2.8,'ceiling');
+blankBox(81.2,level+1.65,0,.2,3.3,2.8,'wall');
+blankBox(78.91,level+.8,-1.12,1.12,.22,.56,'marble');
+blankBox(80.77,level+.32,.28,.66,.28,.49,'marble');
 for(const s of [-1,1]) {
   blankBox(.5,hallHeight/2,s*8.5,73,hallHeight,1,'wall');
   blankBox(37,warehouseHeight/2,s*11,.36,warehouseHeight,6,'wall');

@@ -378,6 +378,6 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
-  const api={station,deploy,echo,impact,get arrival(){return patrol.team.requests;},concealed:()=>active().concealed(),get pickups(){return [patrol.sink,...patrol.tableGuns];},push,focus,press,hit,update,respawn,get loot(){return impacts.loot;},hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
+  const api={get clerk(){return response?.agents.find(g=>g.clerk);},station,deploy,echo,impact,get arrival(){return patrol.team.requests;},concealed:()=>active().concealed(),get pickups(){return [patrol.sink,...patrol.tableGuns];},push,focus,press,hit,update,respawn,get loot(){return impacts.loot;},hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
   return api;
 }

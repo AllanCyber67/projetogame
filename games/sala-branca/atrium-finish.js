@@ -115,6 +115,10 @@ export function finishes(origin=atriumZ,indoor=false) {
           outgoingLight=mix(outgoingLight,diffuseColor.rgb*(vec3(.20,.29,.39)*shade+
             vec3(.32,.26,.18)*spill)*(.64+.36*smoothstep(.0,1.,side)),inside);
           // Luz indireta do painel quadrado mais próximo, restrita ao alto do átrio.
+          if(p.x>77. && abs(p.z)<1.51 && p.y<7.1){
+            vec3 delta=p-vec3(79.5,6.88,0.);
+            outgoingLight+=diffuseColor.rgb*vec3(1.,.95,.85)*1.25/(1.5+dot(delta,delta));
+          }
           if(p.x>59. && p.y>15.) {
             vec2 offset=max(abs(vec2(p.x,abs(p.z))-vec2(73.,10.))-2.,0.);
             float height=30.-p.y;

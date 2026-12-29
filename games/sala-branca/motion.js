@@ -483,7 +483,7 @@ export class Player {
       for (const h of contacts(this.x,this.z)) {
         if (h.floor>this.y+epsilon) ceiling=Math.min(ceiling,h.ceiling);
       }
-      const rise=Math.min(this.velocity*tick,ceiling-this.height-this.y);
+      const rise=Math.min(this.velocity*tick,Math.max(0,ceiling-this.height-this.y));
       this.y+=rise;
       if (rise<this.velocity*tick) this.velocity=0;
     }

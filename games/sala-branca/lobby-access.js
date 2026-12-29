@@ -117,12 +117,12 @@ export function lobbyAccess(lobby,solids,access,camera,weapon,sound){
       moving[0](T.MathUtils.smoothstep(travel,0,1));
     });
   }
-  const card={},pin={sequence:[1,2,3]};
+  const card={accept:w=>w.cardInHand!=='employee'},pin={sequence:[1,2,3]};
   bay(5.2,'single',null);
   bay(7.45,'single','key');
   bay(9.8,'single',card);
   bay(12.85,'double',pin);
-  bay(16.45,'shutter',card);
+  bay(16.45,'shutter',{accept:w=>w.cardInHand==='blue'});
   bay(21.4,'lift',pin);
   wall((edge+24)/2,24-edge,4.5);
   const ray=new T.Raycaster(),center=new T.Vector2();

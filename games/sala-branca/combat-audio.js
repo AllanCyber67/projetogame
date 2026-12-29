@@ -49,6 +49,12 @@ export function createEffects(ctx,noise,master=ctx.destination) {
   function burst(kind,distance=0,pan=0,muffled=false,echo=1,speed=1) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=(muffled?.57:1)/(1+.084*distance);
+    if(kind==='caster'){
+      layer(t,.18,.14*speed,440,105);
+      for(const offset of [0,.045,.102]) layer(t+offset,.037,.08*speed,1200*pitch,240);
+      layer(t+.06,.08,.022*speed,790*pitch,615,true);
+      return;
+    }
     if(kind==='locked'){
       for(const offset of [0,.075,.192]){
         layer(t+offset,.045,.21,2800,590);

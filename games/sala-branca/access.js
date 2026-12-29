@@ -76,7 +76,7 @@ export function createAccess(camera,solids,weapon,sound){
     document.body.classList.remove('reading');
   }
   const center=new T.Vector3(),normal=new T.Vector3(),aim=new T.Vector2();
-  let pending,delay,denied,retry;
+  let pending,delay,denied,retry,swiped;
   function focus(){
     if(!panels.length)return;
     camera.updateWorldMatrix(true,false);
@@ -99,6 +99,7 @@ export function createAccess(camera,solids,weapon,sound){
       if(!weapon.cardInHand)sound('denied');
       else{
         pending=p;
+        swiped=weapon.cardInHand;
         delay=.21;
         p.outline.visible=false;
         weapon.swipeCard();
@@ -143,7 +144,7 @@ export function createAccess(camera,solids,weapon,sound){
       denied=null;
     }
     if(pending && (delay-=dt)<=0){
-      if(weapon.cardInHand){
+      if(weapon.cardInHand===swiped){
         if(pending.accept(weapon))grant(pending);
         else{
           denied=pending;

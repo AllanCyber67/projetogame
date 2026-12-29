@@ -1,11 +1,11 @@
-import {createAccess} from './access.js?v=48';
-import {lobbyAccess} from './lobby-access.js?v=49';
+import {createAccess} from './access.js?v=51';
+import {lobbyAccess} from './lobby-access.js?v=51';
 import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=flow41';
-import {createHall} from './hall.js?v=flow50';
+import {createHall} from './hall.js?v=flow51';
 import {upperDeck,shutterX,blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
 import {createEntrance} from './entrance.js?v=flow13';
 import {createBar} from "./bar.js";
@@ -193,7 +193,8 @@ const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destina
     yaw=-Math.PI/2; pitch=0;
     wing.station(-arrivalSide);
     entrance=createHall(scene,solids,null,true,arrivalSide,(event,speed)=>{
-      if(event==="deploy") wing.deploy();
+      if(event==="caster")wind.burst(event,1,0,false,1,speed);
+      else if(event==="deploy") wing.deploy();
       else {
         const distance=Math.hypot(player.x-shutterX+1,player.z-blankZ-4);
         if(event==='detect') wind.burst('dispatch',2);

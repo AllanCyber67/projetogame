@@ -2216,7 +2216,7 @@ import {climbAudio} from './climb-audio.js';
   if(sounds.slice(-3).join()!=='ledgeGrip,pullUp,ledgeGrip') throw Error('Apoios da escalada');
 }
 
-import {securityCycle,scanX} from './security.js';
+import {securityCycle,scanX,scanRadius} from './security.js';
 import {arrivalSides,shutter,shutterHeight} from './room.js';
 for(const side of arrivalSides){
   const events=[];
@@ -2229,9 +2229,9 @@ for(const side of arrivalSides){
   cycle.step(p,5);
   if(events.length || shutter.top!==p.y+2*shutterHeight) throw Error('Câmera destruída detectou jogador');
   cycle.reset();
-  cycle.step({...p,x:scanX-10},tick);
+  cycle.step({...p,x:scanX-scanRadius-1},tick);
   if(events.pop()!=='servo') throw Error('Motor da câmera');
-  cycle.step({...p,x:scanX-8},tick);
+  cycle.step({...p,x:scanX-scanRadius+.2},tick);
   cycle.shoot();
   for(let i=0;i<800;i++) cycle.step(p,tick);
   if(events.join()!=='detect,cameraBreak,slam,deploy' || shutter.top!==p.y+shutterHeight ||
@@ -2263,7 +2263,9 @@ for(const side of arrivalSides){
   screen.position.set(1,4,blankZ+4);
   screen.updateMatrixWorld();
   const squad=createGuards(new Three.Scene(),[screen],p,{side:arrivalSides[0]});
-  const posts=squad.agents.filter(g=>!g.dormant);
+  const posts=squad.agents.filter(g=>!g.dormant && !g.clerk);
+  const clerk=squad.agents.find(g=>g.clerk);
+  if(!clerk?.disarmed || clerk.sit!==1 || clerk.gun.visible || clerk.rounds)throw Error("Funcionário do átrio");
   const desk=posts.find(g=>!g.rifle);
   if(posts.length!==3 || desk.sleeping || posts.filter(g=>g.rifle && g.home.y===upperDeck.level).length!==2) throw Error('Postos do segundo andar');
   let shots=0,high=0;
@@ -2302,7 +2304,7 @@ for(const side of arrivalSides){
   const center=blankZ+4;
   stairs.root.position.set(upperDeck.mid+1.5,upperDeck.level/2,center+6);
   lower.root.position.set(-21,0,center);
-  const floors=[upperDeck.level/2,0,0,upperDeck.level,upperDeck.level];
+  const floors=[upperDeck.level/2,0,0,upperDeck.level,upperDeck.level,upperDeck.level];
   for(const g of squad.agents){
     const point=g.head.getWorldPosition(new Three.Vector3());
     const dir=new Three.Vector3(-1,0,0);
@@ -2348,7 +2350,7 @@ import {chairParts} from './room.js';
 }
 {
   const squad=createGuards(new Three.Scene(),[],new Player(),{side:arrivalSides[0]});
-  const g=squad.agents.at(-1);
+  const g=squad.agents.findLast(a=>a.rifle);
   const point=g.home.clone();
   squad.hearShot(point,true);
   if(squad.agents.some(a=>a.searching || a.inquiry)) throw Error('Silenciador denunciou jogador');
@@ -2402,4 +2404,19 @@ for(const n of [0,1,3]){
   }
   if(inspectors.size!==Math.min(1,n) || [...inspectors].some(g=>g.rifle) || group.some(g=>!g.searching))
     throw Error('Inspeção de corpo '+n+' '+inspectors.size);
+}
+{
+  let rolls=0;
+  const chair=rollingChair(new Three.Group(),()=>rolls++);
+  for(const offset of [0,.18,-.18]){
+    chair.reset();
+    const p=Object.assign(new Player(),{x:74.48,z:blankZ+4.95+offset,y:upperDeck.level});
+    for(let i=0;i<1200;i++){
+      const input={x:Math.sign(chairParts[0].x-p.x),z:0,fx:1,fz:0,run:true,jump:i%99===22};
+      chair.push(p,input,tick);
+      p.step(input);
+      if(!(p.y>=upperDeck.level-1e-5))throw Error('Queda pelo piso durante salto na cadeira');
+    }
+  }
+  if(!rolls)throw Error('Rodízios sem som');
 }

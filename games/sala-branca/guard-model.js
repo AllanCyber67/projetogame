@@ -311,5 +311,5 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
     }
     return landed && speed>.1 && !crawl && !rest;
   }
-  return {changeWeapon,root,cigarette,head,coat,pelvis,limbs,gun,legs,pose,muzzle,flash,tracer,shadow};
+  return {holster,changeWeapon,root,cigarette,head,coat,pelvis,limbs,gun,legs,pose,muzzle,flash,tracer,shadow};
 }

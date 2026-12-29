@@ -1,9 +1,9 @@
 import {blankZ,upperDeck,receptionArc,chairParts} from './room.js';
 
 // A base rola no piso e o assento gira conforme o ponto de contato.
-export function rollingChair(model){
+export function rollingChair(model,sound=()=>{}){
   const center=blankZ+4,level=upperDeck.level;
-  let x,z,angle,vx,vz,spin;
+  let x,z,angle,vx,vz,spin,noise=0;
   function sync(){
     model.position.set(x,level,z);
     model.rotation.y=angle;
@@ -21,7 +21,7 @@ export function rollingChair(model){
   }
   function reset(){
     x=75.68;z=.95;angle=-Math.PI/2;
-    vx=vz=spin=0;
+    vx=vz=spin=noise=0;
     sync();
   }
   reset();
@@ -42,6 +42,7 @@ export function rollingChair(model){
       }
     }
     if(Math.abs(vx)+Math.abs(vz)+Math.abs(spin)<.004) return;
+    const oldX=x,oldZ=z,oldAngle=angle;
     x+=vx*dt;z+=vz*dt;
     // Mantém o encosto dentro do vão, inclusive quando gira.
     const limit=2.29;
@@ -51,6 +52,23 @@ export function rollingChair(model){
     vx*=Math.exp(-2.6*dt);vz*=Math.exp(-2.6*dt);
     spin=Math.max(-6,Math.min(6,spin))*Math.exp(-1.95*dt);
     angle+=spin*dt;
+    // Don't roll the backrest into the player's legs when they land on the seat.
+    if(p.y<level+1.19 && Math.abs(p.x-x)<1 && Math.abs(p.z-center-z)<1){
+      for(const part of chairParts){
+        if(p.y>=part.top-1e-6)continue;
+        const dx=x+part.offset*Math.cos(angle)-(part.offset ? .27*Math.sin(angle):0)-p.x;
+        const dz=center+z-part.offset*Math.sin(angle)-(part.offset ? .27*Math.cos(angle):0)-p.z;
+        if(Math.hypot(dx,dz)<part.roundRadius+.32){
+          x=oldX;z=oldZ;angle=oldAngle;vx=vz=spin=0;
+          return;
+        }
+      }
+    }
+    noise-=dt;
+    if(noise<=0 && Math.hypot(vx,vz)>.14){
+      sound('caster',Math.min(1,Math.hypot(vx,vz)*.45));
+      noise=.145;
+    }
     sync();
   }
   return {push,reset};
