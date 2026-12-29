@@ -430,7 +430,24 @@ function blankBox(x,y,z,w,h,d,paint) {
   atriumBox(x,blankZ+4-atriumZ+z,w,d,y+h/2,y-h/2);
   blankShell.push({x,y,z,w,h,d,paint});
 }
-blankBox(6,-.5,0,84,1,16,'floor');
+// O primeiro lance ocupa o eixo do segundo par de pilares.
+export const upperDeck={start:-3,count:24,tread:.4,rise:.16,inner:4.4};
+const {start,count,tread,rise,inner}=upperDeck;
+const edge=start+count*tread,level=count*rise;
+Object.assign(upperDeck,{edge,level});
+blankBox((-36+edge)/2,-.5,0,36+edge,1,16,'floor');
+blankBox((48+edge)/2,(level-.13)/2,0,48-edge,level-.13,16,'wall');
+blankBox((48+edge)/2,level-.065,0,48-edge,.13,16,'floor');
+for(const side of [-1,1]) {
+  for(let i=0;i<count;i++) {
+    const h=(i+1)*rise;
+    blankBox(start+(i+.5)*tread,h/2,side*(8+inner)/2,tread,h,8-inner,'floor');
+    pieces.at(-1).stairs=true;
+  }
+  atriumBox((start+edge)/2,blankZ+4-atriumZ+side*inner,edge-start,.1,level/2+1.1,-1);
+  Object.assign(pieces.at(-1),{railX:rise/tread,baseY:0});
+}
+atriumBox(edge,blankZ+4-atriumZ,.1,2*inner,level+1.1,level-.16);
 blankBox(6,hallHeight+.5,0,84,1,16,'ceiling');
 blankBox(48.5,hallHeight/2,0,1,hallHeight,16,'wall');
 for(const s of [-1,1]) {
@@ -591,16 +608,20 @@ for(let flight=-8;flight<=8;flight++) {
 }
 hallBox((48+edgeX)/2,hallHeight/2,-8.5,48-edgeX,hallHeight,1,'wall');
 export const waitingSeats=[-13,7,27];
-export const hallColumns=[];
+export const hallColumns=[],upperColumns=[];
 for(const side of [-1,1]) {
   const centers=doorColumns;
   const width=1.86,base=1.35,top=4.25;
   for(const x of centers) {
     hallColumns.push({x,side,width,base,top});
-    for(const center of [hallCenter,blankZ+4]) {
-      atriumBox(x,center-atriumZ+side*(8-top/2),width,top,hallHeight);
-      Object.assign(pieces.at(-1),{taper:base,wallSide:side});
-    }
+    atriumBox(x,hallCenter-atriumZ+side*(8-top/2),width,top,hallHeight);
+    Object.assign(pieces.at(-1),{taper:base,wallSide:side});
+    if(x===start) continue;
+    const bottom=x>edge?level:0;
+    const cut=base+(top-base)*bottom/hallHeight;
+    upperColumns.push({x,side,width,base:cut,top,bottom});
+    atriumBox(x,blankZ+4-atriumZ+side*(8-top/2),width,top,hallHeight,bottom);
+    Object.assign(pieces.at(-1),{taper:base,wallSide:side});
   }
 }
 // Os cortes horizontais seguem os mesmos contornos do assento e do balcão.

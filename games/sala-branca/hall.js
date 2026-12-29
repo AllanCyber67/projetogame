@@ -1,6 +1,6 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {table,areca} from "./atelier.js";
-import {blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
+import {upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
 import {station,cabin} from './campaign-lift.js?v=flow17';
@@ -183,8 +183,8 @@ export function createHall(scene,solids,tree,blank=false) {
     box(x,hallHeight-.04,0,.56,.08,12.6,'trim');
     box(x,hallHeight-.09,0,.24,.02,12.1,'lamp');
   }
-  for(const {x,side,width,base,top} of hallColumns) {
-    const profile=new T.Shape([[0,0],[base,0],[top,hallHeight],[0,hallHeight]]
+  for(const {x,side,width,base,top,bottom=0} of (blank?upperColumns:hallColumns)) {
+    const profile=new T.Shape([[0,bottom],[base,bottom],[top,hallHeight],[0,hallHeight]]
       .map(([u,y])=>new T.Vector2(u,y)));
     const geometry=new T.ExtrudeGeometry(profile,{depth:width,bevelEnabled:false});
     // As normais e a projeção do concreto precisam usar os mesmos eixos da sala.
@@ -207,6 +207,37 @@ export function createHall(scene,solids,tree,blank=false) {
     sun.intensity=0;
   }
   if(blank) {
+    const {start,edge,inner,level,count,rise,tread}=upperDeck;
+    const metal=new T.MeshStandardMaterial({color:0x564f43,metalness:.27,roughness:.52});
+    const up=new T.Vector3(0,1,0);
+    function rail(a,b,r) {
+      const dir=b.clone().sub(a);
+      const tube=new T.Mesh(new T.CylinderGeometry(r,r,dir.length(),16),metal);
+      tube.position.lerpVectors(a,b,.5);
+      tube.quaternion.setFromUnitVectors(up,dir.normalize());
+      site.add(tube);
+      solids.push(tube);
+    }
+    const post=(x,y,z)=>rail(new T.Vector3(x,y,z),new T.Vector3(x,y+1.06,z),.032);
+    for(const side of [-1,1]) {
+      for(let i=0;i<count;i+=4) {
+        const x=start+i*tread;
+        post(x,i*rise,side*inner);
+      }
+      post(edge,level,side*inner);
+    }
+    for(let i=1;i<6;i++) post(edge,level,inner*(i/3-1));
+    for(const h of [.54,1.06]) {
+      const r=h===.54?.021:.043;
+      rail(new T.Vector3(edge,level+h,-inner),new T.Vector3(edge,level+h,inner),r);
+      for(const side of [-1,1]) {
+        const end=new T.Vector3(edge,level+h,side*inner);
+        rail(new T.Vector3(start,h,side*inner),end,r);
+        const joint=new T.Mesh(new T.SphereGeometry(r,16,10),metal);
+        joint.position.copy(end);
+        site.add(joint);
+      }
+    }
     site.updateMatrixWorld(true);
     return {site,light,step(){}};
   }

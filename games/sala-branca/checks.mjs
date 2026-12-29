@@ -1701,7 +1701,7 @@ for(const side of [-1,1]) {
 }
 
 // A mureta tem inclinação contínua até o topo das junções dos patamares.
-const rails=pieces.filter(p=>p.railX!==undefined && !p.underside);
+const rails=pieces.filter(p=>Math.abs(p.front-hallZ)<40 && p.railX!==undefined && !p.underside);
 if(rails.length!==(hallStaircase?16:0)) throw Error('Faltam muretas');
 for(const [i,p] of rails.entries()) {
   const dx=Math.sign(p.railX),dz=-Math.sign(p.slope);
@@ -2130,25 +2130,41 @@ import {bulkhead} from './doors.js';
   }
 }
 
-// Modelo vazio: somente paredes, teto, piso, colunas e o vão de chegada.
-import {blankZ,hallColumns,hallHeight,blankShell} from './room.js';
+// Segundo andar: o volume elevado é fechado e os dois lances dão no mesmo piso.
+import {blankZ,hallColumns,hallHeight,upperDeck,upperColumns} from './room.js';
 {
   const center=blankZ+4;
+  const {start,inner,level,edge}=upperDeck;
   const columns=pieces.filter(p=>p.taper && Math.abs(p.front-center)<10);
-  if(columns.length!==hallColumns.length || blankShell.some(p=>!['wall','floor','ceiling'].includes(p.paint)))
-    throw Error('Estrutura incorreta do segundo andar');
-  for(const c of hallColumns) {
+  if(columns.length!==6 || upperColumns.length!==6 || columns.some(p=>p.x===start))
+    throw Error('Segundo par de pilares não removido');
+  for(const c of hallColumns.filter(c=>c.x!==start)) {
+    const base=c.x>edge?level:0;
     if(!columns.some(p=>p.x===c.x && p.wallSide===c.side && p.taper===c.base &&
-      p.depth===c.top && p.width===c.width && p.top===hallHeight)) throw Error('Coluna divergente');
+      p.depth===c.top && p.width===c.width && p.top===hallHeight && Math.abs(p.thickness+base-hallHeight)<1e-6))
+      throw Error('Perfil do pilar divergente');
   }
-  for(const direction of [-1,1]) {
-    const p=Object.assign(new Player(),{x:0,z:center});
-    for(let i=0;i<330;i++) p.step({z:direction});
-    if(Math.abs(p.z-center)<7.6 || Math.abs(p.z-center)>7.7) throw Error('Parede lateral do andar vazio');
+  for(const side of [-1,1]) {
+    for(const run of [false,true]) {
+      const p=Object.assign(new Player(),{x:start-2,z:center+side*6});
+      for(const x of [1,-1]) {
+        for(let i=0;i<600 && (x>0?p.x<edge+2:p.x>start-2);i++) {
+          p.step({x,fx:x,fz:0,run});
+          if(!p.grounded || p.impact) throw Error('Descontinuidade na escada lateral');
+        }
+        if(Math.abs(p.y-(x>0?level:0))>.001) throw Error('Altura da escada lateral');
+      }
+    }
+    const p=Object.assign(new Player(),{x:edge+2,z:center+side*(inner-.1),y:level});
+    for(let i=0;i<130;i++) p.step({x:-1});
+    if(p.x<edge || p.y!==level) throw Error('Queda na quina do guarda-corpo');
+    const q=Object.assign(new Player(),{x:1,z:center+side*6,y:1.76});
+    for(let i=0;i<130;i++) q.step({z:-side});
+    if(Math.abs(q.z-center)<inner || !q.grounded) throw Error('Corrimão lateral atravessado');
   }
-  const p=Object.assign(new Player(),{x:-35,z:center});
-  for(let i=0;i<3000;i++) p.step({x:1,fx:1,fz:0});
-  if(p.x<47.6 || p.x>47.7 || p.y!==0) throw Error('Corredor vazio obstruído');
+  const p=Object.assign(new Player(),{x:start,z:center});
+  for(let i=0;i<450;i++) p.step({x:1});
+  if(p.x>edge || p.x<edge-.4 || p.y!==0) throw Error('Frente do patamar');
 }
 
 import {climbAudio} from './climb-audio.js';
