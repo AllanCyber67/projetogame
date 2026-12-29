@@ -689,7 +689,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     palmMesh.morphTargetInfluences[0]=0;
     const running=!armed && !carrying && !punch && jogging>.04;
     // A câmera acompanha a inclinação sem trocar a pose nem separar mão e braço.
-    lens.rotation.x=running ? -Math.min(.85,.68*Math.max(0,-pitch)-.21*ease(-pitch,.85,1.56))*ease(jogging,.04,.55) : 0;
+    const empty=!armed && !carrying && !punch;
+    lens.rotation.x=empty && pitch>0 ? pitch*(1-lift) :
+      running ? -Math.min(.85,-.68*pitch-.21*ease(-pitch,.85,1.56))*ease(jogging,.04,.55) : 0;
     left.visible=right.visible=!running;
     free.forEach((h,i)=>{
       h.visible=running;

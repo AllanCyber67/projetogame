@@ -1,4 +1,4 @@
-import {createEffects} from "./combat-audio.js?v=flow10";
+import {createEffects} from "./combat-audio.js?v=flow18";
 // Traços radiais apenas na periferia da visão.
 export function createWind() {
   const canvas=document.createElement('canvas');

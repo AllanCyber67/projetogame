@@ -44,6 +44,7 @@ export function createBody(scene) {
     return {side,foot,hand,palm,free:relaxedHand(hands,side),thigh,shin:trouser(legs,false),arm:sleeve(hands)};
   });
 
+  let sliding=0,slideYaw=0;
   let fast=0,jumpLead=-1,flight=false,double=false,airPose=0;
   let phase=0,strideX=0,strideZ=0,run=0;
   return {
@@ -57,6 +58,8 @@ export function createBody(scene) {
     get motion() { return Math.hypot(strideX,strideZ); },
     update(p,x,z,yaw) {
       // A passada segue o deslocamento real, inclusive ao deslizar pela parede.
+      if(p.slide) slideYaw=Math.atan2(-p.slide.x,-p.slide.z);
+      sliding=Math.min(1,Math.max(0,sliding+(p.slide?tick/.18:-tick/.19)));
       const dx=p.x-x,dz=p.z-z;
       const distance=p.grounded && !p.slide && !p.impact?Math.hypot(dx,dz):0;
       const speed=distance/tick;
@@ -79,16 +82,18 @@ export function createBody(scene) {
     },
     draw(p,yaw,pitch,flex=0) {
       const c=p.climb;
+      const glide=p.impact || c || p.pipe || p.onWall ? 0 : smooth(sliding);
+      const angle=Math.atan2(Math.sin(slideYaw-yaw),Math.cos(slideYaw-yaw))*glide;
       hands.visible=!!c || p.onWall || !!p.pipe;
       const weight=c?Math.sin(Math.PI*c.t)**2:0;
       // Inclinação discreta com velocidade zero nas duas pontas da escalada.
       this.roll=c ? -c.lower*T.MathUtils.degToRad(2)*weight : 0;
       this.tilt=T.MathUtils.degToRad(8)*weight*smooth(1+pitch/.6);
       legs.position.set(p.x,p.y,p.z);
-      legs.rotation.y=yaw;
-      waist.visible=!p.impact && !c && !p.onWall && !p.slide;
+      legs.rotation.y=yaw+angle;
+      waist.visible=!p.impact && !c && !p.onWall && !glide;
       waist.position.y=.86-flex-.31*p.bend;
-      const sin=Math.sin(yaw),cos=Math.cos(yaw);
+      const sin=Math.sin(yaw+angle),cos=Math.cos(yaw+angle);
       for (const {side,foot,shin,thigh,hand,palm,arm,free} of limbs) {
         const sprint=run*Math.abs(strideZ);
         const cycle=stridePhase(phase,side,sprint);
@@ -121,11 +126,12 @@ export function createBody(scene) {
           foot.position.z+=stepUp*side*.08;
           foot.rotation.x+=stepUp*.18;
         }
-        if (p.slide) {
-          const extend=smooth(p.slide.t/.18)*smooth((p.slide.duration-p.slide.t)/.2);
-          foot.position.z-=(side>0 ? .20:.14)*extend;
-          foot.rotation.x+=.33*extend;
-          foot.position.y+=.045*extend;
+        // Calcanhar direito à frente, pé esquerdo recolhido e virado para fora.
+        if(glide) {
+          const right=side>0;
+          foot.position.lerp(new T.Vector3(right?.12:-.235,right?.112:.042,right?-.78:-.19),glide);
+          foot.rotation.x+=((right?1.06:.29)-foot.rotation.x)*glide;
+          foot.rotation.y+=((right?-.08:.82)-foot.rotation.y)*glide;
         }
         const index=side>0?1:0;
         const lead=c && c.lower===side;
@@ -176,9 +182,15 @@ export function createBody(scene) {
           const angle=Math.atan2(-rig.forward.x,-rig.forward.z)-yaw;
           foot.rotation.y+=weight*Math.atan2(Math.sin(angle),Math.cos(angle));
         }
+        const hip=new T.Vector3(side*.116,.86-flex-.31*p.bend,.21);
+        if(glide) {
+          hip.lerp(new T.Vector3(side*.114,.17,.065),glide);
+          knee.lerp(side>0?new T.Vector3(.12,.214,-.345):new T.Vector3(-.29,.36,-.39),glide);
+          ankle.lerp(foot.position.clone().add(new T.Vector3(0,.09,.05).applyEuler(foot.rotation)),glide);
+        }
         connect(shin,ankle,knee);
-        thigh.visible=!p.impact && !c && !p.onWall && !p.slide;
-        if(thigh.visible) connect(thigh,knee,new T.Vector3(side*.116,.86-flex-.31*p.bend,.21));
+        thigh.visible=!p.impact && !c && !p.onWall;
+        if(thigh.visible) connect(thigh,knee,hip);
         free.visible=!!p.pipe;
         if(p.pipe) {
           const g=p.pipe,{nx,nz,pipe}=g;

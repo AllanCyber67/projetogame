@@ -1,3 +1,4 @@
+import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
@@ -15,7 +16,7 @@ import {gallery} from "./gallery.js";
 import {createWind} from './wind.js';
 import {createBody} from "./body.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,pieceMeshes,liftStops,landings,ceiling,highRoute,missionHall} from './room.js';
+import {pieces,pieceMeshes,lift,liftStops,landings,ceiling,highRoute,missionHall} from './room.js';
 import {Player,tick,smooth} from './motion.js';
 
 const scene=new T.Scene();
@@ -181,6 +182,7 @@ arrow(13,69,-11.5,0);
 let sluice;
 let entrance=createEntrance(scene,solids,areca());
 const wind=createWind();
+const climbSounds=climbAudio(wind.burst);
 const player=new Player();
 const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,destination=>{
   weapon.checkpoint();
@@ -459,7 +461,9 @@ function frame(now) {
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump:launch,edgeLaunch:launch && !grounded
     };
+    const feetY=player.y;
     player.step(input);
+    climbSounds(player,player.y-feetY);
     if(player.pipe) { crouch=false; yaw+=player.pipe.delta; }
     if(launch && player.jumping) wing.hearStep(true);
     const dx=player.x-x,dz=player.z-z;
@@ -483,6 +487,7 @@ function frame(now) {
       wing.hearStep(true);
       const force=Math.min(1,fall/10);
       wind.burst('land',force);
+      if(lift.rails.some(r=>Math.abs(player.y-r.top)<.01 && player.x>r.left-.32 && player.x<r.right+.32 && player.z>r.back-.32 && player.z<r.front+.32)) wind.burst("railGrip");
       if(!player.impact && !player.slide) {
         landing=.23;
         depth=.025+.085*force;

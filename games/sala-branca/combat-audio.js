@@ -49,6 +49,23 @@ export function createEffects(ctx,noise,master=ctx.destination) {
   function burst(kind,distance=0,pan=0,muffled=false,echo=1) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=(muffled?.57:1)/(1+.084*distance);
+    if(kind==='railCatch' || kind==='railGrip' || kind==='ledgeGrip') {
+      const catchRail=kind==='railCatch',power=catchRail?1:.54;
+      layer(t,.13,.23*power,1560*pitch,260,false,pan);
+      layer(t,.14,.116*power,160*pitch,70,true,pan);
+      if(kind!=='ledgeGrip') {
+        layer(t+.004,.27,.044*power,458,434,true,pan);
+        layer(t+.003,.15,.02*power,1070,1025,true,pan);
+      }
+      if(catchRail) layer(t+.058,.11,.13,1020,195,false,-pan);
+      return;
+    }
+    if(kind==='railSlip' || kind==='pullUp') {
+      const slide=kind==='railSlip';
+      layer(t,slide?.26:.31,slide?.046:.096,slide?1150:770,190,false,pan);
+      layer(t+.048,.16,.042,480,130,false,-pan);
+      return;
+    }
     if(kind==='wall') {
       layer(t,.046,.53*level,10900*pitch,1450,false,pan);
       layer(t,.128,.23*level,510*pitch,99,true,pan);

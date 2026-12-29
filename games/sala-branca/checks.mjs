@@ -2150,3 +2150,26 @@ import {blankZ,hallColumns,hallHeight,blankShell} from './room.js';
   for(let i=0;i<3000;i++) p.step({x:1,fx:1,fz:0});
   if(p.x<47.6 || p.x>47.7 || p.y!==0) throw Error('Corredor vazio obstruído');
 }
+
+import {climbAudio} from './climb-audio.js';
+{
+  const sounds=[],listen=climbAudio(kind=>sounds.push(kind));
+  const p=Object.assign(new Player(),{x:pipes[0].x,z:pipes[0].z+.49});
+  function move(input,n) {
+    for(let i=0;i<n;i++) {
+      const y=p.y;
+      p.step(input);
+      listen(p,p.y-y);
+    }
+  }
+  move({jump:true},1);
+  move({},120);
+  if(sounds.join()!=='railCatch') throw Error('Som repetido no duto');
+  move({pipeAxis:1},150);
+  if(sounds.filter(s=>s==='railGrip').length!==5) throw Error('Ritmo das pegadas');
+  move({pipeSlide:true},40);
+  if(!sounds.includes('railSlip')) throw Error('Atrito no duto');
+  const climb={t:0};
+  for(let i=0;i<100;i++){climb.t=i/100;listen({climb},0);}
+  if(sounds.slice(-3).join()!=='ledgeGrip,pullUp,ledgeGrip') throw Error('Apoios da escalada');
+}
