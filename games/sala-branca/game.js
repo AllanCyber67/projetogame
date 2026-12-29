@@ -448,13 +448,13 @@ function frame(now) {
       updraft:sluice?.activeAt(player),
       x:move.x*Math.cos(yaw)+move.z*Math.sin(yaw),
       z:move.z*Math.cos(yaw)-move.x*Math.sin(yaw),
-      pipeAxis:-back,pipeSlide:keys.has('ControlLeft')||keys.has('ControlRight'),
+      pipeOrbit:right,pipeAxis:-back,pipeSlide:keys.has('ControlLeft')||keys.has('ControlRight'),
       run:player.pipe?(keys.has('ShiftLeft')||keys.has('ShiftRight')):!move.idle && (move.trot||keys.has('ShiftLeft')||keys.has('ShiftRight')),
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump:launch,edgeLaunch:launch && !grounded
     };
     player.step(input);
-    if(player.pipe) crouch=false;
+    if(player.pipe) { crouch=false; yaw+=player.pipe.delta; }
     if(launch && player.jumping) wing.hearStep(true);
     const dx=player.x-x,dz=player.z-z;
     if(Math.hypot(dx,dz)>.0001) {travelX=dx;travelZ=dz;}

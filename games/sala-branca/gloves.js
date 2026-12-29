@@ -166,14 +166,14 @@ export function sleeve(parent) {
   return arm;
 }
 
-export function connectArm(arm,hand,shoulder,fixedEnd=null) {
+export function connectArm(arm,hand,shoulder,fixedEnd=null,bend=null) {
   const wrist=hand.localToWorld(hand.userData.wrist.clone());
   const {upper,joint}=arm.userData;
   // Duas articulações. O cotovelo aponta para fora e desce no recolhimento.
   const axis=wrist.clone().sub(shoulder);
   const d=Math.max(.001,axis.length());
   axis.divideScalar(d);
-  const pole=new V(Math.sign(shoulder.x)*.64,-1,.19);
+  const pole=bend || new V(Math.sign(shoulder.x)*.64,-1,.19);
   pole.addScaledVector(axis,-axis.dot(pole)).normalize();
   const along=(d*d+.335**2-.305**2)/(2*d);
   upper.visible=joint.visible=!fixedEnd;

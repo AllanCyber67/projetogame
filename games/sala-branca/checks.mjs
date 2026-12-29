@@ -2056,15 +2056,16 @@ import {pipes} from './ducts.js';
   repeat({},120);
   checkPipe(p.y===y,'pausa');
   repeat({pipeAxis:1,run:true},60);
-  checkPipe(p.y-y>2.2,'subida rápida');
+  checkPipe(p.y-y>.77 && p.y-y<.86,'subida rápida');
   repeat({fx:1,fz:0},70);
   checkPipe(p.pipe.side===1 && p.pipe.release>.99,'mão direita');
   repeat({fx:-1,fz:0},90);
   checkPipe(p.pipe.side===-1 && p.pipe.release>.99,'troca de apoio');
-  repeat({pipeAxis:-1},60);
+  repeat({},60);
+  repeat({pipeAxis:-1},30);
   const before=p.y;
-  repeat({pipeSlide:true},60);
-  checkPipe(p.y<before-2.9 && p.y>0,'deslize');
+  repeat({pipeSlide:true},22);
+  checkPipe(p.y<before-1.05 && p.y>0,'deslize');
   repeat({pipeSlide:true},40);
   checkPipe(!p.pipe && p.grounded && p.y===0,'saída pelo chão');
   for(const run of [false,true]) {
@@ -2086,4 +2087,24 @@ import {pipes} from './ducts.js';
     p.step({});
     if(p.y+p.height>a.top+.336) throw Error('Atravessou a travessa do duto');
   }
+}
+{
+  const a=pipes[0],p=Object.assign(new Player(),{x:a.x,z:a.z+.49});
+  p.step({jump:true});
+  for(let i=0;i<80;i++) p.step({fx:1,fz:0,pipeAxis:1,run:true});
+  if(p.y>.06 || p.pipe.release<.98) throw Error('Subiu com apenas uma mão');
+  for(let i=0;i<310;i++) {
+    const g=p.pipe;
+    p.step({fx:-g.nx,fz:-g.nz,pipeOrbit:1});
+    if(Math.abs(Math.hypot(p.x-a.x,p.z-a.z)-.485)>1e-6) throw Error('Órbita instável');
+  }
+  if(p.pipe.orbit<Math.PI*2) throw Error('Volta incompleta');
+  const wall={x:a.x+.74,left:a.x+.69,right:a.x+.79,front:a.z+1,back:a.z-1,top:5,thickness:5,slope:0};
+  pieces.push(wall);
+  try {
+    for(let i=0;i<480;i++) {
+      p.step({pipeOrbit:1});
+      if(p.x>a.x+.371) throw Error('Giro atravessou parede');
+    }
+  } finally { pieces.pop(); }
 }

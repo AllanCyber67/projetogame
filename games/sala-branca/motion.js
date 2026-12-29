@@ -14,6 +14,9 @@ function contactsAtPoint(x,z,y,height) {
   return pieces.some(p=>contact(p,x,z,.0001) &&
     surface(p,z,x)>y+.201 && surface(p,z,x)-p.thickness<y+height);
 }
+function orbitBlocked(x,z,y,h) {
+  return contacts(x,z).some(hit=>hit.floor>y+epsilon && hit.ceiling<y+h-epsilon);
+}
 function contacts(x,z) {
   const hits=[];
   for (const p of pieces) {
@@ -292,7 +295,7 @@ export class Player {
     }
   }
 
-  step({pipeAxis,pipeSlide=false,updraft=false,x=0,z=0,run=false,crouch=false,jump=false,edgeLaunch=false,grab=false,fx=0,fz=-1}) {
+  step({pipeOrbit=0,pipeAxis,pipeSlide=false,updraft=false,x=0,z=0,run=false,crouch=false,jump=false,edgeLaunch=false,grab=false,fx=0,fz=-1}) {
     this.landingDrop=0;
     this.boostedLaunch=false;
     this.clock+=tick;
@@ -304,7 +307,7 @@ export class Player {
     if (this.grounded || this.climb || this.impact) this.airMotion=null;
     this.pipeDelay=Math.max(0,this.pipeDelay-tick);
     if(this.impact) this.pipe=null;
-    if(this.pipe) return onPipe(this,tick,pipeAxis??(x*fx+z*fz),run,pipeSlide,jump,fx,fz);
+    if(this.pipe) return onPipe(this,tick,pipeAxis??(x*fx+z*fz),run,pipeSlide,jump,fx,fz,pipeOrbit,orbitBlocked);
     if (this.climb) return this.pullUp();
     // No painel vertical, soltar W mantém o apoio e S permite descer.
     if (!this.onWall && !this.impact && !this.slide && !this.bend &&

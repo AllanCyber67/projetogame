@@ -185,31 +185,55 @@ export function createBody(scene) {
           hand.visible=false;
           arm.visible=true;
           const open=g.side===side?g.release:0;
-          const phase=p.y/.62+index*.5;
+          const base=Math.atan2(nx,nz);
+          const turn=Math.acos(T.MathUtils.clamp(Math.cos(yaw-base),-1,1));
+          const twist=-side*open*Math.min(turn,2.86);
+          const phase=g.phase+index*.5;
           const part=phase-Math.floor(phase);
-          const pull=(smooth((part-.45)/.55)-part+.23)*(1-g.slide);
-          const lift=Math.sin(Math.PI*smooth((part-.45)/.55))*(1-g.slide);
-          const lateral=side*(pipe.r+.017);
-          free.position.set(pipe.x+nx*(.08+.07*lift)+nz*lateral,
-            p.eye-.115+.62*pull,pipe.z+nz*(.08+.07*lift)-nx*lateral);
-          const ready=new T.Vector3(side*.245,-.245,-.365)
-            .applyEuler(new T.Euler(pitch,yaw,0,'YXZ')).add(new T.Vector3(p.x,p.eye,p.z));
-          free.position.lerp(ready,open);
-          free.position.y+=.085*Math.sin(open*Math.PI);
-          free.rotation.set(.14,Math.atan2(nx,nz)+side*.16,side*.13,'YXZ');
-          free.quaternion.slerp(new T.Quaternion().setFromEuler(
-            new T.Euler(pitch+.37,yaw+side*.21,side*.48,'YXZ')),open);
+          const step=smooth((part-.45)/.55);
+          const climb=1-g.slide;
+          const pull=(step-part+.224)*climb;
+          const shuffle=Math.sin(g.orbit*5+index*Math.PI)*Math.min(1,Math.abs(g.spin)*.5);
+          const lift=Math.sin(Math.PI*step)*climb+.52*Math.max(0,shuffle);
+          const center=new T.Vector3(p.x,p.eye,p.z);
+          const shoulder=new T.Vector3(side*.185,-.21,.035)
+            .applyAxisAngle(up,base+twist*.74).add(center);
+          // A mão livre contorna o tronco em vez de interpolar através dele.
+          const reach=new T.Vector3(side*(pipe.r+.028+.018*shuffle),
+            -.105+g.stride*pull,-.397+.053*lift);
+          const ready=new T.Vector3(side*.235,-.245,-.432)
+            .applyAxisAngle(new T.Vector3(1,0,0),T.MathUtils.clamp(pitch,-.65,.61));
+          free.position.copy(reach.lerp(ready,open)).applyAxisAngle(up,base+twist).add(center);
+          const pole=new T.Vector3(side*.58,-1,.15).applyAxisAngle(up,base+twist);
+          connectArm(arm,free,shoulder,null,pole);
+          // Limitar a flexão do pulso em relação à direção real do antebraço.
+          const axis=free.position.clone().sub(arm.userData.joint.position).normalize();
+          free.rotation.set(.12+.2*open,base+twist+side*.18,side*.12,'YXZ');
+          const desired=new T.Vector3(0,0,-1).applyQuaternion(free.quaternion);
+          const bend=desired.angleTo(axis);
+          if(bend>.48) {
+            const correction=new T.Quaternion().setFromUnitVectors(desired,axis);
+            free.quaternion.premultiply(new T.Quaternion().slerp(correction,1-.48/bend));
+          }
           free.flex(0,0,open);
-          connectArm(arm,free,new T.Vector3(p.x+side*.2*cos,p.eye-.2,p.z-side*.2*sin));
-          const footPhase=phase+.5;
-          const t=footPhase-Math.floor(footPhase);
-          const point=new T.Vector3(-nx*.283+side*nz*.115,
-            .31+.52*(smooth((t-.4)/.6)-t+.25)*(1-g.slide),-nz*.283-side*nx*.115);
-          foot.position.copy(point.applyAxisAngle(up,-yaw));
-          foot.rotation.set(-.32,Math.atan2(nx,nz)-yaw,0);
-          knee.set(side*.21,.72,-.26);
-          connect(shin,foot.position,knee);
-          connect(thigh,knee,new T.Vector3(side*.116,.86,.16));
+          const t=(part+.5)%1;
+          const height=.32+.79*g.stride*(smooth((t-.4)/.6)-t+.235)*climb;
+          // Quadril preso ao duto. Só o lado livre abre para preparar o salto.
+          const frame=base-yaw;
+          const hip=new T.Vector3(side*.116,.86,.06).applyAxisAngle(up,frame);
+          const footTurn=frame+twist*.49;
+          foot.position.set(side*(.115+.10*open),height*(1-open)+.09*open+.05*Math.max(0,-shuffle),
+            -.266+.21*open-.02*shuffle).applyAxisAngle(up,footTurn);
+          foot.rotation.set(-.27,footTurn-side*.11,0,'YXZ');
+          const pivot=foot.position.clone().add(new T.Vector3(0,.08,.045).applyAxisAngle(up,footTurn));
+          const leg=pivot.clone().sub(hip);
+          const half=leg.length()*.5;
+          leg.normalize();
+          const out=new T.Vector3(side*.66,0,-1).applyAxisAngle(up,footTurn);
+          out.addScaledVector(leg,-out.dot(leg)).normalize();
+          knee.lerpVectors(hip,pivot,.5).addScaledVector(out,Math.sqrt(Math.max(0,.41**2-half**2)));
+          connect(shin,pivot,knee);
+          connect(thigh,knee,hip);
           continue;
         }
         if (p.onWall) {

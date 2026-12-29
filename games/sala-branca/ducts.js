@@ -8,7 +8,7 @@ export function contactPipe(p) {
     if(d>reach+.085) continue;
     const nx=d?dx/d:0,nz=d?dz/d:1;
     if(!p.grounded && !p.impact && !p.slide && !p.bend && p.pipeDelay<=0 && p.y<=pipe.top-1.94) {
-      p.pipe={pipe,nx,nz,slide:0,side:0,release:0};
+      p.pipe={pipe,nx,nz,slide:0,side:0,release:0,phase:0,stride:.54,spin:0,orbit:0,delta:0};
       p.x=pipe.x+reach*nx;
       p.z=pipe.z+reach*nz;
       p.y=Math.min(pipe.top-1.94,Math.max(.04,p.y));
@@ -30,7 +30,7 @@ export function contactPipe(p) {
   }
   return false;
 }
-export function onPipe(p,dt,axis,run,slide,jump,fx,fz) {
+export function onPipe(p,dt,axis,run,slide,jump,fx,fz,orbit,blocked) {
   const g=p.pipe;
   if(jump) {
     p.pipe=null;
@@ -49,8 +49,27 @@ export function onPipe(p,dt,axis,run,slide,jump,fx,fz) {
   const target=side===g.side?Math.max(0,Math.min(1,(angle-.24)/.8)):0;
   g.release+=(target-g.release)*(1-Math.exp(-15*dt));
   g.slide+=((+slide)-g.slide)*(1-Math.exp(-13*dt));
-  const speed=slide?-6:axis>0?(run?4.6:2.2):axis<0?-1.9:0;
+  // A câmera e a normal giram juntas. Um obstáculo bloqueia só o arco ocupado.
+  g.spin+=(orbit*2.55-g.spin)*(1-Math.exp(-12*dt));
+  g.delta=0;
+  if(Math.abs(g.spin)>.001) {
+    const da=g.spin*dt,c=Math.cos(da),s=Math.sin(da);
+    const nx=g.nx*c+g.nz*s,nz=g.nz*c-g.nx*s;
+    const x=g.pipe.x+reach*nx,z=g.pipe.z+reach*nz;
+    if(blocked(x,z,p.y,p.height)) g.spin=0;
+    else {
+      p.x=x;p.z=z;
+      g.nx=nx;g.nz=nz;
+      g.delta=da;
+      g.orbit+=da;
+    }
+  }
+  const climb=angle<=.24 && g.release<.02;
+  const speed=slide?-6:!climb?0:axis>0?(run?1.62:1.12):axis<0?-1.32:0;
+  const old=p.y;
+  g.stride+=((run && axis>0?.72:.54)-g.stride)*(1-Math.exp(-8*dt));
   p.y=Math.min(g.pipe.top-1.94,Math.max(0,p.y+speed*dt));
+  if(!slide) g.phase+=(p.y-old)/g.stride;
   p.eye=p.y+1.53;
   if(!p.y && speed<0) {
     p.pipe=null;

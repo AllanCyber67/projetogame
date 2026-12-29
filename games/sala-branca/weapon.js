@@ -133,7 +133,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   flash.add(spark);
   let diameter=18;
   let armed=false,aim=false,rounds=0,selected=null;
-  let handYaw=0,handPitch=0;
+  let handYaw=0,handPitch=0,yawRate=0,pitchRate=0;
   let action='',time=0,lift=0,ads=0,turn=0,lastYaw=null;
   const spare=[],rifleSpare=[];
   let amplitude=0,lastFoot=0;
@@ -400,11 +400,21 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   }
   function update(dt,yaw,pitch) {
     shots.step(dt);
+    // O braço mantém a orientação anterior e recupera o atraso com uma mola amortecida.
+    // Solução analítica para não mudar a resposta com o FPS.
+    const clamp=T.MathUtils.clamp;
+    const dy=(handling.yaw??yaw)-yaw,dp=(handling.pitch??pitch)-pitch;
     handling.update(dt,yaw,pitch,player,ads);
-    // Segunda etapa de resposta, sem atrasar a câmera nem a trajetória dos tiros.
-    const follow=1-Math.exp(-11*dt);
-    handYaw+=(handling.lagY*1.95-handYaw)*follow;
-    handPitch+=(handling.lagX*1.75-handPitch)*follow;
+    if(!armed && !player.pipe && player.speed>3.5 && !player.slide) {
+      const w=11,decay=Math.exp(-w*dt);
+      const x=clamp(handYaw+Math.atan2(Math.sin(dy),Math.cos(dy)),-.39,.39);
+      const y=clamp(handPitch+dp,-.22,.22);
+      const vx=yawRate+w*x,vy=pitchRate+w*y;
+      handYaw=(x+vx*dt)*decay;
+      handPitch=(y+vy*dt)*decay;
+      yawRate=(yawRate-w*vx*dt)*decay;
+      pitchRate=(pitchRate-w*vy*dt)*decay;
+    } else handYaw=handPitch=yawRate=pitchRate=0;
     if(automatic && armed && held.rifle && !busy()) fire();
     if(punch>0) {
       if(punch>.24 && punch-dt<=.24 && !wing.dead && !busy()) {

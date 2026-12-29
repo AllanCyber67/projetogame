@@ -11,7 +11,7 @@ export function pipeKit(root,solids) {
   map.wrapS=map.wrapT=T.RepeatWrapping;
   map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;
   map.needsUpdate=true;
-  const [iron,band,bolt,red]=[0x526866,0x394445,0x817f70,0x873e2b].map(color=>
+  const [iron,band,bolt,red]=[0x687e7b,0x475453,0x817f70,0x873e2b].map(color=>
     new T.MeshStandardMaterial({color,map,metalness:.09,roughness:.94}));
   function mesh(geo,mat,point,axis=up,solid=true) {
     const m=new T.Mesh(geo,mat);
