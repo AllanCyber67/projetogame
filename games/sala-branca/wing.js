@@ -1,7 +1,7 @@
 import {meshAim} from './interaction.js';
 import {projectiles} from './ballistics.js';
 import {updateAlert} from './alert.js';
-import {guardImpacts} from './guard-impact.js';
+import {guardImpacts,impactZone} from './guard-impact.js';
 import {createGuards} from './guards.js';
 import {acoustic} from './hall-response.js?v=flow52';
 import {Health,chase} from './combat.js';
@@ -208,13 +208,35 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   }
   function hit(shot,limit,punch=false) {
     let target=null,contactPoint;
+    const dir=shot.ray.direction;
+    const lateral=new V().crossVectors(dir,Math.abs(dir.y)<.99?new V(0,1,0):new V(1,0,0)).normalize();
+    const up=new V().crossVectors(lateral,dir);
+    const probe=new T.Raycaster();
     for(const b of enemies) {
       if((!b.hp && (punch || !b.memory)) || b.dormant || (b.memory && !active().agents.includes(b))) continue;
-      const contact=shot.intersectObject(b.root,true).find(({object})=>{
+      b.root.updateWorldMatrix(true,true);
+      const center=b.pelvis?.getWorldPosition(new V()) || b.root.position;
+      const along=T.MathUtils.clamp(center.clone().sub(shot.ray.origin).dot(dir),0,limit);
+      if(shot.ray.at(along,new V()).distanceToSquared(center)>6.25)continue;
+      const visible=({object})=>{
         if(object===b.shadow || object===b.flash) return false;
         for(let part=object;part;part=part.parent) if(!part.visible) return false;
         return true;
-      });
+      };
+      let contact=shot.intersectObject(b.root,true).find(visible);
+      // Amostra a borda do projétil na pose atual e testa a cobertura no mesmo raio.
+      if(!contact && !punch && b.memory){
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4;
+          probe.ray.origin.copy(shot.ray.origin).addScaledVector(lateral,.034*Math.cos(a)).addScaledVector(up,.034*Math.sin(a));
+          probe.ray.direction.copy(dir);
+          probe.far=limit;
+          const edge=probe.intersectObject(b.root,true).find(visible);
+          if(!edge)continue;
+          probe.far=edge.distance;
+          if(!probe.intersectObjects(solids,false).length){contact=edge;break;}
+        }
+      }
       if(contact && contact.distance<limit) {
         limit=contact.distance;
         target=b;
@@ -249,7 +271,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
         else burst('relay');
         return true;
       }
-      if(target.armored) {effects.sparks(contactPoint.point);burst('relay');return true;}
+      if(target.armored && !['leftLeg','rightLeg'].includes(impactZone(contactPoint.object))) {effects.sparks(contactPoint.point);burst('relay');return true;}
       const zone=impacts.hit(target,contactPoint,shot.ray.direction);
       burst(zone==='head'?'head':'body',limit);
       target.memory.last={x:player.x,z:player.z};

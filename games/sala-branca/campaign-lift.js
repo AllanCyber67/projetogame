@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {arrivalSides,atriumZ,hallArrival,hallZ,blankZ,hallCenter,hallStops,liftFloors,liftStops} from './room.js';
+import {blueZ,arrivalSides,atriumZ,hallArrival,hallZ,blankZ,hallCenter,hallStops,liftFloors,liftStops} from './room.js';
 
 const ease=t=>T.MathUtils.smoothstep(t,0,1);
 const coal=0x292927,brass=0xab8760,stone=0xb6aa93,steel=0x827d72;
@@ -240,6 +240,26 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
       service.open(ease(serviceTime/.72));
       if(serviceTime>=.72)liftStops[liftFloors.indexOf(atriumZ-8)].top=-1;
     }
+    if(state==='done' && destination===atriumZ && serviceTime>=.72 &&
+       player.x< -37.05 && Math.abs(player.z-atriumZ+4)<1.65 && player.y<2){
+      liftStops[liftFloors.indexOf(atriumZ-8)].top=3.2;
+      change('service','doors');
+    }
+    if(state==='service'){
+      service.open(1-ease(time/.64));
+      if(time>=.64 && time-dt<.64)sound('motor');
+      black.style.opacity=ease((time-.75)/1.45);
+      if(time>=2.3){
+        destination=blueZ;
+        returnIndex=-1;
+        car.position.z=blueZ+4;
+        controls.open(0);
+        Object.assign(player,new player.constructor(),{x:-38,z:blueZ+4,eye:1.53});
+        onArrival(blueZ);
+        change('arrival','chime');
+      }
+      return;
+    }
     if(state==='done' && blue && player.x< -37.05 && player.y<2){
       if(destination===blankZ){
         const i=arrivalSides.findIndex(s=>Math.abs(player.z-blankZ-4-s)<1.65 &&
@@ -373,7 +393,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     for(const b of buttons)b.focus.visible=b===button;
     const selected=target();
     for(const s of stations) s.focus.visible=s===selected;
-    if(state==='rising' || state==='depart' || state==='descending') {
+    if(state==='service' || state==='rising' || state==='depart' || state==='descending') {
       const shake=(.019*Math.exp(-time*1.7)+.005)*ease(time/.14);
       camera.position.y+=shake*(Math.sin(time*49)+.48*Math.sin(time*77));
       camera.rotation.z+=shake*.33*Math.sin(time*32);

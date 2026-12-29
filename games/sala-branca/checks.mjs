@@ -1173,15 +1173,16 @@ import {guardImpacts,impactZone} from './guard-impact.js';
   shoot(a,-.108,.65,'rightLeg');
   if(a.legs.size!==1) throw Error('Perna repetida');
   shoot(a,.108,.65,'leftLeg');
-  let shots=0;
+  let shots=0,furthest=a.root.position.z;
   function simulate() {
     for(let i=0;i<120;i++) {
       squad.update(1/60,i/60,true,()=>shots++);
       impacts.update(1/60);
+      furthest=Math.max(furthest,a.root.position.z);
     }
   }
   simulate();
-  if(a.crawl!==1 || !shots || a.root.position.z>=36) throw Error('Rastejo armado');
+  if(a.crawl!==1 || !shots || furthest<=36 || a.root.position.z>=furthest-.15) throw Error('Rastejo armado');
   const arm=a.root.getObjectByProperty('name','guardGunHand');
   const count=shots;
   impacts.hit(a,{object:arm,point:arm.getWorldPosition(new Three.Vector3())},new Three.Vector3(0,0,1));
@@ -2440,4 +2441,36 @@ for(const side of [-1,1]){
     trio.some(g=>g.dormant || g.victim!==(side>0?hallway:desk) ||
       g.home.x>40 || Math.abs(g.home.z-hallZ-4)>7.3 || g.home.distanceTo(g.clue)>3))
     throw Error('Investigação na volta ao primeiro andar');
+}
+
+// A queda não depende da rotina que estava ativa antes do impacto.
+{
+  const scene=new Three.Scene(),player=new Player();
+  const squad=createGuards(scene,[],player,{side:3.25});
+  const g=squad.agents.find(a=>a.clerk);
+  const impacts=guardImpacts(scene),leg=g.limbs[0].thigh;
+  impacts.hit(g,{object:leg,point:leg.getWorldPosition(new Three.Vector3())},new Three.Vector3(1,0,0));
+  for(let i=0;i<40;i++)squad.update(1/60,i/60,false,()=>{throw Error('Disparo rendido')});
+  if(g.crawl!==1 || !g.disarmed || !g.hp || g.sit)throw Error('Queda do funcionário');
+}
+{
+  const scene=new Three.Scene(),effects=bloodTrails(scene);
+  const root=new Three.Group(),z=blankZ+4;
+  root.position.set(20,upperDeck.level+.3,z);
+  effects.pool({root},false);
+  effects.update(2);
+  const matrix=new Three.Matrix4();
+  scene.children[1].getMatrixAt(0,matrix);
+  if(Math.abs(matrix.elements[13]-upperDeck.level-.009)>.002)throw Error('Poça no patamar');
+  effects.collide(root.position,new Three.Vector3(20,upperDeck.level-.2,z),.03);
+  if(!scene.children[0].count)throw Error('Respingo atravessou o patamar');
+}
+{
+  const shots=projectiles(new Three.Scene(),[],new Player());
+  let distance=0;
+  shots.launch(new Three.Vector3(),new Three.Vector3(1,0,0),0,false,ray=>{
+    distance=ray.ray.origin.x+ray.far;
+  });
+  shots.step(.01);
+  if(distance<5 || distance>6)throw Error('Tempo de voo da pistola');
 }

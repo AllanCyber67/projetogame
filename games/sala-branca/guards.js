@@ -383,7 +383,8 @@ export function createGuards(scene,solids,player,reception=false) {
   function retreat(g,dt,speed) {
     const p=g.root.position;
     const away=new V(p.x-player.x,0,p.z-player.z).normalize();
-    g.root.rotation.y=Math.atan2(away.x,away.z);
+    const turn=Math.atan2(away.x,away.z)-g.root.rotation.y;
+    g.root.rotation.y+=T.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-4*dt,4*dt);
     const dir=g.stun>0?g.pushDir:away;
     const from=p.clone().setY(p.y+.72);
     if(speed && !g.crawl && lane(from,from.clone().addScaledVector(dir,.36+speed*dt),.19))
@@ -406,7 +407,8 @@ export function createGuards(scene,solids,player,reception=false) {
         });
       if(gun) {
         const delta=gun.root.position.clone().sub(pos).setY(0),d=delta.length();
-        g.root.rotation.y=Math.atan2(-delta.x,-delta.z);
+        const turn=Math.atan2(-delta.x,-delta.z)-g.root.rotation.y;
+        g.root.rotation.y+=T.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-5*dt,5*dt);
         const reach=gun.root.position.y-pos.y>.55?1.26:.53;
         if(d>reach) {
           g.pickTime=0;
@@ -495,7 +497,22 @@ export function createGuards(scene,solids,player,reception=false) {
         g.wakeIn-=dt;
         if(g.wakeIn<=0) revive(g);
       }
-      if(g.clerk && g.hp){
+      // A perda de apoio precede a rotina, inclusive rendição e atendimento.
+      if(g.hp && g.legs.size){
+        g.crawl=approach(g.crawl,1,dt*2.65);
+        if(g.legImpulse>.01){
+          const step=g.legImpulse*dt;
+          const from=pos.clone().setY(pos.y+.45);
+          if(lane(from,from.clone().addScaledVector(g.pushDir,.33+step),.21))
+            pos.addScaledVector(g.pushDir,step);
+          g.legImpulse*=Math.exp(-dt*7);
+        }
+        if(g.disarmed || g.phase==='surrender' || g.crawl<1){
+          g.pose(dt,0,g.draw,0,0,0,0,0,0,g.crawl,g.disarmed);
+          continue;
+        }
+      }
+      if(g.clerk && g.hp && !g.stun){
         g.phase='surrender';g.sit=1;g.disarmed=true;g.warning=0;
         if(g.badgeTaken || (Math.hypot(pos.x-player.x,pos.z-player.z)<5.2 && clear(g.head.getWorldPosition(new V()),new V(player.x,player.eye,player.z))))
           g.hands=approach(g.hands,1,dt*3);
@@ -511,13 +528,14 @@ export function createGuards(scene,solids,player,reception=false) {
       }
       if(g.hp && g.stun>0) {
         g.stun=Math.max(0,g.stun-dt);
-        const speed=.52+1.82*(g.stun/.83)**3;
+        const speed=3.9*(g.stun/.83)**3;
+        const recoil=Math.sin(Math.PI*Math.sqrt(1-g.stun/.83));
         retreat(g,dt,speed);
-        g.coat.userData.bracing=true;
-        g.footfall=g.pose(dt,speed,0,0,0,0,.24*g.injury,0,-speed,g.crawl,g.disarmed,0,0,0,clock,0,0,.42);
+        g.coat.userData.bracing=recoil;
+        g.footfall=g.pose(dt,speed,g.draw,0,0,0,.29*g.injury*recoil,0,-speed,g.crawl,g.disarmed,0,0,0,clock,0,0,.42*recoil);
         if(!g.stun) {
           g.coat.userData.bracing=false;
-          g.phase=g.disarmed?'recover':'alert';
+          g.phase=g.disarmed?(g.legs.size?'surrender':'recover'):'alert';
           g.recovery=.86;g.departed=true;
         }
         continue;
@@ -573,8 +591,8 @@ export function createGuards(scene,solids,player,reception=false) {
         findBody(g);
         g.bodyScan=.24+.027*g.style;
       }
-      const prone=g.legs.size===2;
-      const mobility=prone ? .14 : g.legs.size ? .43 : 1;
+      const prone=g.legs.size>0;
+      const mobility=prone ? .14 : 1;
       g.crawl=approach(g.crawl,prone?1:0,dt*2.5);
       const nearby=alive && !player.impact && (reception ?
         (hall || !g.room || player.x>=-37.05 || liftStops[0].top<0) && Math.hypot(player.x-pos.x,player.z-pos.z)<sightRange+.5 :
@@ -681,7 +699,7 @@ export function createGuards(scene,solids,player,reception=false) {
             const tuck=Math.sin(Math.PI*t);
             pos.x=T.MathUtils.lerp(g.vault.x,front-1.05,t);
             pos.y=1.18*tuck;
-            g.root.rotation.y=Math.PI/2;
+            g.root.rotation.y=approach(g.root.rotation.y,Math.PI/2,6*dt);
             g.lock=null;
             g.aim=0;
             g.pose(dt,0,g.draw,0,0,0,.28*tuck,0,0,0,g.disarmed,0,0,0,clock,0,0,0,tuck);
@@ -926,7 +944,7 @@ export function createGuards(scene,solids,player,reception=false) {
       g.root.rotation.y+=T.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-limit,limit);
       const drawing=(alert || g.armedAtPost || g.draw>0) && !g.disarmed;
       if(g.rest<.45) g.draw=approach(g.draw,drawing?1:0,dt/.85);
-      g.aim=approach(g.aim,!g.disarmed && (sighted && (!g.cover || ready) || team?.covering(g) && !speed)?1:0,dt*6);
+      g.aim=approach(g.aim,!g.duck && !g.disarmed && (sighted && (!g.cover || ready) || team?.covering(g) && !speed)?1:0,dt*6);
       const aimingHigh=g.exposed>=g.deadline-.55;
       const target=new V(player.x,aimingHigh?player.eye:player.y+player.height*.69,player.z);
       const pitch=Math.atan2(target.y-pos.y-(prone ? .59 : 1.48),Math.max(.1,distance-(prone?1:0)));

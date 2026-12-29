@@ -3,10 +3,10 @@ import {atriumWater} from './atrium-water.js';
 import {rollingChair} from './chair.js?v=51';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {table,areca} from "./atelier.js";
-import {waitingHall,receptionArc,cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,postDesk,deskEdge,deskEnds,seatExtent} from './room.js';
+import {blueZ,blueShell,waitingHall,receptionArc,cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,postDesk,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=flow52';
+import {station,cabin} from './campaign-lift.js?v=flow53';
 import {bindLeaf,pushLeaf,pushSideLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -104,8 +104,10 @@ import {securityCycle,scanX,scanRadius} from './security.js?v=52';
 import {checkpointArt} from './checkpoint-art.js?v=35';
 
 export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSides[0],alarm=()=>{}) {
+  let stairShade=0;
   const site=new T.Group();
-  site.position.z=blank?blankZ+4:hallCenter;
+  const blue=blank==='blue';
+  site.position.z=blue?blueZ+4:blank?blankZ+4:hallCenter;
   scene.add(site);
   const finish=finishes(site.position.z,true);
   const materials={
@@ -129,7 +131,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     if(paint==='trim') solids.push(mesh);
     return mesh;
   }
-  const shell=blank?blankShell:hallShell.map(p=>{
+  const shell=blue?blueShell:blank?blankShell:hallShell.map(p=>{
     if(p.x>=.7 && p.x<=13.3 && p.z< -9) {
       if(p.paint==='floor') return {...p,paint:'basalt'};
       if(p.paint==='wall') return {...p,paint:p.h===7?'honey':'marble'};
@@ -146,6 +148,15 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     const batch=new T.InstancedMesh(cube,materials[paint],parts.length);
     parts.forEach(({x,y,z,w,h,d},i)=>batch.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)));
     site.add(batch);
+  }
+  if(blue){
+    const buttons=[station(site,0,false,solids)];
+    for(let x=-29;x<48;x+=10){
+      box(x,14.39,0,.37,.22,11,'trim');
+      box(x,14.26,0,.19,.046,10.84,'lamp');
+    }
+    site.updateMatrixWorld(true);
+    return {site,buttons,light,step(){}};
   }
   if(!blank) for(const {x,y,z,w,d,riseX,riseZ,thickness=1.22} of [...parapets,...undersides]) {
     const geo=new T.BoxGeometry(w,thickness,d);
@@ -211,7 +222,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     site.add(pillar);
     solids.push(pillar);
   }
-  let stairShade=0;
+
   function light(active,ambient,sun){
     site.visible=active;
     if(!active) return;

@@ -401,7 +401,8 @@ export const hallZ=atriumZ-400;
 export const blankZ=hallZ-200;
 export const arrivalSides=[-3.25,3.25];
 export const hallArrival=hallZ+arrivalSides[1];
-export const liftFloors=[atriumZ,arrivalZ,hallArrival,...arrivalSides.map(z=>blankZ+z),atriumZ-8];
+export const blueZ=blankZ-200;
+export const liftFloors=[atriumZ,arrivalZ,hallArrival,...arrivalSides.map(z=>blankZ+z),atriumZ-8,blueZ];
 export const liftStops=[];
 for(const origin of liftFloors) {
   const dz=origin-atriumZ;
@@ -431,6 +432,20 @@ function hallBox(x,y,z,w,h,d,paint) {
   hallShell.push({x,y,z,w,h,d,paint});
 }
 export const hallHeight=14.5,hallCenter=hallZ+4;
+export const blueShell=[];
+function blueBox(x,y,z,w,h,d,paint='wall'){
+  atriumBox(x,blueZ+4-atriumZ+z,w,d,y+h/2,y-h/2);
+  blueShell.push({x,y,z,w,h,d,paint});
+}
+blueBox(6,-.5,0,84,1,16,'floor');
+blueBox(6,15,0,84,1,16,'ceiling');
+blueBox(48.5,7.25,0,1,14.5,16);
+blueBox(-36.5,8.85,0,1,11.3,16);
+for(const side of [-1,1]){
+  blueBox(6,7.25,side*8.5,84,14.5,1);
+  blueBox(-36.5,1.6,side*4.85,1,3.2,6.3);
+  for(const x of [-23,-3,17,37])blueBox(x,7.25,side*6.95,2,14.5,2.1);
+}
 export const blankShell=[];
 function blankBox(x,y,z,w,h,d,paint) {
   atriumBox(x,blankZ+4-atriumZ+z,w,d,y+h/2,y-h/2);

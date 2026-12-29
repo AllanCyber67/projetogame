@@ -10,7 +10,7 @@ export function guardFalls() {
   world.broadphase=new C.SAPBroadphase(world);
   world.defaultContactMaterial.friction=.55;
   for(const p of pieces) {
-    const ground=((p.front>=atriumZ-10 && p.back<=atriumZ+10) || (p.front>=hallCenter-28 && p.back<=hallCenter+9 && p.left<20)) && !liftStops.includes(p);
+    const ground=((p.front>=atriumZ-10 && p.back<=atriumZ+10) || (p.front>=hallCenter-28 && p.back<=hallCenter+9)) && !liftStops.includes(p);
     const second=p.front>=blankZ+4-14.01 && p.back<=blankZ+4+14.01 && !liftStops.includes(p);
     if(second ? p.top-p.thickness>upperDeck.level+2 : (!ground && (p.front<24 || p.back>103)) || p.top-p.thickness>3) continue;
     const b=loungeBody(p);
@@ -92,7 +92,7 @@ export function guardFalls() {
     const dir=vec(direction);
     dir.y=Math.max(-.25,Math.min(.25,dir.y));
     dir.normalize();
-    const force=g.crawl>.5 ? 62 : 144;
+    const force=g.crawl>.5 ? 76 : 173;
     for(const {body} of links) body.velocity.copy(dir.scale(force*.52/68));
     const lever=vec(point).vsub(torso.position);
     lever.y=Math.min(.26,Math.max(.04,lever.y));
@@ -101,7 +101,7 @@ export function guardFalls() {
       const p=vec(point);
       const closest=links.reduce((a,b)=>a.body.position.distanceSquared(p)<b.body.position.distanceSquared(p)?a:b);
       closest.body.wakeUp();
-      closest.body.applyImpulse(vec(direction).scale(5),p.vsub(closest.body.position));
+      closest.body.applyImpulse(vec(direction).scale(8),p.vsub(closest.body.position));
     };
     const fall={links,frame,inverse};
     falls.push(fall);

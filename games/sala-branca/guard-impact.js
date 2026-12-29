@@ -84,8 +84,9 @@ export function guardImpacts(scene) {
     return true;
   }
   function hit(g,contact,direction) {
-    if(g.armored) return 'armor';
     const zone=impactZone(contact.object);
+    const leg=zone==='leftLeg' || zone==='rightLeg';
+    if(g.armored && !leg) return 'armor';
     const head=zone==='head';
     const radius=head ? .62 : zone==='chest' ? .49 : .19;
     g.root.updateMatrixWorld(true);
@@ -126,14 +127,25 @@ export function guardImpacts(scene) {
       g.pushDir=direction.clone().setY(0).normalize();
       g.sleeping=false;
       g.searching=true;
-      g.draw=g.aim=g.rest=g.sit=g.hands=0;
+      g.aim=g.rest=g.sit=g.hands=0;
+      g.coat.userData.twist=g.injury*.58;
       g.lock=g.cover=null;
       g.bleed=4.5;g.drip=0;
       bleeding.add(g);
     }
-    else if(zone==='leftLeg' || zone==='rightLeg') {
+    else if(g.hp && leg) {
       g.legs.add(zone);
-      if(g.legs.size===2) g.cover=null;
+      g.cover=g.lock=g.inquiry=null;
+      g.sleeping=false;
+      g.searching=true;
+      g.rest=g.sit=g.duck=g.reach=g.hands=g.aim=g.dazed=0;
+      g.phase=g.disarmed?'surrender':'alert';
+      g.pushDir=direction.clone().setY(0).normalize();
+      g.stun=g.coat.userData.bracing=0;
+      g.legImpulse=3.2;
+      g.coat.userData.twist=zone==='leftLeg'?.35:-.35;
+      g.bleed=5;g.drip=0;g.wound=contact.object;
+      bleeding.add(g);
     }
     const count=head?210:g.hp?48:108;
     for(let i=0;i<count;i++) {
@@ -162,7 +174,7 @@ export function guardImpacts(scene) {
       g.drip-=dt;
       if(g.drip<=0 && drops.length<blood.instanceMatrix.count) {
         g.drip=.115;
-        const p=g.limbs.find(l=>l.s===g.injury).upper.getWorldPosition(new T.Vector3());
+        const p=(g.wound || g.limbs.find(l=>l.s===g.injury).upper).getWorldPosition(new T.Vector3());
         drops.push({p,v:new T.Vector3(0,-1,0),r:.026,age:0});
       }
     }

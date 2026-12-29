@@ -4,10 +4,10 @@ import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=flow52';
-import {createHall} from './hall.js?v=flow52';
-import {upperDeck,shutterX,blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
-import {createEntrance} from './entrance.js?v=flow52';
+import {campaignLift} from './campaign-lift.js?v=flow53';
+import {createHall} from './hall.js?v=flow53';
+import {blueZ,upperDeck,shutterX,blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
+import {createEntrance} from './entrance.js?v=flow53';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -192,6 +192,12 @@ const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destina
   weapon.checkpoint();
   entrance.site.visible=false;
   scene.remove(entrance.site);
+  if(destination===blueZ){
+    entrance=createHall(scene,solids,null,'blue');
+    shuttle.landing(entrance);
+    yaw=-Math.PI/2;pitch=0;
+    return;
+  }
   if(destination===atriumZ){
     entrance=groundRoom;
     scene.add(entrance.site);
@@ -303,7 +309,7 @@ function draw(dt=0) {
     lockTests?.focus(!!panelTarget);
   }
   if(inAtrium) { shuttle.view(); sluice?.view(); }
-  if(inAtrium && Math.abs(player.z-blankZ)>32 && Math.abs(player.z-hallCenter)>32) renderField(renderer,scene,camera,sluice);
+  if(inAtrium && player.z>blueZ+32 && Math.abs(player.z-blankZ)>32 && Math.abs(player.z-hallCenter)>32) renderField(renderer,scene,camera,sluice);
   else bar.drink.world(renderer,scene);
   if(panel.hidden) bar.drink.draw(renderer);
   if(panel.hidden && !access.active) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
@@ -333,7 +339,7 @@ function jumpToStage(id) {
       pitch=-.48;
       return;
     }
-    shuttle.startAt(id==='hall'?hallZ:id==='blank'?blankZ:arrivalZ,id==='lab');
+    shuttle.startAt(id==='blue'?blueZ:id==='hall'?hallZ:id==='blank'?blankZ:arrivalZ,id==='lab');
   }
 }
 const requested=new URL(location.href).searchParams.get('fase');

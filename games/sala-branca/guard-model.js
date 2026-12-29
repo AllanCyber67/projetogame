@@ -146,7 +146,14 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
     }
     cigarette.traverse(m=>m.raycast=()=>{});
   }
+  let bend=0,raised=0,seat=0,brace=0,pickup=0;
   function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0,crawl=0,disarmed=false,rest=0,sit=0,smoke=0,time=0,hands=0,take=0,duck=0,vault=0) {
+    const blend=dt?1-Math.exp(-dt*19):1;
+    duck=bend+=(duck-bend)*blend;
+    aim=raised+=(aim-raised)*blend;
+    sit=seat+=(sit-seat)*blend;
+    take=pickup+=(take-pickup)*blend;
+    brace+=((coat.userData.bracing||0)-brace)*blend;
     const delta=root.rotation.y-(lastYaw??root.rotation.y);
     lastYaw=root.rotation.y;
     const turn=T.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta))/Math.max(dt,.001),-4,4);
@@ -182,9 +189,11 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
     head.rotation.set(1.07*crawl+.77*duck+.26*rest-.83*glance,.58*rest+.46*glance,.19*rest);
     waist.rotation.z=-lean*.62+.11*hobble;
     waist.position.x=lean*.11+.026*stride*Math.sin(phase);
-    waist.rotation.y=.105*stride*Math.sin(phase)*(1-aim);
+    waist.rotation.y=.105*stride*Math.sin(phase)*(1-aim)+(coat.userData.twist||0)*brace;
+    if(legs.size)waist.rotation.y+=(coat.userData.twist||0)*Math.sin(Math.PI*crawl);
+    waist.rotation.x+=.27*brace;
     coat.position.y=-.87-crouch;
-    const {injury,bracing}=coat.userData;
+    const {injury}=coat.userData;
     const swap=injury===-1;
     gun.visible=!disarmed;
     gun.position.copy(holster.position);
@@ -288,10 +297,11 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
         if(s===injury) {
           elbow.set(s*.28,1.11,-.06);
           hand.position.set(s*.079,1.05,-.24);
-        } else if(bracing || disarmed) {
-          elbow.set(s*.29,1.13,-.19);
-          hand.position.set(injury*.21,1.34,-.11);
-        } else hand.position.copy(gun.position).add(new V(0,-.075,0));
+        } else {
+          const amount=disarmed?1:brace;
+          elbow.lerp(new V(s*.29,1.13,-.19),amount);
+          hand.position.copy(gun.position).add(new V(0,-.075,0)).lerp(new V(injury*.21,1.34,-.11),amount);
+        }
       }
       if(hands) {
         elbow.lerp(new V(s*.46,1.56,0),hands);

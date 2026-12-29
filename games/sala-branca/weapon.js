@@ -90,6 +90,8 @@ function workbench(scene) {
 
 export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   const shots=projectiles(scene,solids,player);
+  const blast=new T.PointLight(0xffbf79,0,4);
+  scene.add(blast);
   const items=workbench(lobby),dot=document.querySelector('i');
   const melee=new T.Raycaster(undefined,undefined,0,1.65);
   const ray=new T.Raycaster(),center=new T.Vector2(),marks=[];
@@ -137,7 +139,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   palmMesh.updateMorphTargets();
   const free=[relaxedHand(rig,-1),relaxedHand(rig,1)];
   const arms=[sleeve(view),sleeve(view)];
-  const flash=new T.PointLight(0xffad42,0,.9);
+  const flash=new T.PointLight(0xffbf72,0,1.4);
   flash.position.set(0,.02,-.25);
   grip.add(flash);
   const canvas=document.createElement('canvas');
@@ -454,6 +456,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     camera.updateMatrixWorld();
     ray.setFromCamera(new T.Vector2(Math.cos(angle)*spread/camera.aspect,Math.sin(angle)*spread).add(sightOffset),camera);
     const muzzle=camera.localToWorld(new V(.11*(1-ads),-.105,-.58));
+    blast.position.copy(muzzle);
+    blast.intensity=suppressed?0:held.rifle?15:9;
     shots.launch(ray.ray.origin,ray.ray.direction,0,held.rifle,resolve,muzzle);
   }
   function resolve(segment,hit,distance) {
@@ -472,6 +476,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     marks.push(mark);
   }
   function update(dt,yaw,pitch) {
+    blast.intensity*=Math.exp(-dt*38);
     shots.step(dt);
     // O braço mantém a orientação anterior e recupera o atraso com uma mola amortecida.
     // Solução analítica para não mudar a resposta com o FPS.
@@ -696,8 +701,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       -.196-.095*approachBarrel-(fitting?.014*(1-ease(progress,.44,.77)):0));
     silencer.rotation.z=twistAngle;
     flash.visible=armed && !suppressed && flashTime<.065;
-    flash.intensity=3*(1-ease(flashTime,.01,.065));
-    spark.scale.set(.19,.19,1).multiplyScalar(1-ease(flashTime,.015,.065));
+    flash.intensity=(rifle?7:5)*(1-ease(flashTime,.01,.065));
+    spark.scale.set(.29,.25,1).multiplyScalar(1-ease(flashTime,.015,.065));
     const loaded=rifle?longMag:mag;
     loaded.fill(rounds);
     mag.root.visible=longMag.root.visible=false;

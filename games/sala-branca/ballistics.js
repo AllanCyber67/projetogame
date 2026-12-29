@@ -43,7 +43,7 @@ export function projectiles(scene,solids,player) {
     scene.add(mesh);
     mesh.visible=false;
     const dir=resolve?target.clone().normalize():flight(origin,target,index,rifle);
-    active.push({mesh,trace,pos:origin.clone(),dir,resolve,left:120,speed:resolve?(rifle?235:185):rifle?172:134});
+    active.push({mesh,trace,pos:origin.clone(),dir,resolve,left:120,speed:resolve?(rifle?760:540):rifle?172:134});
   }
   function step(dt,damage,sparks,whiz) {
     if(dt<=0) return;
