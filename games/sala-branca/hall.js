@@ -1,9 +1,9 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {table,areca} from "./atelier.js";
-import {undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
+import {hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=flow10';
+import {station,cabin} from './campaign-lift.js?v=flow13';
 import {bindLeaf,pushLeaf,pushSideLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -162,6 +162,7 @@ export function createHall(scene,solids,tree) {
     lifts[s>0?0:1]={...panel,...doors};
     box(-35.94,1.61,s*1.81,.12,3.22,.22,'trim');
   }
+  if(hallStaircase) {
   const landing=new T.Group();
   landing.position.set(54,10.24,-16.5);
   site.add(landing);
@@ -173,6 +174,7 @@ export function createHall(scene,solids,tree) {
   lifts.push({...reader,...upperDoors});
   box(18.28,11.29,-14.52,.055,.19,.23,'trim');
   box(18.316,11.29,-14.52,.024,.034,.17,'brass');
+  }
   box(-35.94,3.32,0,.12,.22,3.84,'trim');
   for(const x of [-29.5,-18,-8,2,12,22,32,42.5]) {
     box(x,hallHeight-.04,0,.56,.08,12.6,'trim');
@@ -250,6 +252,7 @@ export function createHall(scene,solids,tree) {
     pot.scale.setScalar(.32);
     site.add(pot);
   }
+  if(hallStaircase) {
   // Arredondamento interno da passagem aberta.
   const corner=new T.Shape();
   corner.moveTo(0,0);
@@ -282,6 +285,23 @@ export function createHall(scene,solids,tree) {
       marker.position.set(31.25,1.56,-14.34);
       site.add(marker);
     }
+  }
+  } else {
+    // Bebedouro duplo em pedra, calha de aço escovado e bicas baixas.
+    box(27,1.16,-7.966,2.06,.37,.06,'bench');
+    box(27,.994,-7.69,2.07,.036,.62,'nickel');
+    box(27,1.015,-7.665,1.87,.014,.37,'basalt');
+    for(const side of [-1,1]) {
+      const x=27+side*.5;
+      round(x,1.13,-7.88,.037,.24,'nickel');
+      box(x,1.24,-7.77,.074,.05,.24,'nickel');
+      round(x,1.21,-7.665,.025,.05,'nickel');
+      round(x,1.024,-7.665,.064,.006,'nickel');
+      round(x,1.028,-7.665,.045,.004,'trim');
+      round(x+.12,1.036,-7.89,.04,.048,'nickel');
+    }
+  }
+  for(const side of [-1,1]) {
     const lamp=new T.PointLight(0xffe3b1,4.8,6.6);
     lamp.position.set(6.6,4.6,-14.5+side*2.4);
     site.add(lamp);

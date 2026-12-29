@@ -119,6 +119,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     camera.updateMatrixWorld();
     ray.setFromCamera({x:0,y:0},camera);
     return upper.findIndex(([x,z,y],i)=>{
+      if(!lifts[i]) return false;
       if(ray.ray.direction.x*(i===2?-1:1)<=0) return false;
       const t=(x-camera.position.x)/ray.ray.direction.x;
       if(!(t>0 && t<3)) return false;

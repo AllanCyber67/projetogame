@@ -7,7 +7,7 @@ import {bindLeaf,doorFocus,pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
 import {contact} from "./footprint.js";
-import {stalls,potBodies,pieces,surface,ruins,arrivalZ,liftStops,liftFloors,hallDoors,hallZ,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
+import {hallStaircase,stalls,potBodies,pieces,surface,ruins,arrivalZ,liftStops,liftFloors,hallDoors,hallZ,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
 import {Player,tick} from './motion.js';
 import {createEntrance,deskDoor,floatRuins} from './entrance.js';
 
@@ -1627,7 +1627,15 @@ for(const [x,start,dir,limit] of [[47.12,4.8,-1,-1.065],[-13,6,1,6.71],[-23,4,1,
   Object.assign(door,saved);
 }
 
+if(!hallStaircase) {
+  for(const x of [25,27,29]) {
+    const p=Object.assign(new Player(),{x,z:hallZ+4});
+    for(let i=0;i<260;i++) p.step({z:-1,run:true});
+    if(p.z<hallZ-4 || p.z>hallZ-2.8) throw Error('Parede do bebedouro');
+  }
+}
 // Percorre todos os patamares nos dois sentidos.
+if(hallStaircase)
 for(const sign of [-1,1]) {
   const p=Object.assign(new Player(),{x:27,z:hallZ+4-16.5});
   const route=[[1,0],[0,-1],[-1,0],[0,1]];
@@ -1694,7 +1702,7 @@ for(const side of [-1,1]) {
 
 // A mureta tem inclinação contínua até o topo das junções dos patamares.
 const rails=pieces.filter(p=>p.railX!==undefined && !p.underside);
-if(rails.length!==16) throw Error('Faltam muretas');
+if(rails.length!==(hallStaircase?16:0)) throw Error('Faltam muretas');
 for(const [i,p] of rails.entries()) {
   const dx=Math.sign(p.railX),dz=-Math.sign(p.slope);
   for(const t of [-3,-1.5,0,1.5,3]) {
@@ -1866,8 +1874,9 @@ import {flight,projectiles} from './ballistics.js';
   squad.update(.016,0,true,()=>{});
   const heavy=squad.agents.filter(g=>g.armored && !g.dormant);
   const dir=new Three.Vector3(1,0,0);
-  if(heavy.length!==3 || heavy.some(g=>!g.rifle || g.sign!==1)) throw Error('Patrulha da escada');
-  if(impacts.knockout(heavy[0],dir,heavy[0].home)) throw Error('Colete ignorado');
+  if(!hallStaircase && squad.agents.some(g=>g.armored)) throw Error('Patrulha sem escada');
+  if(hallStaircase && (heavy.length!==3 || heavy.some(g=>!g.rifle || g.sign!==1))) throw Error('Patrulha da escada');
+  if(hallStaircase && impacts.knockout(heavy[0],dir,heavy[0].home)) throw Error('Colete ignorado');
   const rifle=squad.agents.find(g=>g.reserve && g.rifle);
   rifle.rounds=17;
   if(!impacts.knockout(rifle,dir,rifle.home) || !rifle.unconscious ||

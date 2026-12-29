@@ -44,9 +44,12 @@ export function createBody(scene) {
     return {side,foot,hand,palm,thigh,shin:trouser(legs,false),arm:sleeve(hands)};
   });
 
+  let fast=0,jumpLead=-1,flight=false,double=false,airPose=0;
   let phase=0,strideX=0,strideZ=0,run=0;
   return {
     tilt:0,
+    get fast() { return fast; },
+    get vault() { return double?airPose:0; },
     get phase() { return phase; },
     get run() { return run; },
     get lateral() { return strideX; },
@@ -61,6 +64,14 @@ export function createBody(scene) {
       const cadence=Math.min(speed/1.65,1.15+.105*speed,2.35);
       phase=(phase+cadence*tick*2*Math.PI)%(2*Math.PI);
       const blend=1-Math.exp(-13*tick);
+      if(p.jumping && !flight) {
+        double=p.boostedLaunch;
+        if(!double) jumpLead=-jumpLead;
+      }
+      flight=p.jumping && !p.grounded && !p.climb && !p.onWall && !p.impact;
+      airPose+=((flight?smooth((p.velocity+5.6)/3.6):0)-airPose)*(1-Math.exp(-20*tick));
+      if(!flight && airPose<.001) double=false;
+      fast+=(smooth((speed-6.8)/4)-fast)*blend;
       run+=(smooth((speed-3.4)/3.4)-run)*blend;
       const scale=distance?Math.min(1,speed/2.6)/distance:0;
       strideX+=((dx*Math.cos(yaw)-dz*Math.sin(yaw))*scale-strideX)*blend;
@@ -93,6 +104,17 @@ export function createBody(scene) {
           heel*(.098+.202*sprint)+tuck*(side>0 ? .32:.13),
           -.012+strideZ*(step*(.145+.197*run)-heel*.117*sprint)+.055*tuck);
         foot.rotation.set(heel*strideZ*(.24+.64*run)+drive*.12+.13*sprint*Math.max(0,step),-side*.09-strideX*.22,0);
+        const jump=c || p.onWall || p.impact ? 0 : airPose;
+        const front=double || side===jumpLead;
+        foot.position.z+=step*strideZ*.063*fast;
+        foot.position.y+=heel*.06*fast;
+        if(jump>0) {
+          const y=double?.315:front?.24:.35;
+          const z=double?-.17:front?-.265:.31;
+          foot.position.y+=(y-foot.position.y)*jump;
+          foot.position.z+=(z-foot.position.z)*jump;
+          foot.rotation.x+=((front?-.32:-1.03)-foot.rotation.x)*jump;
+        }
         if (p.stride) {
           const stepUp=Math.sin(Math.PI*p.stride/.22);
           foot.position.y+=stepUp*(side>0 ? .16:.06);
@@ -138,6 +160,10 @@ export function createBody(scene) {
         const knee=new T.Vector3(side*.114+lateral*.071+(c?c.lower*.08*tuck:0),
           Math.max(.52-.55*flex-.17*p.bend+.2*tuck+drive*(.065+.148*run),ankle.y+.19),
           .10-flex-.14*p.bend+step*strideZ*(.098+.083*run)-drive*(.09+.201*run));
+        if(jump>0) {
+          knee.y+=((double?.745:front?.80:.49)-knee.y)*jump;
+          knee.z+=((double?-.255:front?-.31:.035)-knee.z)*jump;
+        }
         if (p.impact) {
           const rig=p.impact.rig;
           const leg=rig.legs[index];

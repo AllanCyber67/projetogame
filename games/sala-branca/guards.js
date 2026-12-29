@@ -2,7 +2,7 @@ import {response,acoustic} from './hall-response.js?v=flow10';
 import {capacity} from './pistol.js';
 import {smokeBreak,bathroom} from './hall-routines.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {gates,atriumZ,liftStops,hallPlants,loungePlants,hallExits,hallCenter} from './room.js';
+import {hallStaircase,gates,atriumZ,liftStops,hallPlants,loungePlants,hallExits,hallCenter} from './room.js';
 import {guardModel} from './guard-model.js';
 import {observe,patrolRoute,coverSpot,combatStep} from './guard-ai.js';
 
@@ -24,7 +24,7 @@ export function createGuards(scene,solids,player,reception=false) {
   if(hall) for(let i=0;i<4;i++) posts.push([5+i,49.25+Math.floor(i/2)*1.22,hallCenter+5.3+(i%2?.58:-.58)]);
   if(hall) {
     for(let i=0;i<3;i++) posts.push([9+i,49.25+Math.floor(i/2)*1.22,hallCenter-5.3+(i%2?.58:-.58)]);
-    for(const sign of [-1,1]) for(let i=0;i<3;i++) {
+    if(hallStaircase) for(const sign of [-1,1]) for(let i=0;i<3;i++) {
       posts.push([12+i,38+(sign>0?i-1:0),hallCenter-27.5+(sign<0?i-1:0),sign>0?15.36:-5.12,sign]);
     }
   }

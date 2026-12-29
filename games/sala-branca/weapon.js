@@ -680,10 +680,20 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       h.visible=running;
       if(!running) return;
       const s=i*2-1;
-      const forward=.5-.5*s*Math.cos(phase-.07);
-      const rise=.5-.5*s*Math.cos(phase-.22);
-      h.position.set(s*(.32-.126*forward),-.47+jogging*(.224*rise+.014*s*Math.sin(phase)),-.20-.19*forward);
-      h.rotation.set(.37+.365*rise,s*(.21+.163*forward),0);
+      // O ombro lança o cotovelo para trás. Na volta o punho se recolhe junto ao peito.
+      const fast=gait.fast||0;
+      const beat=phase+(s<0?Math.PI:0);
+      const swing=-Math.cos(beat-.07);
+      const forward=.5+.5*swing;
+      const rise=.5-.5*s*Math.cos(phase+.17);
+      const angle=swing*(.86+.38*fast);
+      const arc=Math.sin(beat);
+      const tuck=Math.max(0,arc)*forward;
+      h.position.set(s*(.325-.13*forward-.023*tuck),
+        -.47+jogging*(.216*rise+.045*arc+.035*(1-Math.cos(angle))),
+        -.213-(.222+.095*fast*(1-forward))*Math.sin(angle)+.082*tuck);
+      h.position.y-=.40*gait.vault;
+      h.rotation.set(.27+.46*rise+.13*arc,s*(.19+.18*forward+.1*tuck),s*.09*arc);
       h.flex(phase,jogging);
     });
     let driveShoulder=0;
@@ -730,6 +740,16 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       const s=i*2-1;
       connectArm(arms[i],running?free[i]:i?right:left,
         new V(s*.224,-.205,.045-s*.076*twistBody),rifle?new V(s*elbow,-.47,.05):null);
+    }
+    if(gait.vault>.001) {
+      // Mesmo no ar a simulação da arma segue ativa.
+      const clear=ease(gait.vault,0,.76);
+      rig.position.y-=.86*clear;
+      for(const arm of arms) {
+        arm.position.y-=.86*clear;
+        arm.userData.upper.position.y-=.86*clear;
+        arm.userData.joint.position.y-=.86*clear;
+      }
     }
     lens.aspect=camera.aspect;
     lens.updateProjectionMatrix();

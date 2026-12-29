@@ -412,7 +412,8 @@ function hallBox(x,y,z,w,h,d,paint) {
   hallShell.push({x,y,z,w,h,d,paint});
 }
 export const hallHeight=14.5,hallCenter=hallZ+4;
-export const hallExits=[-13,7,27].map((x,i)=>({open:i===2,departure:5*(i+1),x:x-.66,z:hallCenter-8,side:-1,
+export const hallStaircase=false;
+export const hallExits=(hallStaircase?[-13,7,27]:[-13,7]).map((x,i)=>({open:i===2,departure:5*(i+1),x:x-.66,z:hallCenter-8,side:-1,
   angle:0,speed:0,hold:0,latched:0,openSign:1,single:true}));
 export const hallDoors=hallExits.filter(exit=>!exit.open);
 const doorColumns=[-23,-3,17,37];
@@ -489,6 +490,7 @@ for(const leaf of stalls) {
 hallBox(9.55,1.55,(jamb-20)/2,.22,3.1,jamb+20,'wall');
 atriumBox(1.68,hallCenter-atriumZ-14.5,1.36,11,.94,.64);
 export const parapets=[],undersides=[];
+if(hallStaircase) {
 // Quatro lances ao redor do vazio, dois circuitos em cada sentido.
 hallBox(27,-.2,-11,5,.4,6,'floor');
 hallBox(27,4.75,-11.5,5,.5,5,'ceiling');
@@ -554,6 +556,9 @@ for(let flight=-8;flight<=8;flight++) {
     const px=x+dx*t,pz=z+dz*t;
     hallBox(px-dz*.12,h-.17,pz+dx*.12,dx?.375:4.76,.34,dz?.375:4.76,'floor');
   }
+}
+} else {
+  hallBox(27,.49,-7.69,2.06,.98,.62,'bench');
 }
 hallBox((48+edgeX)/2,hallHeight/2,-8.5,48-edgeX,hallHeight,1,'wall');
 export const waitingSeats=[-13,7,27];
