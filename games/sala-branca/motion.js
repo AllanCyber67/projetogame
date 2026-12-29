@@ -1,3 +1,4 @@
+import {contactPipe,onPipe} from './ducts.js';
 import {Ragdoll} from './ragdoll.js';
 import {contact} from './footprint.js';
 import {ledges} from './ledge.js';
@@ -108,6 +109,8 @@ export class Player {
   }
 
   climb=null;
+  pipe=null;
+  pipeDelay=0;
   onWall=false;
 
   climbWall(direction) {
@@ -289,7 +292,7 @@ export class Player {
     }
   }
 
-  step({updraft=false,x=0,z=0,run=false,crouch=false,jump=false,edgeLaunch=false,grab=false,fx=0,fz=-1}) {
+  step({pipeAxis,pipeSlide=false,updraft=false,x=0,z=0,run=false,crouch=false,jump=false,edgeLaunch=false,grab=false,fx=0,fz=-1}) {
     this.landingDrop=0;
     this.boostedLaunch=false;
     this.clock+=tick;
@@ -299,6 +302,9 @@ export class Player {
     this.speed=0;
     this.momentum=null;
     if (this.grounded || this.climb || this.impact) this.airMotion=null;
+    this.pipeDelay=Math.max(0,this.pipeDelay-tick);
+    if(this.impact) this.pipe=null;
+    if(this.pipe) return onPipe(this,tick,pipeAxis??(x*fx+z*fz),run,pipeSlide,jump,fx,fz);
     if (this.climb) return this.pullUp();
     // No painel vertical, soltar W mantém o apoio e S permite descer.
     if (!this.onWall && !this.impact && !this.slide && !this.bend &&
@@ -552,6 +558,7 @@ export class Player {
         if (blockZ) this.airMotion.z=0;
       }
     }
+    if(contactPipe(this)) return;
     if (this.grounded || this.velocity>=0) this.drop=0;
     else this.drop+=Math.max(0,oldY-this.y);
     if (!updraft && this.drop>12 && !this.impact) {

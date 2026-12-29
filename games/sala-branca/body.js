@@ -1,5 +1,5 @@
 import {stridePhase} from './gait.js';
-import {glove,sleeve,connectArm} from './gloves.js';
+import {relaxedHand,glove,sleeve,connectArm} from './gloves.js';
 import {trainer,trouser} from './outfit.js';
 import {contact} from './footprint.js';
 import {pieces,surface,wall} from './room.js';
@@ -41,7 +41,7 @@ export function createBody(scene) {
     const palm=glove(hand,side,true);
     palm.rotation.z=side*Math.PI/2;
     palm.position.set(-side*.093,-.04,0);
-    return {side,foot,hand,palm,thigh,shin:trouser(legs,false),arm:sleeve(hands)};
+    return {side,foot,hand,palm,free:relaxedHand(hands,side),thigh,shin:trouser(legs,false),arm:sleeve(hands)};
   });
 
   let fast=0,jumpLead=-1,flight=false,double=false,airPose=0;
@@ -79,7 +79,7 @@ export function createBody(scene) {
     },
     draw(p,yaw,pitch,flex=0) {
       const c=p.climb;
-      hands.visible=!!c || p.onWall;
+      hands.visible=!!c || p.onWall || !!p.pipe;
       const weight=c?Math.sin(Math.PI*c.t)**2:0;
       // Inclinação discreta com velocidade zero nas duas pontas da escalada.
       this.roll=c ? -c.lower*T.MathUtils.degToRad(2)*weight : 0;
@@ -89,7 +89,7 @@ export function createBody(scene) {
       waist.visible=!p.impact && !c && !p.onWall && !p.slide;
       waist.position.y=.86-flex-.31*p.bend;
       const sin=Math.sin(yaw),cos=Math.cos(yaw);
-      for (const {side,foot,shin,thigh,hand,palm,arm} of limbs) {
+      for (const {side,foot,shin,thigh,hand,palm,arm,free} of limbs) {
         const sprint=run*Math.abs(strideZ);
         const cycle=stridePhase(phase,side,sprint);
         const step=cycle.reach;
@@ -179,6 +179,39 @@ export function createBody(scene) {
         connect(shin,ankle,knee);
         thigh.visible=!p.impact && !c && !p.onWall && !p.slide;
         if(thigh.visible) connect(thigh,knee,new T.Vector3(side*.116,.86-flex-.31*p.bend,.21));
+        free.visible=!!p.pipe;
+        if(p.pipe) {
+          const g=p.pipe,{nx,nz,pipe}=g;
+          hand.visible=false;
+          arm.visible=true;
+          const open=g.side===side?g.release:0;
+          const phase=p.y/.62+index*.5;
+          const part=phase-Math.floor(phase);
+          const pull=(smooth((part-.45)/.55)-part+.23)*(1-g.slide);
+          const lift=Math.sin(Math.PI*smooth((part-.45)/.55))*(1-g.slide);
+          const lateral=side*(pipe.r+.017);
+          free.position.set(pipe.x+nx*(.08+.07*lift)+nz*lateral,
+            p.eye-.115+.62*pull,pipe.z+nz*(.08+.07*lift)-nx*lateral);
+          const ready=new T.Vector3(side*.245,-.245,-.365)
+            .applyEuler(new T.Euler(pitch,yaw,0,'YXZ')).add(new T.Vector3(p.x,p.eye,p.z));
+          free.position.lerp(ready,open);
+          free.position.y+=.085*Math.sin(open*Math.PI);
+          free.rotation.set(.14,Math.atan2(nx,nz)+side*.16,side*.13,'YXZ');
+          free.quaternion.slerp(new T.Quaternion().setFromEuler(
+            new T.Euler(pitch+.37,yaw+side*.21,side*.48,'YXZ')),open);
+          free.flex(0,0,open);
+          connectArm(arm,free,new T.Vector3(p.x+side*.2*cos,p.eye-.2,p.z-side*.2*sin));
+          const footPhase=phase+.5;
+          const t=footPhase-Math.floor(footPhase);
+          const point=new T.Vector3(-nx*.283+side*nz*.115,
+            .31+.52*(smooth((t-.4)/.6)-t+.25)*(1-g.slide),-nz*.283-side*nx*.115);
+          foot.position.copy(point.applyAxisAngle(up,-yaw));
+          foot.rotation.set(-.32,Math.atan2(nx,nz)-yaw,0);
+          knee.set(side*.21,.72,-.26);
+          connect(shin,foot.position,knee);
+          connect(thigh,knee,new T.Vector3(side*.116,.86,.16));
+          continue;
+        }
         if (p.onWall) {
           // Cada apoio fica fixo por meia passada, depois sobe ao próximo.
           const progress=(p.y-wall.top+4)/.4;

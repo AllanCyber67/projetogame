@@ -246,17 +246,17 @@ export function relaxedHand(parent,side) {
     skin.frustumCulled=false;
     chains.push(bones);
   }
-  root.flex=(phase,run)=>{
+  root.flex=(phase,run,spread=null)=>{
     const sway=-side*Math.cos(phase-.22)*run;
     wrist.rotation.set(.04+.085*sway,side*(.055+.045*sway),side*(.64+.065*sway));
     chains.forEach(([base,mid,tip],i)=>{
-      const curl=.79+.30*run-.075*sway+.05*i;
+      const curl=spread===null?.79+.30*run-.075*sway+.05*i:.55-.43*spread+.024*i;
       if(i===4) {
         base.rotation.set(.36+.04*sway,side*.49,side*.22);
         mid.rotation.set(-.24,-side*.33,0);
         tip.rotation.set(-.36-.07*sway,-side*.17,0);
       } else {
-        base.rotation.set((1.5-i)*.012,side*curl*.74,0);
+        base.rotation.set((1.5-i)*(.012+.095*(spread||0)),side*curl*.74,0);
         mid.rotation.y=side*curl*1.26;
         tip.rotation.y=side*curl*.69;
       }

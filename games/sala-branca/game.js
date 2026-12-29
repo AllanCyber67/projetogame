@@ -43,9 +43,12 @@ light.shadow.normalBias=.018;
 scene.add(light);
 
 const line=new T.LineBasicMaterial({color:0x8293ab,transparent:true,opacity:.55});
+import {lobbyPipes} from './pipe-kit.js';
 const solids=[];
+lobbyPipes(lobby,solids);
 const focusDoor=doorFocus(camera,solids);
 for (const p of pieces) {
+  if(p.bodyOnly) continue;
   const geometry=p.roundRadius ? new T.CylinderGeometry(p.roundRadius,p.roundRadius,p.thickness,40)
     : new T.BoxGeometry(p.width,p.thickness,p.depth);
   geometry.applyMatrix4(new T.Matrix4().makeShear(p.railX||0,0,0,0,0,-p.slope));
@@ -403,6 +406,7 @@ addEventListener('keydown',e=>{
     if (e.code==='Space' && !e.repeat) player.standUp();
     return;
   }
+  if(player.pipe && !e.repeat && e.code==='Space') jump=tick;
   if (!e.repeat && (e.code==='ShiftLeft'||e.code==='ShiftRight')) { crouch=false; player.resumeSlide(); }
   if (player.grounded && !crouch && player.bend===0 && e.code==='Space'&&!e.repeat) jump=.058;
   if (player.grounded && !player.slide && !jump && !e.repeat &&
@@ -444,11 +448,13 @@ function frame(now) {
       updraft:sluice?.activeAt(player),
       x:move.x*Math.cos(yaw)+move.z*Math.sin(yaw),
       z:move.z*Math.cos(yaw)-move.x*Math.sin(yaw),
-      run:!move.idle && (move.trot||keys.has('ShiftLeft')||keys.has('ShiftRight')),
+      pipeAxis:-back,pipeSlide:keys.has('ControlLeft')||keys.has('ControlRight'),
+      run:player.pipe?(keys.has('ShiftLeft')||keys.has('ShiftRight')):!move.idle && (move.trot||keys.has('ShiftLeft')||keys.has('ShiftRight')),
       grab:keys.has("KeyW"),fx:-Math.sin(yaw),fz:-Math.cos(yaw),
       crouch,jump:launch,edgeLaunch:launch && !grounded
     };
     player.step(input);
+    if(player.pipe) crouch=false;
     if(launch && player.jumping) wing.hearStep(true);
     const dx=player.x-x,dz=player.z-z;
     if(Math.hypot(dx,dz)>.0001) {travelX=dx;travelZ=dz;}

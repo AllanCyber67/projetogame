@@ -2032,3 +2032,58 @@ import {nearAim} from './interaction.js';
     if(hits!==1) throw Error('Sem impacto na folha '+a);
   }
 }
+
+import {pipes} from './ducts.js';
+{
+  const [a,b]=pipes;
+  const checkPipe=(ok,msg)=>{if(!ok) throw Error('Duto: '+msg)};
+  const attach=()=> {
+    const p=Object.assign(new Player(),{x:a.x,z:a.z+.49});
+    p.step({jump:true});
+    checkPipe(p.pipe && !p.grounded,'salto parado');
+    return p;
+  };
+  for(const speed of [3.4,6.8,10.8,13.3]) {
+    const p=Object.assign(new Player(),{x:a.x,z:a.z+1.6,y:1,grounded:false,
+      airMotion:{x:0,z:-speed,maxSpeed:speed}});
+    for(let i=0;i<60&&!p.pipe;i++) p.step({z:-1});
+    checkPipe(p.pipe && !p.airMotion,'captura a '+speed);
+  }
+  const p=attach();
+  const repeat=(input,n)=>{ for(let i=0;i<n;i++) p.step(input); };
+  repeat({pipeAxis:1},120);
+  const y=p.y;
+  repeat({},120);
+  checkPipe(p.y===y,'pausa');
+  repeat({pipeAxis:1,run:true},60);
+  checkPipe(p.y-y>2.2,'subida rápida');
+  repeat({fx:1,fz:0},70);
+  checkPipe(p.pipe.side===1 && p.pipe.release>.99,'mão direita');
+  repeat({fx:-1,fz:0},90);
+  checkPipe(p.pipe.side===-1 && p.pipe.release>.99,'troca de apoio');
+  repeat({pipeAxis:-1},60);
+  const before=p.y;
+  repeat({pipeSlide:true},60);
+  checkPipe(p.y<before-2.9 && p.y>0,'deslize');
+  repeat({pipeSlide:true},40);
+  checkPipe(!p.pipe && p.grounded && p.y===0,'saída pelo chão');
+  for(const run of [false,true]) {
+    const q=attach();
+    q.step({jump:true,run,fx:0,fz:1});
+    for(let i=0;i<30;i++) q.step({});
+    checkPipe(!q.pipe && q.z>a.z+(run?2.7:1.75),'salto de costas');
+  }
+  const q=attach();
+  for(let i=0;i<120;i++) q.step({pipeAxis:1});
+  q.step({jump:true,fx:1,fz:0,run:true});
+  for(let i=0;i<65&&!q.pipe;i++) q.step({});
+  checkPipe(q.pipe?.pipe===b,'transferência');
+}
+{
+  const [a,b]=pipes;
+  const p=Object.assign(new Player(),{x:(a.x+b.x)/2,z:a.z,y:6.4,grounded:false,velocity:5.65});
+  for(let i=0;i<30;i++) {
+    p.step({});
+    if(p.y+p.height>a.top+.336) throw Error('Atravessou a travessa do duto');
+  }
+}

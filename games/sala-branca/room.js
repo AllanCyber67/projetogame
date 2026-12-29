@@ -1,3 +1,4 @@
+import {pipes} from './ducts.js';
 // Coordenadas em metros. Cada peça vai de back a front no eixo Z.
 // A inclinação é a elevação por metro percorrido em direção a -Z.
 export const ceiling=76;
@@ -88,6 +89,10 @@ function block(x,z,w,d,y,thickness) {
   add(x,z+d/2,w,d,y,thickness);
   return pieces.at(-1);
 }
+// A travessa tem colisão de corpo. Os raios acertam os próprios tubos.
+const [pipeA,pipeB]=pipes;
+const crossbar=block((pipeA.x+pipeB.x)/2,pipeA.z,pipeB.x-pipeA.x,.25,pipeA.top+.585,.25);
+crossbar.display=crossbar.bodyOnly=true;
 function tunnel(x,z,y,clearance,length,span=length) {
   block(x,z,4,span,y,.35);
   for (const side of [-1,1]) block(x+side*1.88,z,.24,length,y+clearance,clearance);

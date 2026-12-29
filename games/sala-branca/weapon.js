@@ -133,13 +133,14 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   flash.add(spark);
   let diameter=18;
   let armed=false,aim=false,rounds=0,selected=null;
+  let handYaw=0,handPitch=0;
   let action='',time=0,lift=0,ads=0,turn=0,lastYaw=null;
   const spare=[],rifleSpare=[];
   let amplitude=0,lastFoot=0;
   const shock=new T.Vector3(),speed=new T.Vector3();
   const sightOffset=new T.Vector2();
   let handling=new Handling();
-  const busy=()=>bar.drink.active||player.impact||player.climb||player.onWall;
+  const busy=()=>player.pipe||bar.drink.active||player.impact||player.climb||player.onWall;
   let held=null,cards=0;
   // Uma única lista para o jogador e os guardas. Só entram armas já assentadas.
   wing.groundGuns=()=>items.filter(i=>i.gun && (i.source?i.source.available:i.rounds>0));
@@ -400,6 +401,10 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   function update(dt,yaw,pitch) {
     shots.step(dt);
     handling.update(dt,yaw,pitch,player,ads);
+    // Segunda etapa de resposta, sem atrasar a câmera nem a trajetória dos tiros.
+    const follow=1-Math.exp(-11*dt);
+    handYaw+=(handling.lagY*1.95-handYaw)*follow;
+    handPitch+=(handling.lagX*1.75-handPitch)*follow;
     if(automatic && armed && held.rifle && !busy()) fire();
     if(punch>0) {
       if(punch>.24 && punch-dt<=.24 && !wing.dead && !busy()) {
@@ -694,6 +699,11 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         -.213-(.222+.095*fast*(1-forward))*Math.sin(angle)+.082*tuck);
       h.position.y-=.40*gait.vault;
       h.rotation.set(.27+.46*rise+.13*arc,s*(.19+.18*forward+.1*tuck),s*.09*arc);
+      h.position.x-=handYaw*.48*jogging;
+      h.position.y+=handPitch*.42*jogging;
+      h.rotation.y+=handYaw*jogging;
+      h.rotation.x+=handPitch*jogging;
+      h.rotation.z-=handYaw*.45*jogging;
       h.flex(phase,jogging);
     });
     let driveShoulder=0;
