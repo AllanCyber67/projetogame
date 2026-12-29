@@ -328,7 +328,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
         void main(){
           float r=length(v-.5)*2.;
           float a=.115-.048*r+.065*smoothstep(.91,.985,r);
-          gl_FragColor=vec4(1.,.87,.58,a*(1.-smoothstep(.98,1.,r)));
+          gl_FragColor=vec4(1.,.025,.012,1.65*a*(1.-smoothstep(.98,1.,r)));
         }`
     });
     const pool=new T.Mesh(new T.CircleGeometry(scanRadius,96),shade);

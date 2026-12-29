@@ -365,7 +365,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   function fire() {
     if(wing.dead || busy() || action) return;
     if(slot==='empty') return strike();
-    if(!armed || !rounds) return;
+    if(!armed) return;
+    if(!rounds) return burst('dryFire');
     if(punch) return;
     if(held.rifle) automatic=true;
     if(held.rifle?handling.age<.088:handling.cooldown) return;

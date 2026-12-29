@@ -49,6 +49,17 @@ export function createEffects(ctx,noise,master=ctx.destination) {
   function burst(kind,distance=0,pan=0,muffled=false,echo=1,speed=1) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=(muffled?.57:1)/(1+.084*distance);
+    if(kind==='denied'){
+      layer(t,.105,.14,360,292,true);
+      layer(t+.114,.18,.15,228,156,true);
+      return;
+    }
+    if(kind==='dryFire'){
+      layer(t,.023,.26,5600,1900);
+      layer(t+.009,.04,.15,1850,480);
+      layer(t+.012,.045,.057,690,310,true);
+      return;
+    }
     if(kind==='servo'){
       const motor=level*speed;
       for(const [freq,power] of [[330,.038],[660,.012]]){

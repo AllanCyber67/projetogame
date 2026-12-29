@@ -14,7 +14,7 @@ function block(parent,x,y,z,w,h,d,color){
 export function createAccess(camera,solids,weapon,sound){
   const panels=[],ray=new T.Raycaster(),mouse=new T.Vector2();
   const cursor=document.createElement('span');
-  cursor.style.cssText='position:fixed;pointer-events:none;border:2px solid white;border-radius:50%;width:9px;height:9px;transform:translate(-50%,-50%);box-shadow:0 0 3px black;z-index:4';
+  cursor.style.cssText='position:fixed;pointer-events:none;border:2px solid white;border-radius:50%;width:9px;height:9px;left:0;top:0;will-change:transform;box-shadow:0 0 3px black;z-index:4';
   cursor.hidden=true;
   document.body.append(cursor);
   let current,time,flash,result,progress,wrong,exit;
@@ -27,7 +27,19 @@ export function createAccess(camera,solids,weapon,sound){
     const led=block(root,0,.198,.055,.15,.007,.006,0x171b20);
     led.material.emissive.setHex(0xffad48);
     if(sequence){
-      for(let i=0;i<9;i++) keys.push(block(root,(i%3-1)*.126,(1-Math.floor(i/3))*.126,.064,.113,.113,.024,0x47525b));
+      root.scale.setScalar(.78);
+      // Recessed glass, twin rails and a segmented status strip.
+      block(root,0,0,.055,.391,.388,.004,0x080e14);
+      for(const side of [-1,1]){
+        block(root,side*.2,0,.056,.004,.37,.004,0x637988);
+        for(const end of [-1,1])block(root,side*.195,end*.205,.056,.012,.012,.004,0x747e83);
+        for(let j=0;j<4;j++)block(root,side*(.093+j*.019),.198,.056,.012,.006,.004,0x829da9);
+      }
+      for(let i=0;i<9;i++){
+        const x=(i%3-1)*.126,y=(1-Math.floor(i/3))*.126;
+        block(root,x,y,.062,.118,.118,.01,0x566b77);
+        keys.push(block(root,x,y,.07,.111,.111,.009,0x263440));
+      }
     }else{
       block(root,0,.04,.056,.184,.116,.008,0xd4d4ca);
       block(root,0,.064,.061,.184,.024,.004,0x232932);
@@ -40,12 +52,17 @@ export function createAccess(camera,solids,weapon,sound){
   function move(dx,dy){
     mouse.x=T.MathUtils.clamp(mouse.x+2*dx/innerWidth,-1,1);
     mouse.y=T.MathUtils.clamp(mouse.y-2*dy/innerHeight,-1,1);
-    cursor.style.left=(1+mouse.x)*50+'%';
-    cursor.style.top=(1-mouse.y)*50+'%';
+    cursor.style.transform=`translate3d(${(1+mouse.x)*innerWidth/2}px,${(1-mouse.y)*innerHeight/2}px,0) translate(-50%,-50%)`;
   }
   function paint(color){
     current.keys.forEach(k=>k.material.emissive.setHex(color));
     current.led.material.emissive.setHex(color||0xffad48);
+  }
+  function close(){
+    if(!current?.sequence || exit)return;
+    cursor.hidden=true;
+    exit=time+.28;
+    flash=result=0;
   }
   function cancel(){
     if(!current)return;
@@ -61,7 +78,7 @@ export function createAccess(camera,solids,weapon,sound){
       if(p.granted)continue;
       const center=p.root.localToWorld(new T.Vector3(0,0,.08));
       const distance=center.distanceTo(camera.position);
-      if(distance>3.4)continue;
+      if(distance>(p.sequence?3.4:1.65))continue;
       ray.setFromCamera(mouse.set(0,0),camera);
       const hit=ray.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(p.root.getWorldDirection(new T.Vector3()),center),new T.Vector3());
       if(!hit || ray.ray.direction.dot(p.root.getWorldDirection(new T.Vector3()))>=0)continue;
@@ -72,6 +89,10 @@ export function createAccess(camera,solids,weapon,sound){
       const blocked=ray.intersectObjects(solids,false).length;
       ray.far=Infinity;
       if(blocked)continue;
+      if(!p.sequence && (!weapon.cardInHand || !p.accept(weapon))){
+        sound('denied');
+        return true;
+      }
       current=p;
       time=progress=flash=result=exit=0;
       wrong=false;
@@ -79,19 +100,17 @@ export function createAccess(camera,solids,weapon,sound){
       document.body.classList.add('reading');
       move(0,0);
       if(!p.sequence){
-        if(!weapon.cardInHand||!p.accept(weapon)){reject();exit=.48;}
-        else{
-          p.card=new T.Group();
-          accessCard(p.card);
-          p.card.rotation.x=Math.PI/2;
-          p.root.add(p.card);
-        }
+        p.card=new T.Group();
+        accessCard(p.card);
+        p.card.rotation.x=Math.PI/2;
+        p.root.add(p.card);
+        sound('swing');
       }
       return true;
     }
     return false;
   }
-  function reject(){paint(red);sound('short');result=time+.42;progress=0;wrong=false;}
+  function reject(){paint(red);sound('denied');result=time+.42;progress=0;wrong=false;}
   function grant(){
     current.granted=true;
     paint(green);sound('chime');
@@ -99,7 +118,7 @@ export function createAccess(camera,solids,weapon,sound){
     current.onUnlock();
   }
   function click(button){
-    if(button===2)return cancel();
+    if(button===2)return close();
     if(button!==0||cursor.hidden||result||exit||progress===current.sequence?.length)return;
     const {keys,sequence}=current;
     ray.setFromCamera(mouse,camera);
@@ -122,17 +141,23 @@ export function createAccess(camera,solids,weapon,sound){
     }
     if(result && time>=result){paint(0);result=0;}
     if(card?.parent){
-      const t=T.MathUtils.smoothstep(time,.18,.85);
-      card.position.set(.37-.74*t,-.094,.096);
-      if(t===1){card.removeFromParent();grant();}
+      const t=T.MathUtils.smoothstep(time,0,.24);
+      card.position.set(.34-.68*t,.045-.16*t,.11+.16*(2*t-1)**2);
+      card.rotation.y=.24-.48*t;
+      if(t===1){card.removeFromParent();grant();cancel();}
     }
+    if(!sequence)return;
     if(exit && time>=exit)return cancel();
-    const mix=T.MathUtils.smoothstep(time,0,.32)*(exit?T.MathUtils.smoothstep(exit-time,0,.25):1);
-    const depth=.08+.31/(Math.tan(camera.fov*Math.PI/360)*Math.min(1,camera.aspect));
+    const approach=exit?Math.min(time,exit-.28):time;
+    const mix=T.MathUtils.smoothstep(approach,0,.32)*(exit?T.MathUtils.smoothstep(exit-time,0,.28):1);
+    const depth=.08+.415/(Math.tan(camera.fov*Math.PI/360)*Math.min(1,camera.aspect));
     camera.position.lerp(root.localToWorld(new T.Vector3(0,0,depth)),mix);
     camera.quaternion.slerp(root.getWorldQuaternion(new T.Quaternion()),mix);
     camera.updateMatrixWorld();
     cursor.hidden=!sequence||time<.32||!!exit||progress===sequence.length;
   }
-  return {mount,open,move,click,cancel,step,get active(){return !!current;}};
+  return {mount,open,close,move,click,cancel,step,
+    get active(){return !!current;},
+    get idle(){return !!current?.sequence && time>=.32 && !flash && !exit && !result;}
+  };
 }

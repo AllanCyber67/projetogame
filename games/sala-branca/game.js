@@ -1,11 +1,11 @@
-import {createAccess} from './access.js';
+import {createAccess} from './access.js?v=44';
 import {accessDemo} from './access-demo.js';
 import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=flow41';
-import {createHall} from './hall.js?v=flow42';
+import {createHall} from './hall.js?v=flow44';
 import {upperDeck,shutterX,blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
 import {createEntrance} from './entrance.js?v=flow13';
 import {createBar} from "./bar.js";
@@ -422,7 +422,7 @@ addEventListener('keydown',e=>{
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
   if(access.active){
-    if(!e.repeat && e.code==='KeyE')access.cancel();
+    if(!e.repeat && e.code==='KeyE')access.close();
     return;
   }
   if(!e.repeat && e.code==='KeyE' && !shuttle.dead && readPanel())return;
@@ -470,7 +470,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!panel.hidden) return;
   const dt=Math.min(.25,Math.max(0,(now-last)/1000));
-  if(access.active){last=now;elapsed=0;draw(dt);return;}
+  if(access.active){last=now;elapsed=0;if(!access.idle)draw(Math.min(dt,.1));return;}
   elapsed+=dt;
   last=now;
   const right=keys.has('KeyD')-keys.has('KeyA');
@@ -557,7 +557,6 @@ addEventListener('mousedown',e=>{
   if(!panel.hidden) return;
   if(shuttle.dead) return;
   if(access.active)return access.click(e.button);
-  if(e.button===0 && readPanel())return;
   if(e.button===2) weapon.aim(true);
   if(e.button===0 && !shuttle.press(weapon.pass) && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
 });
