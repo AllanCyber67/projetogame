@@ -6,7 +6,7 @@ import {table,areca} from "./atelier.js";
 import {waitingHall,receptionArc,cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,postDesk,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=flow32';
+import {station,cabin} from './campaign-lift.js?v=flow52';
 import {bindLeaf,pushLeaf,pushSideLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -100,7 +100,7 @@ stone=(position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),lengt
   return material;
 }
 
-import {securityCycle,scanX,scanRadius} from './security.js?v=51';
+import {securityCycle,scanX,scanRadius} from './security.js?v=52';
 import {checkpointArt} from './checkpoint-art.js?v=35';
 
 export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSides[0],alarm=()=>{}) {
@@ -154,12 +154,12 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     mesh.position.set(x,y,z);
     site.add(mesh);
   }
-  const lifts=[];
+  const lifts=[],buttons=[];
   for(const s of [-1,1]) {
     if(s>0) box(6,.095,7.987,84,.19,.024,'trim');
     if(blank) {
       const z=s*arrivalSides[1];
-      station(site,z,false,solids);
+      buttons.push(station(site,z,false,solids));
       if(z!==arrivalSide){
         const car=new T.Group();
         car.position.z=z;
@@ -168,7 +168,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
       }
       continue;
     }
-    box(-35.94,1.61,s*1.81,.12,3.22,.22,'trim');
+    buttons.push(station(site,s*arrivalSides[1],s<0,solids));
     const end=new T.Group();
     end.rotation.y=Math.PI;
     end.position.set(12,0,0);
@@ -346,7 +346,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     });
     for(const m of art.parts) m.userData.shootCamera=cycle.shoot;
     site.updateMatrixWorld(true);
-    return {site,light,...cycle,pushChair:chair.push,reset(){cycle.reset();chair.reset();wc.reset();},step(player,dt){
+    return {site,light,buttons,otherCar:lifts[0],...cycle,pushChair:chair.push,reset(){cycle.reset();chair.reset();wc.reset();},step(player,dt){
       stairShade=T.MathUtils.smoothstep(player.x,36.5,39.5);
       wc.step(player,dt);
       falls(player,dt);
@@ -696,7 +696,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
       pivots[i].updateMatrixWorld(true);
     });
   }
-  return {site,lifts,step,light};
+  return {site,lifts,buttons,step,light};
 }
 
 function officeChair(site,level){

@@ -82,7 +82,7 @@ export function response(agents) {
     if(scan>=1.12) wait+=dt;
     if(!report) return;
     for(const g of agents) {
-      if(!g.reserve || g.wave!==wave || !g.dormant || arrival<3.2+.34*g.index) continue;
+      if(!g.reserve || g.wave!==wave || !g.dormant || arrival<6.2+.34*g.index) continue;
       g.dormant=false;
       g.root.visible=true;
       g.searching=true;
@@ -93,7 +93,7 @@ export function response(agents) {
     }
   }
   function dispatch(g,dt) {
-    if(call>=2.25) {call=0;delay=4.25;}
+    if(call>=2.25) {call=0;delay=7.25;}
     if(delay || (wave>=2 && !call)) return false;
     if(!call) {
       const clue=g.visible>=3?g.memory.last:g.shot;

@@ -1,4 +1,4 @@
-import {response,acoustic} from './hall-response.js?v=flow42';
+import {response,acoustic} from './hall-response.js?v=flow52';
 import {capacity} from './pistol.js';
 import {smokeBreak,bathroom} from './hall-routines.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
@@ -32,7 +32,7 @@ export function createGuards(scene,solids,player,reception=false) {
       posts.push([12+i,38+(sign>0?i-1:0),hallCenter-27.5+(sign<0?i-1:0),sign>0?15.36:-5.12,sign]);
     }
   }
-  const agents=posts.map(([room,x,z,y=0,sign=0],style)=>{
+  function makeAgent([room,x,z,y=0,sign=0],style){
     const armored=!!sign,rifle=backup && room===4 || hall && (armored || room===5 || room===9);
     const model=guardModel(scene,style%4,hall && room===1,rifle,armored);
     const home=new V(x,y,z);
@@ -40,7 +40,8 @@ export function createGuards(scene,solids,player,reception=false) {
     const occupant=hall && room===4,seated=hall && (room===2 || room===3);
     const facing=backup && room>=3?Math.PI/2:armored?(sign>0?Math.PI/2:Math.PI):occupant ? Math.PI/2 : seated ? Math.sign(x+13)*(Math.PI-.714) : hall && room ? Math.PI : reception ? (room===0?1:-1)*Math.PI/2 : Math.atan2(x-gates[room].x,z-gates[room].z);
     return {...model,clerk:backup && room===5,style,armored,sign,rifle,reserve:hall && room>=5 && room<12,wave:room>=9?2:1,index:room>=9?room-9:room-5,reception,hall,seated,occupant,armedAtPost:backup || armored || (!reception && style===0),accessCard:hall?room===0:(reception ? room===0 : style===0 || style===3),room,home,facing,hp:1,crawl:0,disarmed:false};
-  });
+  }
+  const agents=posts.map(makeAgent);
   const team=hall?response(agents):null;
   function warn(g,origin) {
     if(g.dormant) return;
@@ -182,8 +183,9 @@ export function createGuards(scene,solids,player,reception=false) {
     sink.available=true;
     for(const slot of [sink,...tableGuns]) slot.suppressed=hall;
     tableGuns.forEach((item,i)=>item.available=i!==0);
-    for(const g of agents) {
-      if(!g.hp) continue;
+    for(const g of agents) if(g.hp) resetAgent(g);
+  }
+  function resetAgent(g){
       g.inquiry=g.vault=g.sound=g.victim=null;
       g.sawTarget=false;g.nextReport=g.lostTime=g.patrolTime=0;
       g.vaulted=false;
@@ -217,9 +219,41 @@ export function createGuards(scene,solids,player,reception=false) {
       }
       g.smoke=0;
       g.pose(0,0,g.draw,0,0,0,0,0,0,g.crawl,g.disarmed,g.rest,g.sit,g.smoke,hallTime,g.hands,g.reach,g.duck);
-    }
   }
   reset();
+  function investigateReturn(side){
+    if(agents.some(g=>g.returnGuard))return [];
+    const dead=agents.filter(g=>!g.hp);
+    const bodies=dead.filter(g=>!g.unconscious).map(g=>({
+      g,p:g.pelvis.getWorldPosition(new V())
+    })).filter(({p})=>p.x>-35 && p.x<40 && Math.abs(p.z-hallCenter)<7.65 && Math.abs(p.y)<2);
+    const body=bodies[Math.floor(Math.random()*bodies.length)];
+    const clue=body?.p || new V(39.9,0,hallCenter-Math.sign(side)*.85);
+    const spots=[];
+    for(const radius of [1.08,1.85,2.65]){
+      for(let j=0;j<16 && spots.length<3;j++){
+        const a=j*2.4;
+        const p=new V(clue.x-radius*Math.cos(a),.68,clue.z+radius*Math.sin(a));
+        if(p.x< -35 || p.x>39.95 || Math.abs(p.z-hallCenter)>7.3 ||
+           spots.some(q=>q.distanceTo(p)<1) || !lane(p,clue.clone().setY(.68),.29))continue;
+        spots.push(p);
+      }
+    }
+    const trio=[];
+    for(let i=0;i<3;i++){
+      const p=spots[i] || new V(T.MathUtils.clamp(clue.x,-33,38),0,hallCenter+i-1);
+      const g=makeAgent([6+i,p.x,p.z],agents.length);
+      resetAgent(g);
+      Object.assign(g,{returnGuard:true,wave:0,dormant:false,searching:true,departed:true,
+        draw:1,found:new Set(dead),victim:body?.g || dead.find(d=>!d.room),
+        clue:clue.clone(),role:i?'cover':'inspect',wait:0});
+      g.root.visible=true;
+      g.root.rotation.y=Math.atan2(p.x-clue.x,p.z-clue.z);
+      agents.push(g);
+      trio.push(g);
+    }
+    return trio;
+  }
   function deploy(){
     if(!backup) return;
     for(const g of agents.slice(0,2)){
@@ -340,7 +374,7 @@ export function createGuards(scene,solids,player,reception=false) {
       if(d>2.2) return;
     }
     g.wait+=dt;
-    if(g.wait>2.25) {
+    if(g.wait>(g.returnGuard?8:2.25)) {
       for(const b of agents) if(b.clue?.distanceToSquared(c)<6) b.role=b.clue=null;
       return;
     }
@@ -936,5 +970,5 @@ export function createGuards(scene,solids,player,reception=false) {
       damage(origin,target.distanceTo(point)<.48 && clear(origin,target),lethal,g.suppressed,point,g.serial++,g.rifle);
     }
   }
-  return {deploy,team,agents,concealed,sink,tableGuns,reset,update,hearShot,hearStep};
+  return {investigateReturn,deploy,team,agents,concealed,sink,tableGuns,reset,update,hearShot,hearStep};
 }

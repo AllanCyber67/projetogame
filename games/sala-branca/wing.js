@@ -3,11 +3,11 @@ import {projectiles} from './ballistics.js';
 import {updateAlert} from './alert.js';
 import {guardImpacts} from './guard-impact.js';
 import {createGuards} from './guards.js';
-import {acoustic} from './hall-response.js?v=flow42';
+import {acoustic} from './hall-response.js?v=flow52';
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {gates,halfGate,atriumZ,startStep,hallCenter,hallDoors,stalls} from './room.js';
+import {gates,halfGate,blankZ,atriumZ,startStep,hallCenter,hallDoors,stalls} from './room.js';
 import {doorContacts,bulkhead,swingDoors} from './doors.js';
 import {box,group} from './pistol.js';
 
@@ -74,7 +74,8 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   const push=swingDoors(scene,solids,missionSet);
   const entries=gates.map((gate,i)=>gateway(scene,solids,gate,i));
   const world=scene.parent||scene;
-  const shots=projectiles(world,solids,player),debris=group(world);
+  const shots=projectiles(world,solids,player);
+  let debris=group(world);
   let impacts=guardImpacts(debris);
   const floor=group(world);
   let watch=createGuards(floor,solids,player,true);
@@ -93,7 +94,27 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   function deploy(){
     response?.deploy();
   }
-  const active=()=>response || (upstairs()?patrol:onGround()?watch:guards);
+  const atSecond=()=>Math.abs(player.z-blankZ-4)<32;
+  let returnSide;
+  function investigateReturn(side){
+    returnSide=side;
+    enemies.push(...patrol.investigateReturn(side));
+  }
+  // Pause os corpos, rastros e itens de cada piso enquanto ele estiver fora da cena.
+  const remains=new Map();
+  let current;
+  function switchFloor(id){
+    if(current===id)return;
+    if(current!==undefined){
+      debris.visible=false;
+      remains.set(current,{debris,impacts});
+      if(remains.has(id))({debris,impacts}=remains.get(id));
+      else {debris=group(world);impacts=guardImpacts(debris);}
+      debris.visible=true;
+    }
+    current=id;
+  }
+  const active=()=>atSecond() && response || (upstairs()?patrol:onGround()?watch:guards);
   const onGround=()=>Math.abs(player.z-atriumZ)<100;
   function hearShot(origin,suppressed,friendly) {
     active().hearShot(origin,suppressed,friendly);
@@ -107,7 +128,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   function respawn() {
     clock=0;
     shots.reset();
-    if(response){
+    if(response && atSecond()){
       enemies=enemies.filter(g=>!response.agents.includes(g));
       response=null;
       backup.clear();
@@ -125,6 +146,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       enemies=[...bots,...guards.agents,...watch.agents,...patrol.agents];
     }
     if(upstairs()) {
+      if(returnSide)investigateReturn(returnSide);
       for(const door of hallDoors) door.forced=false;
       for(const door of [...hallDoors,...stalls]) Object.assign(door,{latched:0,angle:0,speed:0,hold:0,manual:false,forced:false,contacts:null});
     }
@@ -251,6 +273,8 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     clock+=dt;
     floor.visible=onGround();
     waiting.visible=upstairs();
+    backup.visible=atSecond();
+    switchFloor(backup.visible?2:waiting.visible?1:0);
     const wasAlive=hp.value>0;
     hp.update(dt);
     impacts.update(dt,player,yaw);
@@ -366,7 +390,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(before!==squad.team?.requests.join()) burst('dispatch',camera.position.distanceTo(squad.agents[0].root.position));
     for(const g of squad.agents) {
       if(g.dormant) continue;
-      const cue=updateAlert(response?backup:waiting.visible?waiting:floor.visible?floor:scene,g,dt) || (g.breachCue?"guardReady":null);
+      const cue=updateAlert(backup.visible?backup:waiting.visible?waiting:floor.visible?floor:scene,g,dt) || (g.breachCue?"guardReady":null);
       g.breachCue=false;
       if(dt<=0 || !g.hp || !hp.value || (!cue && !g.footfall)) continue;
       const delta=g.root.position.clone().sub(camera.position);
@@ -378,6 +402,6 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
-  const api={get clerk(){return response?.agents.find(g=>g.clerk);},station,deploy,echo,impact,get arrival(){return patrol.team.requests;},concealed:()=>active().concealed(),get pickups(){return [patrol.sink,...patrol.tableGuns];},push,focus,press,hit,update,respawn,get loot(){return impacts.loot;},hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
+  const api={investigateReturn,get clerk(){return atSecond() && response?.agents.find(g=>g.clerk);},station,deploy,echo,impact,get arrival(){return patrol.team.requests;},concealed:()=>active().concealed(),get pickups(){return [patrol.sink,...patrol.tableGuns];},push,focus,press,hit,update,respawn,get loot(){return impacts.loot;},hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
   return api;
 }

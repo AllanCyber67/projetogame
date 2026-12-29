@@ -4,10 +4,10 @@ import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=flow41';
-import {createHall} from './hall.js?v=flow51';
+import {campaignLift} from './campaign-lift.js?v=flow52';
+import {createHall} from './hall.js?v=flow52';
 import {upperDeck,shutterX,blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
-import {createEntrance} from './entrance.js?v=flow13';
+import {createEntrance} from './entrance.js?v=flow52';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -186,9 +186,19 @@ let entrance=createEntrance(scene,solids,areca());
 const wind=createWind();
 const climbSounds=climbAudio(wind.burst);
 const player=new Player();
-const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destination,arrivalSide)=>{
+const groundRoom=entrance;
+let firstRoom;
+const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destination,arrivalSide,returning=false)=>{
   weapon.checkpoint();
+  entrance.site.visible=false;
   scene.remove(entrance.site);
+  if(destination===atriumZ){
+    entrance=groundRoom;
+    scene.add(entrance.site);
+    shuttle.landing(entrance);
+    yaw=-Math.PI/2;pitch=0;
+    return;
+  }
   if(destination===blankZ) {
     yaw=-Math.PI/2; pitch=0;
     wing.station(-arrivalSide);
@@ -201,10 +211,18 @@ const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destina
         wind.burst(event,distance,0,false,1,speed);
       }
     });
+    shuttle.landing(entrance);
     return;
   }
   if(destination===hallZ) {
-    entrance=createHall(scene,solids,areca());
+    if(firstRoom)scene.add(firstRoom.site);
+    else firstRoom=createHall(scene,solids,areca());
+    entrance=firstRoom;
+    shuttle.landing(entrance);
+    if(returning){
+      yaw=Math.PI/2;pitch=0;
+      wing.investigateReturn(arrivalSide);
+    }
     shuttle.connect(entrance.lifts);
     return;
   }
@@ -217,6 +235,7 @@ const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
 const bar=createBar(scene,player,camera,solids,lamps);
 const weapon=createWeapon(scene,camera,solids,player,wind.burst,wing,lobby,bar);
 const access=createAccess(camera,solids,weapon,wind.burst);
+shuttle.reader(access);
 let lockTests;
 function setupLobby(){
   lockTests??=lobbyAccess(lobby,solids,access,camera,weapon,wind.burst);
@@ -438,11 +457,11 @@ addEventListener('keydown',e=>{
         const upstairs=shuttle.arrived;
         wing.respawn();
         if(ground) { shuttle.restart(); entrance.reset?.(); }
-        yaw=upstairs?-Math.PI/2:ground?0:Math.PI;
+        yaw=shuttle.east?Math.PI/2:upstairs?-Math.PI/2:ground?0:Math.PI;
       }
       if(player.z< -170) {
         weapon.restore();
-        bar.reset(renderer.domElement);
+        if(Math.abs(player.z-hallCenter)<32)bar.reset(renderer.domElement);
       }
       pitch=-.08;
       bob=recline=flex=landing=0;
@@ -514,7 +533,7 @@ function frame(now) {
     if(player.boostedLaunch && !player.impact) wind.arc(travelX,travelZ);
     wing.push(player,tick);
     if(player.z>=-29)lockTests?.step(player,tick);
-    if(player.z< -170) { entrance.step(player,tick); if(!wing.dead) shuttle.step(tick,wing.arrival); }
+    if(player.z< -170) { entrance.step(player,tick); if(!wing.dead) shuttle.step(tick,wing.arrival,weapon.hasBlue); }
     if(player.z>=-170 || Math.abs(player.z-hallCenter)<32) bar.step(x,z,tick);
     elevator.step(tick);
     recline+=((player.slide ? 1:0)-recline)*.09;

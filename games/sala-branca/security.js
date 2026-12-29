@@ -48,11 +48,12 @@ export function securityCycle(side,alarm,open,draw) {
       render(h*Math.max(0,1-(age/.22)**2));
       if(age>=.22) alarm('slam');
     }
-    if(prev<1.4 && age>=1.4) alarm('deploy');
-    if(age>=1.4 && prev<2.1){
-      const a=Math.min(1,(age-1.4)/.7);
+    const arrival=5.5;
+    if(prev<arrival && age>=arrival) alarm('deploy');
+    if(age>=arrival && prev<arrival+.7){
+      const a=Math.min(1,(age-arrival)/.7);
       open(a*a*(3-2*a));
-      if(age>=2.1) stop.top=-1;
+      if(age>=arrival+.7) stop.top=-1;
     }
   }
   return {step,reset,shoot};

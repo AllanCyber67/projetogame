@@ -1800,7 +1800,7 @@ for(const side of [-1,1]) {
   squad.hearShot(new Three.Vector3(player.x,1,player.z));
   if(!a.searching || !b.searching) throw Error('Tiro não chegou à sala');
   player.x=0;
-  for(let i=0;i<510;i++) {
+  for(let i=0;i<720;i++) {
     pushLeaf(door,player,1/60);
     squad.update(1/60,i/60,true,()=>{});
     if(i===45 && (desk.draw || desk.duck<.9)) throw Error('Chamada sem agachar');
@@ -1861,7 +1861,9 @@ import {flight,projectiles} from './ballistics.js';
   run(34);
   if(desk.draw<.9 || squad.team.calling) throw Error('Prioridade do saque');
   p.x=8;
-  run(240);
+  run(150);
+  if(squad.agents.some(g=>g.reserve && !g.dormant)) throw Error('Reforço antecipado');
+  run(180);
   if(squad.agents.filter(g=>g.reserve && !g.dormant).length!==4) throw Error('Primeira onda');
   run(600);
   if(squad.agents.filter(g=>g.reserve && !g.dormant).length!==7 ||
@@ -1913,7 +1915,7 @@ for(const door of hallDoors) {
   squad.hearShot(new Three.Vector3(x,1.5,door.z-6));
   Object.assign(door,{angle:0,latched:0,forced:false});
   const scouts=new Set();
-  for(let i=0;i<660;i++) {
+  for(let i=0;i<750;i++) {
     team.tick(1/30);
     for(const g of group) {
       if(g.dormant) continue;
@@ -2233,7 +2235,10 @@ for(const side of arrivalSides){
   if(events.pop()!=='servo') throw Error('Motor da câmera');
   cycle.step({...p,x:scanX-scanRadius+.2},tick);
   cycle.shoot();
-  for(let i=0;i<800;i++) cycle.step(p,tick);
+  for(let i=0;i<800;i++){
+    cycle.step(p,tick);
+    if(i*tick<5 && events.includes("deploy")) throw Error("Resposta instantânea da câmera");
+  }
   if(events.join()!=='detect,cameraBreak,slam,deploy' || shutter.top!==p.y+shutterHeight ||
     liftStops[liftFloors.indexOf(blankZ-side)].top!==-1) throw Error('Trava ou reforços do armazém');
   cycle.reset();
@@ -2419,4 +2424,20 @@ for(const n of [0,1,3]){
     }
   }
   if(!rolls)throw Error('Rodízios sem som');
+}
+
+for(const side of [-1,1]){
+  const squad=createGuards(new Three.Scene(),[],new Player(),'hall');
+  const [desk,inside,hallway]=squad.agents;
+  inside.hp=desk.hp=0;
+  if(side>0){
+    hallway.hp=0;
+    hallway.root.position.set(8,0,hallZ+4);
+  }
+  const trio=squad.investigateReturn(side);
+  if(trio.length!==3 || squad.investigateReturn(side).length ||
+    trio.filter(g=>g.role==='inspect').length!==1 ||
+    trio.some(g=>g.dormant || g.victim!==(side>0?hallway:desk) ||
+      g.home.x>40 || Math.abs(g.home.z-hallZ-4)>7.3 || g.home.distanceTo(g.clue)>3))
+    throw Error('Investigação na volta ao primeiro andar');
 }

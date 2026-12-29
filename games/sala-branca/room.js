@@ -400,17 +400,22 @@ export const arrivalZ=atriumZ-200;
 export const hallZ=atriumZ-400;
 export const blankZ=hallZ-200;
 export const arrivalSides=[-3.25,3.25];
-export const liftFloors=[atriumZ,arrivalZ,hallZ,...arrivalSides.map(z=>blankZ+z)];
+export const hallArrival=hallZ+arrivalSides[1];
+export const liftFloors=[atriumZ,arrivalZ,hallArrival,...arrivalSides.map(z=>blankZ+z),atriumZ-8];
 export const liftStops=[];
 for(const origin of liftFloors) {
   const dz=origin-atriumZ;
   const height=atriumHeight;
   const center=dz+4;
+  if(origin===atriumZ){
+    atriumBox(-36.5,0,1,4.6,height);
+    for(const s of [-1,1])atriumBox(-36.5,s*20.85,1,30.3,height);
+  }
   atriumBox(-36.5,center,1,3.4,height,3.2);
   for(const side of [-1,1]) {
     const edge=dz+side*36;
     const jamb=center+side*1.7;
-    if(origin!==blankZ+arrivalSides[0] && origin!==blankZ+arrivalSides[1]) atriumBox(-36.5,(edge+jamb)/2,1,Math.abs(edge-jamb),height);
+    if(origin===arrivalZ) atriumBox(-36.5,(edge+jamb)/2,1,Math.abs(edge-jamb),height);
     atriumBox(-38.5,center+side*1.8,3,.2,3.5);
   }
   atriumBox(-40.1,center,.2,3.8,3.5);
@@ -525,7 +530,9 @@ for(const s of [-1,1]) {
   hallStops.push(pieces.at(-1));
 }
 hallBox(6,hallHeight/2,8.5,84,hallHeight,1,'wall');
-for(const s of [-1,1]) hallBox(-36.5,1.6,s*4.85,1,3.2,6.3,'wall');
+for(const s of [-1,1]) hallBox(-36.5,1.6,s*6.475,1,3.2,3.05,'wall');
+hallBox(-36.5,1.6,0,1,3.2,3.1,'wall');
+hallBox(-36.5,1.6,arrivalSides[0],1,3.2,3.4,'wall');
 hallBox(-36.5,(hallHeight+3.2)/2,0,1,hallHeight-3.2,16,'wall');
 let edgeX=-36;
 for(const door of hallExits) {

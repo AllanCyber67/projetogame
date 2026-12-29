@@ -884,11 +884,15 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   }
   function restore() {
     shots.reset();
-    for(const m of marks.splice(0)) m.removeFromParent();
-    for(const f of falling.splice(0)) f.root.removeFromParent();
+    // Reiniciar uma parada não deve limpar os objetos das outras.
+    const local=root=>Math.abs(root.getWorldPosition(new V()).z-player.z)<100;
+    for(const list of [marks,falling])for(let i=list.length-1;i>=0;i--){
+      const root=list[i].root || list[i];
+      if(local(root)){root.removeFromParent();list.splice(i,1);}
+    }
     for(let i=items.length-1;i>=0;i--) {
       const item=items[i];
-      if(item.root.position.z< -170 || item.source) {
+      if(local(item.root)) {
         item.root.removeFromParent();
         if(item.source) item.source.item=null;
         items.splice(i,1);
@@ -925,7 +929,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     rounds=capacity;
     equip('gun');
   }
-  return {placeCredentials,get keyInHand(){return hasKey && slot==='key';},swipeCard,get cardInHand(){return cards.includes(slot)?slot:null;},startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards.length;},
+  return {placeCredentials,get keyInHand(){return hasKey && slot==='key';},swipeCard,get hasBlue(){return cards.includes('blue');},get cardInHand(){return cards.includes(slot)?slot:null;},startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards.length;},
     aim(value){aim=armed && value;}
   };
 }
