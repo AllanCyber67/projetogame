@@ -323,14 +323,14 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     change('arrival');
     Object.assign(player,new player.constructor(),{x:-38,z:stopZ()+4,eye:1.53});
   }
-  function startAt(floor,lab=false) {
+  function startAt(floor,skipArrival=false) {
     destination=floor;
     arrived=true;
     car.position.z=stopZ()+4;
     car.updateWorldMatrix(true,true);
     onArrival(floor,arrivalSide);
     restart();
-    if(lab) {
+    if(skipArrival) {
       change('done');
       controls.open(1);
       liftStops[liftFloors.indexOf(stopZ())].top=-1;

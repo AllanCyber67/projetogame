@@ -2,9 +2,9 @@ import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=flow32';
+import {campaignLift} from './campaign-lift.js?v=flow41';
 import {createHall} from './hall.js?v=flow40';
-import {shutterX,blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
+import {upperDeck,shutterX,blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
 import {createEntrance} from './entrance.js?v=flow13';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
@@ -290,6 +290,13 @@ function jumpToStage(id) {
     yaw=0; pitch=.095;
   } else {
     yaw=-Math.PI/2;
+    if(id==='recepcao'){
+      shuttle.startAt(blankZ,true);
+      Object.assign(player,{x:73.95,z:blankZ+4,y:upperDeck.level,eye:upperDeck.level+1.53});
+      yaw=-2.05;
+      pitch=-.48;
+      return;
+    }
     shuttle.startAt(id==='hall'?hallZ:id==='blank'?blankZ:arrivalZ,id==='lab');
   }
 }
