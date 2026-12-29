@@ -88,9 +88,14 @@ export class Player {
       const rampLanding=rise>0 && floor-this.y<=rise+epsilon;
       // Retoma a passada ao alcançar o próximo piso de cima, se o degrau
       // imediatamente anterior já estiver sob os pés.
-      const stairLanding=piece.stairs && axis==='z' && delta<0 &&
-        this.velocity*tick<=-delta*.36 && hits.some(h=>h.piece.stairs &&
-          h.floor<=this.y+epsilon && Math.abs(h.floor+.18-floor)<epsilon);
+      const step=piece.stepRise;
+      const stairLanding=step
+        ? axis==='x' && delta>0 &&
+          floor-this.y<=step+epsilon && hits.some(h=>h.floor<=this.y+epsilon &&
+            Math.abs(h.floor+step-floor)<epsilon)
+        : piece.stairs && axis==='z' && delta<0 &&
+          this.velocity*tick<=-delta*.36 && hits.some(h=>h.piece.stairs &&
+            h.floor<=this.y+epsilon && Math.abs(h.floor+.18-floor)<epsilon);
       // O pé pode completar o salto antes do ápice, inclusive rente ao corrimão.
       const vault=piece.handrail && this.jumping && this.velocity>=-fallLimit &&
         floor-this.y<=(this.velocity>1.2?.27:footAssist);
@@ -377,7 +382,7 @@ export class Player {
       if(previous && previous.speed>8) {
         for(const {piece:p,floor} of contacts(this.x,this.z)) {
           if(Math.abs(floor-this.y)>=epsilon || !(p.slope || p.gradeX || p.stairs)) continue;
-          const gx=p.gradeX||0,gz=-p.slope;
+          const gx=p.stepRise?p.stepRise/p.stepRun:p.gradeX||0,gz=-p.slope;
           const grade=Math.hypot(gx,gz);
           const along=grade ? (previous.x*gx+previous.z*gz)/grade : -previous.z;
           this.velocity+=Math.max(0,along*previous.speed-8)*.5;

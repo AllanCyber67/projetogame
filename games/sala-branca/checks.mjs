@@ -2156,6 +2156,19 @@ import {blankZ,hallColumns,hallHeight,upperDeck,upperColumns} from './room.js';
         if(Math.abs(p.y-(x>0?level:0))>.001) throw Error('Altura da escada lateral');
       }
     }
+    // Saltar rente ao espelho, no descanso e no segundo lance.
+    for(const [takeoff,sprint] of [[start+.2,-1],[start+3,0],[mid+1,1.8],[mid+landing+.2,3.3]]) {
+      const runner=Object.assign(new Player(),{x:start-2,z:center+side*6});
+      let jumped=false;
+      for(let i=0;i<810 && runner.x<edge+1;i++) {
+        const before=runner.x,jump=!jumped && before>=takeoff;
+        jumped ||= jump;
+        runner.sprintTime=Math.max(0,sprint);
+        runner.step({x:1,fx:1,fz:0,run:sprint>=0,jump,grab:true});
+        if(runner.impact || runner.x<=before) throw Error('Salto travado na escada lateral '+before);
+      }
+      if(runner.x<edge+1) throw Error('Subida incompleta');
+    }
     const p=Object.assign(new Player(),{x:edge+2,z:center+side*(inner-.1),y:level});
     for(let i=0;i<130;i++) p.step({x:-1});
     if(p.x<edge || p.y!==level) throw Error('Queda na quina do guarda-corpo');

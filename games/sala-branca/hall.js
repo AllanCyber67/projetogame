@@ -1,9 +1,9 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {table,areca} from "./atelier.js";
-import {lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
+import {cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=flow17';
+import {station,cabin} from './campaign-lift.js?v=flow22';
 import {bindLeaf,pushLeaf,pushSideLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -97,7 +97,7 @@ stone=(position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),lengt
   return material;
 }
 
-export function createHall(scene,solids,tree,blank=false) {
+export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSides[0]) {
   const site=new T.Group();
   site.position.z=blank?blankZ+4:hallCenter;
   scene.add(site);
@@ -151,8 +151,12 @@ export function createHall(scene,solids,tree,blank=false) {
   const lifts=[];
   for(const s of [-1,1]) {
     if(s>0) box(6,.095,7.987,84,.19,.024,'trim');
+    if(blank) {
+      const z=s*arrivalSides[1];
+      station(site,z,z!==arrivalSide,solids);
+      continue;
+    }
     box(-35.94,1.61,s*1.81,.12,3.22,.22,'trim');
-    if(blank) continue;
     const end=new T.Group();
     end.rotation.y=Math.PI;
     end.position.set(12,0,0);
@@ -178,7 +182,7 @@ export function createHall(scene,solids,tree,blank=false) {
   box(18.28,11.29,-14.52,.055,.19,.23,'trim');
   box(18.316,11.29,-14.52,.024,.034,.17,'brass');
   }
-  box(-35.94,3.32,0,.12,.22,3.84,'trim');
+  if(!blank) box(-35.94,3.32,0,.12,.22,3.84,'trim');
   for(const x of [-29.5,-18,-8,2,12,22,32,42.5]) {
     box(x,hallHeight-.04,0,.56,.08,12.6,'trim');
     box(x,hallHeight-.09,0,.24,.02,12.1,'lamp');
@@ -242,6 +246,13 @@ export function createHall(scene,solids,tree,blank=false) {
       }
     }
     waterStations(lowerStations,lowerPots,[-1,1]);
+    const cornerPlant=areca(6);
+    for(const [x,z] of cornerPots) {
+      const pot=cornerPlant.clone();
+      pot.position.set(x,0,z);
+      pot.scale.setScalar(1.2);
+      site.add(pot);
+    }
     const bench=[];
     for(const side of [-1,1]) {
       for(let j=0;j<=16;j++) {
@@ -357,8 +368,8 @@ export function createHall(scene,solids,tree,blank=false) {
     const fern=areca(5);
     for(const x of pots) for(const side of sides) {
       const pot=fern.clone();
-      pot.position.set(x,0,side*7.48);
-      pot.scale.setScalar(.64);
+      pot.position.set(x,0,side*(blank?7.28:7.48));
+      pot.scale.setScalar(blank?1:.64);
       pot.rotation.y=x;
       site.add(pot);
     }

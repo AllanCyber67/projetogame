@@ -2,8 +2,8 @@ import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=flow17';
-import {createHall} from './hall.js?v=flow21';
+import {campaignLift} from './campaign-lift.js?v=flow22';
+import {createHall} from './hall.js?v=flow22';
 import {blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
 import {createEntrance} from './entrance.js?v=flow13';
 import {createBar} from "./bar.js";
@@ -184,12 +184,12 @@ let entrance=createEntrance(scene,solids,areca());
 const wind=createWind();
 const climbSounds=climbAudio(wind.burst);
 const player=new Player();
-const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,destination=>{
+const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destination,arrivalSide)=>{
   weapon.checkpoint();
   scene.remove(entrance.site);
   if(destination===blankZ) {
     yaw=-Math.PI/2; pitch=0;
-    entrance=createHall(scene,solids,null,true);
+    entrance=createHall(scene,solids,null,true,arrivalSide);
     return;
   }
   if(destination===hallZ) {

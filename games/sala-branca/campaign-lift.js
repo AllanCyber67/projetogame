@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {atriumZ,hallZ,blankZ,hallCenter,hallStops,liftFloors,liftStops} from './room.js';
+import {arrivalSides,atriumZ,hallZ,blankZ,hallCenter,hallStops,liftFloors,liftStops} from './room.js';
 
 const ease=t=>T.MathUtils.smoothstep(t,0,1);
 const coal=0x292927,brass=0xab8760,stone=0xb6aa93,steel=0x827d72;
@@ -145,6 +145,8 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
   const floors=4;
   const ray=new T.Raycaster();
   let state='idle',time=0,flash=0,arrived=false;
+  let arrivalSide=arrivalSides[0];
+  const stopZ=()=>destination+(destination===blankZ?arrivalSide:0);
   let lifts,departing=-1,denied=0;
   const upper=[[47.69,-7.28,1.35],[47.69,3.32,1.35],[18.31,-14.52,11.59]];
   function connect(pair) {
@@ -225,11 +227,12 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
       black.style.opacity=ease((time-.75)/1.45);
       if(time>=2.3) {
         destination=blankZ;
-        Object.assign(player,new player.constructor(),{x:-38,z:destination+4,eye:1.53});
-        car.position.z=destination+4;
+        arrivalSide=arrivalSides[departing]??arrivalSides[0];
+        Object.assign(player,new player.constructor(),{x:-38,z:stopZ()+4,eye:1.53});
+        car.position.z=stopZ()+4;
         controls.open(0);
         lifts=null;
-        onArrival(destination);
+        onArrival(destination,arrivalSide);
         change('arrival','chime');
       }
       return;
@@ -272,10 +275,10 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
           joint.pos.z+=dz;
           joint.prev.z+=dz;
         }
-        car.position.z=destination+4;
+        car.position.z=stopZ()+4;
         car.updateWorldMatrix(true,true);
         arrived=true;
-        onArrival(destination);
+        onArrival(destination,arrivalSide);
         change('arrival','chime');
       }
     } else if(state==='arrival') {
@@ -284,7 +287,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     } else if(state==='exit') {
       controls.open(ease(time/.64));
       if(time>=.64) {
-        liftStops[liftFloors.indexOf(destination)].top=-1;
+        liftStops[liftFloors.indexOf(stopZ())].top=-1;
         change('done');
       }
     }
@@ -315,22 +318,22 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     });
     departing=-1;
     denied=0;
-    liftStops[liftFloors.indexOf(destination)].top=3.2;
+    liftStops[liftFloors.indexOf(stopZ())].top=3.2;
     controls.open(0);
     change('arrival');
-    Object.assign(player,new player.constructor(),{x:-38,z:destination+4,eye:1.53});
+    Object.assign(player,new player.constructor(),{x:-38,z:stopZ()+4,eye:1.53});
   }
   function startAt(floor,lab=false) {
     destination=floor;
     arrived=true;
-    car.position.z=floor+4;
+    car.position.z=stopZ()+4;
     car.updateWorldMatrix(true,true);
-    onArrival(floor);
+    onArrival(floor,arrivalSide);
     restart();
     if(lab) {
       change('done');
       controls.open(1);
-      liftStops[liftFloors.indexOf(floor)].top=-1;
+      liftStops[liftFloors.indexOf(stopZ())].top=-1;
       Object.assign(player,{x:33,z:floor});
     }
   }
