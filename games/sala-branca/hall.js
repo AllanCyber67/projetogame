@@ -97,8 +97,8 @@ stone=(position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),lengt
   return material;
 }
 
-import {securityCycle,scanX,scanRadius} from './security.js';
-import {checkpointArt} from './checkpoint-art.js';
+import {securityCycle,scanX,scanRadius} from './security.js?v=35';
+import {checkpointArt} from './checkpoint-art.js?v=35';
 
 export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSides[0],alarm=()=>{}) {
   const site=new T.Group();
@@ -298,6 +298,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     return {site,light,...cycle,step(player,dt){
       stairShade=T.MathUtils.smoothstep(player.x,36.5,39.5);
       cycle.step(player,dt);
+      art.update(dt);
     }};
   }
   for(const [x,z] of hallPlants) {

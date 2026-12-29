@@ -46,9 +46,49 @@ export function createEffects(ctx,noise,master=ctx.destination) {
     layer(t+.052-.02*run,.13,power*.26,850*pitch,230,false,pan);
   }
 
-  function burst(kind,distance=0,pan=0,muffled=false,echo=1) {
+  function burst(kind,distance=0,pan=0,muffled=false,echo=1,speed=1) {
     const t=ctx.currentTime,pitch=.93+Math.random()*.14;
     const level=(muffled?.57:1)/(1+.084*distance);
+    if(kind==='servo'){
+      const motor=level*speed;
+      for(const [freq,power] of [[330,.038],[660,.012]]){
+        const osc=ctx.createOscillator(),env=ctx.createGain();
+        osc.frequency.value=freq*(.65+.35*speed);
+        env.gain.setValueAtTime(0,t);
+        env.gain.linearRampToValueAtTime(power*motor,t+.055);
+        env.gain.linearRampToValueAtTime(0,t+.17);
+        osc.connect(env).connect(mix);
+        osc.start(t); osc.stop(t+.17);
+      }
+      layer(t,.14,.038*motor,1850,910);
+      return;
+    }
+    if(kind==='cameraBreak'){
+      layer(t,.49,1.1*level,7900,510);
+      layer(t,.33,.69*level,192,43,true);
+      for(let i=0;i<9;i++){
+        const at=t+.04+i*.043, f=2100+Math.random()*4200;
+        layer(at,.12,.15*level,8000,1700);
+        layer(at,.19,.049*level,f,f*.93,true);
+      }
+      return;
+    }
+    if(kind==='detect'){
+      layer(t,.22,.56*level,3800,1550);
+      layer(t,.24,.21*level,310,83,true);
+      for(let i=1;i<=5;i++) layer(t+.04*i,.085,.085*i*level,2600,490);
+      return;
+    }
+    if(kind==='slam'){
+      layer(t,.63,1.32*level,3200,165);
+      layer(t,.78,.9*level,109,36,true);
+      for(const delay of [0,.13,.29]){
+        const gain=level/(1+delay*17);
+        layer(t+delay,.88,.19*gain,428,410,true);
+        layer(t+delay,.48,.58*gain,1340,170);
+      }
+      return;
+    }
     if(kind==='railCatch' || kind==='railGrip' || kind==='ledgeGrip') {
       const catchRail=kind==='railCatch',power=catchRail?1:.54;
       layer(t,.13,.23*power,1560*pitch,260,false,pan);

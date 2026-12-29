@@ -1,16 +1,16 @@
 import {blankZ,upperDeck,shutterX,shutterHeight as h,shutter,liftStops,liftFloors} from './room.js';
 
 const y=upperDeck.level,center=blankZ+4;
-export const scanX=shutterX-6,scanRadius=6;
+export const scanX=shutterX-8,scanRadius=8.4;
 export function securityCycle(side,alarm,open,draw) {
   const stop=liftStops[liftFloors.indexOf(blankZ-side)];
-  let time,age,offset,broken;
+  let time,age,offset,broken,servoAt;
   function render(gap){
     shutter.top=y+h+gap;
     draw(gap,age>=0,offset,broken);
   }
   function reset(){
-    time=offset=0;
+    servoAt=time=offset=0;
     age=-1;
     broken=false;
     stop.top=3.2;
@@ -21,14 +21,20 @@ export function securityCycle(side,alarm,open,draw) {
   function shoot(){
     if(broken) return;
     broken=true;
+    alarm('cameraBreak');
     render(shutter.top-y-h);
   }
   function step(p,dt){
     if(age<0){
       if(broken) return;
       time+=dt;
-      offset=2.35*Math.sin(time*1.32);
+      offset=3.4*Math.sin(time*1.32);
       if(p.x>shutterX || p.y<y-.05 || Math.hypot(p.x-scanX,p.z-center-offset)>scanRadius){
+        const speed=Math.abs(Math.cos(time*1.32));
+        if(time>=servoAt && speed>.16 && Math.hypot(p.x-shutterX+1,p.z-center)<23){
+          alarm('servo',speed);
+          servoAt=time+.11;
+        }
         render(h);
         return;
       }

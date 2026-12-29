@@ -2223,13 +2223,18 @@ for(const side of arrivalSides){
   const cycle=securityCycle(side,e=>events.push(e),()=>{},()=>{});
   const p={x:scanX,y:upperDeck.level,z:blankZ+4};
   cycle.shoot();
+  cycle.shoot();
+  if(events.join()!=='cameraBreak') throw Error('Explosão da câmera');
+  events.length=0;
   cycle.step(p,5);
   if(events.length || shutter.top!==p.y+2*shutterHeight) throw Error('Câmera destruída detectou jogador');
   cycle.reset();
-  cycle.step(p,tick);
+  cycle.step({...p,x:scanX-10},tick);
+  if(events.pop()!=='servo') throw Error('Motor da câmera');
+  cycle.step({...p,x:scanX-8},tick);
   cycle.shoot();
   for(let i=0;i<800;i++) cycle.step(p,tick);
-  if(events.join()!=='detect,slam,deploy' || shutter.top!==p.y+shutterHeight ||
+  if(events.join()!=='detect,cameraBreak,slam,deploy' || shutter.top!==p.y+shutterHeight ||
     liftStops[liftFloors.indexOf(blankZ-side)].top!==-1) throw Error('Trava ou reforços do armazém');
   cycle.reset();
 }

@@ -3,8 +3,8 @@ import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
 import {campaignLift} from './campaign-lift.js?v=flow32';
-import {createHall} from './hall.js?v=flow34';
-import {blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
+import {createHall} from './hall.js?v=flow35';
+import {shutterX,blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
 import {createEntrance} from './entrance.js?v=flow13';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
@@ -189,9 +189,13 @@ const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destina
   scene.remove(entrance.site);
   if(destination===blankZ) {
     yaw=-Math.PI/2; pitch=0;
-    entrance=createHall(scene,solids,null,true,arrivalSide,event=>{
+    entrance=createHall(scene,solids,null,true,arrivalSide,(event,speed)=>{
       if(event==="deploy") wing.deploy(-arrivalSide);
-      else wind.burst(event==="detect"?"dispatch":"doors",2);
+      else {
+        const distance=Math.hypot(player.x-shutterX+1,player.z-blankZ-4);
+        if(event==='detect') wind.burst('dispatch',2);
+        wind.burst(event,distance,0,false,1,speed);
+      }
     });
     return;
   }

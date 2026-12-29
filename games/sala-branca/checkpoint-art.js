@@ -1,4 +1,4 @@
-import {scanX} from './security.js';
+import {scanX} from './security.js?v=35';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {upperDeck,shutterX,shutterHeight as h} from './room.js';
 
@@ -81,8 +81,37 @@ export function checkpointArt(site,solids){
   lens.material=light.clone();
   const parts=cam.children.slice();
   solids.push(...parts);
-  let lastGap;
-  return {light,parts,move(gap,z,broken){
+  const flash=new T.PointLight(0xffba62,0,5);
+  flash.position.copy(cam.position);
+  root.add(flash);
+  const hot=new T.MeshBasicMaterial({color:0xffce81});
+  const shards=Array.from({length:16},(_,i)=>{
+    const spark=box(root,hot,0,0,0,.015,.015,.11);
+    spark.visible=false;
+    const a=i*2.4;
+    spark.rotation.set(a,i*.71,0);
+    return spark;
+  });
+  let lastGap,burstAge=-1;
+  function update(dt){
+    if(burstAge<0) return;
+    const t=burstAge+=dt;
+    flash.intensity=17*Math.max(0,1-t/.13);
+    shards.forEach((spark,i)=>{
+      const a=i*2.4;
+      spark.position.set(-1.25-t*(1+i%4),4.14+3*t*Math.sin(a)-9*t*t,3*t*Math.cos(a));
+      spark.scale.setScalar(Math.max(0,1-t/.55));
+      spark.visible=t<.55;
+    });
+    if(t>=.55) burstAge=-1;
+  }
+  return {light,parts,update,move(gap,z,broken){
+    if(cam.visible===broken){
+      cam.visible=!broken;
+      for(const mesh of parts) mesh.layers.mask=broken?0:1;
+      burstAge=broken?0:.55;
+      update(0);
+    }
     if(lastGap!==gap){
       leaf.position.y=lastGap=gap;
       leaf.updateWorldMatrix(true,true);
