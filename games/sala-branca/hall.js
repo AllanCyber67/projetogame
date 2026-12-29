@@ -1,6 +1,6 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {table,areca} from "./atelier.js";
-import {cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
+import {cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,postDesk,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
 import {station,cabin} from './campaign-lift.js?v=flow32';
@@ -273,6 +273,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     bench.unshift([-1.185,7.99]);
     bench.push([1.185,7.99]);
     for(const x of lowerStations) slab(bench,.34,.21,'bench',.035).position.x=x;
+    buildDesk();
     const art=checkpointArt(site,solids);
     const shade=new T.ShaderMaterial({
       transparent:true,depthWrite:false,blending:T.AdditiveBlending,
@@ -349,12 +350,22 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
       }
       points.push(...(side>0?half:half.reverse()));
     }
+    if(blank) {
+      const {front,scale,width,origin}=postDesk;
+      for(const point of points){
+        point[0]=front+(point[0]-origin)*scale;
+        point[1]*=width;
+      }
+    }
     slab(points,y,h,paint);
   }
-  counter(0,.11,'trim',.12);
-  counter(.11,.67,'bench',.055);
-  counter(.78,.04,'trim',.04);
-  counter(.82,.09,'wall',0);
+  buildDesk();
+  function buildDesk(){
+    counter(0,.11,'trim',.12);
+    counter(.11,.67,'bench',.055);
+    counter(.78,.04,'trim',.04);
+    counter(.82,.09,'wall',0);
+  }
   for(const side of [-1,1]) {
     const pot=tree.clone();
     pot.position.set(43.55,.91,side*2.05);

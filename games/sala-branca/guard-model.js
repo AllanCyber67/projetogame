@@ -146,7 +146,7 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
     }
     cigarette.traverse(m=>m.raycast=()=>{});
   }
-  function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0,crawl=0,disarmed=false,rest=0,sit=0,smoke=0,time=0,hands=0,take=0,duck=0) {
+  function pose(dt,speed,draw,aim,pitch,kick,lean=0,lateral=0,forward=0,crawl=0,disarmed=false,rest=0,sit=0,smoke=0,time=0,hands=0,take=0,duck=0,vault=0) {
     const delta=root.rotation.y-(lastYaw??root.rotation.y);
     lastYaw=root.rotation.y;
     const turn=T.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta))/Math.max(dt,.001),-4,4);
@@ -178,7 +178,7 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
     const puff=smoke*smooth(Math.sin(time*1.35),-.2,.75);
     if(cigarette) cigarette.visible=smoke>.27;
     // Flexão a partir do quadril, com a têmpora apoiada a 91 cm do chão.
-    waist.rotation.x-=1.355*rest;
+    waist.rotation.x-=1.355*rest+.46*vault;
     head.rotation.set(1.07*crawl+.77*duck+.26*rest-.83*glance,.58*rest+.46*glance,.19*rest);
     waist.rotation.z=-lean*.62+.11*hobble;
     waist.position.x=lean*.11+.026*stride*Math.sin(phase);
@@ -213,6 +213,11 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
     gun.position.y+=carry*(.036*Math.cos(phase*2)-.089);
     gun.position.z+=carry*.115;
     gun.rotation.x+=carry*(.23+.084*Math.sin(phase));
+    const cradle=rifle?draw*(1-aim)*(1-crawl)*(1-take):0;
+    gun.rotation.order='YXZ';
+    gun.rotation.y=-1.29*cradle;
+    gun.rotation.x=T.MathUtils.lerp(gun.rotation.x,-.69,cradle);
+    gun.position.lerp(new V(-.071,1.28,-.244),cradle);
     if(swap) gun.position.x*=-1;
     for(const {s,thigh,shin,ankle,upper,lower,hand} of limbs) {
       const step=s*Math.sin(phase)*stride;
@@ -236,6 +241,8 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
       thigh.position.y-=.345*sit+.47*duck;
       thigh.rotation.x=T.MathUtils.lerp(thigh.rotation.x,1.42,sit);
       shin.rotation.x=T.MathUtils.lerp(shin.rotation.x,-1.42,sit);
+      thigh.rotation.x+=vault*(s>0?1.48:1.09);
+      shin.rotation.x-=vault*(s>0?1.78:2.02);
       ankle.quaternion.copy(thigh.quaternion).multiply(shin.quaternion).invert();
       ankle.rotateY(-s*(.07+.21*side)+turnStep*.1*offset);
       ankle.rotateX(-(.21+.59*run)*heel*stride);
@@ -246,7 +253,7 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
       const front=(1-offset)*.5;
       elbow.lerp(new V(s*.316,1.115+.088*front,.241-.41*front),free);
       hand.position.lerp(new V(s*(.28-.15*front),.932+.462*front,.42-.92*front),free);
-      const grip=new V(s<0?0:.065,-.075,s<0?0:rifle?-.278:-.033).applyQuaternion(gun.quaternion).add(gun.position);
+      const grip=new V(s<0?0:rifle?.012:.065,s>0 && rifle?-.051:-.075,s<0?0:rifle?-.308:-.033).applyQuaternion(gun.quaternion).add(gun.position);
       if(s<0) {
         elbow.z+=.09*glance;
         elbow.x-=.105*glance;
@@ -293,6 +300,11 @@ export function guardModel(scene,style,smoker=false,rifle=false,armored=false) {
       if(take && (swap?s>0:s<0)) {
         elbow.lerp(new V(-.27,1.22,-.24),take);
         hand.position.lerp(new V(-.06,1.12,-.46),take);
+      }
+      if(cradle) elbow.lerp(new V(s*.314,1.06,-.08),cradle);
+      if(vault && s>0){
+        elbow.lerp(new V(.32,1.16,-.1),vault);
+        hand.position.lerp(new V(.27,.87,-.29),vault);
       }
       link(upper,shoulder,elbow);
       link(lower,elbow,hand.position);

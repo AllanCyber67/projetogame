@@ -2131,7 +2131,7 @@ import {bulkhead} from './doors.js';
 }
 
 // Segundo andar: o volume elevado é fechado e os dois lances dão no mesmo piso.
-import {warehouseHeight,blankZ,hallColumns,hallHeight,upperDeck,upperColumns} from './room.js';
+import {postDesk,warehouseHeight,blankZ,hallColumns,hallHeight,upperDeck,upperColumns} from './room.js';
 {
   const center=blankZ+4;
   const {start,inner,level,edge,mid,landing}=upperDeck;
@@ -2190,7 +2190,7 @@ import {warehouseHeight,blankZ,hallColumns,hallHeight,upperDeck,upperColumns} fr
   }
   const p=Object.assign(new Player(),{x:start,z:center});
   for(let i=0;i<650;i++) p.step({x:1});
-  if(p.x>edge || p.x<edge-.4 || p.y!==0) throw Error('Frente do patamar');
+  if(p.x>postDesk.front || p.x<postDesk.front-.4 || p.y!==0) throw Error('Frente do balcão');
 }
 
 import {climbAudio} from './climb-audio.js';
@@ -2252,4 +2252,20 @@ for(const side of arrivalSides){
     }
     if(p.x<74) throw Error('Obstáculo na sala vazia');
   }
+}
+{
+  const p=Object.assign(new Player(),{x:-16,z:blankZ+4,eye:1.53});
+  const squad=createGuards(new Three.Scene(),[],p,{side:arrivalSides[0]});
+  const posts=squad.agents.filter(g=>!g.dormant);
+  const desk=posts.find(g=>!g.rifle);
+  if(posts.length!==3 || desk.sleeping || posts.filter(g=>g.rifle && g.home.y===upperDeck.level).length!==2) throw Error('Postos do segundo andar');
+  let shots=0,high=0;
+  for(let i=0;i<3/tick;i++){
+    squad.update(tick,i*tick,100,(a,b,c,d,e,f,rifle)=>{if(!rifle) shots++;});
+    high=Math.max(high,desk.root.position.y);
+  }
+  if(!shots || high<1 || desk.root.position.x>=postDesk.front || desk.root.position.y!==0 ||
+    squad.agents.filter(g=>g.dormant).length!==2) throw Error('Salto do guarda');
+  squad.deploy();
+  if(squad.agents.some(g=>g.dormant)) throw Error('Reforço da câmera');
 }

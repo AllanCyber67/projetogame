@@ -673,11 +673,14 @@ export function deskEdge(z,inner=false,inset=0) {
   const radius=inner?.92+inset:2.42-inset;
   return 44.17-Math.sqrt(Math.max(0,radius**2-Math.max(0,z-.48)**2));
 }
+export const postDesk={front:-3.6,scale:.57,width:.88,origin:deskEdge(0)};
 export const deskEnds=[48,46.3];
 for(const side of [-1,1]) {
   const end=deskEnds[side>0?1:0];
   for(let i=0;i<29;i++) {
     const d=(i+.5)/10,front=deskEdge(d),back=d<1.4?deskEdge(d,true):end;
+    const {front:x,scale,width,origin}=postDesk;
+    atriumBox(x+scale*((front+back)/2-origin),blankZ+4-atriumZ+side*d*width,(back-front)*scale,.1*width,.91);
     atriumBox((front+back)/2,hallCenter-atriumZ+side*d,back-front,.1,.91);
   }
 }

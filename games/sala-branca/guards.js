@@ -2,7 +2,7 @@ import {response,acoustic} from './hall-response.js?v=flow10';
 import {capacity} from './pistol.js';
 import {smokeBreak,bathroom} from './hall-routines.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {blankZ,upperDeck,hallStaircase,gates,atriumZ,liftStops,hallPlants,loungePlants,hallExits,hallCenter} from './room.js';
+import {postDesk,shutterX,blankZ,upperDeck,hallStaircase,gates,atriumZ,liftStops,hallPlants,loungePlants,hallExits,hallCenter} from './room.js';
 import {guardModel} from './guard-model.js';
 import {observe,patrolRoute,coverSpot,combatStep} from './guard-ai.js';
 
@@ -23,6 +23,8 @@ export function createGuards(scene,solids,player,reception=false) {
   const center=blankZ+4;
   const posts=backup ? [1,2].map((id,i)=>[id,-37.45-i,center+reception.side+(i-.5)*1.1]) : hall ? [[0,43.63,hallCenter+.36],[1,-13,hallCenter-10.1],[2,-14.5,hallCenter-19.73],[3,-11.5,hallCenter-19.73],[4,12.37,hallCenter-18]] : reception ? [[0,33.38,atriumZ+1.1],[1,-38.7,atriumZ+3.22],[2,-38.25,atriumZ+4.8]]
     : [[0,1.4,36],[1,8.5,61],[2,-9.8,87],[2,3.9,94]];
+  if(backup) posts.push([3,postDesk.front+1.64,center],
+    ...[-1,1].map(s=>[4,shutterX-.91,center+s*2.94,upperDeck.level]));
   if(hall) for(let i=0;i<4;i++) posts.push([5+i,49.25+Math.floor(i/2)*1.22,hallCenter+5.3+(i%2?.58:-.58)]);
   if(hall) {
     for(let i=0;i<3;i++) posts.push([9+i,49.25+Math.floor(i/2)*1.22,hallCenter-5.3+(i%2?.58:-.58)]);
@@ -31,13 +33,13 @@ export function createGuards(scene,solids,player,reception=false) {
     }
   }
   const agents=posts.map(([room,x,z,y=0,sign=0],style)=>{
-    const armored=!!sign,rifle=hall && (armored || room===5 || room===9);
+    const armored=!!sign,rifle=backup && room===4 || hall && (armored || room===5 || room===9);
     const model=guardModel(scene,style%4,hall && room===1,rifle,armored);
     const home=new V(x,y,z);
     model.root.position.copy(home);
     const occupant=hall && room===4,seated=hall && (room===2 || room===3);
-    const facing=armored?(sign>0?Math.PI/2:Math.PI):occupant ? Math.PI/2 : seated ? Math.sign(x+13)*(Math.PI-.714) : hall && room ? Math.PI : reception ? (room===0?1:-1)*Math.PI/2 : Math.atan2(x-gates[room].x,z-gates[room].z);
-    return {...model,style,armored,sign,rifle,reserve:hall && room>=5 && room<12,wave:room>=9?2:1,index:room>=9?room-9:room-5,reception,hall,seated,occupant,armedAtPost:armored || (!reception && style===0),accessCard:hall?room===0:(reception ? room===0 : style===0 || style===3),room,home,facing,hp:1,crawl:0,disarmed:false};
+    const facing=backup && room>=3?Math.PI/2:armored?(sign>0?Math.PI/2:Math.PI):occupant ? Math.PI/2 : seated ? Math.sign(x+13)*(Math.PI-.714) : hall && room ? Math.PI : reception ? (room===0?1:-1)*Math.PI/2 : Math.atan2(x-gates[room].x,z-gates[room].z);
+    return {...model,style,armored,sign,rifle,reserve:hall && room>=5 && room<12,wave:room>=9?2:1,index:room>=9?room-9:room-5,reception,hall,seated,occupant,armedAtPost:backup || armored || (!reception && style===0),accessCard:hall?room===0:(reception ? room===0 : style===0 || style===3),room,home,facing,hp:1,crawl:0,disarmed:false};
   });
   const team=hall?response(agents):null;
   function warn(g,origin) {
@@ -164,14 +166,23 @@ export function createGuards(scene,solids,player,reception=false) {
     }
   }
   reset();
+  function deploy(){
+    if(!backup) return;
+    for(const g of agents.slice(0,2)){
+      g.root.visible=true;
+      g.dormant=false;
+      const lane=g.room===1?Math.sign(reception.side):-Math.sign(reception.side);
+      g.searching=g.departed=g.rush=true;
+      g.exitDelay=.72+.17*g.style;
+      g.draw=1;
+      g.route=[[-34,g.home.z],[-21,center+lane*2],[-17,center+lane*6],[2,center+lane*6],[12,center+lane*2.5],[34,center+lane*1.4]];
+      g.memory.last={x:31,z:center};
+      g.memory.remaining=30;
+    }
+  }
   if(backup) for(const g of agents){
-    const lane=g.room===1?Math.sign(reception.side):-Math.sign(reception.side);
-    g.searching=g.departed=g.rush=true;
-    g.exitDelay=.72+.17*g.style;
-    g.draw=1;
-    g.route=[[-34,g.home.z],[-21,center+lane*2],[-17,center+lane*6],[2,center+lane*6],[12,center+lane*2.5],[34,center+lane*1.4]];
-    g.memory.last={x:31,z:center};
-    g.memory.remaining=30;
+    g.dormant=g.room<3;
+    g.departed=g.root.visible=!g.dormant;
   }
   const ray=new T.Raycaster();
   const intersections=[];
@@ -431,7 +442,7 @@ export function createGuards(scene,solids,player,reception=false) {
         g.pose(dt,0,0,0,0,0,0,0,0,0,g.disarmed,0,g.sit,0,clock,g.hands);
         continue;
       }
-      const escort=!g.armored && !g.reserve && reception && g.room!==0 && !g.seated && !g.occupant;
+      const escort=!backup && !g.armored && !g.reserve && reception && g.room!==0 && !g.seated && !g.occupant;
       if(hall && escort) {
         const door=hallExits[g.room-1];
         if(!g.departed) {
@@ -515,7 +526,38 @@ export function createGuards(scene,solids,player,reception=false) {
       const startX=pos.x,startZ=pos.z;
       let scanning=false,checking=0;
       const routine=hall && (escort || g.occupant) && !alert && !prone && (!g.disarmed || g.tableGun);
-      if(backup){
+      if(backup && g.room>=3){
+        if(g.room===3 && !prone){
+          // First fire from cover. Vault only to pursue a confirmed target.
+          const front=postDesk.front;
+          if(!g.vaulted && !g.vault && g.memory.confirmed && goal.x<front &&
+             (!sighted || (distance>8 && g.rounds<capacity && !g.lock && !g.recoil))){
+            g.vault={t:0,x:pos.x};
+          }
+          if(g.vault){
+            const t=g.vault.t=Math.min(1,g.vault.t+dt/.87);
+            const tuck=Math.sin(Math.PI*t);
+            pos.x=T.MathUtils.lerp(g.vault.x,front-1.05,t);
+            pos.y=1.18*tuck;
+            g.root.rotation.y=Math.PI/2;
+            g.lock=null;
+            g.aim=0;
+            g.pose(dt,0,g.draw,0,0,0,.28*tuck,0,0,0,g.disarmed,0,0,0,clock,0,0,0,tuck);
+            if(t===1){pos.y=0;g.vault=null;g.vaulted=true;g.footfall=true;}
+            continue;
+          }
+          if(g.vaulted && distance>2 && !g.lock && !g.recoil){
+            const x=Math.min(front-.6,Math.max(-35,goal.x));
+            const z=T.MathUtils.clamp(goal.z,center-3.85,center+3.85);
+            const d=Math.hypot(x-pos.x,z-pos.z);
+            if(d>.1){
+              speed=Math.min(d/dt,4.7*mobility);
+              pos.x+=(x-pos.x)*speed*dt/d;
+              pos.z+=(z-pos.z)*speed*dt/d;
+            }
+          }
+        }
+      } else if(backup){
         const [x,z]=g.route[g.point];
         const d=Math.hypot(x-pos.x,z-pos.z);
         if(d<.06 && g.point<g.route.length-1) g.point++;
@@ -778,5 +820,5 @@ export function createGuards(scene,solids,player,reception=false) {
       damage(origin,target.distanceTo(point)<.48 && clear(origin,target),lethal,g.suppressed,point,g.serial++,g.rifle);
     }
   }
-  return {team,agents,concealed,sink,tableGuns,reset,update,hearShot,hearStep};
+  return {deploy,team,agents,concealed,sink,tableGuns,reset,update,hearShot,hearStep};
 }
