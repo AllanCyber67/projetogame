@@ -1,3 +1,4 @@
+import {relaxedHand} from './gloves.js';
 import {nearAim} from './interaction.js';
 import {projectiles} from './ballistics.js';
 import {Handling} from './handling.js';
@@ -110,6 +111,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   shape.morphAttributes.normal=[closed.attributes.normal];
   palmMesh.geometry=shape;
   palmMesh.updateMorphTargets();
+  const free=[relaxedHand(rig,-1),relaxedHand(rig,1)];
   const arms=[sleeve(view),sleeve(view)];
   const flash=new T.PointLight(0xffad42,0,.9);
   flash.position.set(0,.02,-.25);
@@ -669,16 +671,19 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       left.quaternion.copy(hold).slerp(grip.quaternion,inspect);
     }
     const jogging=pace*(1-down)*(1-lift)*(1-glide);
-    palmMesh.morphTargetInfluences[0]=jogging*.82;
-    if(jogging>.001) {
-      for(const s of [-1,1]) {
-        const h=s<0?left:grip;
-        const f=-s*Math.cos(phase-.07);
-        const pump=.5+.5*f;
-        h.position.lerp(new V(s*(.33-.116*pump),-.407+.218*pump+.02*s*Math.sin(phase),-.217-.213*pump),jogging);
-        h.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(.15+.21*pump,s*.28,s*(.76+.38*pump))),jogging);
-      }
-    }
+    palmMesh.morphTargetInfluences[0]=0;
+    const running=!armed && !carrying && !punch && jogging>.04;
+    left.visible=right.visible=!running;
+    free.forEach((h,i)=>{
+      h.visible=running;
+      if(!running) return;
+      const s=i*2-1;
+      const forward=.5-.5*s*Math.cos(phase-.07);
+      const rise=.5-.5*s*Math.cos(phase-.22);
+      h.position.set(s*(.32-.112*forward),-.47+jogging*(.199*rise+.014*s*Math.sin(phase)),-.20-.19*forward);
+      h.rotation.set(.36+.34*rise,s*(.15+.075*forward),0);
+      h.flex(phase,jogging);
+    });
     let driveShoulder=0;
     if(punch) {
       const t=.39-punch,wind=ease(t,0,.064),drive=ease(t,.044,.154);
@@ -718,8 +723,12 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       });
     }
     const twistBody=driveShoulder*hand-.52*jogging*Math.cos(phase-.07);
-    connectArm(arms[0],left,new V(-.224,-.205,.045+.076*twistBody));
-    connectArm(arms[1],right,new V(.224,-.205,.045-.076*twistBody));
+    const elbow=.35-.105*ads+.14*pace*(1-inspect);
+    for(let i=0;i<2;i++) {
+      const s=i*2-1;
+      connectArm(arms[i],running?free[i]:i?right:left,
+        new V(s*.224,-.205,.045-s*.076*twistBody),rifle?new V(s*elbow,-.47,.05):null);
+    }
     lens.aspect=camera.aspect;
     lens.updateProjectionMatrix();
     // Correndo, o tiro acompanha a posição visível da massa de mira.

@@ -166,7 +166,7 @@ export function sleeve(parent) {
   return arm;
 }
 
-export function connectArm(arm,hand,shoulder) {
+export function connectArm(arm,hand,shoulder,fixedEnd=null) {
   const wrist=hand.localToWorld(hand.userData.wrist.clone());
   const {upper,joint}=arm.userData;
   // Duas articulações. O cotovelo aponta para fora e desce no recolhimento.
@@ -176,7 +176,8 @@ export function connectArm(arm,hand,shoulder) {
   const pole=new V(Math.sign(shoulder.x)*.64,-1,.19);
   pole.addScaledVector(axis,-axis.dot(pole)).normalize();
   const along=(d*d+.335**2-.305**2)/(2*d);
-  const end=joint.position.copy(shoulder).addScaledVector(axis,along)
+  upper.visible=joint.visible=!fixedEnd;
+  const end=fixedEnd || joint.position.copy(shoulder).addScaledVector(axis,along)
     .addScaledVector(pole,Math.sqrt(Math.max(0,.335**2-along**2)));
   upper.position.lerpVectors(end,shoulder,.5);
   upper.scale.z=end.distanceTo(shoulder)+.04;
@@ -187,4 +188,79 @@ export function connectArm(arm,hand,shoulder) {
   const cuff=arm.userData.cuff;
   cuff.scale.z=1/arm.scale.z;
   cuff.position.z=-.5+.0125*cuff.scale.z;
+}
+
+// Luva livre no espaço do pulso. Eixo -Z acompanha os metacarpos.
+export function relaxedHand(parent,side) {
+  const root=new T.Group(),wrist=new T.Bone();
+  parent.add(root);
+  root.add(wrist);
+  root.userData.wrist=new V();
+  const surface=rows=>{
+    const shell=loft(wrist,gloveCloth,rows);
+    shell.material=continuous;
+    return shell;
+  };
+  surface([
+    [-.106,0,.007,0,0],[-.101,0,.006,.013,.029],
+    [-.094,0,.003,.019,.041],[-.081,0,0,.022,.045],
+    [-.063,0,0,.023,.044],[-.042,-side*.003,.002,.026,.041],
+    [-.023,-side*.002,.002,.027,.036],[0,0,0,.029,.033],
+    [.019,0,0,.028,.03],[.025,0,0,0,0]
+  ]);
+  const chains=[];
+  for(let i=0;i<5;i++) {
+    const thumb=i===4,r=[.0112,.0115,.0107,.0096,.014][i];
+    const length=[.082,.09,.084,.066,.076][i];
+    const bones=[new T.Bone(),new T.Bone(),new T.Bone()];
+    const anchor=new T.Group();
+    wrist.add(anchor);
+    anchor.position.set(thumb?-side*.016:0,thumb?.019:.033-i*.022,
+      thumb?-.027:-[.091,.094,.09,.079][i]);
+    anchor.add(bones[0]);
+    const cuts=[0,.44,.75];
+    for(let j=1;j<3;j++) {
+      bones[j-1].add(bones[j]);
+      bones[j].position.z=-length*(cuts[j]-cuts[j-1]);
+    }
+    const profile=[[1,0],[.98,.47],[.94,.74],[.88,.81],[.8,.82],
+      [.75,.89],[.69,.87],[.55,.9],[.49,.98],[.44,1],[.38,.98],
+      [.21,1],[.08,1.06],[0,1.11],[-.12,1.05],[-.21,0]];
+    const shell=surface(profile.map(([t,k])=>[-t*length,0,0,r*k,r*k]));
+    const geo=shell.geometry,indices=[],weights=[];
+    wrist.remove(shell);
+    for(const [t] of profile) {
+      const j=t<.59?0:1;
+      const w=T.MathUtils.smoothstep(t,cuts[j+1]-.13,cuts[j+1]+.13);
+      for(let v=0;v<=32;v++) {
+        indices.push(j,j+1,0,0);
+        weights.push(1-w,w,0,0);
+      }
+    }
+    geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));
+    geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+    const skin=new T.SkinnedMesh(geo,continuous);
+    anchor.add(skin);
+    anchor.updateWorldMatrix(true,true);
+    skin.bind(new T.Skeleton(bones));
+    skin.frustumCulled=false;
+    chains.push(bones);
+  }
+  root.flex=(phase,run)=>{
+    const sway=-side*Math.cos(phase-.22)*run;
+    wrist.rotation.set(.04+.085*sway,side*(.055+.045*sway),side*(.64+.065*sway));
+    chains.forEach(([base,mid,tip],i)=>{
+      const curl=.79+.30*run-.075*sway+.05*i;
+      if(i===4) {
+        base.rotation.set(.36+.04*sway,side*.49,side*.22);
+        mid.rotation.set(-.24,-side*.33,0);
+        tip.rotation.set(-.36-.07*sway,-side*.17,0);
+      } else {
+        base.rotation.set((1.5-i)*.012,side*curl*.74,0);
+        mid.rotation.y=side*curl*1.26;
+        tip.rotation.y=side*curl*.69;
+      }
+    });
+  };
+  return root;
 }
