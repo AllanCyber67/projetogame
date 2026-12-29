@@ -5,8 +5,8 @@ function finish(type,lid){
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=512;
   const g=canvas.getContext('2d');
-  const ink='#20282c',rail='#39444a',steel='#899598',accent='#d2833f';
-  const color=['#889197','#557993','#b2b5ac','#d8a344'][type];
+  const ink='#32383b',rail='#4d5457',steel='#868d8e',accent='#827c70';
+  const color=['#898d8e','#79868d','#969790','#a49d8b'][type];
   function plate(x,y,w,h,c,r=0){
     g.fillStyle=c;
     g.beginPath();
@@ -30,7 +30,7 @@ function finish(type,lid){
     plate(33,40,446,432,ink,48);
     plate(38,45,436,422,color,46);
     if(type===1){
-      for(let i=0;i<5;i++)bar(88+i*78,92,22,320,'#3c5465');
+      for(let i=0;i<5;i++)bar(88+i*78,92,22,320,'#58646a');
       for(const u of [90,422]){
         g.save();g.translate(u,256);g.rotate(u===90?.47:-.47);
         bar(-12,-177,24,354,rail);g.restore();
@@ -68,14 +68,14 @@ function finish(type,lid){
 
 export function cargoModels(site,panel,level){
   const groups=[[],[],[],[]];
-  const rim=0x374047;
+  const rim=0x484f52;
   function add(x,y,z,w,h,d,type){
     groups[type].push(new T.Matrix4().makeScale(w-.022,h-.016,d-.022).setPosition(x,level+y,z));
     const cap=Math.min(.17,h*.16,w*.13,d*.13);
     for(const s of [-1,1]){
       for(const t of [-1,1]){
         for(const v of [-1,1]){
-          panel(type===2?0xac652e:rim,x+s*(w-cap)/2,y+t*(h-cap)/2,z+v*(d-cap)/2,cap,cap,cap);
+          panel(type===2?0x746f65:rim,x+s*(w-cap)/2,y+t*(h-cap)/2,z+v*(d-cap)/2,cap,cap,cap);
         }
         if(type===3)panel(rim,x+s*w*.31,y+h/2-.01,z+t*(d/2-.15),.085,.035,.29);
       }

@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {cargoModels} from './cargo.js';
+import {cargoModels} from './cargo.js?v=neutral1';
 import {stock,upperDeck,warehouseHeight,parkourOffset,racks,rackLevels,rackPitch} from './room.js';
 
 
