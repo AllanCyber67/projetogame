@@ -30,14 +30,14 @@ function finish(type,lid){
     plate(33,40,446,432,ink,48);
     plate(38,45,436,422,color,46);
     if(type===1){
-      for(let i=0;i<9;i++)bar(80+i*44,92,22,320,'#3c5465');
+      for(let i=0;i<5;i++)bar(88+i*78,92,22,320,'#3c5465');
       for(const u of [90,422]){
         g.save();g.translate(u,256);g.rotate(u===90?.47:-.47);
         bar(-12,-177,24,354,rail);g.restore();
       }
     }else if(type===0){
       plate(70,71,372,370,rail,25);
-      for(let i=0;i<14;i++)bar(96,104+i*22,320,13,ink);
+      for(let i=0;i<8;i++)bar(96,110+i*39,320,19,ink);
     }else{
       bar(0,88,512,7,ink);
       for(const u of [85,391]){
@@ -45,13 +45,6 @@ function finish(type,lid){
       }
       bar(189,115,134,51,rail);bar(196,121,120,38,ink);bar(203,124,106,13,steel);
     }
-    const print=type<2?'#e4dcc4':ink;
-    plate(182,217,148,100,type<2?rail:color,10);
-    g.fillStyle=print;g.font='bold 62px monospace';g.textAlign='center';
-    g.fillText(['14','08','27','06'][type],256,280);
-    g.font='bold 11px monospace';g.fillText('V I V A   /   CARGO',256,301);
-    plate(82,363,95,43,'#d6d0b9');
-    for(let i=0;i<19;i++)plate(88+i*4.3,369,1+i%3,24,ink);
   }
   for(let i=0;i<4;i++){
     plate(0,0,78,78,ink,12);plate(3,3,70,70,type===2?accent:rail,12);

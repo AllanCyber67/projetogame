@@ -1,6 +1,6 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {cargoModels} from './cargo.js';
-import {stock,upperDeck,warehouseHeight} from './room.js';
+import {stock,upperDeck,warehouseHeight,parkourOffset,racks,rackLevels,rackPitch} from './room.js';
 
 
 export function warehouse(site){
@@ -13,23 +13,52 @@ export function warehouse(site){
     batches.get(color).push(m);
   }
   const models=cargoModels(site,panel,level);
-  const frame=0x446061,orange=0xb56030,dark=0x292e2c;
-  for(const {x,z,w,d,h,base,kind} of stock){
-    const y=base+h/2;
-    if(kind==='upright'){
-      {
-        const edge=z;
-        panel(frame,x,y,edge,w,h,.12);
-        for(let j=0;j<10;j++){
-          panel(orange,x,.18+j*1.94,edge,.15,.32,.15);
-          for(let i=1;i<9;i++) panel(dark,x,.4+j*1.94+i*.158,edge,.124,.064,.046);
+  const frame=0x47535a,orange=0xb26a32,dark=0x202830,steel=0x788189;
+  // Ossatura dupla, consolas inclinadas e trilhos de retenção.
+  for(const {x,z,alongZ,count,pitch,face} of racks){
+    const length=count*pitch,height=rackLevels*rackPitch;
+    function beam(color,u,y,v,w,h,d,angle=0){
+      const X=x+(alongZ?v*face:u),Z=z+(alongZ?u:v*face);
+      if(!alongZ) return panel(color,X,y,Z,w,h,d,angle);
+      if(!batches.has(color)) batches.set(color,[]);
+      const m=new T.Matrix4().makeRotationY(-Math.PI/2);
+      m.multiply(new T.Matrix4().makeRotationZ(angle));
+      m.scale(new T.Vector3(w,h,d)).setPosition(X,level+y,Z);
+      batches.get(color).push(m);
+    }
+    beam(dark,0,height/2,-.968,length,height,.06);
+    for(let i=0;i<=count;i++){
+      const u=i*pitch-length/2;
+      beam(frame,u,height/2,0,.19,height,1.9);
+      beam(dark,u,height/2,.95,.29,height,.09);
+      for(const s of [-1,1]) beam(steel,u+s*.103,height/2,1.01,.045,height,.06);
+      for(let j=0;j<rackLevels;j++){
+        const y=j*rackPitch;
+        beam(frame,u,y+.22,1.04,.36,.64,.09);
+        beam(orange,u,y+.25,1.1,.28,.12,.04);
+        for(const s of [-1,1]){
+          if(i+s<0 || i+s>count)continue;
+          beam(frame,u+s*.32,y+.45,.94,.68,.13,.12,-s*.8);
+          beam(dark,u+s*.32,y+rackPitch-.27,.94,.71,.15,.12,s*.72);
         }
       }
-      continue;
     }
+    for(let j=0;j<=rackLevels;j++){
+      const y=j*rackPitch;
+      beam(dark,0,y+.115,0,length,.23,1.96);
+      beam(steel,0,y+.18,.99,length,.052,.046);
+      for(let i=0;i<count;i++){
+        const u=(i+.5)*pitch-length/2;
+        beam(frame,u,y+.078,1.004,pitch-.54,.094,.065);
+        for(const s of [-1,1]) beam(orange,u+s*(pitch/2-.38),y+.076,1.05,.19,.08,.025);
+      }
+    }
+  }
+  for(const {x,z,w,d,h,base,kind} of stock){
+    if(kind==='post'||kind==='rackDeck') continue;
     if(kind==='shelf'){
-      panel(frame,x,y,z,w,h,d);
-      for(const s of [-1,1]) panel(dark,x,y,z+s*d/2,w,.035,.016);
+      panel(frame,x,base+h/2,z,w,h,d);
+      for(const s of [-1,1]) panel(dark,x,base+h/2,z+s*d/2,w,.035,.016);
       continue;
     }
     const layers=h>3?Math.ceil(h/1.98):1;
@@ -45,18 +74,14 @@ export function warehouse(site){
   }
   models.build();
   const roof=warehouseHeight-level;
-  for(const x of [39,44,49,54,59]){
-    panel(frame,x,roof-.5,0,.32,.72,16);
+  for(const x of [40,46,52,58,64,70,76]){
+    panel(frame,x,roof-.5,0,.32,.72,28);
     panel(dark,x,roof-.94,0,.5,.16,10);
     panel(0x545959,x,roof-1.04,0,.35,.05,9.8);
-    for(const side of [-1,1]){
-      panel(dark,x,12.4,side*5.92,.16,.24,.58);
-      panel(0x545959,x,12.26,side*5.92,.14,.04,.52);
-    }
   }
   // Faixas de carga nas duas bordas da travessia.
   for(const s of [-1,1]) for(let i=0;i<9;i++)
-    panel(orange,56.66+i*.38,4.086,s*1.98,.22,.01,.32);
+    panel(orange,parkourOffset+56.66+i*.38,4.086,s*1.98,.22,.01,.32);
   const cube=new T.BoxGeometry();
   const pixels=new Uint8Array(128*128*4);
   for(let i=0;i<pixels.length;i+=4){
@@ -75,7 +100,7 @@ export function warehouse(site){
     parts.forEach((m,i)=>batch.setMatrixAt(i,m));
     site.add(batch);
   }
-  for(const x of [43,57]){
+  for(const x of [46,66]){
     const light=new T.PointLight(0xc2d7eb,22,15);
     light.position.set(x,11,0);
     site.add(light);

@@ -438,8 +438,8 @@ const mid=start+count/2*tread,edge=mid+landing+count/2*tread,level=count*rise;
 const profile=[[start,0],[mid,level/2],[mid+landing,level/2],[edge,level]];
 Object.assign(upperDeck,{mid,edge,level,profile});
 blankBox((-36+edge)/2,-.5,0,36+edge,1,16,'floor');
-blankBox((62+edge)/2,(level-.13)/2,0,62-edge,level-.13,16,'wall');
-blankBox((62+edge)/2,level-.065,0,62-edge,.13,16,'floor');
+blankBox((37+edge)/2,(level-.13)/2,0,37-edge,level-.13,16,'wall');
+blankBox((37+edge)/2,level-.065,0,37-edge,.13,16,'floor');
 // Uma colisão por degrau, com revestimento independente no topo.
 function stairBlock(x,h,z,w) {
   const depth=8-inner,skin=.052;
@@ -474,14 +474,16 @@ for(const x of lowerPots) for(const side of [-1,1])
   roundPot(x,blankZ+4+side*7.28,.45,.78);
 export const cornerPots=[-1,1].map(side=>[edge-.93,side*(inner-.93)]);
 for(const [x,z] of cornerPots) roundPot(x,blankZ+4+z,.54,.936);
-export const warehouseHeight=26;
+export const warehouseHeight=30,parkourOffset=9;
+blankBox(57,level-.065,0,40,.13,28,'floor');
 blankBox(.5,hallHeight+.5,0,73,1,16,'ceiling');
-blankBox(49.5,warehouseHeight+.5,0,25,1,16,'ceiling');
+blankBox(57,warehouseHeight+.5,0,40,1,28,'ceiling');
 blankBox(37,(warehouseHeight+hallHeight)/2,0,.36,warehouseHeight-hallHeight,16,'wall');
-blankBox(62.5,warehouseHeight/2,0,1,warehouseHeight,16,'wall');
+blankBox(77.5,warehouseHeight/2,0,1,warehouseHeight,28,'wall');
 for(const s of [-1,1]) {
   blankBox(.5,hallHeight/2,s*8.5,73,hallHeight,1,'wall');
-  blankBox(49.5,warehouseHeight/2,s*8.5,25,warehouseHeight,1,'wall');
+  blankBox(37,warehouseHeight/2,s*11,.36,warehouseHeight,6,'wall');
+  blankBox(57,warehouseHeight/2,s*14.5,40,warehouseHeight,1,'wall');
   const outer=arrivalSides[1]+1.7;
   blankBox(-36.5,1.6,s*(8+outer)/2,1,3.2,8-outer,'wall');
 }
@@ -966,32 +968,42 @@ function cargo(x,z,w,d,base,h,kind){
   pieces.at(-1).shell=false;
   stock.push({x,z,w,d,base,h,kind});
 }
-// Estantes perimetrais e duas ilhas de carga, com travessia no fundo.
-for(const side of [-1,1]){
-  const z=side*7;
-  for(let i=0;i<=8;i++) for(const s of [-1,1])
-    cargo(37.6+i*3,z+s*.77,.12,.12,0,19.4,'upright');
-  for(let j=0;j<10;j++){
-    const base=.18+j*1.94;
-    cargo(49.6,z,24.12,1.7,base-.14,.14,'shelf');
-    for(let i=0;i<8;i++){
-      const seed=13*i+7*j+(side+1)*2;
-      if(seed%9===0) continue;
-      const x=39.1+i*3;
+// Módulos ao longo das quatro paredes, com vão livre junto à porta.
+export const racks=[],rackPitch=2.65,rackLevels=9;
+function rack(x,z,alongZ,count,pitch,face){
+  const length=count*pitch;
+  part(0,length,1.96,rackPitch*rackLevels,.23,'rackDeck');
+  racks.push({x,z,alongZ,count,pitch,face});
+  function part(u,w,d,y,h,kind){
+    if(alongZ) cargo(x,z+u,d,w,y,h,kind);
+    else cargo(x+u,z,w,d,y,h,kind);
+  }
+  for(let i=0;i<=count;i++) part(i*pitch-length/2,.26,1.94,0,rackPitch*rackLevels,'post');
+  for(let j=0;j<rackLevels;j++){
+    const y=j*rackPitch;
+    part(0,length,1.96,y,.23,'rackDeck');
+    for(let i=0;i<count;i++){
+      const u=(i+.5)*pitch-length/2,seed=13*i+7*j+(face+1)*2+(alongZ?1:0);
       if(seed%3===0){
-        cargo(x-.85,z,.83,1.29,base,1.64,2);
-        cargo(x+.49,z,1.65,1.28,base,.78,1);
-      } else cargo(x,z,2.66,1.37,base,.55+.16*(seed%7),seed%4);
+        part(u-pitch*.27,pitch*.33,1.64,y+.23,2.08,2);
+        part(u+pitch*.17,pitch*.52,1.62,y+.23,1.38,seed%4);
+      } else part(u,pitch-.49,1.65,y+.23,1.32+.16*(seed%6),seed%4);
     }
   }
 }
-// Subida pela esquerda. As divisórias alternam a passagem interna e externa.
-cargo(40,2.62,2.48,2.52,0,1.18,3);
-cargo(40,-2.91,2.45,2.55,0,2.48,1);
-cargo(42.53,-3.25,2.56,2.8,0,3.46,2);
 for(const side of [-1,1]){
-  for(let i=0;i<6;i++) cargo(45.35+i*3,side*3.97,2.99,4.34,0,3.94,(i+1)%3);
-  cargo(52.85,side*3.97,18,4.34,3.94,.14,'shelf');
+  rack(57,side*12.94,false,10,3.52,-side);
+  rack(38.22,side*7.3,true,3,2.97,1);
+}
+rack(75.9,0,true,7,3.34,-1);
+function routeCargo(x,...args){cargo(x+parkourOffset,...args);}
+// Subida pela esquerda. As divisórias alternam a passagem interna e externa.
+routeCargo(40,2.62,2.48,2.52,0,1.18,3);
+routeCargo(40,-2.91,2.45,2.55,0,2.48,1);
+routeCargo(42.53,-3.25,2.56,2.8,0,3.46,2);
+for(const side of [-1,1]){
+  for(let i=0;i<6;i++) routeCargo(45.35+i*3,side*3.97,2.99,4.34,0,3.94,(i+1)%3);
+  routeCargo(52.85,side*3.97,18,4.34,3.94,.14,'shelf');
 }
 for(const [x,z,w,d,h,k] of [
   [46.7,-3.1,1.6,2.6,4,2],[50.4,-4.84,1.6,2.6,4.6,1],
@@ -1000,4 +1012,4 @@ for(const [x,z,w,d,h,k] of [
   [55.2,4.8,2.3,2.6,3.9,1],[54.6,2.65,1.8,1.68,1.3,3],
   [52.75,2.65,1.86,1.68,2.64,2],[50.5,3.8,2.6,4,3.98,0],
   [47,3.8,4.38,4,3.98,1]
-]) cargo(x,z,w,d,4.08,h,k);
+]) routeCargo(x,z,w,d,4.08,h,k);

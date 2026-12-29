@@ -2131,7 +2131,7 @@ import {bulkhead} from './doors.js';
 }
 
 // Segundo andar: o volume elevado é fechado e os dois lances dão no mesmo piso.
-import {blankZ,hallColumns,hallHeight,upperDeck,upperColumns} from './room.js';
+import {parkourOffset,blankZ,hallColumns,hallHeight,upperDeck,upperColumns} from './room.js';
 {
   const center=blankZ+4;
   const {start,inner,level,edge,mid,landing}=upperDeck;
@@ -2235,9 +2235,9 @@ for(const side of arrivalSides){
 }
 {
   const center=blankZ+4;
-  const p=Object.assign(new Player(),{x:38,y:upperDeck.level,z:center+2.62});
+  const p=Object.assign(new Player(),{x:38,y:upperDeck.level,z:center});
   function go(axis,goal,run=false,jumps=[]){
-    const offset=axis==='x'?0:center,sign=Math.sign(goal+offset-p[axis]);
+    const offset=axis==='x'?parkourOffset:center,sign=Math.sign(goal+offset-p[axis]);
     for(let i=0;i<550;i++){
       const jump=p.grounded && sign*(p[axis]-offset-jumps[0])>=0;
       if(jump) jumps.shift();
@@ -2246,6 +2246,9 @@ for(const side of arrivalSides){
     }
     throw Error([axis,goal,p.x,p.z-center,p.y]);
   }
+  go('x',36);
+  go('z',2.62);
+  go('x',38);
   go('x',40,false,[38.1]);
   go('z',-3,true,[1.89]);
   if(Math.abs(p.y-upperDeck.level-2.48)>.001) throw Error('Salto da caixa direita');
