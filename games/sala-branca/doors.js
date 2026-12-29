@@ -123,6 +123,7 @@ export function doorContacts(agents,onHit) {
 }
 
 function openLeaf({leaf},position) {
+  if(leaf.lock?.tryOpen(false))return;
   leaf.contacts=new WeakSet();
   const normal=leaf.origin===undefined ? position.z : position.x;
   leaf.openSign=normal>leaf.z ? -1 : 1;
@@ -200,6 +201,7 @@ export function doorFocus(camera,solids) {
 
 // A folha é um segmento com espessura. Resolve o contato no plano da dobradiça.
 export function pushLeaf(leaf,player,dt) {
+  if(leaf.lock?.locked)return;
   const from=leaf.angle,radius=.36,width=1.32;
   const u=(leaf.x-player.x)*leaf.side,v=player.z-leaf.z;
   if(leaf.hold>0) {

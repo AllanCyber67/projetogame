@@ -111,6 +111,7 @@ export function createAccess(camera,solids,weapon,sound){
     wrong=false;
     weapon.stop();weapon.aim(false);
     document.body.classList.add('reading');
+    mouse.set(0,0);
     move(0,0);
     return true;
   }

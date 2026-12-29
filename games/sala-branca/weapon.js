@@ -147,7 +147,19 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
   const sightOffset=new T.Vector2();
   let handling=new Handling();
   const busy=()=>player.pipe||bar.drink.active||player.impact||player.climb||player.onWall;
-  let held=null,cards=0;
+  let held=null,cards=0,hasKey=false;
+  function placeCredentials(x,y,z){
+    const card=group(lobby),key=group(lobby);
+    card.position.set(x+.32,y,z);
+    key.position.set(x-.32,y,z);
+    accessCard(card);
+    items.push({...pickup(card,false,true),lobbyCard:true});
+    const brass=0xd79c41;
+    box(key,brass,.16,.022,.03,0,0,0);
+    box(key,brass,.079,.024,.089,-.088,0,0);
+    for(const u of [.035,.073])box(key,brass,.018,.022,.035,u,0,.024);
+    items.push({...pickup(key,false),key:true});
+  }
   // Uma única lista para o jogador e os guardas. Só entram armas já assentadas.
   wing.groundGuns=()=>items.filter(i=>i.gun && (i.source?i.source.available:i.rounds>0));
   wing.takeGun=item=>{
@@ -335,7 +347,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       if(selected.suppressor) {
         loose++;
       }
-      else if(selected.card) {cards++;pass ||= !!selected.pass;}
+      else if(selected.key)hasKey=true;
+      else if(selected.card) {cards++;pass ||= !!selected.pass;if(selected.lobbyCard && !armed)equip('card');}
       else if(selected.gun) {
 
         if(held) release();
@@ -845,8 +858,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     }
     equip(saved.slot);
   }
-  function startCampaign(testCard=false) {
-    punch=0;cards=testCard?1:0;nextHand=-1;queued=false;
+  function startCampaign() {
+    punch=0;hasKey=false;cards=0;nextHand=-1;queued=false;
     pass=false;
     const root=new T.Group();
     pistol(root);
@@ -859,9 +872,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     selected=null;
     handling=new Handling();
     rounds=capacity;
-    equip(testCard?'card':'gun');
+    equip('gun');
   }
-  return {swipeCard,get cardInHand(){return slot==='card' && cards>0;},startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
+  return {placeCredentials,get hasKey(){return hasKey;},swipeCard,get cardInHand(){return slot==='card' && cards>0;},startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
     aim(value){aim=armed && value;}
   };
 }

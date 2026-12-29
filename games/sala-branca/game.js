@@ -1,5 +1,5 @@
-import {createAccess} from './access.js?v=47';
-import {accessDemo} from './access-demo.js';
+import {createAccess} from './access.js?v=48';
+import {lobbyAccess} from './lobby-access.js';
 import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
@@ -216,7 +216,10 @@ const wing=createWing(lobby,camera,solids,player,wind.burst,missionSet);
 const bar=createBar(scene,player,camera,solids,lamps);
 const weapon=createWeapon(scene,camera,solids,player,wind.burst,wing,lobby,bar);
 const access=createAccess(camera,solids,weapon,wind.burst);
-let demo;
+let lockTests;
+function setupLobby(){
+  lockTests??=lobbyAccess(lobby,solids,access,camera,weapon,wind.burst);
+}
 function readPanel(){
   if(wing.dead || player.impact || !access.open())return false;
   if(access.active){keys.clear();jump=0;}
@@ -267,7 +270,6 @@ function draw(dt=0) {
     T.MathUtils.clamp(pitch-body.tilt+lookUp+(spin?.x ?? 0)+.018*shake*Math.sin(phase)+.083*jolt*Math.sin(pulse),-1.56,1.56),
     yaw+(spin?.y ?? 0)-.09*lean+.014*shake*Math.sin(phase*1.37)+.052*jolt*Math.sin(pulse*.73),
     body.roll+(spin?.z ?? 0)-.23*lean+.03*shake*Math.sin(phase*.81)-1.12*sideFall+.065*jolt*Math.sin(pulse*1.23),'YXZ');
-  demo?.(dt);
   access.step(dt);
   if(panel.hidden && !access.active) {
     weapon.update(dt,yaw,pitch);
@@ -294,8 +296,8 @@ function resize() {
 const stage=document.querySelector('#stage');
 let started=false;
 function jumpToStage(id) {
-  if(id==='lobby') return;
-  weapon.startCampaign(id==='acessos');
+  if(id==='lobby') return setupLobby();
+  weapon.startCampaign();
   weapon.checkpoint();
   pitch=0;
   if(id==='ground') {
@@ -303,13 +305,6 @@ function jumpToStage(id) {
     yaw=0; pitch=.095;
   } else {
     yaw=-Math.PI/2;
-    if(id==='acessos'){
-      shuttle.startAt(blankZ,true);
-      Object.assign(player,{x:64.1,z:blankZ+4,y:upperDeck.level,eye:upperDeck.level+1.53});
-      pitch=-.06;
-      demo=accessDemo(scene,solids,access);
-      return;
-    }
     if(id==='recepcao'){
       shuttle.startAt(blankZ,true);
       Object.assign(player,{x:73.95,z:blankZ+4,y:upperDeck.level,eye:upperDeck.level+1.53});
@@ -341,6 +336,7 @@ button.onclick=async()=>{
     return;
   }
   if(stage.value) jumpToStage(stage.value);
+  else if(!started)setupLobby();
   stage.value='';
   stage.options[1].hidden=false;
   stage.options[0].textContent='Continuar';
@@ -464,7 +460,7 @@ addEventListener('keydown',e=>{
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
     crouch=player.startSlide() || !crouch;
   }
-  if(!e.repeat && !(e.code==="KeyE" && !weapon.focus() && (sluice?.press()||focusDoor(true)||shuttle.press(weapon.pass)||bar.press()||mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
+  if(!e.repeat && !(e.code==="KeyE" && !weapon.focus() && (lockTests?.press()||sluice?.press()||focusDoor(true)||shuttle.press(weapon.pass)||bar.press()||mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -515,6 +511,7 @@ function frame(now) {
     if(Math.hypot(dx,dz)>.0001) {travelX=dx;travelZ=dz;}
     if(player.boostedLaunch && !player.impact) wind.arc(travelX,travelZ);
     wing.push(player,tick);
+    if(player.z>=-29)lockTests?.step(player,tick);
     if(player.z< -170) { entrance.step(player,tick); if(!wing.dead) shuttle.step(tick,wing.arrival); }
     if(player.z>=-170 || Math.abs(player.z-hallCenter)<32) bar.step(x,z,tick);
     elevator.step(tick);
@@ -560,6 +557,6 @@ addEventListener('mousedown',e=>{
   if(shuttle.dead) return;
   if(access.active)return access.click(e.button);
   if(e.button===2) weapon.aim(true);
-  if(e.button===0 && !shuttle.press(weapon.pass) && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
+  if(e.button===0 && !lockTests?.press() && !shuttle.press(weapon.pass) && !mission.press() && !elevator.press() && !wing.press()) weapon.fire();
 });
 addEventListener('mouseup',e=>{if(e.button===0) weapon.stop();if(e.button===2) weapon.aim(false);});
