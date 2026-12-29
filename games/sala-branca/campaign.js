@@ -63,8 +63,8 @@ export function campaign(scene,lobby,strip,player,camera,teleport) {
     if(dir.z<=0) return false;
     const distance=(door.z-.15-camera.position.z)/dir.z;
     const y=camera.position.y+distance*dir.y;
-    if(distance<0 || distance>3 || y<0 || y>3.65 ||
-       Math.abs(camera.position.x+distance*dir.x-door.x)>1.75) return false;
+    if(distance<0 || distance>3 || y<-.16 || y>3.81 ||
+       Math.abs(camera.position.x+distance*dir.x-door.x)>1.94) return false;
     teleport(0,atriumZ+startStep.z,startStep.y);
     return true;
   }

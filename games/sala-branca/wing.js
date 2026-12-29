@@ -1,8 +1,9 @@
+import {meshAim} from './interaction.js';
 import {projectiles} from './ballistics.js';
 import {updateAlert} from './alert.js';
 import {guardImpacts} from './guard-impact.js';
 import {createGuards} from './guards.js';
-import {acoustic} from './hall-response.js?v=march7';
+import {acoustic} from './hall-response.js?v=flow10';
 import {Health,chase} from './combat.js';
 import {combatEffects} from './effects.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
@@ -106,7 +107,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     }
     if(upstairs()) {
       for(const door of hallDoors) door.forced=false;
-      for(const door of [...hallDoors,...stalls]) door.latched=door.angle=door.speed=door.hold=0;
+      for(const door of [...hallDoors,...stalls]) Object.assign(door,{latched:0,angle:0,speed:0,hold:0,manual:false,forced:false,contacts:null});
     }
     const returnToStairs=onGround();
     const gate=entries[checkpoint];
@@ -139,7 +140,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     for(const gate of entries) {
       if(gate.opening) continue;
       const hit=ray.intersectObject(gate.button,true)[0];
-      const active=hit && hit.distance<2.8 && !(ray.intersectObjects(solids,false)[0]?.distance<hit.distance);
+      const active=hit && hit.distance<2.8 && !(ray.intersectObjects(solids,false)[0]?.distance<hit.distance) || meshAim(ray.ray,gate.button,2.8,solids)<Infinity;
       gate.button.material.color.set(active?0xffffff:amber);
       if(active) return gate;
     }
@@ -200,7 +201,10 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(!punch) shot.far=limit;
     if(target.memory) {
       if(punch) {
-        if(impacts.knockout(target,shot.ray.direction,contactPoint.point)) burst('punch');
+        if(impacts.knockout(target,shot.ray.direction,contactPoint.point)) {
+          effects.punch(contactPoint.point,camera);
+          burst('punch');
+        }
         else burst('relay');
         return true;
       }
@@ -313,7 +317,14 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       } else b.fired=false;
     }
     const squad=active();
-    doorContacts(squad.agents);
+    doorContacts(squad.agents,(g,direction)=>{
+      const point=g.head.getWorldPosition(new V());
+      if(impacts.knockout(g,direction,point)) {
+        g.wakeIn=2.6;
+        g.dazed=0;
+      }
+      burst('punch',point.distanceTo(camera.position));
+    });
     const before=squad.team?.requests.join();
     squad.update(dt,clock,hp.value,(origin,landed,headshot,suppressed,point,index,rifle)=>{
       hearShot(origin,suppressed,true);

@@ -48,11 +48,36 @@ export function combatEffects(scene) {
       particles.push({spark,v,life:.13+Math.random()*.21});
     }
   }
+  const strike=new T.Group();
+  scene.add(strike);
+  strike.visible=false;
+  const yellow=new T.MeshBasicMaterial({color:0xffcf29,depthWrite:false,transparent:true,toneMapped:false});
+  const streak=new T.ConeGeometry(.013,1,4);
+  for(let i=0;i<10;i++) strike.add(new T.Mesh(streak,yellow));
+  let age=1;
+  function punch(point,camera) {
+    age=0;
+    strike.visible=true;
+    strike.position.copy(point).lerp(camera.position,.09);
+    strike.quaternion.copy(camera.quaternion);
+  }
   const blackout=document.createElement('div');
   blackout.style.cssText='position:fixed;inset:0;z-index:1;pointer-events:none;background:black;opacity:0;border:0;padding:0';
   document.body.append(blackout);
   let fade=0;
   function update(dt,hp) {
+    if(strike.visible) {
+      age+=dt;
+      const t=Math.min(1,age/.205);
+      yellow.opacity=1-t*t;
+      strike.children.forEach((line,i)=>{
+        const a=i*.62832+.14*Math.sin(i*24),r=.055+.17*Math.sqrt(t);
+        line.position.set(Math.cos(a)*r,Math.sin(a)*r,0);
+        line.rotation.z=a-Math.PI/2;
+        line.scale.y=(i%2?.112:.068)*(1-t);
+      });
+      strike.visible=t<1;
+    }
     flash.intensity*=Math.exp(-dt*29);
     fade=hp>0?0:Math.min(1,fade+dt/.48);
     blackout.style.opacity=fade*fade;
@@ -73,5 +98,5 @@ export function combatEffects(scene) {
       p.spark.quaternion.setFromUnitVectors(up,p.v.clone().normalize());
     }
   }
-  return {blood,sparks,update};
+  return {blood,sparks,punch,update};
 }

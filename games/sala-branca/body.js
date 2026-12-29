@@ -1,3 +1,4 @@
+import {stridePhase} from './gait.js';
 import {glove,sleeve,connectArm} from './gloves.js';
 import {trainer,trouser} from './outfit.js';
 import {contact} from './footprint.js';
@@ -78,20 +79,20 @@ export function createBody(scene) {
       waist.position.y=.86-flex-.31*p.bend;
       const sin=Math.sin(yaw),cos=Math.cos(yaw);
       for (const {side,foot,shin,thigh,hand,palm,arm} of limbs) {
-        const cycle=phase+(side>0?Math.PI:0);
-        const step=-Math.cos(cycle);
-        const swing=Math.max(0,Math.sin(cycle));
-        const lift=swing*swing*this.motion;
+        const sprint=run*Math.abs(strideZ);
+        const cycle=stridePhase(phase,side,sprint);
+        const step=cycle.reach;
+        const lift=cycle.swing*this.motion;
         const tuck=weight;
         const lateral=step*strideX;
         const spread=lateral*side>0 ? .14:.047;
         // Calcanhar sobe primeiro, joelho avança antes da aterrissagem.
-        const heel=lift*(1-.42*step);
-        const drive=lift*(1+.45*step);
+        const heel=cycle.heel*lift;
+        const drive=cycle.drive*lift;
         foot.position.set(side*.117+lateral*spread,
-          heel*(.098+.135*run)+tuck*(side>0 ? .32:.13),
-          -.012+step*strideZ*(.145+.13*run)+.055*tuck);
-        foot.rotation.set(heel*strideZ*(.24+.53*run)+drive*.12,-side*.09-strideX*.22,0);
+          heel*(.098+.202*sprint)+tuck*(side>0 ? .32:.13),
+          -.012+strideZ*(step*(.145+.197*run)-heel*.117*sprint)+.055*tuck);
+        foot.rotation.set(heel*strideZ*(.24+.64*run)+drive*.12+.13*sprint*Math.max(0,step),-side*.09-strideX*.22,0);
         if (p.stride) {
           const stepUp=Math.sin(Math.PI*p.stride/.22);
           foot.position.y+=stepUp*(side>0 ? .16:.06);
@@ -135,8 +136,8 @@ export function createBody(scene) {
         foot.rotation.z+=Math.atan(slope*sin+gradeX*cos);
         const ankle=foot.position.clone().add(new T.Vector3(0,.09,.05));
         const knee=new T.Vector3(side*.114+lateral*.071+(c?c.lower*.08*tuck:0),
-          Math.max(.52-.55*flex-.17*p.bend+.2*tuck+drive*(.065+.105*run),ankle.y+.19),
-          .10-flex-.14*p.bend+step*strideZ*(.098+.055*run)-drive*(.09+.16*run));
+          Math.max(.52-.55*flex-.17*p.bend+.2*tuck+drive*(.065+.148*run),ankle.y+.19),
+          .10-flex-.14*p.bend+step*strideZ*(.098+.083*run)-drive*(.09+.201*run));
         if (p.impact) {
           const rig=p.impact.rig;
           const leg=rig.legs[index];
@@ -159,7 +160,7 @@ export function createBody(scene) {
             const t=progress+offset;
             return wall.top-4+.4*(Math.floor(t)+smooth(2*(t%1)-1)-offset);
           };
-          hand.visible=arm.visible=true;
+          hand.visible=arm.visible=arm.userData.upper.visible=arm.userData.joint.visible=true;
           hand.position.set(p.x+side*.26,Math.min(wall.top,rung(index*.5)+1.2+.2*index)+.04,wall.front+.07);
           hand.rotation.set(0,0,0);
           connectArm(arm,palm,new T.Vector3(p.x+side*.31,p.eye-.4,p.z+.11));
@@ -183,7 +184,7 @@ export function createBody(scene) {
         const elbow=new T.Vector3(p.x+side*.28*cos+.24*sin,
           p.eye-.33,p.z-side*.28*sin+.24*cos);
         connectArm(arm,palm,elbow);
-        hand.visible=arm.visible=c.t<.82;
+        hand.visible=arm.visible=arm.userData.upper.visible=arm.userData.joint.visible=c.t<.82;
       }
     }
   };

@@ -1,3 +1,4 @@
+import {nearAim} from './interaction.js';
 import {projectiles} from './ballistics.js';
 import {Handling} from './handling.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
@@ -228,7 +229,6 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       }
     }
   }
-  const reachRay=new T.Raycaster(),offset=new V();
   function select() {
     syncPickups();
     selected=null;
@@ -253,18 +253,11 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     if(selected && ray.intersectObjects(solids,false)[0]?.distance<distance) selected=null;
     // O acerto direto tem prioridade. A margem no cabo cobre os vãos do modelo.
     if(!selected) {
-      let best=.15**2;
+      let best=1;
       for(const item of items) {
-        if(!item.gun) continue;
-        const p=item.root.position;
-        offset.subVectors(p,camera.position);
-        const d=offset.length();
-        if(d>reach || offset.dot(ray.ray.direction)<=0) continue;
-        const miss=ray.ray.distanceSqToPoint(p);
+        if(!item.root.visible) continue;
+        const miss=nearAim(ray.ray,item.root.position,reach,solids);
         if(miss>=best) continue;
-        reachRay.set(camera.position,offset.normalize());
-        reachRay.far=d;
-        if(reachRay.intersectObjects(solids,false).length) continue;
         selected=item;
         best=miss;
       }
@@ -675,11 +668,23 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       left.position.copy(under).lerp(m.position.clone().add(new V(0,.012,.012).applyQuaternion(grip.quaternion)),inspect);
       left.quaternion.copy(hold).slerp(grip.quaternion,inspect);
     }
-    palmMesh.morphTargetInfluences[0]=0;
+    const jogging=pace*(1-down)*(1-lift)*(1-glide);
+    palmMesh.morphTargetInfluences[0]=jogging*.82;
+    if(jogging>.001) {
+      for(const s of [-1,1]) {
+        const h=s<0?left:grip;
+        const f=-s*Math.cos(phase-.07);
+        const pump=.5+.5*f;
+        h.position.lerp(new V(s*(.33-.116*pump),-.407+.218*pump+.02*s*Math.sin(phase),-.217-.213*pump),jogging);
+        h.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(.15+.21*pump,s*.28,s*(.76+.38*pump))),jogging);
+      }
+    }
+    let driveShoulder=0;
     if(punch) {
       const t=.39-punch,wind=ease(t,0,.064),drive=ease(t,.044,.154);
-      const release=ease(t,.176,.39),pose=wind*(1-release);
-      const extend=drive*(1-ease(t,.155,.34));
+      const release=ease(t,.19,.39),pose=wind*(1-release);
+      const extend=drive*(1-ease(t,.163,.315));
+      driveShoulder=extend;
       // Os punhos partem da guarda, convergem no impacto e voltam em arco.
       const fist=hand<0?left:right;
       grip.position.lerp(new V(.24,-.47,-.25),ease(t,0,.09)*(1-release));
@@ -693,8 +698,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         }
         left.position.lerp(new V(-.19,-.17,-.35),pose);
       }
-      const anchor=new V(hand*(.19-.245*drive),-.185+.153*drive+.028*Math.sin(t*18),-.30-.25*drive);
-      const rot=new T.Quaternion().setFromEuler(new T.Euler(-.21+.38*drive,hand*(.28-.23*drive),hand*(.71+.75*drive)));
+      const anchor=new V(hand*(.205-.26*extend+.04*Math.sin(extend*Math.PI)),
+        -.17+.138*extend+.017*Math.sin(t*18),-.29-.30*extend);
+      const rot=new T.Quaternion().setFromEuler(new T.Euler(-.21+.38*extend,hand*(.28-.23*extend),hand*(.71+.75*extend)));
       if(hand>0) {
         grip.position.lerp(anchor,pose);
         grip.quaternion.slerp(rot,pose);
@@ -711,9 +717,9 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         f.scale.z+=((i===0 && hand>0?.54:.73)-f.scale.z)*pose;
       });
     }
-    const elbow=.35-.105*ads+.14*pace*(1-inspect);
-    connectArm(arms[0],left,new V(-elbow,-.47,.05));
-    connectArm(arms[1],right,new V(elbow,-.47,.05));
+    const twistBody=driveShoulder*hand-.52*jogging*Math.cos(phase-.07);
+    connectArm(arms[0],left,new V(-.224,-.205,.045+.076*twistBody));
+    connectArm(arms[1],right,new V(.224,-.205,.045-.076*twistBody));
     lens.aspect=camera.aspect;
     lens.updateProjectionMatrix();
     // Correndo, o tiro acompanha a posição visível da massa de mira.
@@ -778,7 +784,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     rounds=capacity;
     equip('gun');
   }
-  return {startCampaign,restore,checkpoint,get zoom(){return armed && !held.rifle?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
+  return {startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards;},
     aim(value){aim=armed && value;}
   };
 }

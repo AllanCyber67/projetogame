@@ -78,6 +78,7 @@ export function bindLeaf(mesh,leaf,pair=null) {
   outline.visible=false;
   outline.raycast=()=>{};
   mesh.add(outline);
+  mesh.userData.door=true;
   swings.set(mesh,{leaf,pair,outline});
   if(pair) pair.push(mesh);
 }
@@ -94,7 +95,7 @@ function atSeam(ray,pair) {
 }
 
 const sweeps=[];
-export function doorContacts(agents) {
+export function doorContacts(agents,onHit) {
   for(const {leaf,from,to,contacts} of sweeps) {
     for(const g of agents) {
       if(!g.hp || g.dormant || contacts.has(g)) continue;
@@ -114,6 +115,8 @@ export function doorContacts(agents) {
       g.searching=true;
       g.lock=null;
       g.aim=g.exposed=0;
+      const sign=Math.sign(to-from),x=sign*leaf.side*Math.sin(a),z=sign*Math.cos(a);
+      onHit?.(g,swap?new T.Vector3(z,0,x):new T.Vector3(x,0,z));
     }
   }
   sweeps.length=0;
@@ -123,16 +126,16 @@ function openLeaf({leaf},position) {
   leaf.contacts=new WeakSet();
   const normal=leaf.origin===undefined ? position.z : position.x;
   leaf.openSign=normal>leaf.z ? -1 : 1;
-  if(leaf.single) {
-    leaf.forced=false;
-    leaf.latched=leaf.latched ? 0 : leaf.openSign;
-    leaf.hold=0;
-  } else leaf.hold=.95;
+  leaf.forced=false;
+  leaf.latched=Math.abs(leaf.angle)>.15 || leaf.latched?0:leaf.openSign;
+  leaf.manual=false;
+  leaf.hold=0;
 }
 
 export function doorFocus(camera,solids) {
   const ray=new T.Raycaster(),center=new T.Vector2();
   const reach=6;
+  const local=new T.Ray(),inv=new T.Matrix4(),closest=new T.Vector3(),assist=new T.Raycaster();
   ray.far=reach;
   let selected=[];
   return (click=false)=>{
@@ -161,6 +164,25 @@ export function doorFocus(camera,solids) {
         selected=[mesh];
       }
     }
+    if(!selected.length) {
+      let score=Infinity;
+      for(const mesh of solids) {
+        if(!swings.has(mesh)) continue;
+        local.copy(ray.ray).applyMatrix4(inv.copy(mesh.matrixWorld).invert());
+        const g=mesh.geometry;
+        if(!g.boundingBox) g.computeBoundingBox();
+        g.boundingBox.getCenter(closest);
+        local.closestPointToPoint(closest,closest);
+        g.boundingBox.clampPoint(closest,closest);
+        closest.applyMatrix4(mesh.matrixWorld);
+        const d=ray.ray.origin.distanceTo(closest),miss=ray.ray.distanceToPoint(closest);
+        if(d>reach || miss>=score || miss>Math.min(.38,d*.105)) continue;
+        assist.set(ray.ray.origin,closest.clone().sub(ray.ray.origin).normalize());
+        assist.far=d-.01;
+        if(assist.intersectObjects(solids,false).some(h=>h.object!==mesh)) continue;
+        score=miss;best=d;selected=[mesh];
+      }
+    }
     if(!selected.length) return false;
     // Os volumes invisíveis também representam paredes e o balcão no átrio.
     if(ray.intersectObjects(solids,false).some(h=>!selected.includes(h.object) && h.distance<best-.01)) {
@@ -176,43 +198,65 @@ export function doorFocus(camera,solids) {
   };
 }
 
-// Ângulo positivo abre no sentido de +Z. A mola só fecha até o ponto de contato.
+// A folha é um segmento com espessura. Resolve o contato no plano da dobradiça.
 export function pushLeaf(leaf,player,dt) {
+  const from=leaf.angle,radius=.36,width=1.32;
   const u=(leaf.x-player.x)*leaf.side,v=player.z-leaf.z;
-  const r=Math.hypot(u,v);
-  if(leaf.single) {
-    if(leaf.hold>0) {
-      leaf.latched=leaf.openSign;
-      leaf.hold=0;
+  if(leaf.hold>0) {
+    leaf.latched=leaf.openSign;
+    leaf.hold=0;
+    leaf.manual=false;
+  }
+  if(leaf.latched || leaf.forced) leaf.manual=false;
+  const force=leaf.forced && leaf.latched;
+  const target=leaf.manual?from:(leaf.latched||0)*(force?2.98:1.55);
+  const limit=force || Math.abs(from)>1.57?3.04:1.57;
+  let next=from+(target-from)*(1-Math.exp(-dt*(force?14:7)));
+  if(Math.abs(next-target)<.0001) next=target;
+  if(player.y<2.65 && player.y> -1.8 && Math.hypot(u,v)<width+radius) {
+    const along=u*Math.cos(from)+v*Math.sin(from);
+    const across=v*Math.cos(from)-u*Math.sin(from);
+    const side=Math.sign(across)||leaf.contactSide||1;
+    const distance=Math.hypot(Math.max(0,-along,along-width),across);
+    const near=u*Math.cos(next)+v*Math.sin(next);
+    if(along>0 && (distance<radius || (near>0 && near<width && side*(v*Math.cos(next)-u*Math.sin(next))<radius))) {
+      const r=Math.hypot(u,v);
+      const gap=r<=width?Math.asin(Math.min(1,radius/r)):
+        Math.acos(T.MathUtils.clamp((r*r+width*width-radius*radius)/(2*r*width),-1,1));
+      const edge=from+Math.atan2(across,along)-side*gap;
+      if((next-edge)*side>0) {
+        next=edge;
+        if(distance<radius-.000001) {
+          leaf.contacts??=new WeakSet();
+          leaf.manual=true;
+          leaf.latched=0;
+          leaf.forced=false;
+        }
+      }
     }
-    const force=leaf.forced && leaf.latched;
-    const target=(leaf.latched||0)*(force?2.98:1.55);
-    leaf.speed+=((force?320:115)*(target-leaf.angle)-(force?29:19)*leaf.speed)*dt;
-  } else if(leaf.hold>0) {
-    leaf.hold=Math.max(0,leaf.hold-dt);
-    leaf.speed+=(115*(leaf.openSign*1.5-leaf.angle)-19*leaf.speed)*dt;
-  } else leaf.speed+=(-17*leaf.angle-6.6*leaf.speed)*dt;
-  let next=leaf.angle+leaf.speed*dt;
-  if(player.y<2.65 && u>0 && r<1.32+.36) {
-    const center=Math.atan2(v,u);
-    const gap=r<=1.32?Math.asin(Math.min(1,.36/r)):
-      Math.acos(Math.min(1,(r*r+1.32**2-.36**2)/(2*r*1.32)));
-    const side=leaf.angle>=center?1:-1;
-    if((next-center)*side<gap) {
-      next=center+side*gap;
-      if(Math.abs(next-leaf.angle)>.00001) leaf.contacts??=new WeakSet();
-      if(leaf.single && !leaf.latched && Math.abs(next)>Math.abs(leaf.angle)+.001)
-        leaf.latched=Math.sign(next);
-      leaf.speed=side*Math.min(8,Math.max(0,side*(next-leaf.angle)/dt));
+    leaf.contactSide=side;
+    next=T.MathUtils.clamp(next,-limit,limit);
+    // Mesmo no batente, impedir que o corpo atravesse a folha ou a dobradiça.
+    const t=T.MathUtils.clamp(u*Math.cos(next)+v*Math.sin(next),0,width);
+    const dx=u-t*Math.cos(next),dz=v-t*Math.sin(next),d=Math.hypot(dx,dz);
+    if(d<radius-1e-6) {
+      const k=radius-d;
+      player.x-=leaf.side*k*(d?dx/d:-side*Math.sin(next));
+      player.z+=k*(d?dz/d:side*Math.cos(next));
     }
   }
-  const limit=leaf.forced || Math.abs(leaf.angle)>1.57?3.04:1.57;
-  const from=leaf.angle;
-  leaf.angle=Math.max(-limit,Math.min(limit,next));
-  if(leaf.contacts && Math.abs(leaf.angle-from)>1e-6)
-    sweeps.push({leaf,from,to:leaf.angle,contacts:leaf.contacts});
-  if(Math.abs(leaf.speed)<.003 && !leaf.hold) leaf.contacts=null;
-  if(Math.abs(next)>limit) leaf.speed=0;
+  leaf.angle=next;
+  leaf.speed=dt?(next-from)/dt:0;
+  if(leaf.contacts && Math.abs(next-from)>1e-6)
+    sweeps.push({leaf,from,to:next,contacts:leaf.contacts});
+  if(Math.abs(next-from)<1e-6) leaf.contacts=null;
+}
+
+export function pushSideLeaf(leaf,p,origin,dt) {
+  const local={x:p.z-origin,z:p.x,y:p.y};
+  pushLeaf(leaf,local,dt);
+  p.x=local.z;
+  p.z=local.x+origin;
 }
 
 export function swingDoors(lobby,solids,missionSet) {
@@ -252,7 +296,7 @@ export function swingDoors(lobby,solids,missionSet) {
   });
   return (player,dt)=>{
     for(const leaf of leaves) {
-      if(!leaf.angle && !leaf.hold && Math.abs(player.z-leaf.z)>2) continue;
+      if(!leaf.angle && !leaf.latched && !leaf.hold && Math.abs(player.z-leaf.z)>2) continue;
       pushLeaf(leaf,player,dt);
       leaf.pivot.rotation.y=leaf.side*leaf.angle;
       leaf.pivot.updateMatrixWorld();

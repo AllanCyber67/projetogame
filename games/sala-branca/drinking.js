@@ -89,7 +89,7 @@ export function drinking(scene,camera,targets,discard) {
     }
   }
   function update(dt,canvas,zoom=0) {
-    const fov=baseFov-9*zoom;
+    const fov=baseFov-13*zoom;
     if(camera.fov!==fov) {camera.fov=fov;camera.updateProjectionMatrix();}
     if(time) {
       const previous=time;

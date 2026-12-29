@@ -78,7 +78,9 @@ export function createEffects(ctx,noise,master=ctx.destination) {
     if(kind==='swing' || kind==='punch') {
       layer(t,.14,.12,710,200);
       if(kind==='punch') {
-        layer(t,.135,.35,162,51,true);
+        layer(t,.16,.46*level,177,48,true);
+        layer(t,.051,.27*level,4700,980,false);
+        layer(t+.026,.15,.17*level,870,140,false);
         layer(t,.089,.35,2580,175);
       }
       return;

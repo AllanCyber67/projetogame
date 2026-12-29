@@ -1,3 +1,4 @@
+import {nearAim} from './interaction.js';
 import {beacon} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {arrivalZ,pieces} from './room.js';
@@ -278,7 +279,7 @@ export function createSluice(site,camera,sound=()=>{}) {
     sync(0);
   }
   reset();
-  const ray=new T.Raycaster();
+  const ray=new T.Raycaster(),bounds=new T.Box3(),center=new T.Vector3();
   ray.far=2.75;
   function focus(press=false) {
     camera.updateMatrixWorld();
@@ -286,7 +287,8 @@ export function createSluice(site,camera,sound=()=>{}) {
     let selected;
     for(const s of sides) {
       s.outline.visible=false;
-      if(state==='ready' && !s.on && camera.position.x<35.58 && ray.intersectObject(s.panel,true).length) selected=s;
+      if(state==='ready' && !s.on && camera.position.x<35.58 && camera.position.x>31 &&
+         (ray.intersectObject(s.panel,true).length || nearAim(ray.ray,bounds.setFromObject(s.panel).getCenter(center),2.75)<Infinity)) selected=s;
     }
     if(!selected) return false;
     if(!press) selected.outline.visible=true;

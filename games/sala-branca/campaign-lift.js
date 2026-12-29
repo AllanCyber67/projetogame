@@ -123,7 +123,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
       const t=(x-camera.position.x)/ray.ray.direction.x;
       if(!(t>0 && t<3)) return false;
       const p=ray.ray.at(t,new T.Vector3());
-      return Math.abs(p.z-hallCenter-z)<.14 && Math.abs(p.y-y)<.19;
+      return Math.abs(p.z-hallCenter-z)<.31 && Math.abs(p.y-y)<.32;
     });
   }
   function target() {
@@ -134,7 +134,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     const distance=(-35.69-camera.position.x)/ray.ray.direction.x;
     if(distance<0 || distance>3) return;
     const point=ray.ray.at(distance,new T.Vector3());
-    return stations.find(s=>Math.abs(point.z-atriumZ-s.z-1.98)<.105 && Math.abs(point.y-1.35)<.16);
+    return stations.find(s=>Math.abs(point.z-atriumZ-s.z-1.98)<.29 && Math.abs(point.y-1.35)<.31);
   }
   function change(next,effect) {
     time=0;
@@ -282,5 +282,19 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     change('arrival');
     Object.assign(player,new player.constructor(),{x:-38,z:destination+4,eye:1.53});
   }
-  return {connect,press,step,view,restart,get arrived(){return arrived;},get dead(){return dead;}};
+  function startAt(floor,lab=false) {
+    destination=floor;
+    arrived=true;
+    car.position.z=floor+4;
+    car.updateWorldMatrix(true,true);
+    onArrival(floor);
+    restart();
+    if(lab) {
+      change('done');
+      controls.open(1);
+      liftStops[liftFloors.indexOf(floor)].top=-1;
+      Object.assign(player,{x:33,z:arrivalZ});
+    }
+  }
+  return {startAt,connect,press,step,view,restart,get arrived(){return arrived;},get dead(){return dead;}};
 }

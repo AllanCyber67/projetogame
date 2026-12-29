@@ -3,8 +3,8 @@ import {table,areca} from "./atelier.js";
 import {undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=march7';
-import {bindLeaf,pushLeaf} from './doors.js';
+import {station,cabin} from './campaign-lift.js?v=flow10';
+import {bindLeaf,pushLeaf,pushSideLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
 // Tapete com trama e frisos que acompanham os quatro chanfros do salão.
@@ -480,7 +480,7 @@ export function createHall(scene,solids,tree) {
     stairShade=T.MathUtils.smoothstep(player.x,14,18)*T.MathUtils.smoothstep(hallCenter-player.z,9,16);
 
     stalls.forEach((leaf,i)=>{
-      pushLeaf(leaf,{x:player.z-hallCenter,z:player.x,y:player.y},dt);
+      pushSideLeaf(leaf,player,hallCenter,dt);
       cubicles[i].rotation.y=leaf.angle-Math.PI/2;
       cubicles[i].updateMatrixWorld(true);
     });

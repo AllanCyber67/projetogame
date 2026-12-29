@@ -1,4 +1,4 @@
-import {createEffects} from "./combat-audio.js?v=march7";
+import {createEffects} from "./combat-audio.js?v=flow10";
 // Traços radiais apenas na periferia da visão.
 export function createWind() {
   const canvas=document.createElement('canvas');
@@ -29,7 +29,14 @@ export function createWind() {
   const duration=.27;
   let remaining=0;
   const cuts=[];
-  function arc() {
+  let jumpX=0,jumpZ=-1,originX=0,originY=0;
+  function project(x,z,yaw) {
+    const d=Math.hypot(x,z)||1;
+    return [(x*Math.cos(yaw)-z*Math.sin(yaw))/d*.8,
+      (1+(x*Math.sin(yaw)+z*Math.cos(yaw))/d)*.33];
+  }
+  function arc(x=0,z=-1) {
+    jumpX=x;jumpZ=z;
     remaining=duration;
     cuts.length=0;
     // Um só desenho por salto para os traços não piscarem entre quadros.
@@ -49,8 +56,10 @@ export function createWind() {
       }
     }
   }
-  function update(speed,dt) {
-    const target=Math.min(1,Math.max(0,(speed-9.5)/1.3));
+  function update(speed,dt,dx=0,dz=-1,yaw=0,sprinting=false) {
+    const side=Math.abs((dx*Math.cos(yaw)-dz*Math.sin(yaw))/(Math.hypot(dx,dz)||1));
+    const lateral=sprinting?side*.55*Math.min(1,Math.max(0,(speed-3.6)/1.2)):0;
+    const target=Math.max(lateral,Math.min(1,Math.max(0,(speed-9.5)/1.3)));
     if (!target && !level && !remaining) {
       if(cuts.length) {
         ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -67,12 +76,16 @@ export function createWind() {
     ctx.clearRect(0,0,innerWidth,innerHeight);
     phase+=dt;
     const w=innerWidth/2,h=innerHeight/2;
+    const [sx,sy]=project(dx,dz,yaw),blend=1-Math.exp(-dt*15);
+    originX+=(sx-originX)*blend;
+    originY+=(sy-originY)*blend;
     if(remaining>0) {
       const t=1-remaining/duration;
       const alpha=(1-t)**1.35;
       const radius=Math.min(w,h)*(.63+1.12*t);
       ctx.save();
-      ctx.translate(w,h);
+      const [ax,ay]=project(jumpX,jumpZ,yaw);
+      ctx.translate(w*(1+ax),h*(1+ay));
       // A concentração forma o anel. Cada risco segue um raio fixo.
       ctx.strokeStyle='#f0fbff';
       for(const cut of cuts) {
@@ -91,12 +104,12 @@ export function createWind() {
     ctx.lineWidth=1.6;
     for (const line of lines) {
       const t=(phase*line.speed+line.phase)%1;
-      const x=Math.cos(line.angle)*w,y=Math.sin(line.angle)*h;
+      const x=(Math.cos(line.angle)-originX)*w,y=(Math.sin(line.angle)-originY)*h;
       const r=.68+t*.64;
       ctx.strokeStyle='rgba(255,255,255,'+(.65*level*Math.sin(Math.PI*t))+')';
       ctx.beginPath();
-      ctx.moveTo(w+x*r,h+y*r);
-      ctx.lineTo(w+x*(r+.13),h+y*(r+.13));
+      ctx.moveTo(w*(1+originX)+x*r,h*(1+originY)+y*r);
+      ctx.lineTo(w*(1+originX)+x*(r+.13),h*(1+originY)+y*(r+.13));
       ctx.stroke();
     }
   }

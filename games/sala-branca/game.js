@@ -1,10 +1,10 @@
 import {fieldView} from './field-view.js';
-import {createSluice} from './sluice.js?v=arc7';
+import {createSluice} from './sluice.js?v=flow10';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=march7';
-import {createHall} from './hall.js?v=march7';
-import {hallZ,hallCenter,hallStops} from './room.js';
-import {createEntrance} from './entrance.js?v=march7';
+import {campaignLift} from './campaign-lift.js?v=flow10';
+import {createHall} from './hall.js?v=flow10';
+import {hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
+import {createEntrance} from './entrance.js?v=flow10';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -198,7 +198,7 @@ let recline=0,bob=0,flex=0,landing=0,depth=0;
 const body=createBody(scene);
 const panel=document.querySelector('main'), button=document.querySelector('button');
 const keys=new Set();
-let crouch=false;
+let crouch=false,travelX=0,travelZ=0;
 let yaw=0,pitch=-.18,jump=0,last=0,elapsed=0;
 const mission=campaign(missionSet,lobby,strip,player,camera,(x,z,y)=>{
   Object.assign(player,new Player(),{x,z,y,eye:y+1.53});
@@ -259,11 +259,46 @@ function resize() {
   camera.updateProjectionMatrix();
   draw();
 }
+const stage=document.querySelector('#stage');
+let started=false;
+function jumpToStage(id) {
+  if(id==='lobby') return;
+  weapon.startCampaign();
+  weapon.checkpoint();
+  pitch=0;
+  if(id==='ground') {
+    Object.assign(player,new Player(),{x:0,z:atriumZ+startStep.z,y:startStep.y,eye:startStep.y+1.53});
+    yaw=0; pitch=.095;
+  } else {
+    yaw=-Math.PI/2;
+    shuttle.startAt(id==='hall'?hallZ:arrivalZ,id==='lab');
+  }
+}
+const requested=new URL(location.href).searchParams.get('fase');
+if(requested && [...stage.options].some(o=>o.value===requested)) {
+  jumpToStage(requested);
+  started=true;
+}
+stage.value='';
+stage.options[1].hidden=!started;
+stage.options[0].textContent=started?'Continuar':'Lobby de testes';
+stage.onchange=()=>button.textContent=stage.value?'Iniciar fase':started?'Continuar':'Entrar na sala';
 addEventListener('resize',resize);
 resize();
 button.disabled=false;
-button.textContent='Entrar na sala';
+button.textContent=started?'Entrar na fase':'Entrar na sala';
 button.onclick=async()=>{
+  if(stage.value && started) {
+    const url=new URL(location.href);
+    url.searchParams.set('fase',stage.value);
+    location.assign(url.href);
+    return;
+  }
+  if(stage.value) jumpToStage(stage.value);
+  stage.value='';
+  stage.options[1].hidden=false;
+  stage.options[0].textContent='Continuar';
+  started=true;
   try { await renderer.domElement.requestPointerLock(); wind.start(); }
   catch { button.textContent='Tentar capturar o mouse'; }
 };
@@ -368,11 +403,11 @@ addEventListener('keydown',e=>{
     if (e.code==='Space' && !e.repeat) player.standUp();
     return;
   }
-  if (!e.repeat && (e.code==='ShiftLeft'||e.code==='ShiftRight')) player.resumeSlide();
+  if (!e.repeat && (e.code==='ShiftLeft'||e.code==='ShiftRight')) { crouch=false; player.resumeSlide(); }
   if (player.grounded && !crouch && player.bend===0 && e.code==='Space'&&!e.repeat) jump=.058;
   if (player.grounded && !player.slide && !jump && !e.repeat &&
       (e.code==='ControlLeft'||e.code==='ControlRight')) {
-    if (!player.startSlide()) crouch=!crouch;
+    crouch=player.startSlide() || !crouch;
   }
   if(!e.repeat && !(e.code==="KeyE" && !weapon.focus() && (sluice?.press()||focusDoor(true)||shuttle.press(weapon.pass)||bar.press()||mission.press()||elevator.press()||wing.press()))) weapon.key(e.code);
   keys.add(e.code);
@@ -415,7 +450,9 @@ function frame(now) {
     };
     player.step(input);
     if(launch && player.jumping) wing.hearStep(true);
-    if(player.boostedLaunch && !player.impact) wind.arc();
+    const dx=player.x-x,dz=player.z-z;
+    if(Math.hypot(dx,dz)>.0001) {travelX=dx;travelZ=dz;}
+    if(player.boostedLaunch && !player.impact) wind.arc(travelX,travelZ);
     wing.push(player,tick);
     if(player.z< -170) { entrance.step(player,tick); if(!wing.dead) shuttle.step(tick,wing.arrival); }
     if(player.z>=-170 || Math.abs(player.z-hallCenter)<32) bar.step(x,z,tick);
@@ -446,7 +483,7 @@ function frame(now) {
   soundtrack(dt);
   if(player.z<=-69 && (player.z> -170 || Math.abs(player.z-hallCenter)<32)) bar.sync();
   wind.slide(player.slide && player.grounded && !player.impact ? player.speed : 0);
-  wind.update(player.impact ? 0:player.speed,dt);
+  wind.update(player.impact ? 0:player.speed,dt,travelX,travelZ,yaw,keys.has('ShiftLeft')||keys.has('ShiftRight'));
   draw(dt);
 }
 requestAnimationFrame(frame);

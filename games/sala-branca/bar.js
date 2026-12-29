@@ -1,3 +1,4 @@
+import {nearAim} from './interaction.js';
 import {hallCenter} from './room.js';
 import {drinking} from './drinking.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
@@ -153,6 +154,14 @@ export function createBar(scene,player,camera,solids,lamps) {
         selected=bodies[hit.instanceId];
       }
     }
+    if(!shot && !selected) {
+      let best=Infinity;
+      for(const b of [...sim.items,...cigarettes]) {
+        if(b.empty || b.kind==='stool') continue;
+        const score=nearAim(ray.ray,b.position,1.85,solids);
+        if(score<best) {selected=b;best=score;}
+      }
+    }
     const drinkable=selected && !selected.empty && selected.kind!=='stool';
     if(probe) return drinkable ? selected : null;
     if(!shot && drinkable) {
@@ -196,7 +205,7 @@ export function createBar(scene,player,camera,solids,lamps) {
     camera.updateMatrixWorld();
     hand.setFromCamera(center,camera);
     if(probe && ![...sim.items,...cigarettes].some(({position,kind})=>kind!=='stool' &&
-      camera.position.distanceToSquared(position)<4.6 && hand.ray.distanceSqToPoint(position)<.085)) return false;
+      camera.position.distanceToSquared(position)<4.6 && hand.ray.distanceSqToPoint(position)<.18)) return false;
     return interact(hand,Math.min(1.85,hand.intersectObjects(solids,false)[0]?.distance??Infinity),false,probe);
   }
   sync();

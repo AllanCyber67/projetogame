@@ -406,7 +406,7 @@ export function check() {
   assert(turn>1 && visitor.x>37,'porta de empurrar');
   walk(visitor,90,{});
   for(let i=0;i<240;i++) swing(visitor,tick);
-  assert(swing(visitor,tick)>1.5,'porta individual permanece aberta');
+  assert(swing(visitor,tick)>1,'porta individual permanece aberta');
   const returnSwing=deskDoor();
   let reverse=0;
   for(let i=0;i<142;i++) {
@@ -1013,7 +1013,7 @@ for(const direction of [-1,1]) {
   if(direction*leaf.angle<.38) throw Error('folha fechou sobre o jogador');
   p.z=direction*3;
   advance(360);
-  if(Math.abs(leaf.angle)>.002) throw Error('porta não voltou à posição inicial');
+  if(direction*leaf.angle<.38) throw Error('porta voltou sozinha');
 }
 
 {
@@ -1989,4 +1989,37 @@ for(const pace of [.45,8]) {
     for(const l of g.limbs) lift=Math.max(lift,l.ankle.getWorldPosition(new Three.Vector3()).y);
   }
   if(lift<.12) throw Error('Giro sem levantar pés');
+}
+
+import {nearAim} from './interaction.js';
+{
+  const leaf={x:0,z:0,side:-1,angle:0,latched:1,single:true,speed:0};
+  const far={x:4,y:0,z:4};
+  for(let i=0;i<180;i++) pushLeaf(leaf,far,1/120);
+  const p={x:-.6,y:0,z:.83};
+  for(let i=0;i<17;i++) {
+    p.x+=.04;
+    pushLeaf(leaf,p,1/120);
+  }
+  const angle=leaf.angle;
+  for(let i=0;i<240;i++) pushLeaf(leaf,far,1/120);
+  if(angle<.6 || angle>1.3 || leaf.angle!==angle) throw Error('Porta voltou após empurrão');
+  for(const a of [0,angle,1.55,2.9]) {
+    const door=new Three.Mesh(new Three.BoxGeometry(1.31,2.62,.08));
+    door.rotation.y=-a;
+    door.position.set(.66*Math.cos(a),1.31,.66*Math.sin(a));
+    door.updateMatrixWorld();
+    const normal=new Three.Vector3(-Math.sin(a),0,Math.cos(a));
+    const origin=door.position.clone().addScaledVector(normal,1.1);
+    const dest=door.position.clone().addScaledVector(normal,-1.1);
+    const ray=new Three.Ray(origin,normal.clone().negate());
+    const item=dest.clone(); item.y+=.26;
+    if(!Number.isFinite(nearAim(ray,item,3)) || nearAim(ray,item,3,[door])!==Infinity) throw Error('Seleção através da folha');
+    const player=Object.assign(new Player(),{x:dest.x,z:dest.z});
+    const shots=projectiles(new Three.Scene(),[door],player);
+    let hits=0;
+    shots.launch(origin,dest,0,false);
+    shots.step(.06,()=>{throw Error('Atravessou porta')},()=>hits++);
+    if(hits!==1) throw Error('Sem impacto na folha '+a);
+  }
 }

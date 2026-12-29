@@ -1,3 +1,4 @@
+import {meshAim} from './interaction.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {pieces,lift} from './room.js';
 import {box,group} from './pistol.js';
@@ -104,12 +105,14 @@ export function createElevator(scene,solids,camera,p,click) {
     if(Math.abs(p.x-x)>5 || p.z<9 || p.z>18) return;
     camera.updateMatrixWorld();
     ray.setFromCamera(center,camera);
-    let selected;
+    let selected,best=Infinity;
     for(const button of buttons) {
       const hit=ray.intersectObject(button.base,false)[0];
-      if(hit && hit.distance<2.65 && !(ray.intersectObjects(solids,false)[0]?.distance<hit.distance)) selected=button;
-      button.face.material.color.set(button===selected?gold:0x374752);
+      const score=hit && hit.distance<2.65 && !(ray.intersectObjects(solids,false)[0]?.distance<hit.distance)
+        ? -1:meshAim(ray.ray,button.base,2.65,solids);
+      if(score<best) {best=score;selected=button;}
     }
+    for(const button of buttons) button.face.material.color.set(button===selected?gold:0x374752);
     return selected;
   }
   function press() {

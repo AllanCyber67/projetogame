@@ -148,6 +148,13 @@ export function sleeve(parent) {
   const cuff=new T.Group();
   arm.add(cuff);
   arm.userData.cuff=cuff;
+  const upper=forearm(parent);
+  upper.geometry.scale(1.28,.5,1.28);
+  upper.geometry.rotateX(Math.PI/2);
+  const joint=new T.Mesh(new T.SphereGeometry(.055,16,12),arm.material);
+  parent.add(joint);
+  arm.userData.upper=upper;
+  arm.userData.joint=joint;
   loft(cuff,gloveCloth,[
     [-.032,0,0,0,0],[-.022,0,0,.03,.028],[-.008,0,0,.037,.034],
     [.009,0,0,.038,.035],[.034,0,0,.039,.035],[.039,0,0,.037,.033],
@@ -159,8 +166,21 @@ export function sleeve(parent) {
   return arm;
 }
 
-export function connectArm(arm,hand,end) {
+export function connectArm(arm,hand,shoulder) {
   const wrist=hand.localToWorld(hand.userData.wrist.clone());
+  const {upper,joint}=arm.userData;
+  // Duas articulações. O cotovelo aponta para fora e desce no recolhimento.
+  const axis=wrist.clone().sub(shoulder);
+  const d=Math.max(.001,axis.length());
+  axis.divideScalar(d);
+  const pole=new V(Math.sign(shoulder.x)*.64,-1,.19);
+  pole.addScaledVector(axis,-axis.dot(pole)).normalize();
+  const along=(d*d+.335**2-.305**2)/(2*d);
+  const end=joint.position.copy(shoulder).addScaledVector(axis,along)
+    .addScaledVector(pole,Math.sqrt(Math.max(0,.335**2-along**2)));
+  upper.position.lerpVectors(end,shoulder,.5);
+  upper.scale.z=end.distanceTo(shoulder)+.04;
+  upper.lookAt(shoulder);
   arm.position.lerpVectors(wrist,end,.5);
   arm.scale.z=wrist.distanceTo(end)+.025;
   arm.lookAt(end);

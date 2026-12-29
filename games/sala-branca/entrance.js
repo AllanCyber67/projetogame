@@ -4,13 +4,13 @@ import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {contact} from './footprint.js';
 import {spans,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
-import {bindLeaf,pushLeaf} from './doors.js';
+import {bindLeaf,pushSideLeaf} from './doors.js';
 
 export function deskDoor(origin=atriumZ,mesh=null) {
   const leaf={single:true,x:-.66,z:36.2,side:-1,angle:0,speed:0};
   if(mesh) { leaf.origin=origin; bindLeaf(mesh,leaf); }
   return (p,dt)=>{
-    pushLeaf(leaf,{x:p.z-origin,z:p.x,y:p.y},dt);
+    pushSideLeaf(leaf,p,origin,dt);
     return leaf.angle;
   };
 }
