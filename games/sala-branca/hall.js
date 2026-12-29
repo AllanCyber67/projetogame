@@ -3,7 +3,7 @@ import {table,areca} from "./atelier.js";
 import {cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=flow24';
+import {station,cabin} from './campaign-lift.js?v=flow25';
 import {bindLeaf,pushLeaf,pushSideLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -194,6 +194,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
   }
   if(!blank) box(-35.94,3.32,0,.12,.22,3.84,'trim');
   for(const x of [-29.5,-18,-8,2,12,22,32,42.5]) {
+    if(blank && x>37) continue;
     box(x,hallHeight-.04,0,.56,.08,12.6,'trim');
     box(x,hallHeight-.09,0,.24,.02,12.1,'lamp');
   }
@@ -274,7 +275,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     bench.push([1.185,7.99]);
     for(const x of lowerStations) slab(bench,.34,.21,'bench',.035).position.x=x;
     const art=checkpointArt(site,solids);
-    warehouse(site,solids);
+    warehouse(site);
     const shade=new T.ShaderMaterial({
       transparent:true,depthWrite:false,blending:T.AdditiveBlending,
       vertexShader:'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',

@@ -2217,7 +2217,7 @@ import {climbAudio} from './climb-audio.js';
 }
 
 import {securityCycle,scanX} from './security.js';
-import {arrivalSides,shutter,shutterHeight,hangingPipe} from './room.js';
+import {arrivalSides,shutter,shutterHeight} from './room.js';
 for(const side of arrivalSides){
   const events=[];
   const cycle=securityCycle(side,e=>events.push(e),()=>{},()=>{});
@@ -2234,14 +2234,29 @@ for(const side of arrivalSides){
   cycle.reset();
 }
 {
-  const p=Object.assign(new Player(),{x:38,y:upperDeck.level,z:hangingPipe.z});
-  const jumps=[38.5,39.7,41.35,43.55];
-  for(let i=0;i<500 && !p.pipe;i++){
-    const jump=p.grounded && p.x>jumps[0];
-    if(jump) jumps.shift();
-    p.step({x:1,fx:1,fz:0,grab:true,jump});
+  const center=blankZ+4;
+  const p=Object.assign(new Player(),{x:38,y:upperDeck.level,z:center-3.4});
+  function go(axis,goal,run=false,jumps=[]){
+    const offset=axis==='x'?0:center,sign=Math.sign(goal+offset-p[axis]);
+    for(let i=0;i<550;i++){
+      const jump=p.grounded && sign*(p[axis]-offset-jumps[0])>=0;
+      if(jump) jumps.shift();
+      p.step({[axis]:sign,fx:axis==='x'?sign:0,fz:axis==='z'?sign:0,run,jump,grab:true});
+      if(sign*(p[axis]-offset-goal)>=0 && p.grounded && !p.climb) return;
+    }
+    throw Error([axis,goal,p.x,p.z-center,p.y]);
   }
-  if(p.pipe?.pipe!==hangingPipe) throw Error('Salto das caixas para o duto');
-  for(let i=0;i<400;i++) p.step({x:1,fx:1,fz:0,run:true});
-  if(p.y<hangingPipe.top-2) throw Error('Subida no duto suspenso');
+  go('x',44.7,false,[38.1,39.45,41.2]);
+  go('z',-5.15);
+  go('x',48.55);
+  go('z',-2.65);
+  go('x',52.25);
+  go('z',-5.12);
+  go('x',58);
+  go('z',3.1,true,[-2.25]);
+  if(Math.abs(p.y-upperDeck.level-4.08)>.001) throw Error("Salto entre as ilhas de carga");
+  for(let i=0;i<60;i++)p.step({});
+  go('z',2.65);
+  go('x',46,false,[56.6,54.7,52.9]);
+  if(Math.abs(p.y-upperDeck.level-8.06)>.001) throw Error("Subida final do armazém");
 }

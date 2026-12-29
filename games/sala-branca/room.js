@@ -438,8 +438,8 @@ const mid=start+count/2*tread,edge=mid+landing+count/2*tread,level=count*rise;
 const profile=[[start,0],[mid,level/2],[mid+landing,level/2],[edge,level]];
 Object.assign(upperDeck,{mid,edge,level,profile});
 blankBox((-36+edge)/2,-.5,0,36+edge,1,16,'floor');
-blankBox((48+edge)/2,(level-.13)/2,0,48-edge,level-.13,16,'wall');
-blankBox((48+edge)/2,level-.065,0,48-edge,.13,16,'floor');
+blankBox((62+edge)/2,(level-.13)/2,0,62-edge,level-.13,16,'wall');
+blankBox((62+edge)/2,level-.065,0,62-edge,.13,16,'floor');
 // Uma colisão por degrau, com revestimento independente no topo.
 function stairBlock(x,h,z,w) {
   const depth=8-inner,skin=.052;
@@ -474,10 +474,14 @@ for(const x of lowerPots) for(const side of [-1,1])
   roundPot(x,blankZ+4+side*7.28,.45,.78);
 export const cornerPots=[-1,1].map(side=>[edge-.93,side*(inner-.93)]);
 for(const [x,z] of cornerPots) roundPot(x,blankZ+4+z,.54,.936);
-blankBox(6,hallHeight+.5,0,84,1,16,'ceiling');
-blankBox(48.5,hallHeight/2,0,1,hallHeight,16,'wall');
+export const warehouseHeight=26;
+blankBox(.5,hallHeight+.5,0,73,1,16,'ceiling');
+blankBox(49.5,warehouseHeight+.5,0,25,1,16,'ceiling');
+blankBox(37,(warehouseHeight+hallHeight)/2,0,.36,warehouseHeight-hallHeight,16,'wall');
+blankBox(62.5,warehouseHeight/2,0,1,warehouseHeight,16,'wall');
 for(const s of [-1,1]) {
-  blankBox(6,hallHeight/2,s*8.5,84,hallHeight,1,'wall');
+  blankBox(.5,hallHeight/2,s*8.5,73,hallHeight,1,'wall');
+  blankBox(49.5,warehouseHeight/2,s*8.5,25,warehouseHeight,1,'wall');
   const outer=arrivalSides[1]+1.7;
   blankBox(-36.5,1.6,s*(8+outer)/2,1,3.2,8-outer,'wall');
 }
@@ -962,25 +966,32 @@ function cargo(x,z,w,d,base,h,kind){
   pieces.at(-1).shell=false;
   stock.push({x,z,w,d,base,h,kind});
 }
+// Estantes perimetrais e duas ilhas de carga, com travessia no fundo.
 for(const side of [-1,1]){
-  for(const row of [3.65,6.95]){
-    const z=side*row;
-    for(let i=0;i<=3;i++) for(const s of [-1,1]) cargo(38.55+i*3,z+s*.77,.12,.12,0,9.55,'upright');
-    for(let j=0;j<5;j++){
-      const base=.18+j*1.94;
-      cargo(43.05,z,9.12,1.7,base-.14,.14,'shelf');
-      for(let i=0;i<3;i++){
-        if(row===3.65 && i===2 && j===4) continue;
-        for(let k=0;k<2;k++){
-          const seed=13*i+7*j+3*k+(side+1)*2+Math.round(row);
-          if(seed%9===0) continue;
-          cargo(39.36+i*3+k*1.37,z,1.23,1.37,base,.55+.16*(seed%7),seed%4);
-        }
-      }
+  const z=side*7;
+  for(let i=0;i<=8;i++) for(const s of [-1,1])
+    cargo(37.6+i*3,z+s*.77,.12,.12,0,19.4,'upright');
+  for(let j=0;j<10;j++){
+    const base=.18+j*1.94;
+    cargo(49.6,z,24.12,1.7,base-.14,.14,'shelf');
+    for(let i=0;i<8;i++){
+      const seed=13*i+7*j+(side+1)*2;
+      if(seed%9===0) continue;
+      cargo(39.1+i*3,z,2.66,1.37,base,.55+.16*(seed%7),seed%4);
     }
   }
 }
-for(const [x,z,h,kind] of [[40,-.55,1.25,1],[41.65,-.55,2.64,2],[43.3,-.55,4.04,0]])
-  cargo(x,z,1.62,1.86,0,h,kind);
-export const hangingPipe={x:45.85,z:blankZ+4-.55,r:.125,top:hallHeight,bottom:level+5.85,floor:level};
-pipes.push(hangingPipe);
+// Subida pela esquerda. As divisórias alternam a passagem interna e externa.
+for(let i=0;i<3;i++) cargo(39.6+i*1.7,-3.4,1.68,2.1,0,1.36*(i+1),i);
+for(const side of [-1,1]){
+  for(let i=0;i<6;i++) cargo(45.35+i*3,side*3.97,2.99,4.34,0,3.94,(i+1)%3);
+  cargo(52.85,side*3.97,18,4.34,3.94,.14,'shelf');
+}
+for(const [x,z,w,d,h,k] of [
+  [46.7,-3.1,1.6,2.6,4,2],[50.4,-4.84,1.6,2.6,4.6,1],
+  [54.2,-3.1,1.6,2.6,4.2,0],[55.6,-2.55,1.2,1.5,3.6,2],
+  [60.95,-4,1.72,4.26,5.5,1],[60.95,4,1.72,4.26,4.6,0],
+  [55.2,4.8,2.3,2.6,3.9,1],[54.6,2.65,1.8,1.68,1.3,3],
+  [52.75,2.65,1.86,1.68,2.64,2],[50.5,3.8,2.6,4,3.98,0],
+  [47,3.8,4.38,4,3.98,1]
+]) cargo(x,z,w,d,4.08,h,k);

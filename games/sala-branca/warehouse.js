@@ -1,8 +1,8 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {stock,upperDeck,hangingPipe} from './room.js';
-import {pipeKit} from './pipe-kit.js';
+import {stock,upperDeck,warehouseHeight} from './room.js';
 
-export function warehouse(site,solids){
+
+export function warehouse(site){
   const {level}=upperDeck;
   const batches=new Map();
   function panel(color,x,y,z,w,h,d,angle=0){
@@ -18,7 +18,7 @@ export function warehouse(site,solids){
       {
         const edge=z;
         panel(frame,x,y,edge,w,h,.12);
-        for(let j=0;j<5;j++){
+        for(let j=0;j<10;j++){
           panel(orange,x,.18+j*1.94,edge,.15,.32,.15);
           for(let i=1;i<9;i++) panel(dark,x,.4+j*1.94+i*.158,edge,.124,.064,.046);
         }
@@ -45,10 +45,19 @@ export function warehouse(site,solids){
       panel(dark,x-w/2-.021,b,z,.01,.052,.20);
     }
   }
-  for(const x of [39.6,43.1,47.4]){
-    panel(dark,x,10.34,0,.37,.16,5.7);
-    panel('lamp',x,10.24,0,.22,.05,4.9);
+  const roof=warehouseHeight-level;
+  for(const x of [39,44,49,54,59]){
+    panel(frame,x,roof-.5,0,.32,.72,16);
+    panel(dark,x,roof-.94,0,.5,.16,10);
+    panel('lamp',x,roof-1.04,0,.35,.05,9.8);
+    for(const side of [-1,1]){
+      panel(dark,x,12.4,side*5.92,.16,.24,.58);
+      panel('lamp',x,12.26,side*5.92,.14,.04,.52);
+    }
   }
+  // Faixas de carga nas duas bordas da travessia.
+  for(const s of [-1,1]) for(let i=0;i<9;i++)
+    panel(orange,56.66+i*.38,4.086,s*1.98,.22,.01,.32);
   const cube=new T.BoxGeometry();
   const pixels=new Uint8Array(128*128*4);
   for(let i=0;i<pixels.length;i+=4){
@@ -67,12 +76,9 @@ export function warehouse(site,solids){
     parts.forEach((m,i)=>batch.setMatrixAt(i,m));
     site.add(batch);
   }
-  const {tube,flange}=pipeKit(site,solids);
-  const {x,bottom,top}=hangingPipe;
-  const point=y=>new T.Vector3(x,y,hangingPipe.z-site.position.z);
-  tube(point(bottom),point(top));
-  for(const y of [bottom+.08,bottom+1.87,top-.13]) flange(point(y));
-  const light=new T.PointLight(0xd6eeff,46,12);
-  light.position.set(43,12,0);
-  site.add(light);
+  for(const x of [43,57]){
+    const light=new T.PointLight(0xd6eeff,65,19);
+    light.position.set(x,14,0);
+    site.add(light);
+  }
 }

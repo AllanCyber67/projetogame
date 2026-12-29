@@ -1,3 +1,4 @@
+import {scanX} from './security.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {upperDeck,shutterX,shutterHeight as h} from './room.js';
 
@@ -87,8 +88,8 @@ export function checkpointArt(site,solids){
       leaf.updateWorldMatrix(true,true);
     }
     cam.rotation.order='YXZ';
-    cam.rotation.y=Math.atan2(z,1.7);
-    cam.rotation.z=broken?1.63:Math.atan2(4.28,Math.hypot(z,1.7));
+    cam.rotation.y=Math.atan2(z,shutterX-1-scanX);
+    cam.rotation.z=broken?1.63:Math.atan2(4.28,Math.hypot(z,shutterX-1-scanX));
     lens.material.color.setHex(broken?0x131312:0xffbd68);
     cam.updateWorldMatrix(true,true);
   }};

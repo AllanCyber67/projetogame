@@ -1,7 +1,7 @@
 import {blankZ,upperDeck,shutterX,shutterHeight as h,shutter,liftStops,liftFloors} from './room.js';
 
 const y=upperDeck.level,center=blankZ+4;
-export const scanX=shutterX-2.7,scanRadius=5.35;
+export const scanX=shutterX-6,scanRadius=6;
 export function securityCycle(side,alarm,open,draw) {
   const stop=liftStops[liftFloors.indexOf(blankZ-side)];
   let time,age,offset,broken;
