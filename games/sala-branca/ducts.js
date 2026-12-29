@@ -8,7 +8,7 @@ export function contactPipe(p) {
     if(d>reach+.085) continue;
     const nx=d?dx/d:0,nz=d?dz/d:1;
     if(!p.grounded && !p.impact && !p.slide && !p.bend && p.pipeDelay<=0 && p.y<=pipe.top-1.94) {
-      p.pipe={pipe,nx,nz,slide:0,side:0,release:0,phase:0,stride:.54,spin:0,orbit:0,delta:0};
+      p.pipe={pipe,nx,nz,slide:0,side:0,release:0,phase:0,stride:.54,shuffle:0,sweep:0,stepSide:0,orbit:0,delta:0};
       p.x=pipe.x+reach*nx;
       p.z=pipe.z+reach*nz;
       p.y=Math.min(pipe.top-1.94,Math.max(.04,p.y));
@@ -50,18 +50,29 @@ export function onPipe(p,dt,axis,run,slide,jump,fx,fz,orbit,blocked) {
   g.release+=(target-g.release)*(1-Math.exp(-15*dt));
   g.slide+=((+slide)-g.slide)*(1-Math.exp(-13*dt));
   // A câmera e a normal giram juntas. Um obstáculo bloqueia só o arco ocupado.
-  g.spin+=(orbit*2.55-g.spin)*(1-Math.exp(-12*dt));
+  // Uma troca de apoio a cada meio segundo. O último quinto é uma pausa.
+  if(!orbit || orbit!==g.stepSide) g.sweep=0;
+  g.stepSide=orbit;
   g.delta=0;
-  if(Math.abs(g.spin)>.001) {
-    const da=g.spin*dt,c=Math.cos(da),s=Math.sin(da);
+  g.shuffle=0;
+  if(orbit) {
+    const curve=t=>t*t*(3-2*t);
+    const t=Math.min(1,g.sweep/.4);
+    g.sweep+=dt;
+    const next=Math.min(1,g.sweep/.4);
+    if(g.sweep>=.5-1e-9) g.sweep=0;
+    const da=orbit*Math.PI*2/15*(curve(next)-curve(t));
+    const c=Math.cos(da),s=Math.sin(da);
     const nx=g.nx*c+g.nz*s,nz=g.nz*c-g.nx*s;
     const x=g.pipe.x+reach*nx,z=g.pipe.z+reach*nz;
-    if(blocked(x,z,p.y,p.height)) g.spin=0;
+    if(blocked(x,z,p.y,p.height)) g.sweep=0;
     else {
       p.x=x;p.z=z;
       g.nx=nx;g.nz=nz;
       g.delta=da;
       g.orbit+=da;
+      // A mão da frente avança e a outra acompanha antes da pausa.
+      g.shuffle=orbit*Math.sin(2*Math.PI*next);
     }
   }
   const climb=angle<=.24 && g.release<.02;

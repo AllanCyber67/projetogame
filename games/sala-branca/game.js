@@ -15,7 +15,7 @@ import {gallery} from "./gallery.js";
 import {createWind} from './wind.js';
 import {createBody} from "./body.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,liftStops,landings,ceiling,highRoute,missionHall} from './room.js';
+import {pieces,pieceMeshes,liftStops,landings,ceiling,highRoute,missionHall} from './room.js';
 import {Player,tick,smooth} from './motion.js';
 
 const scene=new T.Scene();
@@ -64,6 +64,7 @@ for (const p of pieces) {
   mesh.receiveShadow=true;
   if (!p.shell) mesh.add(new T.LineSegments(new T.EdgesGeometry(geometry),line));
   (p.front < -29 ? missionSet : lobby).add(mesh);
+  pieceMeshes.set(p,mesh);
   solids.push(mesh);
 }
 const gridColor=0x9aa9bc;

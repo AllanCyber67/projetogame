@@ -193,7 +193,7 @@ export function createBody(scene) {
           const step=smooth((part-.45)/.55);
           const climb=1-g.slide;
           const pull=(step-part+.224)*climb;
-          const shuffle=Math.sin(g.orbit*5+index*Math.PI)*Math.min(1,Math.abs(g.spin)*.5);
+          const shuffle=side*g.shuffle;
           const lift=Math.sin(Math.PI*step)*climb+.52*Math.max(0,shuffle);
           const center=new T.Vector3(p.x,p.eye,p.z);
           const shoulder=new T.Vector3(side*.185,-.21,.035)

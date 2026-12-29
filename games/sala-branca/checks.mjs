@@ -2093,12 +2093,15 @@ import {pipes} from './ducts.js';
   p.step({jump:true});
   for(let i=0;i<80;i++) p.step({fx:1,fz:0,pipeAxis:1,run:true});
   if(p.y>.06 || p.pipe.release<.98) throw Error('Subiu com apenas uma mão');
-  for(let i=0;i<310;i++) {
+  let pauses=0;
+  for(let i=0;i<900;i++) {
     const g=p.pipe;
     p.step({fx:-g.nx,fz:-g.nz,pipeOrbit:1});
+    if(!g.delta) pauses++;
+    if(Math.abs(g.delta)>.014) throw Error('Giro brusco');
     if(Math.abs(Math.hypot(p.x-a.x,p.z-a.z)-.485)>1e-6) throw Error('Órbita instável');
   }
-  if(p.pipe.orbit<Math.PI*2) throw Error('Volta incompleta');
+  if(pauses<165 || Math.abs(p.pipe.orbit-Math.PI*2)>1e-6) throw Error('Volta incompleta');
   const wall={x:a.x+.74,left:a.x+.69,right:a.x+.79,front:a.z+1,back:a.z-1,top:5,thickness:5,slope:0};
   pieces.push(wall);
   try {
@@ -2107,4 +2110,22 @@ import {pipes} from './ducts.js';
       if(p.x>a.x+.371) throw Error('Giro atravessou parede');
     }
   } finally { pieces.pop(); }
+}
+
+// A ordem dos acessórios do lobby não define quais malhas se movem.
+import {pieceMeshes} from './room.js';
+import {bulkhead} from './doors.js';
+{
+  const scene=new Three.Scene(),extra=new Three.Mesh();
+  for(const {x,z,leaves} of gates) {
+    const meshes=leaves.map(p=>{
+      const mesh=new Three.Mesh();
+      pieceMeshes.set(p,mesh);
+      return mesh;
+    });
+    const {doors}=bulkhead(scene,[extra,meshes[1],meshes[0]],x,z,leaves);
+    if(extra.children.length || doors.some(({mesh},i)=>mesh!==meshes[i] || mesh.children.length!==2))
+      throw Error('Moldura do portão presa à peça errada');
+    for(const p of leaves) pieceMeshes.delete(p);
+  }
 }

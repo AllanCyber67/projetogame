@@ -1,6 +1,6 @@
 import {meshAim} from './interaction.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,lift} from './room.js';
+import {movingMesh,lift} from './room.js';
 import {box,group} from './pistol.js';
 
 const gold=0xe3ab25,coal=0x1c242b,steel=0x66717c,iron=0x404a55;
@@ -52,7 +52,7 @@ export function createElevator(scene,solids,camera,p,click) {
   const drive=liftDrive(),deck=group(scene),buttons=[];
   deck.position.set(x,ground,13);
   const moving=[floor,...rails].map(piece=>{
-    const mesh=solids[pieces.indexOf(piece)];
+    const mesh=movingMesh(piece);
     mesh.userData.door=true;
     if(piece!==floor) mesh.visible=false;
     return {mesh,piece};

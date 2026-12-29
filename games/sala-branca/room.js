@@ -3,6 +3,13 @@ import {pipes} from './ducts.js';
 // A inclinação é a elevação por metro percorrido em direção a -Z.
 export const ceiling=76;
 export const pieces = [];
+// A lista de objetos atingíveis também contém acessórios sem peça física.
+export const pieceMeshes=new WeakMap();
+export function movingMesh(piece) {
+  const mesh=pieceMeshes.get(piece);
+  if(!mesh) throw Error('Peça móvel sem malha registrada');
+  return mesh;
+}
 function add(x, front, width, depth, top, thickness, slope=0, shell=false,stairs=false) {
   pieces.push({x, front, width, depth, top, thickness, slope, shell, stairs,
     left:x-width/2, right:x+width/2, back:front-depth});

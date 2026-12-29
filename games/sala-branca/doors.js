@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,passages,halfGate} from './room.js';
+import {movingMesh,passages,halfGate} from './room.js';
 import {box,group} from './pistol.js';
 
 const steel=0x7d93a2,pale=0xa6b8bf,slate=0x526675,ink=0x23323d;
@@ -18,7 +18,7 @@ function plate(parent,points,color,z,depth) {
 
 export function bulkhead(scene,solids,x,z,leaves) {
   const doors=leaves.map((p,i)=>{
-    const side=i?1:-1,mesh=solids[pieces.indexOf(p)];
+    const side=i?1:-1,mesh=movingMesh(p);
     mesh.userData.door=true;
     for(const face of [-1,1]) {
       const frame=group(scene);
