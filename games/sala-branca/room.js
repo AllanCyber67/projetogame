@@ -430,24 +430,31 @@ function blankBox(x,y,z,w,h,d,paint) {
   atriumBox(x,blankZ+4-atriumZ+z,w,d,y+h/2,y-h/2);
   blankShell.push({x,y,z,w,h,d,paint});
 }
-// O primeiro lance ocupa o eixo do segundo par de pilares.
-export const upperDeck={start:-3,count:24,tread:.4,rise:.16,inner:4.4};
-const {start,count,tread,rise,inner}=upperDeck;
-const edge=start+count*tread,level=count*rise;
-Object.assign(upperDeck,{edge,level});
+// Dois lances por lado. Degraus, corrimãos e colisões compartilham o perfil.
+export const upperDeck={start:-3,count:24,tread:.56,rise:.16,inner:4.4,landing:3.2};
+const {start,count,tread,rise,inner,landing}=upperDeck;
+const mid=start+count/2*tread,edge=mid+landing+count/2*tread,level=count*rise;
+const profile=[[start,0],[mid,level/2],[mid+landing,level/2],[edge,level]];
+Object.assign(upperDeck,{mid,edge,level,profile});
 blankBox((-36+edge)/2,-.5,0,36+edge,1,16,'floor');
 blankBox((48+edge)/2,(level-.13)/2,0,48-edge,level-.13,16,'wall');
 blankBox((48+edge)/2,level-.065,0,48-edge,.13,16,'floor');
 for(const side of [-1,1]) {
+  const z=side*(8+inner)/2;
   for(let i=0;i<count;i++) {
-    const h=(i+1)*rise;
-    blankBox(start+(i+.5)*tread,h/2,side*(8+inner)/2,tread,h,8-inner,'floor');
+    const h=(i+1)*rise,x=start+(i+.5)*tread+(i>=count/2?landing:0);
+    blankBox(x,h/2,z,tread,h,8-inner,'floor');
     pieces.at(-1).stairs=true;
   }
-  atriumBox((start+edge)/2,blankZ+4-atriumZ+side*inner,edge-start,.1,level/2+1.1,-1);
-  Object.assign(pieces.at(-1),{railX:rise/tread,baseY:0});
+  blankBox(mid+landing/2,level/4,z,landing,level/2,8-inner,'floor');
+  for(let i=1;i<profile.length;i++) {
+    const [x,y]=profile[i-1],[end,top]=profile[i];
+    atriumBox((x+end)/2,blankZ+4-atriumZ+side*inner,end-x,.1,(y+top)/2+1.103,-1);
+    Object.assign(pieces.at(-1),{railX:(top-y)/(end-x),baseY:0,handrail:true});
+  }
 }
-atriumBox(edge,blankZ+4-atriumZ,.1,2*inner,level+1.1,level-.16);
+atriumBox(edge,blankZ+4-atriumZ,.1,2*inner,level+1.103,level-.16);
+pieces.at(-1).handrail=true;
 blankBox(6,hallHeight+.5,0,84,1,16,'ceiling');
 blankBox(48.5,hallHeight/2,0,1,hallHeight,16,'wall');
 for(const s of [-1,1]) {

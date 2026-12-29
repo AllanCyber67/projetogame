@@ -207,7 +207,7 @@ export function createHall(scene,solids,tree,blank=false) {
     sun.intensity=0;
   }
   if(blank) {
-    const {start,edge,inner,level,count,rise,tread}=upperDeck;
+    const {edge,inner,level,profile}=upperDeck;
     const metal=new T.MeshStandardMaterial({color:0x564f43,metalness:.27,roughness:.52});
     const up=new T.Vector3(0,1,0);
     function rail(a,b,r) {
@@ -219,23 +219,26 @@ export function createHall(scene,solids,tree,blank=false) {
       solids.push(tube);
     }
     const post=(x,y,z)=>rail(new T.Vector3(x,y,z),new T.Vector3(x,y+1.06,z),.032);
-    for(const side of [-1,1]) {
-      for(let i=0;i<count;i+=4) {
-        const x=start+i*tread;
-        post(x,i*rise,side*inner);
-      }
-      post(edge,level,side*inner);
-    }
     for(let i=1;i<6;i++) post(edge,level,inner*(i/3-1));
     for(const h of [.54,1.06]) {
       const r=h===.54?.021:.043;
       rail(new T.Vector3(edge,level+h,-inner),new T.Vector3(edge,level+h,inner),r);
       for(const side of [-1,1]) {
-        const end=new T.Vector3(edge,level+h,side*inner);
-        rail(new T.Vector3(start,h,side*inner),end,r);
-        const joint=new T.Mesh(new T.SphereGeometry(r,16,10),metal);
-        joint.position.copy(end);
-        site.add(joint);
+        const z=side*inner;
+        for(let i=0;i<profile.length;i++) {
+          const [x,y]=profile[i],point=new T.Vector3(x,y+h,z);
+          const joint=new T.Mesh(new T.SphereGeometry(r,16,10),metal);
+          joint.position.copy(point);
+          site.add(joint);
+          if(h===1.06) post(x,y,z);
+          if(!i) continue;
+          const [a,b]=profile[i-1];
+          rail(new T.Vector3(a,b+h,z),point,r);
+          if(h===1.06) {
+            const spans=Math.ceil((x-a)/1.85);
+            for(let j=1;j<spans;j++) post(a+(x-a)*j/spans,b+(y-b)*j/spans,z);
+          }
+        }
       }
     }
     site.updateMatrixWorld(true);

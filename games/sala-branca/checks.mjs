@@ -2134,7 +2134,7 @@ import {bulkhead} from './doors.js';
 import {blankZ,hallColumns,hallHeight,upperDeck,upperColumns} from './room.js';
 {
   const center=blankZ+4;
-  const {start,inner,level,edge}=upperDeck;
+  const {start,inner,level,edge,mid,landing}=upperDeck;
   const columns=pieces.filter(p=>p.taper && Math.abs(p.front-center)<10);
   if(columns.length!==6 || upperColumns.length!==6 || columns.some(p=>p.x===start))
     throw Error('Segundo par de pilares não removido');
@@ -2148,8 +2148,9 @@ import {blankZ,hallColumns,hallHeight,upperDeck,upperColumns} from './room.js';
     for(const run of [false,true]) {
       const p=Object.assign(new Player(),{x:start-2,z:center+side*6});
       for(const x of [1,-1]) {
-        for(let i=0;i<600 && (x>0?p.x<edge+2:p.x>start-2);i++) {
+        for(let i=0;i<800 && (x>0?p.x<edge+2:p.x>start-2);i++) {
           p.step({x,fx:x,fz:0,run});
+          if(p.x>mid+.33 && p.x<mid+landing-.33 && Math.abs(p.y-level/2)>.001) throw Error('Descanso desnivelado');
           if(!p.grounded || p.impact) throw Error('Descontinuidade na escada lateral');
         }
         if(Math.abs(p.y-(x>0?level:0))>.001) throw Error('Altura da escada lateral');
@@ -2158,12 +2159,24 @@ import {blankZ,hallColumns,hallHeight,upperDeck,upperColumns} from './room.js';
     const p=Object.assign(new Player(),{x:edge+2,z:center+side*(inner-.1),y:level});
     for(let i=0;i<130;i++) p.step({x:-1});
     if(p.x<edge || p.y!==level) throw Error('Queda na quina do guarda-corpo');
-    const q=Object.assign(new Player(),{x:1,z:center+side*6,y:1.76});
+    for(const run of [false,true]) {
+      for(const x of [0,mid+landing/2,10]) {
+        const q=Object.assign(new Player(),{x,z:center+side*(inner+.38),y:x===0?.96:x===10?3.04:level/2});
+        for(let i=0;i<65;i++) q.step({jump:i===0,z:-side,run,fz:-side,grab:true});
+        if(Math.abs(q.z-center)>=inner-.32 || q.impact) throw Error('Salto sobre corrimão '+x);
+      }
+      const r=Object.assign(new Player(),{x:edge+.38,z:center,y:level});
+      for(let i=0;i<65;i++) r.step({jump:i===0,x:-1,fx:-1,fz:0,grab:true,run});
+      if(r.x>=edge-.32 || r.impact) throw Error('Salto sobre guarda-corpo');
+    }
+    const q=Object.assign(new Player(),{x:mid+landing/2,z:center+side*6,y:level/2});
     for(let i=0;i<130;i++) q.step({z:-side});
     if(Math.abs(q.z-center)<inner || !q.grounded) throw Error('Corrimão lateral atravessado');
+    q.tryGrab(0,-side);
+    if(!q.climb?.piece.handrail) throw Error('Apoio no corrimão');
   }
   const p=Object.assign(new Player(),{x:start,z:center});
-  for(let i=0;i<450;i++) p.step({x:1});
+  for(let i=0;i<650;i++) p.step({x:1});
   if(p.x>edge || p.x<edge-.4 || p.y!==0) throw Error('Frente do patamar');
 }
 
