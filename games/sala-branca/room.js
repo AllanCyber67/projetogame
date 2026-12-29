@@ -1013,3 +1013,55 @@ for(const [x,z,w,d,h,k] of [
   [52.75,2.65,1.86,1.68,2.64,2],[50.5,3.8,2.6,4,3.98,0],
   [47,3.8,4.38,4,3.98,1]
 ]) routeCargo(x,z,w,d,4.08,h,k);
+
+// Pilhas baixas com malas atravessadas de um apoio ao outro.
+function stack(x,z,w,d,base,h,kind){
+  cargo(x,z,w,d,base,h,kind);
+  stock.at(-1).single=true;
+}
+function crawlway(x,z,floor,length){
+  for(const s of [-1,1]){
+    for(let i=0;i<2;i++) stack(x,z+s*1.17,length,.74,floor+i*.55,.55,1+i);
+  }
+  for(const s of [-1,1]){
+    stack(x+s*length/4,z,length/2,3.08,floor+1.1,.48,2);
+    cargo(x+s*length/4,z,length/2,2.9,floor+1.58,1.58,s+1);
+  }
+}
+function caseSteps(start,z,base,count){
+  for(let i=0;i<count;i++){
+    const x=start+.56*(i+.5);
+    cargo(x,z,.56,2.38,base,(i+1)*.17,i%3);
+    Object.assign(pieces.at(-1),{stairs:true,stepRise:.17,stepRun:.56});
+    stock.at(-1).layers=i+1;
+  }
+}
+// Faces inclinadas com a mesma inclinação no modelo, na mira e nos pés.
+function caseRamp(start,z,base,rise){
+  const grade=rise/4;
+  stack(start+2,z,4,2.48,base+rise/2-.44,.44,1);
+  Object.assign(pieces.at(-1),{railX:grade,gradeX:grade});
+  stock.at(-1).grade=grade;
+  for(let i=0;i<4;i++) cargo(start+i+.5,z,1,2.32,0,base+grade*i-.44,i%3);
+}
+// Atalho esquerdo até a curva do labirinto.
+caseSteps(42,-9,0,8);
+cargo(49.74,-9,6.52,3.12,0,1.36,1);
+crawlway(49.75,-9,1.36,3.2);
+caseRamp(53,-9,1.36,1.36);
+cargo(58,-9,2,3.1,0,2.72,2);
+cargo(62.6,-9,3.2,3.5,0,3.23,1);
+cargo(61.7,-6.7,1.4,1.1,0,3.74,2);
+// Passagem baixa na pista central.
+for(const z of [-3.36,-1.98]) stack(59.4,z,1.6,.36,4.08,1.1,1);
+stack(59.4,-2.67,1.6,1.74,5.18,.49,2);
+cargo(59.4,-2.67,1.5,1.48,5.67,1.82,0);
+// Do topo direito, salto para a fileira externa e subida até o fundo.
+cargo(55,9.46,4,4.32,0,7.65,1);
+caseRamp(57,9,7.65,1.55);
+cargo(64,9,6,3.4,0,9.2,2);
+crawlway(63,9,9.2,2.9);
+cargo(71.7,9,5.2,3.4,0,8.92,0);
+cargo(72.9,6.3,2.8,2,0,8.92,2);
+cargo(72.9,3.3,2.8,4,0,8.92,1);
+cargo(72.9,0,2.8,2.6,0,8.92,2);

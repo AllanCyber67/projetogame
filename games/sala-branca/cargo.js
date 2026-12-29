@@ -107,5 +107,13 @@ export function cargoModels(site,panel,level){
       site.add(batch);
     });
   }
-  return {add,build};
+  function ramp(x,y,z,w,h,d,type,grade){
+    const m=new T.Matrix4().makeScale(w,h,d);
+    m.elements[1]=grade*w;
+    groups[type].push(m.setPosition(x,level+y,z));
+    for(const s of [-1,1]){
+      panel(rim,x,y,z+s*d/2,w*Math.hypot(1,grade),.14,.045,Math.atan(grade));
+    }
+  }
+  return {add,build,ramp};
 }

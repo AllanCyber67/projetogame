@@ -2236,12 +2236,12 @@ for(const side of arrivalSides){
 {
   const center=blankZ+4;
   const p=Object.assign(new Player(),{x:38,y:upperDeck.level,z:center});
-  function go(axis,goal,run=false,jumps=[]){
+  function go(axis,goal,run=false,jumps=[],crouch=false){
     const offset=axis==='x'?parkourOffset:center,sign=Math.sign(goal+offset-p[axis]);
     for(let i=0;i<550;i++){
       const jump=p.grounded && sign*(p[axis]-offset-jumps[0])>=0;
       if(jump) jumps.shift();
-      p.step({[axis]:sign,fx:axis==='x'?sign:0,fz:axis==='z'?sign:0,run,jump,grab:true});
+      p.step({[axis]:sign,fx:axis==='x'?sign:0,fz:axis==='z'?sign:0,run,jump,grab:true,crouch});
       if(sign*(p[axis]-offset-goal)>=0 && p.grounded && !p.climb) return;
     }
     throw Error([axis,goal,p.x,p.z-center,p.y]);
@@ -2258,7 +2258,7 @@ for(const side of arrivalSides){
   go('z',-5.15);
   go('x',48.55);
   go('z',-2.65);
-  go('x',52.25);
+  go('x',52.25,false,[],true);
   go('z',-5.12);
   go('x',58);
   go('z',3.1,true,[-2.25]);
@@ -2267,4 +2267,21 @@ for(const side of arrivalSides){
   go('z',2.65);
   go('x',46,false,[56.6,54.7,52.9]);
   if(Math.abs(p.y-upperDeck.level-8.06)>.001) throw Error("Subida final do armazém");
+  go('z',8.3,true,[3.25]);
+  for(let i=0;i<60;i++) p.step({});
+  go('z',9);
+  go('x',51.7);
+  go('x',56,false,[],true);
+  go('x',62,true,[57.65]);
+  if(Math.abs(p.y-upperDeck.level-8.92)>.001) throw Error('Ilha do fundo');
+  Object.assign(p,new Player(),{x:41,z:center-9,y:upperDeck.level});
+  go('x',38);
+  for(let i=0;i<50;i++) p.step({x:1,fx:1,fz:0});
+  if(p.x>=48.15 || p.y<upperDeck.level+1.35) throw Error('Passagem baixa em pé');
+  go('x',43,false,[],true);
+  go('x',49);
+  if(Math.abs(p.y-upperDeck.level-2.72)>.001) throw Error('Rampa esquerda');
+  go('x',52.7,true,[49.65]);
+  go('z',-5);
+  if(Math.abs(p.y-upperDeck.level-4.08)>.001) throw Error('Retorno ao labirinto');
 }

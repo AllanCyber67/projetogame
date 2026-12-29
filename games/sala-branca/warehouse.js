@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {cargoModels} from './cargo.js?v=neutral1';
+import {cargoModels} from './cargo.js?v=neutral2';
 import {stock,upperDeck,warehouseHeight,parkourOffset,racks,rackLevels,rackPitch} from './room.js';
 
 
@@ -54,14 +54,22 @@ export function warehouse(site){
       }
     }
   }
-  for(const {x,z,w,d,h,base,kind} of stock){
+  for(const {x,z,w,d,h,base,kind,single,layers:rows,grade} of stock){
     if(kind==='post'||kind==='rackDeck') continue;
     if(kind==='shelf'){
       panel(frame,x,base+h/2,z,w,h,d);
       for(const s of [-1,1]) panel(dark,x,base+h/2,z+s*d/2,w,.035,.016);
       continue;
     }
-    const layers=h>3?Math.ceil(h/1.98):1;
+    if(grade){
+      models.ramp(x,base+h/2,z,w,h,d,kind,grade);
+      continue;
+    }
+    if(single){
+      models.add(x,base+h/2,z,w,h,d,kind);
+      continue;
+    }
+    const layers=rows??(h>3?Math.ceil(h/1.98):1);
     const across=w>2.8?2:1,deep=d>3?2:1;
     for(let i=0;i<across;i++) for(let j=0;j<deep;j++){
       const variant=(kind+i+2*j)%4;
