@@ -2,7 +2,7 @@ import {response,acoustic} from './hall-response.js?v=flow10';
 import {capacity} from './pistol.js';
 import {smokeBreak,bathroom} from './hall-routines.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {hallStaircase,gates,atriumZ,liftStops,hallPlants,loungePlants,hallExits,hallCenter} from './room.js';
+import {blankZ,upperDeck,hallStaircase,gates,atriumZ,liftStops,hallPlants,loungePlants,hallExits,hallCenter} from './room.js';
 import {guardModel} from './guard-model.js';
 import {observe,patrolRoute,coverSpot,combatStep} from './guard-ai.js';
 
@@ -19,7 +19,9 @@ export function createGuards(scene,solids,player,reception=false) {
     {x:-13.56,z:-18.48,yaw:-1.02},
     {x:-12.44,z:-18.48,yaw:.52}
   ];
-  const posts=hall ? [[0,43.63,hallCenter+.36],[1,-13,hallCenter-10.1],[2,-14.5,hallCenter-19.73],[3,-11.5,hallCenter-19.73],[4,12.37,hallCenter-18]] : reception ? [[0,33.38,atriumZ+1.1],[1,-38.7,atriumZ+3.22],[2,-38.25,atriumZ+4.8]]
+  const backup=typeof reception==='object';
+  const center=blankZ+4;
+  const posts=backup ? [1,2].map((id,i)=>[id,-37.45-i,center+reception.side+(i-.5)*1.1]) : hall ? [[0,43.63,hallCenter+.36],[1,-13,hallCenter-10.1],[2,-14.5,hallCenter-19.73],[3,-11.5,hallCenter-19.73],[4,12.37,hallCenter-18]] : reception ? [[0,33.38,atriumZ+1.1],[1,-38.7,atriumZ+3.22],[2,-38.25,atriumZ+4.8]]
     : [[0,1.4,36],[1,8.5,61],[2,-9.8,87],[2,3.9,94]];
   if(hall) for(let i=0;i<4;i++) posts.push([5+i,49.25+Math.floor(i/2)*1.22,hallCenter+5.3+(i%2?.58:-.58)]);
   if(hall) {
@@ -162,6 +164,15 @@ export function createGuards(scene,solids,player,reception=false) {
     }
   }
   reset();
+  if(backup) for(const g of agents){
+    const lane=g.room===1?Math.sign(reception.side):-Math.sign(reception.side);
+    g.searching=g.departed=g.rush=true;
+    g.exitDelay=.72+.17*g.style;
+    g.draw=1;
+    g.route=[[-34,g.home.z],[-21,center+lane*2],[-17,center+lane*6],[2,center+lane*6],[12,center+lane*2.5],[34,center+lane*1.4]];
+    g.memory.last={x:31,z:center};
+    g.memory.remaining=30;
+  }
   const ray=new T.Raycaster();
   const intersections=[];
   function clear(from,to) {
@@ -339,7 +350,7 @@ export function createGuards(scene,solids,player,reception=false) {
     if(dt<=0) return;
     hallTime+=dt;
     if(hall) team.tick(dt);
-    if(reception && !hall && !checked && liftStops[0].top<0) {
+    if(!backup && reception && !hall && !checked && liftStops[0].top<0) {
       if(!scout?.hp || scout.legs.size===2) {
         const inside=agents.filter(b=>b.room && b.hp && b.legs.size<2 && b.root.position.x< -35.75);
         if(inside.some(b=>b.searching && !b.visible && !b.memory.confirmed)) {
@@ -358,6 +369,7 @@ export function createGuards(scene,solids,player,reception=false) {
         warn(g,player);
       }
       if(g.dormant) continue;
+      if(backup && g.exitDelay>0){g.exitDelay-=dt;continue;}
       const pos=g.root.position,gate=gates[g.room];
       g.footfall=false;
       g.recoil=Math.max(0,g.recoil-dt);
@@ -503,7 +515,20 @@ export function createGuards(scene,solids,player,reception=false) {
       const startX=pos.x,startZ=pos.z;
       let scanning=false,checking=0;
       const routine=hall && (escort || g.occupant) && !alert && !prone && (!g.disarmed || g.tableGun);
-      if(routine) {
+      if(backup){
+        const [x,z]=g.route[g.point];
+        const d=Math.hypot(x-pos.x,z-pos.z);
+        if(d<.06 && g.point<g.route.length-1) g.point++;
+        if((!sighted || (distance>14 && pos.x<goal.x)) && d>.01 && !g.lock){
+          waypoint={x,z};
+          speed=Math.min(d/dt,5.6*mobility);
+          pos.x+=(x-pos.x)*speed*dt/d;
+          pos.z+=(z-pos.z)*speed*dt/d;
+          const {start,mid,landing,tread,rise,count}=upperDeck;
+          const run=pos.x-start-Math.min(landing,Math.max(0,pos.x-mid));
+          pos.y=rise*T.MathUtils.clamp(Math.ceil(run/tread),0,count);
+        }
+      } else if(routine) {
         if(g.occupant) bathroom(g,dt,hallTime,sink);
         else {
           smokeBreak(g,dt,hallTime);

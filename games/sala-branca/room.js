@@ -947,3 +947,10 @@ export const debris=[
   orient(p,yaw ?? .32*Math.cos(z*9),grade ?? (h>2?.32:.17*Math.sin(z*8)),.21*Math.sin(x*7));
   return p;
 });
+
+// Divisória do último par de pilares. A folha sobe dentro da verga.
+export const shutterX=doorColumns.at(-1), shutterHeight=3.2;
+for(const s of [-1,1]) blankBox(shutterX,(hallHeight+level)/2,s*5,.36,hallHeight-level,6,'wall');
+blankBox(shutterX,(hallHeight+level+shutterHeight)/2,0,.36,hallHeight-level-shutterHeight,4,'wall');
+atriumBox(shutterX,blankZ+4-atriumZ,.16,4,level+2*shutterHeight,level+shutterHeight);
+export const shutter=pieces.at(-1);

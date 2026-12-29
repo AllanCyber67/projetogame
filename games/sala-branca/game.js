@@ -2,8 +2,8 @@ import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=flow22';
-import {createHall} from './hall.js?v=flow22';
+import {campaignLift} from './campaign-lift.js?v=flow23';
+import {createHall} from './hall.js?v=flow23';
 import {blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
 import {createEntrance} from './entrance.js?v=flow13';
 import {createBar} from "./bar.js";
@@ -16,7 +16,7 @@ import {gallery} from "./gallery.js";
 import {createWind} from './wind.js';
 import {createBody} from "./body.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {pieces,pieceMeshes,lift,liftStops,landings,ceiling,highRoute,missionHall} from './room.js';
+import {shutter,pieces,pieceMeshes,lift,liftStops,landings,ceiling,highRoute,missionHall} from './room.js';
 import {Player,tick,smooth} from './motion.js';
 
 const scene=new T.Scene();
@@ -61,7 +61,7 @@ for (const p of pieces) {
   if(p.roundRadius) p.proxy=mesh;
   if(p.taper || p.sofa) mesh.raycast=()=>{}; // A malha inclinada visível recebe os tiros.
   // O bloqueio de passagem só vale para o corpo. Os tiros usam a cabine real.
-  if(liftStops.includes(p)||hallStops.includes(p)) mesh.raycast=()=>{};
+  if(p===shutter||liftStops.includes(p)||hallStops.includes(p)) mesh.raycast=()=>{};
   mesh.receiveShadow=true;
   if (!p.shell) mesh.add(new T.LineSegments(new T.EdgesGeometry(geometry),line));
   (p.front < -29 ? missionSet : lobby).add(mesh);
@@ -189,7 +189,10 @@ const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destina
   scene.remove(entrance.site);
   if(destination===blankZ) {
     yaw=-Math.PI/2; pitch=0;
-    entrance=createHall(scene,solids,null,true,arrivalSide);
+    entrance=createHall(scene,solids,null,true,arrivalSide,event=>{
+      if(event==="deploy") wing.deploy(-arrivalSide);
+      else wind.burst(event==="detect"?"dispatch":"doors",2);
+    });
     return;
   }
   if(destination===hallZ) {
@@ -396,7 +399,7 @@ addEventListener('keydown',e=>{
         const ground=player.z< -170;
         const upstairs=shuttle.arrived;
         wing.respawn();
-        if(ground) shuttle.restart();
+        if(ground) { shuttle.restart(); entrance.reset?.(); }
         yaw=upstairs?-Math.PI/2:ground?0:Math.PI;
       }
       if(player.z< -170) {

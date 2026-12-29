@@ -82,7 +82,13 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   waiting.visible=false;
   let patrol=createGuards(waiting,solids,player,'hall');
   const upstairs=()=>Math.abs(player.z-hallCenter)<32;
-  const active=()=>upstairs()?patrol:onGround()?watch:guards;
+  const backup=group(world);
+  let response=null;
+  function deploy(side){
+    response=createGuards(backup,solids,player,{side});
+    enemies.push(...response.agents);
+  }
+  const active=()=>response || (upstairs()?patrol:onGround()?watch:guards);
   const onGround=()=>Math.abs(player.z-atriumZ)<100;
   function hearShot(origin,suppressed,friendly) {
     active().hearShot(origin,suppressed,friendly);
@@ -96,6 +102,13 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
   function respawn() {
     clock=0;
     shots.reset();
+    if(response){
+      enemies=enemies.filter(g=>!response.agents.includes(g));
+      response=null;
+      backup.clear();
+      debris.clear();
+      impacts=guardImpacts(debris);
+    }
     if(upstairs() || onGround()) {
       debris.clear();
       impacts=guardImpacts(debris);
@@ -347,7 +360,7 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(before!==squad.team?.requests.join()) burst('dispatch',camera.position.distanceTo(squad.agents[0].root.position));
     for(const g of squad.agents) {
       if(g.dormant) continue;
-      const cue=updateAlert(waiting.visible?waiting:floor.visible?floor:scene,g,dt) || (g.breachCue?"guardReady":null);
+      const cue=updateAlert(response?backup:waiting.visible?waiting:floor.visible?floor:scene,g,dt) || (g.breachCue?"guardReady":null);
       g.breachCue=false;
       if(dt<=0 || !g.hp || !hp.value || (!cue && !g.footfall)) continue;
       const delta=g.root.position.clone().sub(camera.position);
@@ -359,6 +372,6 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
-  const api={echo,impact,get arrival(){return patrol.team.requests;},concealed:()=>active().concealed(),get pickups(){return [patrol.sink,...patrol.tableGuns];},push,focus,press,hit,update,respawn,get loot(){return impacts.loot;},hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
+  const api={deploy,echo,impact,get arrival(){return patrol.team.requests;},concealed:()=>active().concealed(),get pickups(){return [patrol.sink,...patrol.tableGuns];},push,focus,press,hit,update,respawn,get loot(){return impacts.loot;},hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
   return api;
 }

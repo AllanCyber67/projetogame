@@ -2215,3 +2215,20 @@ import {climbAudio} from './climb-audio.js';
   for(let i=0;i<100;i++){climb.t=i/100;listen({climb},0);}
   if(sounds.slice(-3).join()!=='ledgeGrip,pullUp,ledgeGrip') throw Error('Apoios da escalada');
 }
+
+import {securityCycle} from './security.js';
+import {arrivalSides,shutter,shutterHeight} from './room.js';
+for(const side of arrivalSides) for(const sprintTime of [0,3.4]) for(const slide of [true,false]){
+  const p=Object.assign(new Player(),{x:30,y:upperDeck.level,z:blankZ+4,sprintTime});
+  let calls=0,triggered=false;
+  const cycle=securityCycle(side,event=>{if(event==='deploy') calls++;},()=>{},()=>{});
+  for(let i=0;i<285;i++){
+    if(slide && p.x>=34 && !triggered) triggered=p.startSlide();
+    p.step({x:1,fx:1,fz:0,run:true,crouch:triggered});
+    cycle.step(p,tick);
+    if(Math.abs(p.x-37)<.4 && p.y+p.height>shutter.top-shutterHeight+.0001) throw Error('Interseção com a porta');
+  }
+  if((p.x>37.4)!==slide || calls!==1 || liftStops[liftFloors.indexOf(blankZ-side)].top!==-1)
+    throw Error('Falha na contenção do segundo andar');
+  cycle.reset();
+}

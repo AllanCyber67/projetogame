@@ -3,7 +3,7 @@ import {table,areca} from "./atelier.js";
 import {cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=flow22';
+import {station,cabin} from './campaign-lift.js?v=flow23';
 import {bindLeaf,pushLeaf,pushSideLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -97,7 +97,10 @@ stone=(position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),lengt
   return material;
 }
 
-export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSides[0]) {
+import {securityCycle,footprint} from './security.js';
+import {checkpointArt} from './checkpoint-art.js';
+
+export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSides[0],alarm=()=>{}) {
   const site=new T.Group();
   site.position.z=blank?blankZ+4:hallCenter;
   scene.add(site);
@@ -153,7 +156,13 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     if(s>0) box(6,.095,7.987,84,.19,.024,'trim');
     if(blank) {
       const z=s*arrivalSides[1];
-      station(site,z,z!==arrivalSide,solids);
+      station(site,z,false,solids);
+      if(z!==arrivalSide){
+        const car=new T.Group();
+        car.position.z=z;
+        site.add(car);
+        lifts.push(cabin(car,solids));
+      }
       continue;
     }
     box(-35.94,1.61,s*1.81,.12,3.22,.22,'trim');
@@ -263,8 +272,20 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     bench.unshift([-1.185,7.99]);
     bench.push([1.185,7.99]);
     for(const x of lowerStations) slab(bench,.34,.21,'bench',.035).position.x=x;
+    const art=checkpointArt(site,solids);
+    const vertices=footprint.map(([u,v])=>new T.Vector3(u,level+.012,v));
+    const shade=new T.MeshBasicMaterial({transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});
+    const pool=new T.Mesh(new T.BufferGeometry().setFromPoints(vertices).setIndex([0,1,2,0,2,3]),shade);
+    const beam=new T.Mesh(new T.BufferGeometry().setFromPoints([...vertices,art.source]).setIndex([0,1,4,1,2,4,2,3,4,3,0,4]),shade.clone());
+    beam.material.opacity=.037;
+    const rim=new T.LineLoop(new T.BufferGeometry().setFromPoints(vertices),new T.LineBasicMaterial({transparent:true,opacity:.68}));
+    site.add(pool,beam,rim);
+    const cycle=securityCycle(arrivalSide,alarm,lifts[0].open,(gap,alert)=>{
+      art.move(gap);
+      for(const m of [art.light,shade,beam.material,rim.material]) m.color.setHex(alert?0xff361b:0xffd892);
+    });
     site.updateMatrixWorld(true);
-    return {site,light,step(){}};
+    return {site,light,...cycle};
   }
   for(const [x,z] of hallPlants) {
     const plant=tree.clone();
