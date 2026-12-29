@@ -2264,6 +2264,24 @@ for(const side of arrivalSides){
     squad.update(tick,i*tick,100,(a,b,c,d,e,f,rifle)=>{if(!rifle) shots++;});
     high=Math.max(high,desk.root.position.y);
   }
+  if(!shots || high>0 || !desk.root.position.equals(desk.home)) throw Error('Salto prematuro');
+  p.x=-80;
+  for(let i=0;i<2/tick;i++){
+    squad.update(tick,3+i*tick,100,()=>{});
+    high=Math.max(high,desk.root.position.y);
+  }
+  const sentries=posts.filter(g=>g.rifle);
+  if(sentries.some(g=>!g.root.position.equals(g.home))) throw Error('Abandono do posto');
+  squad.hearShot(new Three.Vector3(-22,1.5,blankZ+4));
+  for(let i=0;i<13/tick;i++){
+    squad.update(tick,5+i*tick,100,()=>{});
+    for(const g of sentries){
+      const {x,z}=g.root.position;
+      if(x>upperDeck.start && x<upperDeck.edge && Math.abs(z-blankZ-4)<=upperDeck.inner)
+        throw Error('Sentinela atravessou o corrimão');
+    }
+  }
+  if(sentries.some(g=>g.root.position.x>-21 || g.root.position.y!==0)) throw Error('Investigação do disparo');
   if(!shots || high<1 || desk.root.position.x>=postDesk.front || desk.root.position.y!==0 ||
     squad.agents.filter(g=>g.dormant).length!==2) throw Error('Salto do guarda');
   squad.deploy();

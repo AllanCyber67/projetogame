@@ -353,7 +353,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     if(blank) {
       const {front,scale,width,origin}=postDesk;
       for(const point of points){
-        point[0]=front+(point[0]-origin)*scale;
+        point[0]=deskEnds.includes(point[0])?postDesk.end:front+(point[0]-origin)*scale;
         point[1]*=width;
       }
     }

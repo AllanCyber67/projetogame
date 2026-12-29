@@ -102,13 +102,55 @@ export function createGuards(scene,solids,player,reception=false) {
     }
   }
   // O som revela só a origem do disparo. A confirmação ainda depende da visão.
+  function investigateShot(g,origin){
+    const pos=g.root.position;
+    const side=Math.sign(g.home.z-center);
+    const {edge,start,inner}=upperDeck;
+    const lane=center+side*5.65;
+    const route=[];
+    const upper=origin.x>=edge;
+    const stairs=origin.x>=start && !upper && Math.abs(origin.z-center)>inner;
+    // Contornar o guarda-corpo antes de trocar de faixa.
+    const below=pos.x<edge;
+    const inLane=Math.abs(pos.z-center)>inner;
+    const onStairs=below && inLane && pos.x>=start;
+    if(below && !onStairs && (upper || stairs)){
+      if(pos.x>=start) route.push([start-1,pos.z]);
+      route.push([start-1,lane]);
+    }
+    if(!below && !upper){
+      if(pos.x>12) route.push([12,center+side*3]);
+      route.push([edge+1.5,lane]);
+    }
+    if(below && upper) route.push([edge+1.5,lane]);
+    if(upper){
+      route.push([T.MathUtils.clamp(origin.x,edge+1,shutterX-1),center+T.MathUtils.clamp(origin.z-center+side*.8,-3.8,3.8)]);
+    } else if(stairs && (origin.z-center)*side>0){
+      route.push([origin.x,lane]);
+    } else {
+      if(!below || onStairs) route.push([start-1,lane]);
+      const x=T.MathUtils.clamp(origin.x,-35,postDesk.front-1);
+      const z=center+T.MathUtils.clamp(origin.z-center+side*.9,-3.6,3.6);
+      if(x>start) route.push([start-1,z]);
+      route.push([x,z]);
+    }
+    g.inquiry=route;
+  }
   function hearShot(origin,suppressed=false,friendly=false) {
     if(hall && !friendly && !suppressed) team.investigate(origin);
     const radius=suppressed ? 6 : reception ? 82 : 24;
     for(const g of agents) {
-      if((reception && !hall && g.room && !g.departed && liftStops[0].top>0) || !g.hp || g.visible || (friendly && g.memory.confirmed)) continue;
+      if((reception && !hall && g.room && !g.departed && liftStops[0].top>0) || !g.hp || g.visible>=(backup && g.room===4?3:1) || (friendly && g.memory.confirmed)) continue;
       const ear=g.head.getWorldPosition(new V());
       const range=ear.distanceTo(origin);
+      if(backup && g.room===4 && range<=radius){
+        if(!friendly || !g.inquiry){
+          investigateShot(g,origin);
+          warn(g,origin);
+          g.memory.remaining=18;
+        }
+        continue;
+      }
       if(hall ? acoustic(ear,origin)>radius : range>radius || (range>radius/2 && !clear(ear,origin))) continue;
       if(hall && !g.room && !friendly) g.shot={x:origin.x,z:origin.z};
       warn(g,origin);
@@ -137,6 +179,9 @@ export function createGuards(scene,solids,player,reception=false) {
     tableGuns.forEach((item,i)=>item.available=i!==0);
     for(const g of agents) {
       if(!g.hp) continue;
+      g.inquiry=g.vault=null;
+      g.lostTime=0;
+      g.vaulted=false;
       g.dormant=g.reserve || g.armored;
       g.shot=null;g.serial=g.room*7;
       g.root.visible=!g.reserve;g.travel=g.dazed=0;g.clue=null;
@@ -527,11 +572,31 @@ export function createGuards(scene,solids,player,reception=false) {
       let scanning=false,checking=0;
       const routine=hall && (escort || g.occupant) && !alert && !prone && (!g.disarmed || g.tableGun);
       if(backup && g.room>=3){
+        if(g.room===4 && g.inquiry && !prone){
+          if(sighted) g.inquiry=null;
+          else {
+            const [x,z]=g.inquiry[0];
+            const d=Math.hypot(x-pos.x,z-pos.z);
+            if(d<.06){
+              g.inquiry.shift();
+              if(!g.inquiry.length) g.inquiry=null;
+            } else {
+              waypoint={x,z};
+              speed=Math.min(d/dt,(g.style===3?5.65:5.25)*mobility);
+              pos.x+=(x-pos.x)*speed*dt/d;
+              pos.z+=(z-pos.z)*speed*dt/d;
+              const {start,mid,landing,tread,rise,count}=upperDeck;
+              const run=pos.x-start-Math.min(landing,Math.max(0,pos.x-mid));
+              pos.y=pos.x<upperDeck.edge && Math.abs(pos.z-center)<upperDeck.inner
+                ? 0 : rise*T.MathUtils.clamp(Math.ceil(run/tread),0,count);
+            }
+          }
+        }
         if(g.room===3 && !prone){
           // First fire from cover. Vault only to pursue a confirmed target.
           const front=postDesk.front;
-          if(!g.vaulted && !g.vault && g.memory.confirmed && goal.x<front &&
-             (!sighted || (distance>8 && g.rounds<capacity && !g.lock && !g.recoil))){
+          g.lostTime=g.memory.confirmed && !g.visible && alive ? g.lostTime+dt:0;
+          if(!g.vaulted && !g.vault && g.lostTime>=.65){
             g.vault={t:0,x:pos.x};
           }
           if(g.vault){
