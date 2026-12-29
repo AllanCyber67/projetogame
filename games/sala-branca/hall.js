@@ -1,6 +1,6 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {table,areca} from "./atelier.js";
-import {cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,postDesk,deskEdge,deskEnds,seatExtent} from './room.js';
+import {waitingHall,receptionArc,cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,postDesk,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
 import {station,cabin} from './campaign-lift.js?v=flow32';
@@ -118,11 +118,11 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     lamp:new T.MeshBasicMaterial({color:0xe8d6b2})
   };
   const cube=new T.BoxGeometry();
-  function box(x,y,z,w,h,d,paint) {
+  function box(x,y,z,w,h,d,paint,parent=site) {
     const mesh=new T.Mesh(cube,materials[paint]);
     mesh.position.set(x,y,z);
     mesh.scale.set(w,h,d);
-    site.add(mesh);
+    parent.add(mesh);
     if(paint==='trim') solids.push(mesh);
     return mesh;
   }
@@ -273,6 +273,47 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     bench.unshift([-1.185,7.99]);
     bench.push([1.185,7.99]);
     for(const x of lowerStations) slab(bench,.34,.21,'bench',.035).position.x=x;
+    const {seat:seatX,fern,water,lifts:portals,palm}=waitingHall;
+    const low=areca(5),high=areca(6);
+    function waitingBench(x,z,angle){
+      const shape=bench.map(([u,v])=>[u,v-8]);
+      const seat=slab(shape,level+.34,.21,'bench',.035);
+      seat.position.x=x;
+      seat.position.z=z;
+      seat.rotation.y=angle;
+    }
+    for(const s of [-1,1]){
+      waitingBench(seatX,s*14,s<0?Math.PI:0);
+      const fountain=new T.Group();
+      fountain.rotation.y=s>0?Math.PI:0;
+      fountain.position.set(water,level,s*6);
+      site.add(fountain);
+      waterStations([0],[],[],fountain);
+      box(water,level+.51,s*13.62,2.44,1.02,.76,'bench');
+      for(const [model,x,z,size] of [[low,fern,13.28,1],[high,palm,13.14,1.2]]){
+        const plant=model.clone();
+        plant.position.set(x,level,s*z);
+        plant.scale.setScalar(size);
+        site.add(plant);
+      }
+      for(const x of portals){
+        const portal=new T.Group();
+        portal.rotation.y=s*Math.PI/2;
+        portal.position.set(x,level,s*(14-36));
+        site.add(portal);
+        station(portal,0,true,solids);
+      }
+    }
+    waitingBench(77,0,Math.PI/2);
+    for(const [y,h,paint,inset] of [[0,.11,'trim',.12],[.11,.7,'bench',.055],[.81,.05,'trim',.035],[.86,.1,'wall',0]]){
+      const rim=[],inside=[];
+      for(let i=-46;i<=46;i++){
+        const z=i*.075;
+        rim.push([Math.min(74.4,receptionArc(z)+inset),z]);
+        inside.push([Math.min(74.4,receptionArc(z)+.94-inset),z]);
+      }
+      slab([...rim,...inside.reverse()],level+y,h,paint);
+    }
     buildDesk();
     const art=checkpointArt(site,solids);
     const shade=new T.ShaderMaterial({
@@ -410,8 +451,8 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
   } else {
     waterStations(fountains,fountainPots,[-1]);
   }
-  function waterStations(stations,pots,sides) {
-    const fern=areca(5);
+  function waterStations(stations,pots,sides,parent=site) {
+    const fern=pots.length && areca(5);
     for(const x of pots) for(const side of sides) {
       const pot=fern.clone();
       pot.position.set(x,0,side*(blank?7.28:7.48));
@@ -420,18 +461,18 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
       site.add(pot);
     }
     for(const cx of stations) {
-      box(cx,1.21,-7.96,2.44,.39,.078,'bench');
-      box(cx,1.04,-7.62,2.46,.05,.76,'nickel');
-      box(cx,1.07,-7.59,2.23,.015,.46,'basalt');
-      box(cx,.12,-7.233,2.41,.055,.016,'trim');
+      box(cx,1.21,-7.96,2.44,.39,.078,'bench',parent);
+      box(cx,1.04,-7.62,2.46,.05,.76,'nickel',parent);
+      box(cx,1.07,-7.59,2.23,.015,.46,'basalt',parent);
+      box(cx,.12,-7.233,2.41,.055,.016,'trim',parent);
       for(const side of [-1,1]) {
         const x=cx+side*.58;
-        round(x,1.20,-7.87,.037,.27,'nickel');
-        box(x,1.324,-7.73,.074,.05,.30,'nickel');
-        round(x,1.29,-7.595,.025,.05,'nickel');
-        round(x,1.08,-7.59,.064,.006,'nickel');
-        round(x,1.085,-7.59,.045,.004,'trim');
-        round(x+.12,1.09,-7.87,.04,.048,'nickel');
+        round(x,1.20,-7.87,.037,.27,'nickel',parent);
+        box(x,1.324,-7.73,.074,.05,.30,'nickel',parent);
+        round(x,1.29,-7.595,.025,.05,'nickel',parent);
+        round(x,1.08,-7.59,.064,.006,'nickel',parent);
+        round(x,1.085,-7.59,.045,.004,'trim',parent);
+        round(x+.12,1.09,-7.87,.04,.048,'nickel',parent);
       }
     }
   }
@@ -440,10 +481,10 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     lamp.position.set(6.6,4.6,-14.5+side*2.4);
     site.add(lamp);
   }
-  function round(x,y,z,r,h,paint) {
+  function round(x,y,z,r,h,paint,parent=site) {
     const mesh=new T.Mesh(new T.CylinderGeometry(r,r,h,48),materials[paint]);
     mesh.position.set(x,y,z);
-    site.add(mesh);
+    parent.add(mesh);
     return mesh;
   }
   for(const [x,z] of loungePlants) {

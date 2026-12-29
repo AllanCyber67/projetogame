@@ -2242,15 +2242,19 @@ for(const side of arrivalSides){
   const center=blankZ+4;
   const inside=pieces.filter(p=>p.left>37.2 && p.right<77.01 &&
     p.back>=center-14.001 && p.front<=center+14.001 && p.top>upperDeck.level+.001);
-  if(inside.length!==6 || inside.some(p=>p.top!==warehouseHeight))
-    throw Error('A sala vazia deve conter apenas seis pilares');
+  if(inside.filter(p=>p.top===warehouseHeight).length!==6)
+    throw Error('Pilares da sala de espera');
   for(const z of [-10,0,10]){
     const p=Object.assign(new Player(),{x:38,y:upperDeck.level,z:center+z});
-    for(let i=0;i<800 && p.x<74;i++){
+    for(let i=0;i<800 && p.x<71;i++){
       p.step({x:1,fx:1,fz:0,run:true});
       if(!p.grounded || p.impact || Math.abs(p.y-upperDeck.level)>.001) throw Error('Piso interrompido');
     }
-    if(p.x<74) throw Error('Obstáculo na sala vazia');
+    if(p.x<71) throw Error('Obstáculo na sala de espera');
+    if(z===0){
+      for(let i=0;i<90 && !p.impact;i++) p.step({x:1,fx:1,fz:0,run:true});
+      if(p.x>72.25 || p.x<71.7) throw Error('Colisão do balcão curvo');
+    }
   }
 }
 {

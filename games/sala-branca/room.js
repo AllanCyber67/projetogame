@@ -966,9 +966,30 @@ blankBox(shutterX,(hallHeight+level+shutterHeight)/2,0,.36,hallHeight-level-shut
 atriumBox(shutterX,blankZ+4-atriumZ,.16,4,level+2*shutterHeight,level+shutterHeight);
 export const shutter=pieces.at(-1);
 
-// Sala vazia. Dois pilares por parede, exceto na entrada.
+// Sala de espera. Dois pilares por parede, exceto na entrada.
 for(const side of [-1,1]){
   for(const x of [50,64])
     blankBox(x,(level+warehouseHeight)/2,side*12.69,3.6,warehouseHeight-level,2.62,'bench');
   blankBox(75.7,(level+warehouseHeight)/2,side*4.35,2.6,warehouseHeight-level,3.2,'bench');
+}
+
+// Coordenadas locais da sala de espera, a partir do piso elevado.
+export const waitingHall={seat:40.1,fern:42.7,water:45.3,lifts:[54.15,59.85],palm:57};
+export const receptionArc=z=>72.25+2.15*(z/3.45)**2;
+{
+  const center=blankZ+4;
+  const solid=(x,z,w,d,h,base=0)=>atriumBox(x,center+z-atriumZ,w,d,level+h,level+base);
+  for(const s of [-1,1]){
+    solid(waitingHall.seat,s*13.6,2.44,.8,.55,.34);
+    solid(waitingHall.water,s*13.62,2.44,.76,1.07);
+    roundPot(waitingHall.fern,center+s*13.28,.45,.78,level);
+    roundPot(waitingHall.palm,center+s*13.14,.54,.936,level);
+    for(const x of waitingHall.lifts) solid(x,s*13.88,4.4,.24,3.7);
+  }
+  solid(76.6,0,.8,2.44,.55,.34);
+  for(let i=-23;i<23;i++){
+    const z=(i+.5)*.15,front=receptionArc(z);
+    const back=Math.min(front+.94,74.4);
+    solid((front+back)/2,z,back-front,.15,.96);
+  }
 }
