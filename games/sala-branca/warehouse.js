@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {cargoModels} from './cargo.js?v=neutral2';
+import {cargoModels} from './cargo.js?v=bulk1';
 import {stock,upperDeck,warehouseHeight,parkourOffset,racks,rackLevels,rackPitch} from './room.js';
 
 
@@ -69,16 +69,40 @@ export function warehouse(site){
       models.add(x,base+h/2,z,w,h,d,kind);
       continue;
     }
-    const layers=rows??(h>3?Math.ceil(h/1.98):1);
-    const across=w>2.8?2:1,deep=d>3?2:1;
-    for(let i=0;i<across;i++) for(let j=0;j<deep;j++){
-      const variant=(kind+i+2*j)%4;
-      const count=layers+(layers>1 && variant===3?1:0);
-      for(let n=0;n<count;n++){
-        models.add(x-w/2+(i+.5)*w/across,base+(n+.5)*h/count,z-d/2+(j+.5)*d/deep,
-          w/across,h/count,d/deep,(variant+n)%4);
-      }
+    if(rows){
+      // Uma mala por piso. As bases seguem o perfil da colisão dos degraus.
+      const tread=h/rows;
+      if(rows>1) models.bulk(x,base+(h-tread)/2,z,w,h-tread,d,0);
+      models.add(x,base+h-tread/2,z,w,tread,d,kind);
+      continue;
     }
+    if(kind==='foundation'){
+      // Cada ilha mantém o mesmo piso contínuo, mas com emendas desencontradas.
+      const spans=z<0?[4.7,2.1,6.1,5.1]:[3.2,5.9,2.5,4.1,2.3];
+      let edge=x-w/2;
+      spans.forEach((span,i)=>{
+        const mid=edge+span/2;
+        if(span<2.8){
+          const cut=h*(i%2?.64:.39);
+          models.bulk(mid,base+cut/2,z,span,cut,d,2);
+          models.bulk(mid,base+(cut+h)/2,z,span,h-cut,d,0);
+        }else models.bulk(mid,base+h/2,z,span,h,d,(i+(z>0?1:0))%3);
+        edge+=span;
+      });
+      continue;
+    }
+    if(h>=2.35 || w>4 || d>3.5){
+      const style=kind%3;
+      if(h>6){
+        const bottom=h*(style===1?.62:.54);
+        models.bulk(x,base+bottom/2,z,w,bottom,d,style);
+        models.bulk(x,base+(h+bottom)/2,z,w,h-bottom,d,(style+1)%3);
+      }else{
+        models.bulk(x,base+h/2,z,w,h,d,style);
+      }
+      continue;
+    }
+    models.add(x,base+h/2,z,w,h,d,kind);
   }
   models.build();
   const roof=warehouseHeight-level;

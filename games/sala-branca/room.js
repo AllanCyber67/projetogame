@@ -1002,7 +1002,7 @@ routeCargo(40,2.62,2.48,2.52,0,1.18,3);
 routeCargo(40,-2.91,2.45,2.55,0,2.48,1);
 routeCargo(42.53,-3.25,2.56,2.8,0,3.46,2);
 for(const side of [-1,1]){
-  for(let i=0;i<6;i++) routeCargo(45.35+i*3,side*3.97,2.99,4.34,0,3.94,(i+1)%3);
+  routeCargo(52.85,side*3.97,18,4.34,0,3.94,'foundation');
   routeCargo(52.85,side*3.97,18,4.34,3.94,.14,'shelf');
 }
 for(const [x,z,w,d,h,k] of [
