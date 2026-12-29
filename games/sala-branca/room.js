@@ -986,10 +986,12 @@ export const receptionArc=z=>72.25+2.15*(z/3.45)**2;
     roundPot(waitingHall.palm,center+s*13.14,.54,.936,level);
     for(const x of waitingHall.lifts) solid(x,s*13.88,4.4,.24,3.7);
   }
-  solid(76.6,0,.8,2.44,.55,.34);
+  roundPot(75.68,center+.95,.34,.54,level);
+  solid(75.96,.95,.12,.55,1.19,.54);
   for(let i=-23;i<23;i++){
     const z=(i+.5)*.15,front=receptionArc(z);
     const back=Math.min(front+.94,74.4);
     solid((front+back)/2,z,back-front,.15,.96);
+    pieces.at(-1).vaultable=true;
   }
 }

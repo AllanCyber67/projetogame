@@ -2314,3 +2314,16 @@ for(const side of arrivalSides){
       throw Error('Queda no segundo andar '+i+' altura '+y);
   }
 }
+
+for(const x of [-1,1]) for(const run of [false,true]){
+  const p=Object.assign(new Player(),{x:x>0?68:75.6,y:upperDeck.level,z:blankZ+4});
+  let jumped=false;
+  for(let i=0;i<260;i++){
+    const jump=!jumped && (x>0?p.x>=71.45:p.x<=73.99);
+    jumped ||= jump;
+    p.step({x,fx:x,fz:0,run,jump});
+    if(p.impact) throw Error('Impacto ao saltar o balcão');
+    if(x>0?p.x>73.6:p.x<71.8) break;
+  }
+  if(x>0?p.x<=73.6:p.x>=71.8) throw Error('Salto bloqueado no balcão');
+}

@@ -304,7 +304,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
         station(portal,0,true,solids);
       }
     }
-    waitingBench(77,0,Math.PI/2);
+    officeChair(site,level);
     for(const [y,h,paint,inset] of [[0,.11,'trim',.12],[.11,.7,'bench',.055],[.81,.05,'trim',.035],[.86,.1,'wall',0]]){
       const rim=[],inside=[];
       for(let i=-46;i<=46;i++){
@@ -685,4 +685,54 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     });
   }
   return {site,lifts,step,light};
+}
+
+function officeChair(site,level){
+  const chair=new T.Group();
+  site.add(chair);
+  chair.position.set(75.68,level,.95);
+  chair.rotation.y=-Math.PI/2;
+  const finish=(color,metalness=0)=>new T.MeshStandardMaterial({color,metalness,roughness:metalness?.48:.87});
+  const frame=finish(0x353639,.4),rubber=finish(0x1e2022),cloth=finish(0x777778),steel=finish(0x999999,.55);
+  function add(parent,geo,mat,x,y,z){
+    const mesh=new T.Mesh(geo,mat);
+    mesh.position.set(x,y,z);
+    parent.add(mesh);
+    return mesh;
+  }
+  function pad(parent,w,h,d,r,mat,x,y,z){
+    const shape=new T.Shape();
+    const a=w/2-r,b=h/2-r;
+    shape.moveTo(-a,-b);shape.lineTo(a,-b);shape.lineTo(a,b);shape.lineTo(-a,b);shape.closePath();
+    const geo=new T.ExtrudeGeometry(shape,{depth:d-2*r,bevelSize:r,bevelThickness:r,bevelSegments:4});
+    geo.translate(0,0,r-d/2);
+    return add(parent,geo,mat,x,y,z);
+  }
+  const cylinder=(r,h)=>new T.CylinderGeometry(r,r,h,20);
+  for(let i=0;i<5;i++){
+    const spoke=new T.Group();
+    chair.add(spoke);
+    spoke.rotation.y=i*Math.PI*2/5;
+    pad(spoke,.052,.047,.345,.012,frame,0,.125,.166).rotation.x=.14;
+    add(spoke,cylinder(.021,.06),steel,0,.089,.32);
+    for(const s of [-1,1]){
+      add(spoke,cylinder(.041,.024),rubber,.018*s,.041,.32).rotation.z=Math.PI/2;
+      add(spoke,cylinder(.017,.006),frame,.032*s,.041,.32).rotation.z=Math.PI/2;
+    }
+  }
+  add(chair,cylinder(.062,.18),frame,0,.186,0);
+  add(chair,cylinder(.038,.17),steel,0,.35,0);
+  for(const [y,w,d,h,mat] of [[.419,.52,.49,.06,frame],[.49,.56,.54,.104,cloth]])
+    pad(chair,w,d,h,.024,mat,0,y,0).rotation.x=-Math.PI/2;
+  pad(chair,.105,.37,.056,.014,frame,0,.58,-.274);
+  const back=new T.Group();
+  chair.add(back);
+  back.position.set(0,.882,-.264);
+  back.rotation.x=-.115;
+  pad(back,.55,.632,.076,.034,frame,0,0,0);
+  pad(back,.515,.596,.083,.039,cloth,0,0,.045);
+  for(const side of [-1,1]){
+    pad(chair,.036,.282,.082,.012,frame,side*.298,.575,-.043);
+    pad(chair,.076,.052,.32,.02,rubber,side*.298,.728,.016);
+  }
 }
