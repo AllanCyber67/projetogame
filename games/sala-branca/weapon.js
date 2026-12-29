@@ -670,9 +670,11 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       left.position.copy(under).lerp(m.position.clone().add(new V(0,.012,.012).applyQuaternion(grip.quaternion)),inspect);
       left.quaternion.copy(hold).slerp(grip.quaternion,inspect);
     }
-    const jogging=pace*(1-down)*(1-lift)*(1-glide);
+    const jogging=pace*(1-lift)*(1-glide);
     palmMesh.morphTargetInfluences[0]=0;
     const running=!armed && !carrying && !punch && jogging>.04;
+    // A câmera acompanha a inclinação sem trocar a pose nem separar mão e braço.
+    lens.rotation.x=running ? -Math.min(.85,.68*Math.max(0,-pitch)-.21*ease(-pitch,.85,1.56))*ease(jogging,.04,.55) : 0;
     left.visible=right.visible=!running;
     free.forEach((h,i)=>{
       h.visible=running;
@@ -680,8 +682,8 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       const s=i*2-1;
       const forward=.5-.5*s*Math.cos(phase-.07);
       const rise=.5-.5*s*Math.cos(phase-.22);
-      h.position.set(s*(.32-.112*forward),-.47+jogging*(.199*rise+.014*s*Math.sin(phase)),-.20-.19*forward);
-      h.rotation.set(.36+.34*rise,s*(.15+.075*forward),0);
+      h.position.set(s*(.32-.126*forward),-.47+jogging*(.224*rise+.014*s*Math.sin(phase)),-.20-.19*forward);
+      h.rotation.set(.37+.365*rise,s*(.21+.163*forward),0);
       h.flex(phase,jogging);
     });
     let driveShoulder=0;
@@ -722,7 +724,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
         f.scale.z+=((i===0 && hand>0?.54:.73)-f.scale.z)*pose;
       });
     }
-    const twistBody=driveShoulder*hand-.52*jogging*Math.cos(phase-.07);
+    const twistBody=driveShoulder*hand-.52*(running?jogging:0)*Math.cos(phase-.07);
     const elbow=.35-.105*ads+.14*pace*(1-inspect);
     for(let i=0;i<2;i++) {
       const s=i*2-1;
