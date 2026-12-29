@@ -1,4 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
+import {cargoModels} from './cargo.js';
 import {stock,upperDeck,warehouseHeight} from './room.js';
 
 
@@ -11,6 +12,7 @@ export function warehouse(site){
     m.scale(new T.Vector3(w,h,d)).setPosition(x,level+y,z);
     batches.get(color).push(m);
   }
+  const models=cargoModels(site,panel,level);
   const frame=0x446061,orange=0xb56030,dark=0x292e2c;
   for(const {x,z,w,d,h,base,kind} of stock){
     const y=base+h/2;
@@ -30,29 +32,26 @@ export function warehouse(site){
       for(const s of [-1,1]) panel(dark,x,y,z+s*d/2,w,.035,.016);
       continue;
     }
-    const color=[0x806447,0x56696a,0x73744d,0x916348][kind];
-    const num=Math.ceil(h/1.46);
-    for(let n=0;n<num;n++){
-      const a=h/num,b=base+(n+.5)*a;
-      panel(color,x,b,z,w,a-.016,d);
-      for(const s of [-1,1]){
-        panel(dark,x+s*w*.34,b,z,.048,a,d+.018);
-        panel(dark,x,b,z+s*d*.34,w+.018,a,.048);
-        panel(0x433e36,x,b+s*(a/2-.046),z,w+.025,.082,d+.025);
-        panel(0xc3b790,x-.17,b+.04,z+s*(d/2+.012),.22,.12,.012);
+    const layers=h>3?Math.ceil(h/1.98):1;
+    const across=w>2.8?2:1,deep=d>3?2:1;
+    for(let i=0;i<across;i++) for(let j=0;j<deep;j++){
+      const variant=(kind+i+2*j)%4;
+      const count=layers+(layers>1 && variant===3?1:0);
+      for(let n=0;n<count;n++){
+        models.add(x-w/2+(i+.5)*w/across,base+(n+.5)*h/count,z-d/2+(j+.5)*d/deep,
+          w/across,h/count,d/deep,(variant+n)%4);
       }
-      panel(0xbfb599,x-w/2-.012,b,z,.012,.14,.26);
-      panel(dark,x-w/2-.021,b,z,.01,.052,.20);
     }
   }
+  models.build();
   const roof=warehouseHeight-level;
   for(const x of [39,44,49,54,59]){
     panel(frame,x,roof-.5,0,.32,.72,16);
     panel(dark,x,roof-.94,0,.5,.16,10);
-    panel('lamp',x,roof-1.04,0,.35,.05,9.8);
+    panel(0x545959,x,roof-1.04,0,.35,.05,9.8);
     for(const side of [-1,1]){
       panel(dark,x,12.4,side*5.92,.16,.24,.58);
-      panel('lamp',x,12.26,side*5.92,.14,.04,.52);
+      panel(0x545959,x,12.26,side*5.92,.14,.04,.52);
     }
   }
   // Faixas de carga nas duas bordas da travessia.
@@ -71,14 +70,14 @@ export function warehouse(site){
   map.magFilter=T.LinearFilter;
   map.needsUpdate=true;
   for(const [color,parts] of batches){
-    const mat=color==='lamp'?new T.MeshBasicMaterial({color:0xe5f6ff}):new T.MeshStandardMaterial({color,map,roughness:.84});
+    const mat=new T.MeshStandardMaterial({color,map,roughness:.84});
     const batch=new T.InstancedMesh(cube,mat,parts.length);
     parts.forEach((m,i)=>batch.setMatrixAt(i,m));
     site.add(batch);
   }
   for(const x of [43,57]){
-    const light=new T.PointLight(0xd6eeff,65,19);
-    light.position.set(x,14,0);
+    const light=new T.PointLight(0xc2d7eb,22,15);
+    light.position.set(x,11,0);
     site.add(light);
   }
 }

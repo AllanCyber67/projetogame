@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {atriumZ} from './room.js';
+import {atriumZ,blankZ} from './room.js';
 
 export const beacon={value:0};
 export const potShade={value:[new T.Vector3(),new T.Vector3()]};
@@ -108,6 +108,13 @@ export function finishes(origin=atriumZ,indoor=false) {
           float high=smoothstep(0.,16.,p.y);
           outgoingLight*=.6+.38*smoothstep(0.,.95,edgeDist);
           outgoingLight+=diffuseColor.rgb*vec3(1.,.86,.63)*wash*(.27+high*.72);
+          ${origin===blankZ+4?`
+          float inside=smoothstep(37.16,38.5,p.x);
+          float spill=exp(-.26*max(0.,p.x-37.))*exp(-.28*p.z*p.z);
+          float shade=.22+.15*(1.-smoothstep(6.,22.,p.y));
+          outgoingLight=mix(outgoingLight,diffuseColor.rgb*(vec3(.20,.29,.39)*shade+
+            vec3(.32,.26,.18)*spill)*(.64+.36*smoothstep(.0,1.,side)),inside);
+          `:''}
           #include <opaque_fragment>
         `);
         return;

@@ -977,12 +977,18 @@ for(const side of [-1,1]){
     for(let i=0;i<8;i++){
       const seed=13*i+7*j+(side+1)*2;
       if(seed%9===0) continue;
-      cargo(39.1+i*3,z,2.66,1.37,base,.55+.16*(seed%7),seed%4);
+      const x=39.1+i*3;
+      if(seed%3===0){
+        cargo(x-.85,z,.83,1.29,base,1.64,2);
+        cargo(x+.49,z,1.65,1.28,base,.78,1);
+      } else cargo(x,z,2.66,1.37,base,.55+.16*(seed%7),seed%4);
     }
   }
 }
 // Subida pela esquerda. As divisórias alternam a passagem interna e externa.
-for(let i=0;i<3;i++) cargo(39.6+i*1.7,-3.4,1.68,2.1,0,1.36*(i+1),i);
+cargo(40,2.62,2.48,2.52,0,1.18,3);
+cargo(40,-2.91,2.45,2.55,0,2.48,1);
+cargo(42.53,-3.25,2.56,2.8,0,3.46,2);
 for(const side of [-1,1]){
   for(let i=0;i<6;i++) cargo(45.35+i*3,side*3.97,2.99,4.34,0,3.94,(i+1)%3);
   cargo(52.85,side*3.97,18,4.34,3.94,.14,'shelf');

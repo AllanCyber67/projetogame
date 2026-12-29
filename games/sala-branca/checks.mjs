@@ -2235,7 +2235,7 @@ for(const side of arrivalSides){
 }
 {
   const center=blankZ+4;
-  const p=Object.assign(new Player(),{x:38,y:upperDeck.level,z:center-3.4});
+  const p=Object.assign(new Player(),{x:38,y:upperDeck.level,z:center+2.62});
   function go(axis,goal,run=false,jumps=[]){
     const offset=axis==='x'?0:center,sign=Math.sign(goal+offset-p[axis]);
     for(let i=0;i<550;i++){
@@ -2246,7 +2246,12 @@ for(const side of arrivalSides){
     }
     throw Error([axis,goal,p.x,p.z-center,p.y]);
   }
-  go('x',44.7,false,[38.1,39.45,41.2]);
+  go('x',40,false,[38.1]);
+  go('z',-3,true,[1.89]);
+  if(Math.abs(p.y-upperDeck.level-2.48)>.001) throw Error('Salto da caixa direita');
+  for(let i=0;i<60;i++)p.step({});
+  go('z',-3);
+  go('x',44.7,false,[40.15,42.7]);
   go('z',-5.15);
   go('x',48.55);
   go('z',-2.65);
