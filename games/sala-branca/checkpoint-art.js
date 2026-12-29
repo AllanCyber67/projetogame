@@ -76,10 +76,20 @@ export function checkpointArt(site,solids){
     const curve=new T.CatmullRomCurve3([[.35,0,.2],[.51,-.32,.25],[.2,-.41,.26],[0,-.16,.13]].map(([x,y,z])=>new T.Vector3(x,y,z*s)));
     part(cam,new T.TubeGeometry(curve,20,.017,8),black,0,0,0);
   }
-  const source=cam.localToWorld(new T.Vector3(-.58,0,0));
-  site.worldToLocal(source);
-  return {light,source,move(gap){
-    leaf.position.y=gap;
-    leaf.updateWorldMatrix(true,true);
+  const lens=cam.children.find(m=>m.material===light);
+  lens.material=light.clone();
+  const parts=cam.children.slice();
+  solids.push(...parts);
+  let lastGap;
+  return {light,parts,move(gap,z,broken){
+    if(lastGap!==gap){
+      leaf.position.y=lastGap=gap;
+      leaf.updateWorldMatrix(true,true);
+    }
+    cam.rotation.order='YXZ';
+    cam.rotation.y=Math.atan2(z,1.7);
+    cam.rotation.z=broken?1.63:Math.atan2(4.28,Math.hypot(z,1.7));
+    lens.material.color.setHex(broken?0x131312:0xffbd68);
+    cam.updateWorldMatrix(true,true);
   }};
 }

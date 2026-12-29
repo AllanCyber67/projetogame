@@ -388,6 +388,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     if(bar.hit(segment,distance) || wing.hit(segment,distance)) return true;
     if(!hit) return false;
     wing.impact(hit.point,hit.face.normal.clone().transformDirection(hit.object.matrixWorld));
+    if(hit.object.userData.shootCamera){ hit.object.userData.shootCamera(); return true; }
     if(hit.object.userData.door) return false;
     const mark=marks.length<32?new T.Mesh(markGeometry,markMaterial):marks.shift();
     const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);

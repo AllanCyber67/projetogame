@@ -3,7 +3,7 @@ import {table,areca} from "./atelier.js";
 import {cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=flow23';
+import {station,cabin} from './campaign-lift.js?v=flow24';
 import {bindLeaf,pushLeaf,pushSideLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -97,7 +97,8 @@ stone=(position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),lengt
   return material;
 }
 
-import {securityCycle,footprint} from './security.js';
+import {securityCycle,scanX,scanRadius} from './security.js';
+import {warehouse} from './warehouse.js';
 import {checkpointArt} from './checkpoint-art.js';
 
 export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSides[0],alarm=()=>{}) {
@@ -273,17 +274,27 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     bench.push([1.185,7.99]);
     for(const x of lowerStations) slab(bench,.34,.21,'bench',.035).position.x=x;
     const art=checkpointArt(site,solids);
-    const vertices=footprint.map(([u,v])=>new T.Vector3(u,level+.012,v));
-    const shade=new T.MeshBasicMaterial({transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});
-    const pool=new T.Mesh(new T.BufferGeometry().setFromPoints(vertices).setIndex([0,1,2,0,2,3]),shade);
-    const beam=new T.Mesh(new T.BufferGeometry().setFromPoints([...vertices,art.source]).setIndex([0,1,4,1,2,4,2,3,4,3,0,4]),shade.clone());
-    beam.material.opacity=.037;
-    const rim=new T.LineLoop(new T.BufferGeometry().setFromPoints(vertices),new T.LineBasicMaterial({transparent:true,opacity:.68}));
-    site.add(pool,beam,rim);
-    const cycle=securityCycle(arrivalSide,alarm,lifts[0].open,(gap,alert)=>{
-      art.move(gap);
-      for(const m of [art.light,shade,beam.material,rim.material]) m.color.setHex(alert?0xff361b:0xffd892);
+    warehouse(site,solids);
+    const shade=new T.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:`varying vec2 v;
+        void main(){
+          float r=length(v-.5)*2.;
+          float a=.115-.048*r+.065*smoothstep(.91,.985,r);
+          gl_FragColor=vec4(1.,.87,.58,a*(1.-smoothstep(.98,1.,r)));
+        }`
     });
+    const pool=new T.Mesh(new T.CircleGeometry(scanRadius,96),shade);
+    pool.rotation.x=-Math.PI/2;
+    site.add(pool);
+    const cycle=securityCycle(arrivalSide,alarm,lifts[0].open,(gap,alert,z,broken)=>{
+      art.move(gap,z,broken);
+      art.light.color.setHex(alert?0xff361b:broken?0x97ceb1:0xffd892);
+      pool.position.set(scanX,level+.012,z);
+      pool.visible=!broken && !alert;
+    });
+    for(const m of art.parts) m.userData.shootCamera=cycle.shoot;
     site.updateMatrixWorld(true);
     return {site,light,...cycle};
   }

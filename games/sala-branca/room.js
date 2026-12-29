@@ -954,3 +954,33 @@ for(const s of [-1,1]) blankBox(shutterX,(hallHeight+level)/2,s*5,.36,hallHeight
 blankBox(shutterX,(hallHeight+level+shutterHeight)/2,0,.36,hallHeight-level-shutterHeight,4,'wall');
 atriumBox(shutterX,blankZ+4-atriumZ,.16,4,level+2*shutterHeight,level+shutterHeight);
 export const shutter=pieces.at(-1);
+
+// Armazém. A malha de cada carga usa as mesmas medidas da colisão.
+export const stock=[];
+function cargo(x,z,w,d,base,h,kind){
+  atriumBox(x,blankZ+4-atriumZ+z,w,d,level+base+h,level+base);
+  pieces.at(-1).shell=false;
+  stock.push({x,z,w,d,base,h,kind});
+}
+for(const side of [-1,1]){
+  for(const row of [3.65,6.95]){
+    const z=side*row;
+    for(let i=0;i<=3;i++) for(const s of [-1,1]) cargo(38.55+i*3,z+s*.77,.12,.12,0,9.55,'upright');
+    for(let j=0;j<5;j++){
+      const base=.18+j*1.94;
+      cargo(43.05,z,9.12,1.7,base-.14,.14,'shelf');
+      for(let i=0;i<3;i++){
+        if(row===3.65 && i===2 && j===4) continue;
+        for(let k=0;k<2;k++){
+          const seed=13*i+7*j+3*k+(side+1)*2+Math.round(row);
+          if(seed%9===0) continue;
+          cargo(39.36+i*3+k*1.37,z,1.23,1.37,base,.55+.16*(seed%7),seed%4);
+        }
+      }
+    }
+  }
+}
+for(const [x,z,h,kind] of [[40,-.55,1.25,1],[41.65,-.55,2.64,2],[43.3,-.55,4.04,0]])
+  cargo(x,z,1.62,1.86,0,h,kind);
+export const hangingPipe={x:45.85,z:blankZ+4-.55,r:.125,top:hallHeight,bottom:level+5.85,floor:level};
+pipes.push(hangingPipe);

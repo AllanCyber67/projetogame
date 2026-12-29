@@ -1,50 +1,53 @@
-import {blankZ,upperDeck,shutterX as x,shutterHeight as h,shutter,liftStops,liftFloors} from './room.js';
+import {blankZ,upperDeck,shutterX,shutterHeight as h,shutter,liftStops,liftFloors} from './room.js';
 
 const y=upperDeck.level,center=blankZ+4;
-export const footprint=[[x-6,-3.5],[x-6,3.5],[x,2],[x,-2]];
+export const scanX=shutterX-2.7,scanRadius=5.35;
 export function securityCycle(side,alarm,open,draw) {
   const stop=liftStops[liftFloors.indexOf(blankZ-side)];
-  let clock,age,called,passed;
+  let time,age,offset,broken;
+  function render(gap){
+    shutter.top=y+h+gap;
+    draw(gap,age>=0,offset,broken);
+  }
   function reset(){
-    clock=age=-1;
-    called=passed=false;
+    time=offset=0;
+    age=-1;
+    broken=false;
     stop.top=3.2;
     open(0);
-    shutter.top=y+2*h;
-    draw(h,false);
+    render(h);
   }
   reset();
+  function shoot(){
+    if(broken) return;
+    broken=true;
+    render(shutter.top-y-h);
+  }
   function step(p,dt){
-    const d=x-p.x,z=Math.abs(p.z-center);
-    if(!passed && age<0 && d>=0 && d<=6 && z<=2+d*.25 && p.y>=y-.05){
+    if(age<0){
+      if(broken) return;
+      time+=dt;
+      offset=2.35*Math.sin(time*1.32);
+      if(p.x>shutterX || p.y<y-.05 || Math.hypot(p.x-scanX,p.z-center-offset)>scanRadius){
+        render(h);
+        return;
+      }
       age=0;
-      if(clock<0) clock=0;
       alarm('detect');
     }
-    if(clock>=0 && clock<2.1){
-      clock+=dt;
-      const a=Math.min(1,Math.max(0,(clock-1.4)/.7));
-      if(a>0 && !called){called=true;alarm("deploy");}
-      if(a>0) open(a*a*(3-2*a));
-      if(a===1){
-        stop.top=-1;
-      }
-    }
-    if(age<0) return;
+    // A trava e a chamada sobrevivem à destruição tardia da câmera.
+    const prev=age;
     age+=dt;
-    if(d<-.41) passed=true;
-    // Curso rápido, breve frenagem na soleira e fechamento final.
-    let gap=Math.max(.72,h-(h-.72)*(age/.50)**2);
-    if(age>1.04) gap=Math.max(0,.72-5*(age-1.04));
-    if(!gap && shutter.top>y+h+.0001 && Math.abs(d)>.4) alarm('slam');
-    if(!passed && age>2.25){
-      gap=Math.min(h,(age-2.25)*4);
-      if(gap===h) age=-1;
+    if(prev<.22){
+      render(h*Math.max(0,1-(age/.22)**2));
+      if(age>=.22) alarm('slam');
     }
-    // Não esmagar o jogador nem prendê-lo dentro da folha.
-    if(Math.abs(d)<=.401 && z<2.32) gap=Math.max(gap,p.y+p.height-y+.002);
-    shutter.top=y+h+gap;
-    draw(gap,age>=0);
+    if(prev<1.4 && age>=1.4) alarm('deploy');
+    if(age>=1.4 && prev<2.1){
+      const a=Math.min(1,(age-1.4)/.7);
+      open(a*a*(3-2*a));
+      if(age>=2.1) stop.top=-1;
+    }
   }
-  return {step,reset};
+  return {step,reset,shoot};
 }

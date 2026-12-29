@@ -60,7 +60,7 @@ export function pipeKit(root,solids) {
 export function lobbyPipes(root,solids) {
   const {tube,flange,elbow,tee,valve}=pipeKit(root,solids);
   const [a,b]=pipes;
-  for(const p of pipes) {
+  for(const p of [a,b]) {
     const {x,z,top}=p,s=p===a?1:-1;
     tube(new V(x,0,z),new V(x,top,z));
     for(const y of [.065,2.75,5.55,top-.1]) flange(new V(x,y,z));

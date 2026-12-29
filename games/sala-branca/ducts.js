@@ -3,7 +3,7 @@ export const pipes=[2.45,6.45].map(x=>({x,z:12.8,r:.125,top:7.8}));
 const reach=.485;
 export function contactPipe(p) {
   for(const pipe of pipes) {
-    if(p.y>pipe.top) continue;
+    if(p.y>pipe.top || p.y+p.height<(pipe.bottom??0)) continue;
     const dx=p.x-pipe.x,dz=p.z-pipe.z,d=Math.hypot(dx,dz);
     if(d>reach+.085) continue;
     const nx=d?dx/d:0,nz=d?dz/d:1;
@@ -79,10 +79,12 @@ export function onPipe(p,dt,axis,run,slide,jump,fx,fz,orbit,blocked) {
   const speed=slide?-6:!climb?0:axis>0?(run?1.62:1.12):axis<0?-1.32:0;
   const old=p.y;
   g.stride+=((run && axis>0?.72:.54)-g.stride)*(1-Math.exp(-8*dt));
-  p.y=Math.min(g.pipe.top-1.94,Math.max(0,p.y+speed*dt));
+  p.y=Math.min(g.pipe.top-1.94,Math.max(g.pipe.floor??0,p.y+speed*dt));
   if(!slide) g.phase+=(p.y-old)/g.stride;
   p.eye=p.y+1.53;
-  if(!p.y && speed<0) {
+  if(g.pipe.bottom && p.y+1.53<g.pipe.bottom && speed<0){
+    p.pipe=null; p.pipeDelay=.36; p.grounded=false; p.velocity=speed;
+  } else if(!p.y && speed<0) {
     p.pipe=null;
     p.grounded=true;
     p.pipeDelay=.14;

@@ -2216,19 +2216,32 @@ import {climbAudio} from './climb-audio.js';
   if(sounds.slice(-3).join()!=='ledgeGrip,pullUp,ledgeGrip') throw Error('Apoios da escalada');
 }
 
-import {securityCycle} from './security.js';
-import {arrivalSides,shutter,shutterHeight} from './room.js';
-for(const side of arrivalSides) for(const sprintTime of [0,3.4]) for(const slide of [true,false]){
-  const p=Object.assign(new Player(),{x:30,y:upperDeck.level,z:blankZ+4,sprintTime});
-  let calls=0,triggered=false;
-  const cycle=securityCycle(side,event=>{if(event==='deploy') calls++;},()=>{},()=>{});
-  for(let i=0;i<285;i++){
-    if(slide && p.x>=34 && !triggered) triggered=p.startSlide();
-    p.step({x:1,fx:1,fz:0,run:true,crouch:triggered});
-    cycle.step(p,tick);
-    if(Math.abs(p.x-37)<.4 && p.y+p.height>shutter.top-shutterHeight+.0001) throw Error('Interseção com a porta');
-  }
-  if((p.x>37.4)!==slide || calls!==1 || liftStops[liftFloors.indexOf(blankZ-side)].top!==-1)
-    throw Error('Falha na contenção do segundo andar');
+import {securityCycle,scanX} from './security.js';
+import {arrivalSides,shutter,shutterHeight,hangingPipe} from './room.js';
+for(const side of arrivalSides){
+  const events=[];
+  const cycle=securityCycle(side,e=>events.push(e),()=>{},()=>{});
+  const p={x:scanX,y:upperDeck.level,z:blankZ+4};
+  cycle.shoot();
+  cycle.step(p,5);
+  if(events.length || shutter.top!==p.y+2*shutterHeight) throw Error('Câmera destruída detectou jogador');
   cycle.reset();
+  cycle.step(p,tick);
+  cycle.shoot();
+  for(let i=0;i<800;i++) cycle.step(p,tick);
+  if(events.join()!=='detect,slam,deploy' || shutter.top!==p.y+shutterHeight ||
+    liftStops[liftFloors.indexOf(blankZ-side)].top!==-1) throw Error('Trava ou reforços do armazém');
+  cycle.reset();
+}
+{
+  const p=Object.assign(new Player(),{x:38,y:upperDeck.level,z:hangingPipe.z});
+  const jumps=[38.5,39.7,41.35,43.55];
+  for(let i=0;i<500 && !p.pipe;i++){
+    const jump=p.grounded && p.x>jumps[0];
+    if(jump) jumps.shift();
+    p.step({x:1,fx:1,fz:0,grab:true,jump});
+  }
+  if(p.pipe?.pipe!==hangingPipe) throw Error('Salto das caixas para o duto');
+  for(let i=0;i<400;i++) p.step({x:1,fx:1,fz:0,run:true});
+  if(p.y<hangingPipe.top-2) throw Error('Subida no duto suspenso');
 }
