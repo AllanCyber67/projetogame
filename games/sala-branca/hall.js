@@ -1,3 +1,4 @@
+import {atriumWater} from './atrium-water.js';
 import {rollingChair} from './chair.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {table,areca} from "./atelier.js";
@@ -309,6 +310,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
         });
       }
     }
+    const falls=atriumWater(site);
     const chair=rollingChair(officeChair(site,level));
     for(const [y,h,paint,inset] of [[0,.11,'trim',.12],[.11,.7,'bench',.055],[.81,.05,'trim',.035],[.86,.1,'wall',0]]){
       const rim=[],inside=[];
@@ -344,6 +346,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     site.updateMatrixWorld(true);
     return {site,light,...cycle,pushChair:chair.push,reset(){cycle.reset();chair.reset();},step(player,dt){
       stairShade=T.MathUtils.smoothstep(player.x,36.5,39.5);
+      falls(player,dt);
       cycle.step(player,dt);
       art.update(dt);
     }};

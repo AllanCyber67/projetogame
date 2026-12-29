@@ -114,6 +114,14 @@ export function finishes(origin=atriumZ,indoor=false) {
           float shade=.22+.15*(1.-smoothstep(6.,22.,p.y));
           outgoingLight=mix(outgoingLight,diffuseColor.rgb*(vec3(.20,.29,.39)*shade+
             vec3(.32,.26,.18)*spill)*(.64+.36*smoothstep(.0,1.,side)),inside);
+          // Luz indireta do painel quadrado mais próximo, restrita ao alto do átrio.
+          if(p.x>59. && p.y>15.) {
+            vec2 offset=max(abs(vec2(p.x,abs(p.z))-vec2(73.,10.))-2.,0.);
+            float height=30.-p.y;
+            float halo=exp(-.32*length(offset)-.22*height);
+            float fade=smoothstep(15.,21.,p.y)*smoothstep(59.,65.,p.x);
+            outgoingLight+=diffuseColor.rgb*vec3(.69,.82,.94)*halo*fade;
+          }
           `:''}
           #include <opaque_fragment>
         `);

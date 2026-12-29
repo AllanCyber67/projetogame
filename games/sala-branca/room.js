@@ -970,6 +970,8 @@ export const shutter=pieces.at(-1);
 for(const side of [-1,1]){
   for(const x of [50,64])
     blankBox(x,(level+warehouseHeight)/2,side*12.69,3.6,warehouseHeight-level,2.62,'bench');
+  blankBox(75.67,level+.16,side*9.975,.18,.32,8.05,'bench');
+  blankBox(70.69,level+.16,side*12.67,9.78,.32,.18,'bench');
   blankBox(75.7,(level+warehouseHeight)/2,side*4.35,2.6,warehouseHeight-level,3.2,'bench');
 }
 
