@@ -98,7 +98,7 @@ stone=(position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),lengt
 }
 
 import {securityCycle,scanX,scanRadius} from './security.js';
-import {warehouse} from './warehouse.js?v=empty1';
+import {warehouse} from './warehouse.js?v=empty2';
 import {checkpointArt} from './checkpoint-art.js';
 
 export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSides[0],alarm=()=>{}) {
