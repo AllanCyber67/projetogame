@@ -98,7 +98,6 @@ stone=(position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),lengt
 }
 
 import {securityCycle,scanX,scanRadius} from './security.js';
-import {warehouse} from './warehouse.js?v=empty2';
 import {checkpointArt} from './checkpoint-art.js';
 
 export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSides[0],alarm=()=>{}) {
@@ -275,7 +274,6 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     bench.push([1.185,7.99]);
     for(const x of lowerStations) slab(bench,.34,.21,'bench',.035).position.x=x;
     const art=checkpointArt(site,solids);
-    warehouse(site);
     const shade=new T.ShaderMaterial({
       transparent:true,depthWrite:false,blending:T.AdditiveBlending,
       vertexShader:'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
