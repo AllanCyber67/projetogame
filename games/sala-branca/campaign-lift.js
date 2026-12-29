@@ -1,5 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {atriumZ,hallZ,arrivalZ,hallCenter,hallStops,liftFloors,liftStops} from './room.js';
+import {atriumZ,hallZ,blankZ,hallCenter,hallStops,liftFloors,liftStops} from './room.js';
 
 const ease=t=>T.MathUtils.smoothstep(t,0,1);
 const coal=0x292927,brass=0xab8760,stone=0xb6aa93,steel=0x827d72;
@@ -19,8 +19,8 @@ function door(parent,s,x) {
   // Folga numérica na emenda central para o raio não escapar entre os triângulos.
   slab(leaf,0,1.6,0,.18,3.2,1.7002,steel);
   for(const side of [-1,1]) {
-    slab(leaf,side*.096,1.6,0,.014,2.98,1.54,stone);
-    slab(leaf,side*.107,1.6,-s*.79,.01,3.2,.045,coal);
+    slab(leaf,side*.098,1.6,0,.016,3.15,1.676,stone);
+    slab(leaf,side*.109,1.6,-s*.836,.008,3.15,.018,coal);
   }
   return leaf;
 }
@@ -29,14 +29,32 @@ export function station(site,z,closed=z<0,solids=[]) {
   const frame=new T.Group();
   frame.position.z=z;
   site.add(frame);
+  // Portal de metal acetinado com faces inclinadas e juntas em meia-esquadria.
+  const profile=new T.Shape();
+  profile.moveTo(-2.16,0);
+  for(const [u,v] of [[-2.16,3.66],[2.16,3.66],[2.16,0],[1.8,0],
+    [1.8,3.3],[-1.8,3.3],[-1.8,0]]) profile.lineTo(u,v);
+  profile.closePath();
+  const trim=new T.Mesh(new T.ExtrudeGeometry(profile,{
+    depth:.105,bevelThickness:.082,bevelSize:.092,bevelSegments:2
+  }),new T.MeshStandardMaterial({color:0x999183,metalness:.32,roughness:.51}));
+  trim.rotation.y=Math.PI/2;
+  trim.position.x=-35.91;
+  frame.add(trim);
   for(const s of [-1,1]) {
-    slab(frame,-35.88,1.71,s*1.98,.24,3.42,.56,steel);
-    slab(frame,-35.746,1.71,s*1.75,.035,3.42,.06,brass);
+    slab(frame,-35.9,1.601,s*1.702,.19,3.202,.026,coal);
+    slab(frame,-35.711,1.705,s*1.824,.012,3.41,.019,brass);
     if(closed) door(frame,s,-35.88);
   }
-  slab(frame,-35.88,3.38,0,.25,.36,4.52,steel);
+  slab(frame,-35.906,3.211,0,.186,.033,3.42,coal);
+  slab(frame,-35.97,.009,0,.47,.018,3.375,steel);
+  slab(frame,-35.92,4.067,0,.17,.42,1.19,steel);
+  slab(frame,-35.823,4.067,0,.036,.34,1.11,coal);
+  const signal=new T.MeshBasicMaterial({color:0x544e41});
+  for(const s of [-1,1])
+    slab(frame,-35.797,4.067,s*.067,.018,.039,.191,signal).rotation.x=s*.76;
   const plate=new T.Group();
-  plate.position.set(-35.76,1.35,1.98);
+  plate.position.set(-35.715,1.35,1.98);
   plate.scale.setScalar(.36);
   frame.add(plate);
   slab(plate,.04,0,0,.09,.7,.38,brass);
@@ -58,24 +76,43 @@ export function station(site,z,closed=z<0,solids=[]) {
   slab(plate,.13,.23,0,.02,.026,.17,ring);
   frame.updateWorldMatrix(true,true);
   frame.traverse(m=>{if(m.isMesh && m!==focus) solids.push(m);});
-  return {focus,z,light:on=>ring.color.setHex(on?0xff2915:0x692f25)};
+  return {focus,z,light(on){ring.color.setHex(on?0xff2915:0x692f25);signal.color.setHex(on?0xffcf85:0x544e41);}};
 }
 
 export function cabin(car,solids) {
-  const lamp=new T.PointLight(0xffdfa7,3.2,4.6);
+  const lamp=new T.SpotLight(0xffdfa7,3.2,4.6,1.38,.64);
   lamp.position.set(-38,2.9,0);
-  car.add(lamp);
+  lamp.target.position.set(-38,0,0);
+  car.add(lamp,lamp.target);
   const glow=new T.MeshBasicMaterial({color:0xffebbb});
   slab(car,-38,-.1,0,4,.2,3.4,coal);
   slab(car,-38,.002,0,3.68,.004,3.12,steel);
   slab(car,-38,3.3,0,4,.2,3.4,coal);
-  slab(car,-38,3.18,0,2.8,.04,1.88,glow);
+  slab(car,-38,3.171,0,3.86,.054,3.29,steel);
+  for(const x of [-39.38,-36.62]) for(const side of [-1,1]) {
+    const z=side*1.15;
+    slab(car,x,3.121,z,.48,.04,.48,coal);
+    slab(car,x,3.091,z,.414,.024,.414,brass);
+    slab(car,x,3.07,z,.36,.024,.36,glow);
+  }
+  const rail=new T.MeshStandardMaterial({color:0xbdb4a1,metalness:.45,roughness:.38});
+  function bar(x,z,len,alongZ) {
+    const m=new T.Mesh(new T.CylinderGeometry(.037,.037,len,20),rail);
+    m.position.set(x,.98,z);
+    if(alongZ) m.rotation.x=Math.PI/2;
+    else m.rotation.z=Math.PI/2;
+    car.add(m);
+  }
+  bar(-39.797,0,2.875,true);
   slab(car,-40.1,1.6,0,.2,3.2,3.4,coal);
   for(let i=-2;i<=2;i++) slab(car,-39.97,1.6,i*.66,.05,3.05,.64,stone);
   const doors=[];
   for(const s of [-1,1]) {
     slab(car,-38,1.6,s*1.8,4,3.2,.2,coal);
     for(let j=0;j<4;j++) slab(car,-36.5-j,1.6,s*1.68,.97,3.04,.04,stone);
+    bar(-38.055,s*1.514,3.14,false);
+    slab(car,-39.867,.98,s*1.21,.158,.059,.073,coal);
+    for(const x of [-39.38,-36.73]) slab(car,x,.98,s*1.59,.073,.059,.15,coal);
     doors.push(door(car,s,-36.12));
   }
   // A mesma geometria serve à visão dos guardas e aos disparos do jogador.
@@ -84,9 +121,9 @@ export function cabin(car,solids) {
     mesh.userData.carrier=mesh.parent;
     solids.push(mesh);
   });
-  lamp.visible=false;
+  lamp.visible=true;
   return {open(t){
-    lamp.visible=t>0;
+    lamp.intensity=2.5+.7*t;
     doors.forEach((m,i)=>m.position.z=(2*i-1)*(.85+1.71*t));
     car.updateWorldMatrix(true,true);
   }};
@@ -187,7 +224,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
       if(time>=.64 && time-dt<.64) sound('motor');
       black.style.opacity=ease((time-.75)/1.45);
       if(time>=2.3) {
-        destination=arrivalZ;
+        destination=blankZ;
         Object.assign(player,new player.constructor(),{x:-38,z:destination+4,eye:1.53});
         car.position.z=destination+4;
         controls.open(0);
@@ -294,7 +331,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
       change('done');
       controls.open(1);
       liftStops[liftFloors.indexOf(floor)].top=-1;
-      Object.assign(player,{x:33,z:arrivalZ});
+      Object.assign(player,{x:33,z:floor});
     }
   }
   return {startAt,connect,press,step,view,restart,get arrived(){return arrived;},get dead(){return dead;}};

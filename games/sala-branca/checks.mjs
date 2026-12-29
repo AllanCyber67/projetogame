@@ -2129,3 +2129,24 @@ import {bulkhead} from './doors.js';
     for(const p of leaves) pieceMeshes.delete(p);
   }
 }
+
+// Modelo vazio: somente paredes, teto, piso, colunas e o vão de chegada.
+import {blankZ,hallColumns,hallHeight,blankShell} from './room.js';
+{
+  const center=blankZ+4;
+  const columns=pieces.filter(p=>p.taper && Math.abs(p.front-center)<10);
+  if(columns.length!==hallColumns.length || blankShell.some(p=>!['wall','floor','ceiling'].includes(p.paint)))
+    throw Error('Estrutura incorreta do segundo andar');
+  for(const c of hallColumns) {
+    if(!columns.some(p=>p.x===c.x && p.wallSide===c.side && p.taper===c.base &&
+      p.depth===c.top && p.width===c.width && p.top===hallHeight)) throw Error('Coluna divergente');
+  }
+  for(const direction of [-1,1]) {
+    const p=Object.assign(new Player(),{x:0,z:center});
+    for(let i=0;i<330;i++) p.step({z:direction});
+    if(Math.abs(p.z-center)<7.6 || Math.abs(p.z-center)>7.7) throw Error('Parede lateral do andar vazio');
+  }
+  const p=Object.assign(new Player(),{x:-35,z:center});
+  for(let i=0;i<3000;i++) p.step({x:1,fx:1,fz:0});
+  if(p.x<47.6 || p.x>47.7 || p.y!==0) throw Error('Corredor vazio obstruído');
+}

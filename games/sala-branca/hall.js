@@ -1,9 +1,9 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {table,areca} from "./atelier.js";
-import {hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
+import {blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=flow13';
+import {station,cabin} from './campaign-lift.js?v=flow17';
 import {bindLeaf,pushLeaf,pushSideLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -97,9 +97,9 @@ stone=(position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),lengt
   return material;
 }
 
-export function createHall(scene,solids,tree) {
+export function createHall(scene,solids,tree,blank=false) {
   const site=new T.Group();
-  site.position.z=hallCenter;
+  site.position.z=blank?blankZ+4:hallCenter;
   scene.add(site);
   const finish=finishes(site.position.z,true);
   const materials={
@@ -123,7 +123,7 @@ export function createHall(scene,solids,tree) {
     if(paint==='trim') solids.push(mesh);
     return mesh;
   }
-  const shell=hallShell.map(p=>{
+  const shell=blank?blankShell:hallShell.map(p=>{
     if(p.x>=.7 && p.x<=13.3 && p.z< -9) {
       if(p.paint==='floor') return {...p,paint:'basalt'};
       if(p.paint==='wall') return {...p,paint:p.h===7?'honey':'marble'};
@@ -131,15 +131,17 @@ export function createHall(scene,solids,tree) {
     return p;
   });
   // Revestimento só na face interna da parede da entrada.
+  if(!blank) {
   for(const side of [-1,1]) box(7+side*3.33,3.5,-9.011,5.34,7,.022,'honey');
   box(7,4.825,-9.011,1.32,4.35,.022,'honey');
+  }
   for(const paint of new Set(shell.map(p=>p.paint))) {
     const parts=shell.filter(p=>p.paint===paint);
     const batch=new T.InstancedMesh(cube,materials[paint],parts.length);
     parts.forEach(({x,y,z,w,h,d},i)=>batch.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)));
     site.add(batch);
   }
-  for(const {x,y,z,w,d,riseX,riseZ,thickness=1.22} of [...parapets,...undersides]) {
+  if(!blank) for(const {x,y,z,w,d,riseX,riseZ,thickness=1.22} of [...parapets,...undersides]) {
     const geo=new T.BoxGeometry(w,thickness,d);
     geo.applyMatrix4(new T.Matrix4().makeShear(riseX,0,0,0,0,riseZ));
     const mesh=new T.Mesh(geo,materials.bench);
@@ -149,6 +151,8 @@ export function createHall(scene,solids,tree) {
   const lifts=[];
   for(const s of [-1,1]) {
     if(s>0) box(6,.095,7.987,84,.19,.024,'trim');
+    box(-35.94,1.61,s*1.81,.12,3.22,.22,'trim');
+    if(blank) continue;
     const end=new T.Group();
     end.rotation.y=Math.PI;
     end.position.set(12,0,0);
@@ -160,9 +164,8 @@ export function createHall(scene,solids,tree) {
     const doors=cabin(car,solids);
     doors.open(0);
     lifts[s>0?0:1]={...panel,...doors};
-    box(-35.94,1.61,s*1.81,.12,3.22,.22,'trim');
   }
-  if(hallStaircase) {
+  if(!blank && hallStaircase) {
   const landing=new T.Group();
   landing.position.set(54,10.24,-16.5);
   site.add(landing);
@@ -179,6 +182,33 @@ export function createHall(scene,solids,tree) {
   for(const x of [-29.5,-18,-8,2,12,22,32,42.5]) {
     box(x,hallHeight-.04,0,.56,.08,12.6,'trim');
     box(x,hallHeight-.09,0,.24,.02,12.1,'lamp');
+  }
+  for(const {x,side,width,base,top} of hallColumns) {
+    const profile=new T.Shape([[0,0],[base,0],[top,hallHeight],[0,hallHeight]]
+      .map(([u,y])=>new T.Vector2(u,y)));
+    const geometry=new T.ExtrudeGeometry(profile,{depth:width,bevelEnabled:false});
+    // As normais e a projeção do concreto precisam usar os mesmos eixos da sala.
+    geometry.rotateY(side*Math.PI/2);
+    const pillar=new T.Mesh(geometry,materials.bench);
+    pillar.position.set(x-side*width/2,0,side*8);
+    site.add(pillar);
+    solids.push(pillar);
+  }
+  let stairShade=0;
+  function light(active,ambient,sun){
+    site.visible=active;
+    if(!active) return;
+    scene.background=null;
+    ambient.color.setHex(0xfff2d8);
+    ambient.groundColor.setHex(0xc4bcae);
+    ambient.intensity=1.48-.93*stairShade;
+    ambient.color.lerp(new T.Color(0xe3edff),stairShade);
+    ambient.groundColor.lerp(new T.Color(0x98a5b4),stairShade);
+    sun.intensity=0;
+  }
+  if(blank) {
+    site.updateMatrixWorld(true);
+    return {site,light,step(){}};
   }
   for(const [x,z] of hallPlants) {
     const plant=tree.clone();
@@ -208,17 +238,6 @@ export function createHall(scene,solids,tree) {
   seat.unshift([-8.365,7.99]);
   seat.push([8.365,7.99]);
   for(const x of waitingSeats) slab(seat,.34,.21,'bench',.035).position.x=x;
-  for(const {x,side,width,base,top} of hallColumns) {
-    const profile=new T.Shape([[0,0],[base,0],[top,hallHeight],[0,hallHeight]]
-      .map(([u,y])=>new T.Vector2(u,y)));
-    const geometry=new T.ExtrudeGeometry(profile,{depth:width,bevelEnabled:false});
-    // As normais e a projeção do concreto precisam usar os mesmos eixos da sala.
-    geometry.rotateY(side*Math.PI/2);
-    const pillar=new T.Mesh(geometry,materials.bench);
-    pillar.position.set(x-side*width/2,0,side*8);
-    site.add(pillar);
-    solids.push(pillar);
-  }
   function counter(y,h,paint,inset) {
     const points=[];
     for(const side of [-1,1]) {
@@ -287,18 +306,28 @@ export function createHall(scene,solids,tree) {
     }
   }
   } else {
-    // Bebedouro duplo em pedra, calha de aço escovado e bicas baixas.
-    box(27,1.16,-7.966,2.06,.37,.06,'bench');
-    box(27,.994,-7.69,2.07,.036,.62,'nickel');
-    box(27,1.015,-7.665,1.87,.014,.37,'basalt');
-    for(const side of [-1,1]) {
-      const x=27+side*.5;
-      round(x,1.13,-7.88,.037,.24,'nickel');
-      box(x,1.24,-7.77,.074,.05,.24,'nickel');
-      round(x,1.21,-7.665,.025,.05,'nickel');
-      round(x,1.024,-7.665,.064,.006,'nickel');
-      round(x,1.028,-7.665,.045,.004,'trim');
-      round(x+.12,1.036,-7.89,.04,.048,'nickel');
+    const fern=areca(5);
+    for(const x of fountainPots) {
+      const pot=fern.clone();
+      pot.position.set(x,0,-7.48);
+      pot.scale.setScalar(.64);
+      pot.rotation.y=x;
+      site.add(pot);
+    }
+    for(const cx of fountains) {
+      box(cx,1.21,-7.96,2.44,.39,.078,'bench');
+      box(cx,1.04,-7.62,2.46,.05,.76,'nickel');
+      box(cx,1.07,-7.59,2.23,.015,.46,'basalt');
+      box(cx,.12,-7.233,2.41,.055,.016,'trim');
+      for(const side of [-1,1]) {
+        const x=cx+side*.58;
+        round(x,1.20,-7.87,.037,.27,'nickel');
+        box(x,1.324,-7.73,.074,.05,.30,'nickel');
+        round(x,1.29,-7.595,.025,.05,'nickel');
+        round(x,1.08,-7.59,.064,.006,'nickel');
+        round(x,1.085,-7.59,.045,.004,'trim');
+        round(x+.12,1.09,-7.87,.04,.048,'nickel');
+      }
     }
   }
   for(const side of [-1,1]) {
@@ -306,7 +335,6 @@ export function createHall(scene,solids,tree) {
     lamp.position.set(6.6,4.6,-14.5+side*2.4);
     site.add(lamp);
   }
-  let stairShade=0;
   function round(x,y,z,r,h,paint) {
     const mesh=new T.Mesh(new T.CylinderGeometry(r,r,h,48),materials[paint]);
     mesh.position.set(x,y,z);
@@ -510,15 +538,5 @@ export function createHall(scene,solids,tree) {
       pivots[i].updateMatrixWorld(true);
     });
   }
-  return {site,lifts,step,light(active,ambient,sun){
-    site.visible=active;
-    if(!active) return;
-    scene.background=null;
-    ambient.color.setHex(0xfff2d8);
-    ambient.groundColor.setHex(0xc4bcae);
-    ambient.intensity=1.48-.93*stairShade;
-    ambient.color.lerp(new T.Color(0xe3edff),stairShade);
-    ambient.groundColor.lerp(new T.Color(0x98a5b4),stairShade);
-    sun.intensity=0;
-  }};
+  return {site,lifts,step,light};
 }

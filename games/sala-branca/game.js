@@ -1,9 +1,9 @@
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=flow13';
-import {createHall} from './hall.js?v=flow13';
-import {hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
+import {campaignLift} from './campaign-lift.js?v=flow17';
+import {createHall} from './hall.js?v=flow17';
+import {blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
 import {createEntrance} from './entrance.js?v=flow13';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
@@ -185,6 +185,11 @@ const player=new Player();
 const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,destination=>{
   weapon.checkpoint();
   scene.remove(entrance.site);
+  if(destination===blankZ) {
+    yaw=-Math.PI/2; pitch=0;
+    entrance=createHall(scene,solids,null,true);
+    return;
+  }
   if(destination===hallZ) {
     entrance=createHall(scene,solids,areca());
     shuttle.connect(entrance.lifts);
@@ -252,7 +257,7 @@ function draw(dt=0) {
     focusDoor();
   }
   if(inAtrium) { shuttle.view(); sluice?.view(); }
-  if(inAtrium && Math.abs(player.z-hallCenter)>32) renderField(renderer,scene,camera,sluice);
+  if(inAtrium && Math.abs(player.z-blankZ)>32 && Math.abs(player.z-hallCenter)>32) renderField(renderer,scene,camera,sluice);
   else bar.drink.world(renderer,scene);
   if(panel.hidden) bar.drink.draw(renderer);
   if(panel.hidden) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
@@ -275,7 +280,7 @@ function jumpToStage(id) {
     yaw=0; pitch=.095;
   } else {
     yaw=-Math.PI/2;
-    shuttle.startAt(id==='hall'?hallZ:arrivalZ,id==='lab');
+    shuttle.startAt(id==='hall'?hallZ:id==='blank'?blankZ:arrivalZ,id==='lab');
   }
 }
 const requested=new URL(location.href).searchParams.get('fase');
