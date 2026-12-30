@@ -1025,9 +1025,11 @@ export const receptionArc=z=>72.25+2.15*(z/3.45)**2;
   const center=blankZ+4;
   const solid=(x,z,w,d,h,base=0)=>atriumBox(x,center+z-atriumZ,w,d,level+h,level+base);
   for(const s of [-1,1]){
-    solid(waitingHall.seat,s*13.6,2.44,.8,.55,.34);
-    solid(waitingHall.water,s*13.62,2.44,.76,1.07);
-    roundPot(waitingHall.fern,center+s*13.28,.45,.78,level);
+    if(s>0){
+      solid(waitingHall.seat,s*13.6,2.44,.8,.55,.34);
+      solid(waitingHall.water,s*13.62,2.44,.76,1.07);
+      roundPot(waitingHall.fern,center+s*13.28,.45,.78,level);
+    }
     roundPot(waitingHall.palm,center+s*13.14,.54,.936,level);
     for(const x of waitingHall.lifts) solid(x,s*13.88,4.4,.24,3.7);
   }
@@ -1045,8 +1047,8 @@ export const receptionArc=z=>72.25+2.15*(z/3.45)**2;
   }
 }
 
-// Passarela aberta sobre os elevadores do átrio.
-export const gallery={start:41.5,n:26,tread:.39,rise:.17,z:-9.65,width:2.4};
+// Passarela lateral antes do primeiro pilar.
+export const gallery={start:39.6,n:8,tread:.4,rise:.16,z:-12.5,width:3,finish:47.7,door:45.2};
 const {start:gx,n:gn,tread:gt,rise:gr,z:gz,width:gw}=gallery;
 gallery.end=gx+gn*gt;
 gallery.y=level+gn*gr;
@@ -1054,12 +1056,11 @@ for(let i=0;i<gn;i++){
   blankBox(gx+(i+.5)*gt,level+(i+1)*gr-.09,gz,gt,.18,gw,'floor');
   Object.assign(pieces.at(-1),{stairs:true,stepRise:gr,stepRun:gt});
 }
-blankBox((gallery.end+62)/2,gallery.y-.13,-11.2,62-gallery.end,.26,5.6,'floor');
-for(const s of [-1,1]){
-  atriumBox((gx+gallery.end)/2,blankZ+4-atriumZ+gz+s*gw/2,gn*gt,.08,level+gn*gr/2+1.05,level+gn*gr/2-.1);
-  Object.assign(pieces.at(-1),{railX:gr/gt,handrail:true});
-}
-for(const [x,z,w,d] of [[(gallery.end+62)/2,-8.42,62-gallery.end,.08],[62,-11.2,.08,5.6],[gallery.end,-12.43,.08,3.12]]){
+const landingWidth=gallery.finish-gallery.end,landingX=gallery.end+landingWidth/2;
+blankBox(landingX,gallery.y-.13,gz,landingWidth,.26,gw,'floor');
+atriumBox((gx+gallery.end)/2,blankZ+4-atriumZ+gz+gw/2,gn*gt,.08,level+gn*gr/2+1.05,level+gn*gr/2-.1);
+Object.assign(pieces.at(-1),{railX:gr/gt,handrail:true});
+for(const [x,z,w,d] of [[landingX,gz+gw/2,landingWidth,.08],[gallery.finish,gz,.08,gw]]){
   atriumBox(x,blankZ+4-atriumZ+z,w,d,gallery.y+1.05,gallery.y);
   pieces.at(-1).handrail=true;
 }

@@ -4,8 +4,8 @@ import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=flow54';
-import {createHall} from './hall.js?v=flow54';
+import {campaignLift} from './campaign-lift.js?v=flow57';
+import {createHall} from './hall.js?v=flow57';
 import {blueZ,upperDeck,shutterX,blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
 import {createEntrance} from './entrance.js?v=flow54';
 import {createBar} from "./bar.js";
@@ -207,7 +207,6 @@ const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destina
   if(destination===blankZ) {
     yaw=-Math.PI/2; pitch=0;
     wing.station(-arrivalSide);
-    weapon.employeeSpare();
     entrance=createHall(scene,solids,null,true,arrivalSide,(event,speed)=>{
       if(event==="caster")wind.burst(event,1,0,false,1,speed);
       else if(event==="deploy") wing.deploy();

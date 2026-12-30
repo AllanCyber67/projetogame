@@ -2466,10 +2466,10 @@ for(const n of [0,1,3]){
 }
 
 for(const run of [false,true]){
-  const p=Object.assign(new Player(),{x:40,y:upperDeck.level,z:blankZ+4});
+  const p=Object.assign(new Player(),{x:38.7,y:upperDeck.level,z:blankZ+4});
   for(let i=0;i<480 && p.z>blankZ+4+gallery.z;i++)p.step({z:-1});
-  for(let i=0;i<700 && p.x<54;i++)p.step({x:1,run});
-  if(p.x<54 || Math.abs(p.y-gallery.y)>.01)throw Error('Acesso à varanda de serviço');
+  for(let i=0;i<700 && p.x<gallery.door;i++)p.step({x:1,run});
+  if(p.x<gallery.door || Math.abs(p.y-gallery.y)>.01)throw Error('Acesso à varanda de serviço');
 }
 
 // Um bloqueio distante e sem dimensões não pode capturar o salto com W.

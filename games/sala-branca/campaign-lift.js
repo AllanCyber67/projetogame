@@ -225,7 +225,9 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     state=next;
     if(effect) sound(effect);
   }
+  const serviceTarget=()=> (destination===blankZ?upperDoor:lowerDoor)?.focus(camera);
   function press(pass=false) {
+    if(serviceTarget()?.tryOpen())return true;
     const button=landingTarget();
     if(button){pressed=button;flash=.34;sound('call');return true;}
     const index=upperTarget();
@@ -262,7 +264,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
       car.position.z=atriumZ+4;
       for(const ride of rides){ride.door.open(0);ride.stop.top=3.2;ride.age=-1;}
       lowerDoor.unlock();
-      Object.assign(player,new player.constructor(),{x:0,z:atriumZ-35.42,eye:1.53});
+      Object.assign(player,new player.constructor(),{x:0,z:atriumZ-34.15,eye:1.53});
       onArrival(atriumZ);
       change('emerge');
     }
@@ -403,6 +405,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     }
   }
   function view() {
+    serviceTarget();
     if(lifts) {const index=upperTarget();lifts.forEach((l,i)=>l.focus.visible=i===index);}
     const button=landingTarget();
     for(const b of [...buttons,...blackout])b.focus.visible=b===button;

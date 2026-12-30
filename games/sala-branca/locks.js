@@ -10,7 +10,7 @@ export function createLock({access,parent,sound,credential,unlock,shake}){
   }
   const panel=credential && credential!=='key'
     ? access.mount(parent,{...credential,onUnlock:release}) : null;
-  return {panel,get locked(){return locked;},
+  return {panel,release,get locked(){return locked;},
     tryOpen(hasKey){
       if(!locked)return false;
       if(credential==='key' && hasKey){release();sound('relay');return true;}

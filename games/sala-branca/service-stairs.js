@@ -1,3 +1,4 @@
+import {createLock} from './locks.js?v=57';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {blankZ,atriumZ,gallery,upperDeck,pieces} from './room.js';
 
@@ -10,33 +11,41 @@ function part(parent,color,x,y,z,w,h,d){
 const metal=0x484943,edge=0x99896e;
 function sign(parent){
   const c=document.createElement('canvas');
-  c.width=1024;c.height=192;
-  const ctx=c.getContext('2d');
-  ctx.fillStyle='#103d32';ctx.fillRect(0,0,1024,192);
-  ctx.fillStyle=ctx.strokeStyle='#f9fff2';ctx.lineWidth=4;
-  ctx.strokeRect(7,7,1010,178);
-  ctx.beginPath();ctx.moveTo(36,149);
-  for(let i=0;i<4;i++){ctx.lineTo(66+i*29,149-i*28);ctx.lineTo(66+i*29,121-i*28);}
-  ctx.lineWidth=11;ctx.stroke();
-  ctx.font='bold 68px sans-serif';ctx.fillText('ESCADA DE SERVIÇO',200,95);
-  ctx.font='bold 33px sans-serif';ctx.fillText('ACESSO RESTRITO   •   FUNCIONÁRIOS',204,148);
+  c.width=512;c.height=256;
+  const ctx=c.getContext('2d'),white='#f6fae6',green='#104633';
+  ctx.fillStyle=green;ctx.fillRect(0,0,512,256);
+  ctx.fillStyle=ctx.strokeStyle=white;ctx.lineWidth=3;
+  ctx.beginPath();ctx.roundRect(7,7,498,242,10);ctx.stroke();
+  ctx.fillRect(59,25,140,206);
+  ctx.beginPath();ctx.moveTo(246,46);
+  for(let i=0;i<4;i++){ctx.lineTo(292+i*43,46+i*41);ctx.lineTo(292+i*43,87+i*41);}
+  ctx.lineTo(473,210);ctx.lineWidth=16;ctx.stroke();
+  ctx.strokeStyle=ctx.fillStyle=green;
+  ctx.beginPath();ctx.arc(154,52,17,0,Math.PI*2);ctx.fill();
+  ctx.lineJoin=ctx.lineCap='round';
+  for(const [width,path] of [[19,[74,109,96,79,144,79,178,109,203,109]],
+    [35,[143,85,116,132]],[25,[118,129,101,179,48,179]],[26,[120,129,166,207]]]){
+    ctx.beginPath();ctx.lineWidth=width;
+    for(let i=0;i<path.length;i+=2)ctx.lineTo(path[i],path[i+1]);
+    ctx.stroke();
+  }
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
-  part(parent,0x23382f,0,3.19,.1,3.12,.61,.1);
-  const face=new T.Mesh(new T.PlaneGeometry(3.08,.5775),new T.MeshBasicMaterial({map}));
-  face.position.set(0,3.19,.152);parent.add(face);
+  part(parent,0x23382f,0,3.29,0,1.7,.87,.07);
+  const face=new T.Mesh(new T.PlaneGeometry(1.66,.83),new T.MeshBasicMaterial({map}));
+  face.position.set(0,3.29,.037);parent.add(face);
 }
 export function serviceDoor(site,access,solids,sound,upper=false){
   const root=new T.Group(),doors=[];
-  const x=upper?55:0,y=upper?gallery.y:0,z=upper?-12.9:-34.9;
+  const x=upper?gallery.door:0,y=upper?gallery.y:0,z=(upper?-14:-36)+.095;
   site.add(root);root.position.set(x,y,z);
   sign(root);
   const worldZ=z+(upper?blankZ+4:atriumZ);
   const stop={x,width:2.8,depth:.18,shell:true,left:x-1.4,right:x+1.4,front:worldZ+.09,back:worldZ-.09,top:y+2.7,thickness:2.7,slope:0};
   pieces.push(stop);
-  part(root,metal,0,2.74,-.48,3.04,.18,1.25);
-  part(root,0x131815,0,1.34,-1.05,2.88,2.68,.05);
+  part(root,metal,0,2.74,0,3.04,.18,.22);
+  part(root,0x131815,0,1.34,-.08,2.88,2.68,.02);
   for(const s of [-1,1]){
-    solids.push(part(root,metal,s*1.47,1.34,-.48,.16,2.68,1.25));
+    solids.push(part(root,metal,s*1.47,1.34,0,.16,2.68,.22));
     const leaf=new T.Group();root.add(leaf);doors.push(leaf);
     leaf.position.x=s*1.39;
     solids.push(part(leaf,0x82867e,-s*.695,1.33,0,1.384,2.64,.095));
@@ -46,14 +55,41 @@ export function serviceDoor(site,access,solids,sound,upper=false){
     part(leaf,0x20332f,-s*.695,1.91,.054,.33,.59,.02);
     part(leaf,0x526e67,-s*.695,1.91,.069,.25,.51,.02);
   }
-  part(root,metal,1.79,1.34,-.47,.51,.67,1.18);
+  part(root,metal,1.79,1.34,0,.51,.67,.2);
   part(root,0xe6b438,1.79,1.63,.13,.46,.048,.04);
-  let opening=false,t=0;
-  function unlock(){opening=true;sound('doors');}
-  access.mount(root,{accept:w=>w.cardInHand==='employee',onUnlock:unlock}).position.set(1.79,1.34,.13);
+  let t=0;
+  const lock=createLock({parent:root,access,sound,credential:{accept:w=>w.cardInHand==='employee'},
+    shake(offset){for(const leaf of doors)leaf.position.z=offset;root.updateWorldMatrix(true,true);},
+    unlock(){sound('doors');}
+  });
+  lock.panel.position.set(1.79,1.34,.13);
+  const border=new T.Group();
+  root.add(border);border.visible=false;
+  const white=new T.MeshBasicMaterial({color:0xffffff,toneMapped:false});
+  for(const s of [-1,1]){
+    part(border,metal,s*1.37,1.33,.1,.032,2.62,.012).material=white;
+    part(border,metal,0,1.33+s*1.3,.1,2.76,.032,.012).material=white;
+  }
   root.updateWorldMatrix(true,true);
-  return {unlock,step(dt,p){
-    if(!opening)return false;
+  const ray=new T.Raycaster(),point=new T.Vector3();
+  function focus(camera){
+    border.visible=false;
+    if(!lock.locked || Math.abs(camera.position.z-worldZ)>6)return;
+    camera.updateWorldMatrix(true,false);
+    ray.setFromCamera({x:0,y:0},camera);
+    const {origin,direction}=ray.ray;
+    const distance=(worldZ-origin.z)/direction.z;
+    if(!(distance>0 && distance<=6))return;
+    ray.ray.at(distance,point);
+    if(Math.abs(point.x-x)>1.39 || point.y<y || point.y>y+2.66)return;
+    ray.far=Math.max(0,distance-.17/Math.abs(direction.z));
+    if(ray.intersectObjects(solids,false).length)return;
+    border.visible=true;
+    return lock;
+  }
+  return {unlock:lock.release,focus,step(dt,p){
+    lock.step(dt);
+    if(lock.locked)return false;
     if(t<1){
       t=Math.min(1,t+dt*1.8);
       doors.forEach((m,i)=>{m.rotation.y=(i?1:-1)*T.MathUtils.smoothstep(t,0,1)*1.21;});
@@ -77,12 +113,12 @@ export function balcony(site){
       m.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),new T.Vector3(u-x,top-bottom,v-z).normalize());
     }
   }
-  for(const s of [-1,1])rail(start,z+s*width/2,end,z+s*width/2,base,y);
-  rail(end,-8.42,62,-8.42,y,y);
-  rail(end,-10.86,end,-14,y,y);
-  rail(62,-8.42,62,-14,y,y);
-  for(const x of [52,56,61]){
-    part(site,metal,x,y-.37,-11.2,.19,.23,5.6);
-    part(site,metal,x,y-1.09,-12.33,.15,.16,3.44).rotation.x=-.45;
+  const front=z+width/2;
+  rail(start,front,end,front,base,y);
+  rail(end,front,gallery.finish,front,y,y);
+  rail(gallery.finish,front,gallery.finish,z-width/2,y,y);
+  for(const x of [end+.15,gallery.finish-.15]){
+    part(site,metal,x,y-.33,z,.15,.14,width);
+    part(site,metal,x,(base+y-.4)/2,front-.18,.14,y-base-.4,.14);
   }
 }

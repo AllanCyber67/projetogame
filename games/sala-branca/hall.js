@@ -7,7 +7,7 @@ import {table,areca} from "./atelier.js";
 import {blueZ,blueShell,waitingHall,receptionArc,cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,postDesk,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=flow54';
+import {station,cabin} from './campaign-lift.js?v=flow57';
 import {bindLeaf,pushLeaf,pushSideLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -300,14 +300,17 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
       seat.rotation.y=angle;
     }
     for(const s of [-1,1]){
-      waitingBench(seatX,s*14,s<0?Math.PI:0);
-      const fountain=new T.Group();
-      fountain.rotation.y=s>0?Math.PI:0;
-      fountain.position.set(water,level,s*6);
-      site.add(fountain);
-      waterStations([0],[],[],fountain);
-      box(water,level+.51,s*13.62,2.44,1.02,.76,'bench');
+      if(s>0){
+        waitingBench(seatX,s*14,s<0?Math.PI:0);
+        const fountain=new T.Group();
+        fountain.rotation.y=s>0?Math.PI:0;
+        fountain.position.set(water,level,s*6);
+        site.add(fountain);
+        waterStations([0],[],[],fountain);
+        box(water,level+.51,s*13.62,2.44,1.02,.76,'bench');
+      }
       for(const [model,x,z,size] of [[low,fern,13.28,1],[high,palm,13.14,1.2]]){
+        if(s<0 && model===low)continue;
         const plant=model.clone();
         plant.position.set(x,level,s*z);
         plant.scale.setScalar(size);
