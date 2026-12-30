@@ -4,8 +4,8 @@ import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=flow54';
-import {createHall} from './hall.js?v=flow54';
+import {campaignLift} from './campaign-lift.js?v=flow55';
+import {createHall} from './hall.js?v=flow55';
 import {blueZ,upperDeck,shutterX,blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
 import {createEntrance} from './entrance.js?v=flow54';
 import {createBar} from "./bar.js";
@@ -27,7 +27,7 @@ scene.add(lobby,missionSet);
 const camera=new T.PerspectiveCamera(72,1,.045,145);
 const renderField=fieldView();
 const renderer=new T.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;
@@ -310,7 +310,12 @@ function draw(dt=0) {
   if(panel.hidden && !access.active) weapon.draw(renderer,dt,yaw,pitch,body,keys.has('KeyQ'));
 }
 function resize() {
-  renderer.setSize(innerWidth,innerHeight);
+  if(graphicsLost || !innerWidth || !innerHeight)return;
+  // Limita a memória dos buffers em telas grandes e com escala do sistema.
+  renderer.setDrawingBufferSize(innerWidth,innerHeight,
+    Math.min(devicePixelRatio,restored?1:1.75,Math.sqrt(3000000/(innerWidth*innerHeight))));
+  renderer.domElement.style.width=innerWidth+'px';
+  renderer.domElement.style.height=innerHeight+'px';
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   draw();
@@ -346,11 +351,51 @@ stage.value='';
 stage.options[1].hidden=!started;
 stage.options[0].textContent=started?'Continuar':'Lobby de testes';
 stage.onchange=()=>button.textContent=stage.value?'Iniciar fase':started?'Continuar':'Entrar na sala';
+let graphicsLost=false,restored=false;
+const defeat=document.createElement('aside');
+defeat.hidden=true;
+defeat.style.cssText='position:fixed;inset:45% 0 auto;text-align:center;color:white;z-index:1;pointer-events:none;text-shadow:0 2px 6px black';
+defeat.textContent='Você morreu · Pressione Enter para reiniciar';
+document.body.append(defeat);
+renderer.domElement.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();
+  graphicsLost=true;
+  keys.clear();
+  document.exitPointerLock();
+  panel.hidden=false;
+  button.disabled=true;
+  button.textContent='Recuperando imagem…';
+});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{
+  graphicsLost=false;
+  restored=true;
+  renderer.shadowMap.needsUpdate=true;
+  resize();
+  button.disabled=false;
+  button.textContent='Continuar';
+});
+// Um erro no quadro não pode deixar a simulação correndo sem imagem.
+addEventListener('error',event=>{
+  if(graphicsLost || !panel.hidden || !event.filename)return;
+  const file=event.filename.split('?')[0].split('/').pop();
+  panel.hidden=false;
+  keys.clear();
+  document.exitPointerLock();
+  let notice=panel.querySelector('[role=alert]');
+  if(!notice){
+    notice=document.createElement('p');
+    notice.setAttribute('role','alert');
+    button.before(notice);
+  }
+  notice.textContent='Jogo pausado por erro em '+file+' (linha '+event.lineno+'). '+event.message;
+  panel.scrollTop=0;
+});
 addEventListener('resize',resize);
 resize();
 button.disabled=false;
 button.textContent=started?'Entrar na fase':'Entrar na sala';
 button.onclick=async()=>{
+  panel.querySelector('[role=alert]')?.remove();
   if(stage.value && started) {
     const url=new URL(location.href);
     url.searchParams.set('fase',stage.value);
@@ -408,7 +453,7 @@ volume.oninput=()=>{
 };
 document.addEventListener('pointerlockchange',()=>{
   panel.hidden=document.pointerLockElement===renderer.domElement;
-  button.textContent='Continuar';
+  if(!graphicsLost)button.textContent='Continuar';
   keys.clear();
   weapon.aim(false);weapon.stop();
   if (!panel.hidden) {
@@ -440,12 +485,12 @@ addEventListener('keydown',e=>{
   if (!panel.hidden) return;
   e.preventDefault();
   if (e.code==='Escape') document.exitPointerLock();
-  if(access.active){
+  if(!wing.dead && !shuttle.dead && access.active){
     if(access.entering || (e.repeat && access.locked))return;
     access.close();
     if(e.code==='KeyE' || e.code==='Escape')return;
   }
-  if(!e.repeat && e.code==='KeyE' && !shuttle.dead && readPanel())return;
+  if(!e.repeat && e.code==='KeyE' && !wing.dead && !shuttle.dead && readPanel())return;
   if(wing.dead || shuttle.dead) {
     if((e.code==="Enter" || e.code==="NumpadEnter") && !e.repeat) {
       if(shuttle.dead) {
@@ -488,7 +533,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code));
 function frame(now) {
   requestAnimationFrame(frame);
-  if (!panel.hidden) return;
+  if (graphicsLost || !panel.hidden) return;
   const dt=Math.min(.25,Math.max(0,(now-last)/1000));
   if(access.locked){last=now;elapsed=0;if(!access.idle)draw(Math.min(dt,.1));return;}
   elapsed+=dt;
@@ -560,6 +605,11 @@ function frame(now) {
     elapsed-=tick;
   }
   wing.update(dt,yaw);
+  const dead=wing.dead || shuttle.dead;
+  if(defeat.hidden===dead){
+    defeat.hidden=!dead;
+    if(dead){keys.clear();weapon.stop();wind.stop();access.cancel();}
+  }
   document.querySelector('#cover').toggleAttribute('hidden',wing.dead || !wing.concealed());
   soundtrack(dt);
   if(player.z<=-69 && (player.z> -170 || Math.abs(player.z-hallCenter)<32)) bar.sync();

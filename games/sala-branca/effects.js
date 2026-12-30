@@ -80,7 +80,7 @@ export function combatEffects(scene) {
     }
     flash.intensity*=Math.exp(-dt*29);
     fade=hp>0?0:Math.min(1,fade+dt/.48);
-    blackout.style.opacity=fade*fade;
+    blackout.style.opacity=.65*fade*fade;
     const wound=1-hp/100;
     canvas.style.opacity=wound?Math.min(1,wound*1.45):0;
     canvas.style.backgroundColor='rgba(0,0,0,'+wound*wound*(hp ? .91 : .38)+')';

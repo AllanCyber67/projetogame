@@ -346,11 +346,14 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     }
     if(state==='done' && player.y<(destination===hallZ ? -22 : -3)) {
       falling+=dt;
-      black.style.opacity=ease((falling-.27)/.96);
+      black.style.opacity=.75*ease((falling-.27)/.96);
       if(falling>=1.23 && !dead) {
         dead=true;
         sound('ring');
       }
+    } else if(falling){
+      falling=0;
+      black.style.opacity=0;
     }
     if(state==='idle'){
       for(const [i,r] of rides.entries()){
