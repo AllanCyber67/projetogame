@@ -1,3 +1,4 @@
+import {bindLeaf,pushLeaf} from './doors.js';
 import {createLock} from './locks.js?v=57';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {blankZ,atriumZ,gallery,upperDeck,pieces} from './room.js';
@@ -39,29 +40,40 @@ export function serviceDoor(site,access,solids,sound,upper=false){
   const x=upper?gallery.door:0,y=upper?gallery.y:0,z=(upper?-14:-36)+.095;
   site.add(root);root.position.set(x,y,z);
   sign(root);
+  corridorDetails(site,upper);
   const worldZ=z+(upper?blankZ+4:atriumZ);
   const stop={x,width:2.8,depth:.18,shell:true,left:x-1.4,right:x+1.4,front:worldZ+.09,back:worldZ-.09,top:y+2.7,thickness:2.7,slope:0};
   pieces.push(stop);
   part(root,metal,0,2.74,0,3.04,.18,.22);
-  if(!upper)part(root,0x131815,0,1.34,-.08,2.88,2.68,.02);
+  const pair=[],hinges=[];
   for(const s of [-1,1]){
     solids.push(part(root,metal,s*1.47,1.34,0,.16,2.68,.22));
     const leaf=new T.Group();root.add(leaf);doors.push(leaf);
     leaf.position.x=s*1.39;
-    solids.push(part(leaf,0x82867e,-s*.695,1.33,0,1.384,2.64,.095));
-    part(leaf,metal,-s*.695,1.12,.062,1.1,.125,.045);
-    part(leaf,edge,-s*.695,1.13,.099,1,.066,.052);
-    part(leaf,metal,-s*.695,.16,.054,1.31,.24,.018);
-    part(leaf,0x20332f,-s*.695,1.91,.054,.33,.59,.02);
-    part(leaf,0x526e67,-s*.695,1.91,.069,.25,.51,.02);
+    const panel=part(leaf,0x82867e,-s*.695,1.33,0,1.384,2.64,.095);
+    const hinge={x:x+s*1.39,z:worldZ,base:y,side:s,width:1.39,angle:0,speed:0,service:true};
+    bindLeaf(panel,hinge,pair);
+    hinges.push(hinge);
+    solids.push(panel);
+    for(const face of [-1,1]){
+      part(leaf,metal,-s*.695,1.12,face*.062,1.1,.125,.045);
+      part(leaf,edge,-s*.695,1.13,face*.099,1,.066,.052);
+      part(leaf,metal,-s*.695,.16,face*.054,1.31,.24,.018);
+      part(leaf,0x20332f,-s*.695,1.91,face*.054,.33,.59,.02);
+      part(leaf,0x526e67,-s*.695,1.91,face*.069,.25,.51,.02);
+    }
   }
   part(root,metal,1.79,1.34,0,.51,.67,.2);
   part(root,0xe6b438,1.79,1.63,.13,.46,.048,.04);
-  let t=0;
+  function open(sign){
+    for(const hinge of hinges)Object.assign(hinge,{latched:sign,manual:false});
+    sound('doors');
+  }
   const lock=createLock({parent:root,access,sound,credential:{accept:w=>w.cardInHand==='employee'},
     shake(offset){for(const leaf of doors)leaf.position.z=offset;root.updateWorldMatrix(true,true);},
-    unlock(){sound('doors');}
+    unlock(){stop.top=y-.1;open(-1);}
   });
+  for(const hinge of hinges)hinge.lock=lock;
   lock.panel.position.set(1.79,1.34,.13);
   const border=new T.Group();
   root.add(border);border.visible=false;
@@ -87,21 +99,24 @@ export function serviceDoor(site,access,solids,sound,upper=false){
     border.visible=true;
     return lock;
   }
-  return {unlock:lock.release,focus,step(dt,p){
+  return {focus,unlock:lock.release,exit(){
+    if(lock.locked){
+      lock.release();
+      for(const hinge of hinges)hinge.latched=1;
+    }else open(1);
+  },step(dt,p){
     lock.step(dt);
     if(lock.locked)return false;
-    if(t<1){
-      t=Math.min(1,t+dt*1.8);
-      doors.forEach((m,i)=>{m.rotation.y=(i?-1:1)*T.MathUtils.smoothstep(t,0,1)*1.52;});
-      root.updateWorldMatrix(true,true);
-      if(t===1)stop.top=y-.1;
+    for(const [i,hinge] of hinges.entries()){
+      pushLeaf(hinge,p,dt);
+      doors[i].rotation.y=hinge.side*hinge.angle;
     }
-    return upper && t===1 && Math.abs(p.x-x)<1.45 && p.z<worldZ-5.8;
+    if(hinges.some(h=>h.speed))root.updateWorldMatrix(true,true);
+    return upper && Math.abs(p.x-x)<1.45 && p.z<worldZ-5.25;
   }};
 }
 
-export function balcony(site){
-  const {start,end,z,width,y}=gallery,base=upperDeck.level;
+function rails(site){
   function rail(x,z,u,v,bottom,top){
     const length=Math.hypot(u-x,v-z),n=Math.ceil(length/1.65);
     for(let i=0;i<=n;i++){
@@ -113,19 +128,28 @@ export function balcony(site){
       m.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),new T.Vector3(u-x,top-bottom,v-z).normalize());
     }
   }
+  return rail;
+}
+export function balcony(site){
+  const rail=rails(site);
+  const {start,end,z,width,y}=gallery,base=upperDeck.level;
   const front=z+width/2;
-  part(site,metal,(end+gallery.finish)/2,base+.05,front+.006,gallery.finish-end,.1,.015);
   rail(start,front,end,front,base,y);
   rail(end,front,gallery.finish,front,y,y);
   rail(gallery.finish,front,gallery.finish,z-width/2,y,y);
-  const x=gallery.door;
-  rail(x-1.4,-27.8,x+1.54,-27.8,y+1.92,y+1.92);
-  for(const s of [-1,1]){
-    const u=x+s*1.32;
-    rail(u,-15,u,-23,y,y);
-    rail(u,-23,u,-27.8,y,y-1.92);
-    rail(x+3+s*1.32,-23,x+3+s*1.32,-27.8,y,y+1.92);
+}
+function corridorDetails(parent,upper){
+  const site=new T.Group();
+  site.position.set(upper?gallery.door:0,upper?gallery.y:0,upper?0:-22);
+  parent.add(site);
+  const rail=rails(site),x=0,y=0;
+  for(const s of [-1,1])rail(s*1.32,-15,s*1.32,-23,0,0);
+  for(const h of [-3.84,0,3.84]){
+    rail(-1.4,-27.8,1.54,-27.8,h+1.92,h+1.92);
+    rail(1.32,-23,1.32,-27.8,h,h-1.92);
+    rail(1.68,-23,1.68,-27.8,h,h+1.92);
   }
+  rail(-1.32,-23,-1.32,-27.8,0,-1.92);
   for(const v of [-16.5,-20.5,-26]){
     const h=v===-26?5.86:3.12;
     part(site,metal,x,y+h,v,1.9,.08,.24);

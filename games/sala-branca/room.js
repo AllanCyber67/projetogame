@@ -396,7 +396,9 @@ export const stairRun=Array.from({length:55},(_,i)=>({z:36.4+i*.8,y:-(i+1)*.16})
 export const startStep=stairRun.at(-2);
 export const palms=[],piers=[];
 atriumBox(0,0,72,72,0,-1);
-atriumBox(0,-36.5,72,1,atriumHeight);
+export const groundStairs=[];
+for(const s of [-1,1])atriumBox(s*18.7,-36.5,34.6,1,atriumHeight);
+atriumBox(0,-36.5,2.8,1,atriumHeight,2.7);
 // Poço junto à escada. A cabine é repetida no espaço isolado da fase seguinte.
 export const arrivalZ=atriumZ-200;
 // Cada parada conserva seu próprio espaço e colisões.
@@ -1071,19 +1073,39 @@ for(const [x,z,w,d] of [[landingX,gz+gw/2,landingWidth,.08],[gallery.finish,gz,.
     blankBox((a+b)/2,warehouseHeight/2,-14.5,b-a,warehouseHeight,1,'wall');
   const lintel=y+2.7;
   blankBox(x,(warehouseHeight+lintel)/2,-14.5,2.8,warehouseHeight-lintel,1,'wall');
-  blankBox(x,y-.09,-18.5,2.8,.18,9,'floor');
-  blankBox(x,y+3.3,-19,3.2,.2,8,'ceiling');
-  for(const side of [-1,1]){
-    blankBox(x+side*1.5,y+1.6,-19,.2,3.2,8,'wall');
-    blankBox(x+1.5+side*3,y,-26.5,.2,12,7,'wall');
+  // A mesma caixa de escada aparece nas duas extremidades da transição.
+  function corridor(ground){
+    const shell=ground?groundStairs:blankShell;
+    const center=ground?atriumZ:blankZ+4;
+    const floor=ground?0:y,door=ground?0:x,origin=ground?-36:-14;
+    function block(u,h,v,w,height,d,paint='wall',solid=false){
+      const a=door+u,b=floor+h,c=origin+v;
+      shell.push({x:a,y:b,z:c,w,h:height,d,paint});
+      if(solid)atriumBox(a,center+c-atriumZ,w,d,b+height/2,b-height/2);
+    }
+    block(0,-.09,-4.5,2.8,.18,9,'floor',true);
+    block(0,3.3,-5,3.2,.2,8,'ceiling',true);
+    for(const side of [-1,1]){
+      block(side*1.5,1.6,-5,.2,3.2,8,'wall',true);
+      block(1.5+side*3,0,-12.5,.2,19,7);
+    }
+    // Impede alcançar o cenário de fundo mesmo em salto com impulso.
+    atriumBox(door,center+origin-8.68-atriumZ,2.8,.1,floor+3.3,floor);
+    block(3,0,-8.9,3,19,.2);
+    block(1.5,0,-16,6,19,.2);
+    block(1.5,9.5,-12.5,6,.2,7,'ceiling');
+    block(1.5,-9.5,-12.5,6,.2,7,'floor');
+    for(const h of [-3.84,0,3.84]){
+      for(let i=0;i<12;i++){
+        block(0,h-.16*(i+1)-.08,-9.2-i*.4,2.8,.16,.4,'floor');
+        block(3,h+.16*(i+1)-.08,-9.2-i*.4,2.8,.16,.4,'floor');
+      }
+      block(1.5,h+1.92-.1,-14.85,5.8,.2,2.1,'floor');
+      if(h)block(1.5,h-.1,-8.1,5.8,.2,1.8,'floor');
+    }
+    block(1.5,-5.86,-14.85,5.8,.2,2.1,'floor');
+    block(3,-.1,-8,2.9,.2,2,'floor');
   }
-  blankBox(x+3,y+2,-22.9,3,8,.2,'wall');
-  blankBox(x+1.5,y,-30,6,12,.2,'wall');
-  blankBox(x+1.5,y+6,-26.5,6,.2,7,'ceiling');
-  for(let i=0;i<12;i++){
-    blankBox(x,y-.16*(i+1)-.08,-23.2-i*.4,2.8,.16,.4,'floor');
-    blankBox(x+3,y+.16*(i+1)-.08,-23.2-i*.4,2.8,.16,.4,'floor');
-  }
-  for(const side of [-1,1])
-    blankBox(x+1.5,y+side*1.92-.1,-28.85,5.8,.2,2.1,'floor');
+  corridor(false);
+  corridor(true);
 }

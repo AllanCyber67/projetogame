@@ -90,7 +90,7 @@ function atSeam(ray,pair) {
   if(Math.abs(ray.direction.z)<1e-6) return;
   const t=(a.z-ray.origin.z)/ray.direction.z;
   const y=ray.origin.y+t*ray.direction.y;
-  if(t>0 && y>.02 && y<2.63 &&
+  if(t>0 && y>(a.base??0)+.02 && y<(a.base??0)+2.63 &&
       Math.abs(ray.origin.x+t*ray.direction.x-(a.x+b.x)/2)<.085) return t;
 }
 
@@ -139,7 +139,7 @@ export function doorFocus(camera,solids) {
   const local=new T.Ray(),inv=new T.Matrix4(),closest=new T.Vector3(),assist=new T.Raycaster();
   ray.far=reach;
   let selected=[];
-  return (click=false)=>{
+  return (click=false,serviceOnly=false)=>{
     for(const m of selected) swings.get(m).outline.visible=false;
     selected=[];
     camera.updateWorldMatrix(true,false);
@@ -190,6 +190,7 @@ export function doorFocus(camera,solids) {
       selected=[];
       return false;
     }
+    if(serviceOnly && !swings.get(selected[0]).leaf.service)return false;
     for(const mesh of selected) {
       const swing=swings.get(mesh);
       swing.outline.visible=true;
@@ -202,7 +203,7 @@ export function doorFocus(camera,solids) {
 // A folha é um segmento com espessura. Resolve o contato no plano da dobradiça.
 export function pushLeaf(leaf,player,dt) {
   if(leaf.lock?.locked)return;
-  const from=leaf.angle,radius=.36,width=1.32;
+  const from=leaf.angle,radius=.36,width=leaf.width??1.32;
   const u=(leaf.x-player.x)*leaf.side,v=player.z-leaf.z;
   if(leaf.hold>0) {
     leaf.latched=leaf.openSign;
@@ -215,7 +216,7 @@ export function pushLeaf(leaf,player,dt) {
   const limit=force || Math.abs(from)>1.57?3.04:1.57;
   let next=from+(target-from)*(1-Math.exp(-dt*(force?14:7)));
   if(Math.abs(next-target)<.0001) next=target;
-  if(player.y<2.65 && player.y> -1.8 && Math.hypot(u,v)<width+radius) {
+  if(player.y<(leaf.base??0)+2.65 && player.y>(leaf.base??0)-1.8 && Math.hypot(u,v)<width+radius) {
     const along=u*Math.cos(from)+v*Math.sin(from);
     const across=v*Math.cos(from)-u*Math.sin(from);
     const side=Math.sign(across)||leaf.contactSide||1;

@@ -258,20 +258,23 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     }
     missing=crossing && !blue;
     if(state==='stairs'){
-      black.style.opacity=ease(time/.65);
-      if(time<.72)return;
+      const progress=Math.max(time/.62,(blankZ+4-19.15-player.z)/2.8);
+      black.style.opacity=ease(progress);
+      if(progress<1)return;
       destination=atriumZ;stairs=true;
       car.position.z=atriumZ+4;
       for(const ride of rides){ride.door.open(0);ride.stop.top=3.2;ride.age=-1;}
-      lowerDoor.unlock();
-      Object.assign(player,new player.constructor(),{x:0,z:atriumZ-34.15,eye:1.53});
+      Object.assign(player,new player.constructor(),{x:0,z:atriumZ-38.25,eye:1.53});
       onArrival(atriumZ);
       change('emerge');
     }
     lowerDoor.step(dt,player);
     if(state==='emerge'){
-      black.style.opacity=1-ease((time-.18)/.72);
-      if(time>.95)change('done');
+      black.style.opacity=1-ease(time/.38);
+      if(time>=.34 && time-dt<.34)lowerDoor.exit();
+      player.x=0;
+      player.z=atriumZ-38.25+4.1*ease(time/1.45);
+      if(time>=1.45)change('done');
       return;
     }
     if(serviceTime>=0 && serviceTime<.72){

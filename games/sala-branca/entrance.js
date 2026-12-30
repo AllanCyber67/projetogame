@@ -3,7 +3,7 @@ import {buildCrossing} from './crossing.js?v=arc7';
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {contact} from './footprint.js';
-import {spans,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskZ,deskScale,receptionWalls,deskBounds} from './room.js';
+import {groundStairs,spans,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskZ,deskScale,receptionWalls,deskBounds} from './room.js';
 import {bindLeaf,pushSideLeaf} from './doors.js';
 
 export function deskDoor(origin=atriumZ,mesh=null) {
@@ -48,7 +48,13 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
 
   const H=atriumHeight;
   if(!upper) box(0,-.5,0,72,1,72,floor);
-  box(0,H/2,-36.5,74,H,1,white);
+  if(upper)box(0,H/2,-36.5,74,H,1,white);
+  else{
+    for(const side of [-1,1])box(side*19.2,H/2,-36.5,35.6,H,1,white);
+    box(0,(H+2.7)/2,-36.5,2.8,H-2.7,1,white);
+    for(const {x,y,z,w,h,d,paint} of groundStairs)
+      box(x,y,z,w,h,d,paint==='floor'?floor:white);
+  }
   box(-36.5,H/2+1.6,0,1,H-3.2,72,white);
   if(upper)box(-36.5,1.6,-16.85,1,3.2,38.3,white);
   else{

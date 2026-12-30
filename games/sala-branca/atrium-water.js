@@ -56,20 +56,32 @@ export function atriumWater(site){
     sparks.frustumCulled=false;sparks.count=0;site.add(sparks);
     const velocities=Array.from({length:18},()=>new T.Vector3());
     const m=new T.Object3D();
-    let power=1,timer=1+Math.random()*5,on=true,remaining=0,age=2;
+    let power=1,timer=9+Math.random()*18,age=2,flashes=0,target=1;
     circuits.push(dt=>{
       timer-=dt;
       if(timer<=0){
-        on=!on;
-        if(!on){
-          if(!remaining)remaining=1+Math.floor(Math.random()*3);
-          timer=Math.random()<.32?1.4+Math.random()*3:.15+Math.random()*.45;
-          age=0;
-          for(const v of velocities)v.set(Math.random()*4-2,-Math.random()*3,Math.random()*4-2);
-        }else timer=--remaining?.29+Math.random()*.35:3+Math.random()*8;
+        if(target===0){
+          target=1;
+          timer=16+Math.random()*25;
+        }else if(target<1){
+          target=1;
+          timer=.10+Math.random()*.13;
+        }else if(flashes===1){
+          flashes=0;
+          target=0;
+          const spark=Math.random()<.28;
+          timer=spark?4+Math.random()*4:.55+Math.random()*1.25;
+          if(spark){
+            age=0;
+            for(const v of velocities)v.set(Math.random()*4-2,-Math.random()*3,Math.random()*4-2);
+          }
+        }else{
+          flashes=flashes?flashes-1:2+Math.floor(Math.random()*2);
+          target=.03+Math.random()*.13;
+          timer=.08+Math.random()*.09;
+        }
       }
-      const target=on?1:0;
-      power+=(target-power)*(1-Math.exp(-dt*(on?8:16)));
+      power+=(target-power)*(1-Math.exp(-dt*(target===0?14:22)));
       lamp.color.setHex(0xf3fbff).multiplyScalar(power);
       sheet.uniforms.power.value=power;
       cornerPower.value.setComponent(side<0?0:1,power);
