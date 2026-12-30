@@ -37,7 +37,7 @@ function curtain(){
       float sky=exp(-drop*7.);
       vec3 water=mix(vec3(.21,.36,.39),vec3(.79,.93,.98),sky);
       water+=vec3(.55,.74,.76)*(pow(strands,5.)*.39+pow(glints,7.)*.45+foam*.34);
-      gl_FragColor=vec4(water*mix(.35,1.,power),min(.93,veil*veil*.87+foam*.34+sky*.13));
+      gl_FragColor=vec4(water*mix(.36,1.,mix(1.,power,exp(-drop*3.2))),min(.93,veil*veil*.87+foam*.34+sky*.13));
     }`
   });
 }
@@ -56,7 +56,7 @@ export function atriumWater(site){
     sparks.frustumCulled=false;sparks.count=0;site.add(sparks);
     const velocities=Array.from({length:18},()=>new T.Vector3());
     const m=new T.Object3D();
-    let timer=1+Math.random()*5,on=true,remaining=0,age=2;
+    let power=1,timer=1+Math.random()*5,on=true,remaining=0,age=2;
     circuits.push(dt=>{
       timer-=dt;
       if(timer<=0){
@@ -67,11 +67,12 @@ export function atriumWater(site){
           age=0;
           for(const v of velocities)v.set(Math.random()*4-2,-Math.random()*3,Math.random()*4-2);
         }else timer=--remaining?.29+Math.random()*.35:3+Math.random()*8;
-        const power=on?1:.018;
-        lamp.color.setHex(0xf3fbff).multiplyScalar(power);
-        sheet.uniforms.power.value=power;
-        cornerPower.value.setComponent(side<0?0:1,power);
       }
+      const target=on?1:0;
+      power+=(target-power)*(1-Math.exp(-dt*(on?8:16)));
+      lamp.color.setHex(0xf3fbff).multiplyScalar(power);
+      sheet.uniforms.power.value=power;
+      cornerPower.value.setComponent(side<0?0:1,power);
       age+=dt;
       sparks.count=0;
       if(age>.91)return;

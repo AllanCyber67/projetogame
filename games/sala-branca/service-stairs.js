@@ -43,7 +43,7 @@ export function serviceDoor(site,access,solids,sound,upper=false){
   const stop={x,width:2.8,depth:.18,shell:true,left:x-1.4,right:x+1.4,front:worldZ+.09,back:worldZ-.09,top:y+2.7,thickness:2.7,slope:0};
   pieces.push(stop);
   part(root,metal,0,2.74,0,3.04,.18,.22);
-  part(root,0x131815,0,1.34,-.08,2.88,2.68,.02);
+  if(!upper)part(root,0x131815,0,1.34,-.08,2.88,2.68,.02);
   for(const s of [-1,1]){
     solids.push(part(root,metal,s*1.47,1.34,0,.16,2.68,.22));
     const leaf=new T.Group();root.add(leaf);doors.push(leaf);
@@ -92,11 +92,11 @@ export function serviceDoor(site,access,solids,sound,upper=false){
     if(lock.locked)return false;
     if(t<1){
       t=Math.min(1,t+dt*1.8);
-      doors.forEach((m,i)=>{m.rotation.y=(i?1:-1)*T.MathUtils.smoothstep(t,0,1)*1.21;});
+      doors.forEach((m,i)=>{m.rotation.y=(i?-1:1)*T.MathUtils.smoothstep(t,0,1)*1.52;});
       root.updateWorldMatrix(true,true);
       if(t===1)stop.top=y-.1;
     }
-    return t===1 && Math.abs(p.x-x)<1.14 && Math.abs(p.y-y)<.55 && Math.abs(p.z-worldZ)<.46;
+    return upper && t===1 && Math.abs(p.x-x)<1.45 && p.z<worldZ-5.8;
   }};
 }
 
@@ -106,19 +106,29 @@ export function balcony(site){
     const length=Math.hypot(u-x,v-z),n=Math.ceil(length/1.65);
     for(let i=0;i<=n;i++){
       const t=i/n;
-      part(site,metal,x+(u-x)*t,bottom+(top-bottom)*t+.44,z+(v-z)*t,.063,1.16,.063);
+      part(site,metal,x+(u-x)*t,bottom+(top-bottom)*t+.51,z+(v-z)*t,.063,1.02,.063);
     }
-    for(const h of [-.14,.51,1.02]){
-      const m=part(site,h===1.02?edge:metal,(x+u)/2,(bottom+top)/2+h,(z+v)/2,Math.hypot(length,top-bottom),h<0?.23:.065,.08);
+    for(const h of [.5,1.02]){
+      const m=part(site,h===1.02?edge:metal,(x+u)/2,(bottom+top)/2+h,(z+v)/2,Math.hypot(length,top-bottom),.065,.08);
       m.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),new T.Vector3(u-x,top-bottom,v-z).normalize());
     }
   }
   const front=z+width/2;
+  part(site,metal,(end+gallery.finish)/2,base+.05,front+.006,gallery.finish-end,.1,.015);
   rail(start,front,end,front,base,y);
   rail(end,front,gallery.finish,front,y,y);
   rail(gallery.finish,front,gallery.finish,z-width/2,y,y);
-  for(const x of [end+.15,gallery.finish-.15]){
-    part(site,metal,x,y-.33,z,.15,.14,width);
-    part(site,metal,x,(base+y-.4)/2,front-.18,.14,y-base-.4,.14);
+  const x=gallery.door;
+  rail(x-1.4,-27.8,x+1.54,-27.8,y+1.92,y+1.92);
+  for(const s of [-1,1]){
+    const u=x+s*1.32;
+    rail(u,-15,u,-23,y,y);
+    rail(u,-23,u,-27.8,y,y-1.92);
+    rail(x+3+s*1.32,-23,x+3+s*1.32,-27.8,y,y+1.92);
+  }
+  for(const v of [-16.5,-20.5,-26]){
+    const h=v===-26?5.86:3.12;
+    part(site,metal,x,y+h,v,1.9,.08,.24);
+    part(site,edge,x,y+h-.05,v,1.76,.03,.15).material=new T.MeshBasicMaterial({color:0xe6ecdf});
   }
 }

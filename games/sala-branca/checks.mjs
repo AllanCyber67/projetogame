@@ -2470,6 +2470,8 @@ for(const run of [false,true]){
   for(let i=0;i<480 && p.z>blankZ+4+gallery.z;i++)p.step({z:-1});
   for(let i=0;i<700 && p.x<gallery.door;i++)p.step({x:1,run});
   if(p.x<gallery.door || Math.abs(p.y-gallery.y)>.01)throw Error('Acesso à varanda de serviço');
+  for(let i=0;i<480 && p.z>blankZ+4-22;i++)p.step({z:-1,run});
+  if(!(p.z<=blankZ+4-22 && Math.abs(p.y-gallery.y)<.01))throw Error('Corredor de serviço');
 }
 
 // Um bloqueio distante e sem dimensões não pode capturar o salto com W.

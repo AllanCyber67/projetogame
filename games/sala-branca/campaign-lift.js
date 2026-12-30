@@ -247,7 +247,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
   function step(dt,backup=[],blue=false) {
     time+=dt;
     const crossing=destination===blankZ && state==='done' && upperDoor.step(dt,player);
-    if(crossing && blue)change('stairs','doors');
+    if(crossing && blue)change('stairs');
     if(crossing && !blue && !missing){
       const hint=document.createElement('div');
       hint.className='place-title';

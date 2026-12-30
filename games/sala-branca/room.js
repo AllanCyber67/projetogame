@@ -464,11 +464,11 @@ blankBox((-36+edge)/2,-.5,0,36+edge,1,16,'floor');
 blankBox((37+edge)/2,(level-.13)/2,0,37-edge,level-.13,16,'wall');
 blankBox((37+edge)/2,level-.065,0,37-edge,.13,16,'floor');
 // Uma colisão por degrau, com revestimento independente no topo.
-function stairBlock(x,h,z,w) {
-  const depth=8-inner,skin=.052;
-  atriumBox(x,blankZ+4-atriumZ+z,w,depth,h);
+function stairBlock(x,h,z,w,depth=8-inner,base=0) {
+  const skin=.052;
+  atriumBox(x,blankZ+4-atriumZ+z,w,depth,h,base);
   Object.assign(pieces.at(-1),{stairs:true,stepRise:rise,stepRun:tread});
-  blankShell.push({x,y:(h-skin)/2,z,w,h:h-skin,d:depth,paint:'wall'},
+  blankShell.push({x,y:(base+h-skin)/2,z,w,h:h-base-skin,d:depth,paint:'wall'},
     {x,y:h-skin/2,z,w,h:skin,d:depth,paint:'floor'});
 }
 for(const side of [-1,1]) {
@@ -516,7 +516,7 @@ blankBox(80.77,level+.32,.28,.66,.28,.49,'marble');
 for(const s of [-1,1]) {
   blankBox(.5,hallHeight/2,s*8.5,73,hallHeight,1,'wall');
   blankBox(37,warehouseHeight/2,s*11,.36,warehouseHeight,6,'wall');
-  blankBox(57,warehouseHeight/2,s*14.5,40,warehouseHeight,1,'wall');
+  if(s>0)blankBox(57,warehouseHeight/2,14.5,40,warehouseHeight,1,'wall');
   const outer=arrivalSides[1]+1.7;
   blankBox(-36.5,1.6,s*(8+outer)/2,1,3.2,8-outer,'wall');
 }
@@ -1048,19 +1048,42 @@ export const receptionArc=z=>72.25+2.15*(z/3.45)**2;
 }
 
 // Passarela lateral antes do primeiro pilar.
-export const gallery={start:39.6,n:8,tread:.4,rise:.16,z:-12.5,width:3,finish:47.7,door:45.2};
+export const gallery={start:39.6,n:8,tread:.4,rise:.16,z:-12.85,width:2.3,finish:47.7,door:45.2};
 const {start:gx,n:gn,tread:gt,rise:gr,z:gz,width:gw}=gallery;
 gallery.end=gx+gn*gt;
 gallery.y=level+gn*gr;
 for(let i=0;i<gn;i++){
-  blankBox(gx+(i+.5)*gt,level+(i+1)*gr-.09,gz,gt,.18,gw,'floor');
-  Object.assign(pieces.at(-1),{stairs:true,stepRise:gr,stepRun:gt});
+  stairBlock(gx+(i+.5)*gt,level+(i+1)*gr,gz,gt,gw,level);
 }
 const landingWidth=gallery.finish-gallery.end,landingX=gallery.end+landingWidth/2;
-blankBox(landingX,gallery.y-.13,gz,landingWidth,.26,gw,'floor');
+stairBlock(landingX,gallery.y,gz,landingWidth,gw,level);
 atriumBox((gx+gallery.end)/2,blankZ+4-atriumZ+gz+gw/2,gn*gt,.08,level+gn*gr/2+1.05,level+gn*gr/2-.1);
 Object.assign(pieces.at(-1),{railX:gr/gt,handrail:true});
 for(const [x,z,w,d] of [[landingX,gz+gw/2,landingWidth,.08],[gallery.finish,gz,.08,gw]]){
   atriumBox(x,blankZ+4-atriumZ+z,w,d,gallery.y+1.05,gallery.y);
   pieces.at(-1).handrail=true;
+}
+
+{
+  const {door:x,y}=gallery;
+  // Parede vazada, corredor e caixa de escada compartilham o piso do patamar.
+  for(const [a,b] of [[37,x-1.4],[x+1.4,77]])
+    blankBox((a+b)/2,warehouseHeight/2,-14.5,b-a,warehouseHeight,1,'wall');
+  const lintel=y+2.7;
+  blankBox(x,(warehouseHeight+lintel)/2,-14.5,2.8,warehouseHeight-lintel,1,'wall');
+  blankBox(x,y-.09,-18.5,2.8,.18,9,'floor');
+  blankBox(x,y+3.3,-19,3.2,.2,8,'ceiling');
+  for(const side of [-1,1]){
+    blankBox(x+side*1.5,y+1.6,-19,.2,3.2,8,'wall');
+    blankBox(x+1.5+side*3,y,-26.5,.2,12,7,'wall');
+  }
+  blankBox(x+3,y+2,-22.9,3,8,.2,'wall');
+  blankBox(x+1.5,y,-30,6,12,.2,'wall');
+  blankBox(x+1.5,y+6,-26.5,6,.2,7,'ceiling');
+  for(let i=0;i<12;i++){
+    blankBox(x,y-.16*(i+1)-.08,-23.2-i*.4,2.8,.16,.4,'floor');
+    blankBox(x+3,y+.16*(i+1)-.08,-23.2-i*.4,2.8,.16,.4,'floor');
+  }
+  for(const side of [-1,1])
+    blankBox(x+1.5,y+side*1.92-.1,-28.85,5.8,.2,2.1,'floor');
 }

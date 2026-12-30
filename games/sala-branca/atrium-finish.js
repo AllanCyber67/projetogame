@@ -121,14 +121,24 @@ export function finishes(origin=atriumZ,indoor=false) {
             vec3 delta=p-vec3(79.5,6.88,0.);
             outgoingLight+=diffuseColor.rgb*vec3(1.,.95,.85)*1.25/(1.5+dot(delta,delta));
           }
-          if(p.x>59. && p.y>15.) {
-            vec2 offset=max(abs(vec2(p.x,abs(p.z))-vec2(73.,10.))-2.,0.);
-            float height=30.-p.y;
-            float halo=exp(-.32*length(offset)-.22*height);
-            float fade=smoothstep(15.,21.,p.y)*smoothstep(59.,65.,p.x);
-            outgoingLight+=diffuseColor.rgb*vec3(.69,.82,.94)*halo*fade*(p.z<0.?cornerPower.x:cornerPower.y);
+          // Os dois painéis contribuem em cada ponto, inclusive na linha central.
+          vec3 deltaLight=p-vec3(73.,29.85,0.);
+          float planar=dot(deltaLight.xy,deltaLight.xy);
+          vec2 dz=deltaLight.z+vec2(10.,-10.);
+          vec2 attenuation=vec2(1.)/(1.+.036*(planar+dz*dz));
+          float glow=dot(cornerPower,attenuation*attenuation);
+          outgoingLight+=diffuseColor.rgb*vec3(.78,.91,1.)*glow*inside;
+          if(p.z< -14. && p.x>42. && p.x<50.){
+            float corridor=smoothstep(14.,15.4,-p.z);
+            vec3 d=p-vec3(45.2,8.19,-16.5);
+            float light=1./(1.+dot(d,d)*.42);
+            d.z+=4.;
+            light+=1./(1.+dot(d,d)*.42);
+            d=p-vec3(45.2,10.98,-26.);
+            light+=1.6/(1.+dot(d,d)*.16);
+            outgoingLight+=diffuseColor.rgb*vec3(.85,.91,.84)*light*corridor;
           }
-          `:''}
+`:''}
           #include <opaque_fragment>
         `);
         return;
