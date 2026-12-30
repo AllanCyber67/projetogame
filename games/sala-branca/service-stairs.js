@@ -31,7 +31,7 @@ export function serviceDoor(site,access,solids,sound,upper=false){
   site.add(root);root.position.set(x,y,z);
   sign(root);
   const worldZ=z+(upper?blankZ+4:atriumZ);
-  const stop={x,left:x-1.4,right:x+1.4,front:worldZ+.09,back:worldZ-.09,top:y+2.7,thickness:2.7,slope:0};
+  const stop={x,width:2.8,depth:.18,shell:true,left:x-1.4,right:x+1.4,front:worldZ+.09,back:worldZ-.09,top:y+2.7,thickness:2.7,slope:0};
   pieces.push(stop);
   part(root,metal,0,2.74,-.48,3.04,.18,1.25);
   part(root,0x131815,0,1.34,-1.05,2.88,2.68,.05);

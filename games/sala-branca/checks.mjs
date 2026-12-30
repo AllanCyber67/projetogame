@@ -2471,3 +2471,20 @@ for(const run of [false,true]){
   for(let i=0;i<700 && p.x<54;i++)p.step({x:1,run});
   if(p.x<54 || Math.abs(p.y-gallery.y)>.01)throw Error('Acesso à varanda de serviço');
 }
+
+// Um bloqueio distante e sem dimensões não pode capturar o salto com W.
+{
+  const stop={x:0,left:-1.4,right:1.4,front:atriumZ-34.81,back:atriumZ-34.99,
+    top:2.7,thickness:2.7,slope:0};
+  pieces.push(stop);
+  try {
+    for(const run of [false,true]) for(const delay of [0,36,180]) {
+      const p=new Player();
+      for(let i=0;i<delay+135;i++) {
+        p.step({z:-1,run,grab:true,jump:i===delay});
+        if(!Number.isFinite(p.x+p.y+p.z+p.eye) || p.climb?.piece===stop)
+          throw Error('Salto capturado por bloqueio distante');
+      }
+    }
+  } finally { pieces.pop(); }
+}

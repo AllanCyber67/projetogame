@@ -18,7 +18,7 @@ export function ledges(player,fx,fz,radius) {
       if(p.handrail && depth>.11) continue;
       if (!tip && !p.handrail && depth<.8) continue;
       const gap=(p.x-player.x)*dx+(p.front-p.depth/2-player.z)*dz-depth/2;
-      if (gap<radius-1e-6 || gap>.55+(p.yaw ? .1 : 0)) continue;
+      if (!Number.isFinite(gap) || gap<radius-1e-6 || gap>.55+(p.yaw ? .1 : 0)) continue;
       const lateral=(player.z-p.front+p.depth/2)*dx-(player.x-p.x)*dz;
       const half=(depth===p.width?p.depth:p.width)/2;
       if (Math.abs(lateral)>half+(across?0:.36)) continue;
