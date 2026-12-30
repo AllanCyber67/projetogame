@@ -3,11 +3,11 @@ import {buildCrossing} from './crossing.js?v=arc7';
 import {finishes} from './atrium-finish.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {contact} from './footprint.js';
-import {spans,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskBounds} from './room.js';
+import {spans,arrivalZ,ruins,debris,atriumZ,atriumHeight,stairRun,piers,palms,deskZ,deskScale,receptionWalls,deskBounds} from './room.js';
 import {bindLeaf,pushSideLeaf} from './doors.js';
 
 export function deskDoor(origin=atriumZ,mesh=null) {
-  const leaf={single:true,x:-.66,z:36.2,side:-1,angle:0,speed:0};
+  const leaf={single:true,x:deskZ-.66,z:36.2,side:-1,angle:0,speed:0};
   if(mesh) { leaf.origin=origin; bindLeaf(mesh,leaf); }
   return (p,dt)=>{
     pushSideLeaf(leaf,p,origin,dt);
@@ -57,10 +57,14 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
   }
   box(-36.5,1.6,20.85,1,3.2,30.3,white);
   box(0,H/2+5,36.5,74,H-10,1,white);
-  if(!upper) box(36.5,(H+2.65)/2,0,1,H-2.65,72,white);
+  if(!upper){
+    box(36.5,(H+3.2)/2,0,1,H-3.2,72,white);
+    for(const [a,b] of receptionWalls)box(36.5,1.6,(a+b)/2,1,3.2,b-a,white);
+    box(36.5,2.925,deskZ,1,.55,1.32,white);
+  }
   for(const s of [-1,1]) {
     box(s*23,5,36.5,26,10,1,white);
-    if(!upper) box(36.5,1.325,s*18.33,1,2.65,35.34,white);
+
     for(const i of [-24,24]) {
       const bottom=upper?-60:0;
       box(i,(H+bottom)/2,s*35.92,6,H-bottom,.15,ink);
@@ -172,7 +176,8 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
     const mesh=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false}),
       finish(color,color===white || color===floor || color===plinth));
     mesh.rotation.x=-Math.PI/2;
-    mesh.position.y=y;
+    mesh.scale.y=deskScale;
+    mesh.position.set(0,y,deskZ);
     mesh.castShadow=mesh.receiveShadow=true;
     site.add(mesh);
   }
@@ -185,7 +190,7 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
     counter(.825,.085,white,0);
 
     const pivot=new T.Group();
-    pivot.position.set(36.2,0,-.66);
+    pivot.position.set(36.2,0,deskZ-.66);
     site.add(pivot);
     const door=box(0,1.32,.66,.075,2.62,1.3,0xd0d8dc,pivot);
     door.userData.door=true;
@@ -193,13 +198,13 @@ export function createEntrance(scene,solids,tree,floorNumber=0) {
     for(const s of [-1,1]) {
       box(.047*s,1.17,1.1,.025,.45,.18,grey,pivot);
       box(.076*s,1.16,1.1,.04,.05,.16,steel,pivot);
-      box(36.02,1.32,s*.72,.24,2.64,.12,ink);
-      box(38.25,1.5,s*1.75,3.5,3,.5,grey);
+      box(36.02,1.32,deskZ+s*.72,.24,2.64,.12,ink);
+      box(38.25,1.5,deskZ+s*1.75,3.5,3,.5,grey);
     }
-    box(35.98,2.7,0,.28,.13,1.56,ink);
-    box(38,-.1,0,4,.2,3,steel);
-    box(38.25,3.1,0,3.5,.2,3,ink);
-    box(40,1.5,0,.5,3,3,grey);
+    box(35.98,2.7,deskZ,.28,.13,1.56,ink);
+    box(38,-.1,deskZ,4,.2,3,steel);
+    box(38.25,3.1,deskZ,3.5,.2,3,ink);
+    box(40,1.5,deskZ,.5,3,3,grey);
     const swing=deskDoor(origin,door);
 
     pushDoor=(p,dt)=>{

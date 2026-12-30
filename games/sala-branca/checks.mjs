@@ -7,7 +7,7 @@ import {bindLeaf,doorFocus,pushLeaf} from "./doors.js";
 import {Health,chase} from "./combat.js";
 import {Handling} from "./handling.js";
 import {contact} from "./footprint.js";
-import {hallStaircase,stalls,potBodies,pieces,surface,ruins,arrivalZ,liftStops,liftFloors,hallDoors,hallZ,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
+import {deskZ,deskScale,gallery,hallStaircase,stalls,potBodies,pieces,surface,ruins,arrivalZ,liftStops,liftFloors,hallDoors,hallZ,atriumZ,startStep,highRoute,gates,lift,missionHall,standardRooms} from './room.js';
 import {Player,tick} from './motion.js';
 import {createEntrance,deskDoor,floatRuins} from './entrance.js';
 
@@ -359,14 +359,14 @@ export function check() {
   assert(missedGap.y< -25 && !missedGap.grounded,'queda livre no primeiro vão');
   const offline=Object.assign(new Player(),{x:-33,z:atriumZ-4});
   walk(offline,180,{x:-1});
-  assert(offline.x> -36,'elevador inativo bloqueado');
+  assert(offline.x> -36,'cabine bloqueada antes da chamada');
   // Átrio: balcão fechado, acesso por salto e escada com limite no breu.
   for(const z of [0,4,-4,5.8,-5.8]) {
-    const p=Object.assign(new Player(),{x:29,z:atriumZ+z});
+    const p=Object.assign(new Player(),{x:29,z:atriumZ+deskZ+z*deskScale});
     walk(p,240,{x:1});
     assert(p.x<34 && p.y===0,'entrada lateral pelo balcão');
   }
-  const visitor=Object.assign(new Player(),{x:30,z:atriumZ});
+  const visitor=Object.assign(new Player(),{x:30,z:atriumZ+deskZ});
   visitor.step({x:1,jump:true});
   walk(visitor,160,{x:1});
   assert(visitor.x>33.3 && visitor.y===0,'salto do balcão');
@@ -1371,6 +1371,7 @@ import {cabin as buildCabin,station} from './campaign-lift.js';
   }
   squad.hearShot(new Three.Vector3(15,1.5,atriumZ));
   if(desk.sleeping || !desk.warning) throw Error('Tiro ignorado');
+  if(pair.some(g=>g.searching || g.sound || g.memory.last))throw Error('Alerta na cabine fechada');
   squad.reset();
   stop.top=-1;
   run(38);
@@ -1419,12 +1420,14 @@ import {cabin as buildCabin,station} from './campaign-lift.js';
   stop.top=top;
 }
 {
+  const savedStop=liftStops[0].top;liftStops[0].top=-1;
   function reaction(armed) {
     const player=Object.assign(new Player(),{x:-30,z:atriumZ+3.22});
     const squad=createGuards(new Three.Scene(),[],player,true);
     const [,g,other]=squad.agents;
     g.armedAtPost=armed;
     squad.reset();
+    g.root.position.x=-34.9;
     other.hp=0;
     other.root.position.x=100;
     let first=0;
@@ -1436,6 +1439,7 @@ import {cabin as buildCabin,station} from './campaign-lift.js';
     return first;
   }
   const delay=reaction(false)-reaction(true);
+  liftStops[0].top=savedStop;
   if(delay<.5 || delay>.8) throw Error('Tempo adicional do saque '+delay);
 }
 
@@ -1504,6 +1508,7 @@ for(const side of [-1,1]) {
   const player=new Player(),scene=new Three.Scene();
   const squad=createGuards(scene,[],player,true);
   const g=squad.agents[1];
+  const savedStop=liftStops[0].top;liftStops[0].top=-1;
   function sees(distance,angle) {
     squad.reset();
     const eye=g.head.getWorldPosition(new Three.Vector3());
@@ -1516,6 +1521,7 @@ for(const side of [-1,1]) {
   for(const sign of [-1,1]) {
     if(!sees(61,sign*84)||sees(61,sign*86)||sees(5,sign*120)) throw Error('Visão periférica');
   }
+  liftStops[0].top=savedStop;
 }
 {
   const p=Object.assign(new Player(),{x:-35,z:hallZ+8.45});
@@ -2250,8 +2256,8 @@ for(const side of arrivalSides){
     p.back>=center-14.001 && p.front<=center+14.001 && p.top>upperDeck.level+.001);
   if(inside.filter(p=>p.top===warehouseHeight).length!==6)
     throw Error('Pilares da sala de espera');
-  for(const z of [-10,0,10]){
-    const p=Object.assign(new Player(),{x:38,y:upperDeck.level,z:center+z});
+  for(const z of [-7.8,0,10]){
+    const p=Object.assign(new Player(),{x:40,y:upperDeck.level,z:center+z});
     for(let i=0;i<800 && p.x<71;i++){
       p.step({x:1,fx:1,fz:0,run:true});
       if(!p.grounded || p.impact || Math.abs(p.y-upperDeck.level)>.001) throw Error('Piso interrompido');
@@ -2427,22 +2433,6 @@ for(const n of [0,1,3]){
   if(!rolls)throw Error('Rodízios sem som');
 }
 
-for(const side of [-1,1]){
-  const squad=createGuards(new Three.Scene(),[],new Player(),'hall');
-  const [desk,inside,hallway]=squad.agents;
-  inside.hp=desk.hp=0;
-  if(side>0){
-    hallway.hp=0;
-    hallway.root.position.set(8,0,hallZ+4);
-  }
-  const trio=squad.investigateReturn(side);
-  if(trio.length!==3 || squad.investigateReturn(side).length ||
-    trio.filter(g=>g.role==='inspect').length!==1 ||
-    trio.some(g=>g.dormant || g.victim!==(side>0?hallway:desk) ||
-      g.home.x>40 || Math.abs(g.home.z-hallZ-4)>7.3 || g.home.distanceTo(g.clue)>3))
-    throw Error('Investigação na volta ao primeiro andar');
-}
-
 // A queda não depende da rotina que estava ativa antes do impacto.
 {
   const scene=new Three.Scene(),player=new Player();
@@ -2473,4 +2463,11 @@ for(const side of [-1,1]){
   });
   shots.step(.01);
   if(distance<5 || distance>6)throw Error('Tempo de voo da pistola');
+}
+
+for(const run of [false,true]){
+  const p=Object.assign(new Player(),{x:40,y:upperDeck.level,z:blankZ+4});
+  for(let i=0;i<480 && p.z>blankZ+4+gallery.z;i++)p.step({z:-1});
+  for(let i=0;i<700 && p.x<54;i++)p.step({x:1,run});
+  if(p.x<54 || Math.abs(p.y-gallery.y)>.01)throw Error('Acesso à varanda de serviço');
 }

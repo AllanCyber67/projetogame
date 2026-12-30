@@ -1,6 +1,7 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
 import {atriumZ,blankZ} from './room.js';
 
+export const cornerPower={value:new T.Vector2(1,1)};
 export const beacon={value:0};
 export const potShade={value:[new T.Vector3(),new T.Vector3()]};
 
@@ -44,6 +45,7 @@ export function finishes(origin=atriumZ,indoor=false) {
     material.customProgramCacheKey=()=>origin+':'+stone+':'+indoor;
     material.onBeforeCompile=s=>{
       s.uniforms.beacon=beacon;
+      s.uniforms.cornerPower=cornerPower;
       s.uniforms.potShade=potShade;
       s.uniforms.forms={value:forms};
       s.uniforms.grain={value:grain};
@@ -59,7 +61,7 @@ export function finishes(origin=atriumZ,indoor=false) {
         localPoint=(modelMatrix*point).xyz-vec3(0.,0.,${origin.toFixed(1)});
         axis=abs(objectNormal);
       `);
-      s.fragmentShader='uniform vec3 potShade[2]; uniform float beacon; uniform sampler2D forms; uniform sampler2D grain; varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.fragmentShader;
+      s.fragmentShader='uniform vec3 potShade[2]; uniform float beacon; uniform vec2 cornerPower; uniform sampler2D forms; uniform sampler2D grain; varying vec3 localPoint, texPoint; varying vec3 axis;\n'+s.fragmentShader;
       if(stone) s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         bool flatFace=axis.y>.8;
@@ -124,7 +126,7 @@ export function finishes(origin=atriumZ,indoor=false) {
             float height=30.-p.y;
             float halo=exp(-.32*length(offset)-.22*height);
             float fade=smoothstep(15.,21.,p.y)*smoothstep(59.,65.,p.x);
-            outgoingLight+=diffuseColor.rgb*vec3(.69,.82,.94)*halo*fade;
+            outgoingLight+=diffuseColor.rgb*vec3(.69,.82,.94)*halo*fade*(p.z<0.?cornerPower.x:cornerPower.y);
           }
           `:''}
           #include <opaque_fragment>

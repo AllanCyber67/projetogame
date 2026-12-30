@@ -3,7 +3,7 @@ import {nearAim} from './interaction.js';
 import {projectiles} from './ballistics.js';
 import {Handling} from './handling.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {bench,hallCenter} from './room.js';
+import {bench,hallCenter,blankZ,upperDeck} from './room.js';
 import {box,group,pistol,carbine,suppressor,rifleMagazine,magazine,capacity,glove,sleeve,connectArm} from './pistol.js';
 
 const V=T.Vector3, ease=T.MathUtils.smoothstep;
@@ -188,6 +188,14 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     accessCard(root,'blue');
     badge={...pickup(root,false,true),type:'blue',owner:clerk};
     items.push(badge);
+  }
+  function employeeSpare(){
+    if(cards.includes('employee') || items.some(i=>i.spareBadge))return;
+    const root=group(scene);
+    accessCard(root,'employee');
+    root.position.set(72.66,upperDeck.level+.98,blankZ+4.45);
+    root.rotation.y=.38;
+    items.push({...pickup(root,false,true),type:'employee',spareBadge:true});
   }
   function placeCredentials(x,y,z){
     const key=group(lobby);
@@ -917,6 +925,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
       held={...pickup(root,true),rifle:saved.rifle,suppressed};
     }
     equip(saved.slot);
+    if(Math.abs(player.z-blankZ)<32)employeeSpare();
   }
   function startCampaign() {
     punch=0;hasKey=false;cards=[];nextHand=-1;queued=false;
@@ -934,7 +943,7 @@ export function createWeapon(scene,camera,solids,player,burst,wing,lobby,bar) {
     rounds=capacity;
     equip('gun');
   }
-  return {placeCredentials,get keyInHand(){return hasKey && slot==='key';},swipeCard,get hasBlue(){return cards.includes('blue');},get cardInHand(){return cards.includes(slot)?slot:null;},startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards.length;},
+  return {employeeSpare,placeCredentials,get keyInHand(){return hasKey && slot==='key';},swipeCard,get hasBlue(){return cards.includes('blue');},get cardInHand(){return cards.includes(slot)?slot:null;},startCampaign,restore,checkpoint,get zoom(){return armed?ads:0;},get pass(){return pass;},stop(){automatic=queued=false;},key,cycle,update,fire,draw,focus:select,get accessCards(){return cards.length;},
     aim(value){aim=armed && value;}
   };
 }

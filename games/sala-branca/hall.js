@@ -1,4 +1,5 @@
 import {restroom,menSign} from './restroom.js';
+import {balcony} from './service-stairs.js';
 import {atriumWater} from './atrium-water.js';
 import {rollingChair} from './chair.js?v=51';
 import * as T from '../novo-jogo/vendor/three.module.js';
@@ -6,7 +7,7 @@ import {table,areca} from "./atelier.js";
 import {blueZ,blueShell,waitingHall,receptionArc,cornerPots,arrivalSides,lowerStations,lowerPots,upperColumns,upperDeck,blankZ,blankShell,fountains,fountainPots,hallStaircase,undersides,parapets,sofaStart,sofaEnd,stalls,loungePlants,hallCenter,hallShell,hallDoors,hallPlants,hallHeight,waitingSeats,hallColumns,postDesk,deskEdge,deskEnds,seatExtent} from './room.js';
 import {finishes} from './atrium-finish.js';
 
-import {station,cabin} from './campaign-lift.js?v=flow53';
+import {station,cabin} from './campaign-lift.js?v=flow54';
 import {bindLeaf,pushLeaf,pushSideLeaf} from './doors.js';
 import {box as detail} from './pistol.js';
 
@@ -179,7 +180,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
       }
       continue;
     }
-    buttons.push(station(site,s*arrivalSides[1],s<0,solids));
+    buttons.push(station(site,s*arrivalSides[1],s*arrivalSides[1]!==arrivalSide,solids));
     const end=new T.Group();
     end.rotation.y=Math.PI;
     end.position.set(12,0,0);
@@ -287,6 +288,8 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     bench.unshift([-1.185,7.99]);
     bench.push([1.185,7.99]);
     for(const x of lowerStations) slab(bench,.34,.21,'bench',.035).position.x=x;
+    balcony(site);
+    const blackout=[];
     const {seat:seatX,fern,water,lifts:portals,palm}=waitingHall;
     const low=areca(5),high=areca(6);
     function waitingBench(x,z,angle){
@@ -315,7 +318,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
         portal.rotation.y=s*Math.PI/2;
         portal.position.set(x,level,s*(14-36));
         site.add(portal);
-        station(portal,0,true,solids);
+        blackout.push(station(portal,0,true,solids,true,true));
         // A luz hemisférica dos portais pertence à sala, mesmo vista do corredor.
         portal.traverse(m=>{
           if(m.material?.isMeshStandardMaterial) m.material.onBeforeCompile=portalLighting;
@@ -357,7 +360,7 @@ export function createHall(scene,solids,tree,blank=false,arrivalSide=arrivalSide
     });
     for(const m of art.parts) m.userData.shootCamera=cycle.shoot;
     site.updateMatrixWorld(true);
-    return {site,light,buttons,otherCar:lifts[0],...cycle,pushChair:chair.push,reset(){cycle.reset();chair.reset();wc.reset();},step(player,dt){
+    return {site,light,buttons,blackout,...cycle,pushChair:chair.push,reset(){cycle.reset();chair.reset();wc.reset();},step(player,dt){
       stairShade=T.MathUtils.smoothstep(player.x,36.5,39.5);
       wc.step(player,dt);
       falls(player,dt);

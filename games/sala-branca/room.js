@@ -381,6 +381,9 @@ for(const z of coolers.centers) display(coolers.x,z,1.08,1.52,2.68,2.68);
 
 // Átrio da campanha. Coordenadas locais centradas no vão aberto.
 export const atriumZ=-260, atriumHeight=216;
+export const deskZ=2.4,deskScale=.78,cardLiftZ=-5.05;
+export const receptionWalls=[[-36,cardLiftZ-1.7],[cardLiftZ+1.7,deskZ-.66],[deskZ+.66,36]];
+export let cardStop;
 export function deskBounds(z) {
   const d=Math.max(0,Math.abs(z)-3);
   return [34.5-Math.sqrt(Math.max(0,9-d*d)),34.5-Math.sqrt(Math.max(0,2.25-d*d))];
@@ -402,7 +405,7 @@ export const blankZ=hallZ-200;
 export const arrivalSides=[-3.25,3.25];
 export const hallArrival=hallZ+arrivalSides[1];
 export const blueZ=blankZ-200;
-export const liftFloors=[atriumZ,arrivalZ,hallArrival,...arrivalSides.map(z=>blankZ+z),atriumZ-8,blueZ];
+export const liftFloors=[atriumZ,arrivalZ,hallArrival,...arrivalSides.map(z=>blankZ+z),atriumZ-8,blueZ,hallZ-3.25];
 export const liftStops=[];
 for(const origin of liftFloors) {
   const dz=origin-atriumZ;
@@ -547,7 +550,7 @@ for(const s of [-1,1]) {
 hallBox(6,hallHeight/2,8.5,84,hallHeight,1,'wall');
 for(const s of [-1,1]) hallBox(-36.5,1.6,s*6.475,1,3.2,3.05,'wall');
 hallBox(-36.5,1.6,0,1,3.2,3.1,'wall');
-hallBox(-36.5,1.6,arrivalSides[0],1,3.2,3.4,'wall');
+
 hallBox(-36.5,(hallHeight+3.2)/2,0,1,hallHeight-3.2,16,'wall');
 let edgeX=-36;
 for(const door of hallExits) {
@@ -839,22 +842,29 @@ for(const dz of [0,arrivalZ-atriumZ]) {
     block(121.75,0,.5,16,19,-.9);
     continue;
   }
+  for(const [a,b] of receptionWalls)block(36.5,(a+b)/2,1,b-a,atriumHeight);
+  block(36.5,cardLiftZ,1,3.4,atriumHeight,3.2);
+  block(38,cardLiftZ,4,3.4,0,-1);
+  block(38,cardLiftZ,4,3.4,3.5,3.2);
+  block(40.1,cardLiftZ,.2,3.8,3.5);
+  block(36.12,cardLiftZ,.22,3.4,3.2);
+  cardStop=pieces.at(-1);
   for(const s of [-1,1]) {
-    block(36.25,s*18.33,.5,35.34,atriumHeight);
-    block(38,s*1.75,4,.5,3);
+    block(38,cardLiftZ+s*1.8,4,.2,3.5);
+    block(38,deskZ+s*1.75,4,.5,3);
     for(let i=0;i<24;i++) {
       const z=3+(i+.5)/8;
       const [from,to]=deskBounds(z);
       const end=z>4.5 ? 36 : to;
-      block((from+end)/2,s*z,end-from,.125,.91);
+      block((from+end)/2,deskZ+s*z*deskScale,end-from,.125*deskScale,.91);
     }
   }
 
-  block(32.25,0,1.5,6,.91);
-  block(36.25,0,.5,1.32,atriumHeight,2.65);
-  block(38,0,4,3,0,-1);
-  block(40,0,.5,3,3);
-  block(38,0,4,3,3.5,3);
+  block(32.25,deskZ,1.5,6*deskScale,.91);
+  block(36.25,deskZ,.5,1.32,atriumHeight,2.65);
+  block(38,deskZ,4,3,0,-1);
+  block(40,deskZ,.5,3,3);
+  block(38,deskZ,4,3,3.5,3);
 }
 
 const upperOffset=arrivalZ-atriumZ;
@@ -1033,4 +1043,23 @@ export const receptionArc=z=>72.25+2.15*(z/3.45)**2;
     solid((front+back)/2,z,back-front,.15,.96);
     pieces.at(-1).vaultable=true;
   }
+}
+
+// Passarela aberta sobre os elevadores do átrio.
+export const gallery={start:41.5,n:26,tread:.39,rise:.17,z:-9.65,width:2.4};
+const {start:gx,n:gn,tread:gt,rise:gr,z:gz,width:gw}=gallery;
+gallery.end=gx+gn*gt;
+gallery.y=level+gn*gr;
+for(let i=0;i<gn;i++){
+  blankBox(gx+(i+.5)*gt,level+(i+1)*gr-.09,gz,gt,.18,gw,'floor');
+  Object.assign(pieces.at(-1),{stairs:true,stepRise:gr,stepRun:gt});
+}
+blankBox((gallery.end+62)/2,gallery.y-.13,-11.2,62-gallery.end,.26,5.6,'floor');
+for(const s of [-1,1]){
+  atriumBox((gx+gallery.end)/2,blankZ+4-atriumZ+gz+s*gw/2,gn*gt,.08,level+gn*gr/2+1.05,level+gn*gr/2-.1);
+  Object.assign(pieces.at(-1),{railX:gr/gt,handrail:true});
+}
+for(const [x,z,w,d] of [[(gallery.end+62)/2,-8.42,62-gallery.end,.08],[62,-11.2,.08,5.6],[gallery.end,-12.43,.08,3.12]]){
+  atriumBox(x,blankZ+4-atriumZ+z,w,d,gallery.y+1.05,gallery.y);
+  pieces.at(-1).handrail=true;
 }

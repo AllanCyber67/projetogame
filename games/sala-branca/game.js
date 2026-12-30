@@ -4,10 +4,10 @@ import {climbAudio} from './climb-audio.js';
 import {fieldView} from './field-view.js';
 import {createSluice} from './sluice.js?v=flow13';
 import {doorFocus} from './doors.js';
-import {campaignLift} from './campaign-lift.js?v=flow53';
-import {createHall} from './hall.js?v=flow53';
+import {campaignLift} from './campaign-lift.js?v=flow54';
+import {createHall} from './hall.js?v=flow54';
 import {blueZ,upperDeck,shutterX,blankZ,hallZ,hallCenter,hallStops,arrivalZ,atriumZ,startStep} from './room.js';
-import {createEntrance} from './entrance.js?v=flow53';
+import {createEntrance} from './entrance.js?v=flow54';
 import {createBar} from "./bar.js";
 import {showroom,areca} from "./atelier.js";
 import {campaign} from "./campaign.js";
@@ -18,7 +18,7 @@ import {gallery} from "./gallery.js";
 import {createWind} from './wind.js';
 import {createBody} from "./body.js";
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {shutter,pieces,pieceMeshes,lift,liftStops,landings,ceiling,highRoute,missionHall} from './room.js';
+import {cardStop,shutter,pieces,pieceMeshes,lift,liftStops,landings,ceiling,highRoute,missionHall} from './room.js';
 import {Player,tick,smooth} from './motion.js';
 
 const scene=new T.Scene();
@@ -63,7 +63,7 @@ for (const p of pieces) {
   if(p.roundRadius) p.proxy=mesh;
   if(p.taper || p.sofa) mesh.raycast=()=>{}; // A malha inclinada visível recebe os tiros.
   // O bloqueio de passagem só vale para o corpo. Os tiros usam a cabine real.
-  if(p===shutter||liftStops.includes(p)||hallStops.includes(p)) mesh.raycast=()=>{};
+  if(p===cardStop||p===shutter||liftStops.includes(p)||hallStops.includes(p)) mesh.raycast=()=>{};
   mesh.receiveShadow=true;
   if (!p.shell) mesh.add(new T.LineSegments(new T.EdgesGeometry(geometry),line));
   (p.front < -29 ? missionSet : lobby).add(mesh);
@@ -187,8 +187,7 @@ const wind=createWind();
 const climbSounds=climbAudio(wind.burst);
 const player=new Player();
 const groundRoom=entrance;
-let firstRoom;
-const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destination,arrivalSide,returning=false)=>{
+const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destination,arrivalSide)=>{
   weapon.checkpoint();
   entrance.site.visible=false;
   scene.remove(entrance.site);
@@ -202,12 +201,13 @@ const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destina
     entrance=groundRoom;
     scene.add(entrance.site);
     shuttle.landing(entrance);
-    yaw=-Math.PI/2;pitch=0;
+    yaw=Math.PI;pitch=0;
     return;
   }
   if(destination===blankZ) {
     yaw=-Math.PI/2; pitch=0;
     wing.station(-arrivalSide);
+    weapon.employeeSpare();
     entrance=createHall(scene,solids,null,true,arrivalSide,(event,speed)=>{
       if(event==="caster")wind.burst(event,1,0,false,1,speed);
       else if(event==="deploy") wing.deploy();
@@ -221,14 +221,9 @@ const shuttle=campaignLift(scene,entrance.site,camera,player,wind.burst,(destina
     return;
   }
   if(destination===hallZ) {
-    if(firstRoom)scene.add(firstRoom.site);
-    else firstRoom=createHall(scene,solids,areca());
-    entrance=firstRoom;
+    entrance=createHall(scene,solids,areca(),false,arrivalSide);
     shuttle.landing(entrance);
-    if(returning){
-      yaw=Math.PI/2;pitch=0;
-      wing.investigateReturn(arrivalSide);
-    }
+
     shuttle.connect(entrance.lifts);
     return;
   }
@@ -463,7 +458,7 @@ addEventListener('keydown',e=>{
         const upstairs=shuttle.arrived;
         wing.respawn();
         if(ground) { shuttle.restart(); entrance.reset?.(); }
-        yaw=shuttle.east?Math.PI/2:upstairs?-Math.PI/2:ground?0:Math.PI;
+        yaw=shuttle.stairs?Math.PI:upstairs?-Math.PI/2:ground?0:Math.PI;
       }
       if(player.z< -170) {
         weapon.restore();

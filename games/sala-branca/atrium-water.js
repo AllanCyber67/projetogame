@@ -1,4 +1,5 @@
 import * as T from '../novo-jogo/vendor/three.module.js';
+import {cornerPower} from './atrium-finish.js';
 import {warehouseHeight,upperDeck,shutterX} from './room.js';
 
 // Two perpendicular sheets share a single scrolling noise texture.
@@ -15,13 +16,13 @@ function curtain(){
   noise.magFilter=T.LinearFilter;
   noise.generateMipmaps=noise.needsUpdate=true;
   return new T.ShaderMaterial({
-    uniforms:{clock:{value:0},grain:{value:noise}},transparent:true,depthWrite:false,
+    uniforms:{power:{value:1},clock:{value:0},grain:{value:noise}},transparent:true,depthWrite:false,
     side:T.DoubleSide,forceSinglePass:true,
     vertexShader:`varying vec2 v; void main(){
       v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
     fragmentShader:`varying vec2 v;
-    uniform float clock;
+    uniform float power,clock;
     uniform sampler2D grain;
     float n(vec2 p){return texture2D(grain,p).r;}
     void main(){
@@ -36,7 +37,7 @@ function curtain(){
       float sky=exp(-drop*7.);
       vec3 water=mix(vec3(.21,.36,.39),vec3(.79,.93,.98),sky);
       water+=vec3(.55,.74,.76)*(pow(strands,5.)*.39+pow(glints,7.)*.45+foam*.34);
-      gl_FragColor=vec4(water,min(.93,veil*veil*.87+foam*.34+sky*.13));
+      gl_FragColor=vec4(water*mix(.35,1.,power),min(.93,veil*veil*.87+foam*.34+sky*.13));
     }`
   });
 }
@@ -44,7 +45,46 @@ function curtain(){
 export function atriumWater(site){
   const base=upperDeck.level,height=warehouseHeight-base;
   const water=curtain(),cube=new T.BoxGeometry(),bars=[];
-  const led=new T.MeshBasicMaterial({color:0xf3fbff});
+  const circuits=[];
+  const ember=new T.MeshBasicMaterial({color:0xffd896});
+  function circuit(side){
+    const lamp=new T.MeshBasicMaterial({color:0xf3fbff});
+    const sheet=water.clone();
+    sheet.uniforms.grain=water.uniforms.grain;
+    sheet.uniforms.clock=water.uniforms.clock;
+    const sparks=new T.InstancedMesh(cube,ember,18);
+    sparks.frustumCulled=false;sparks.count=0;site.add(sparks);
+    const velocities=Array.from({length:18},()=>new T.Vector3());
+    const m=new T.Object3D();
+    let timer=1+Math.random()*5,on=true,remaining=0,age=2;
+    circuits.push(dt=>{
+      timer-=dt;
+      if(timer<=0){
+        on=!on;
+        if(!on){
+          if(!remaining)remaining=1+Math.floor(Math.random()*3);
+          timer=Math.random()<.32?1.4+Math.random()*3:.15+Math.random()*.45;
+          age=0;
+          for(const v of velocities)v.set(Math.random()*4-2,-Math.random()*3,Math.random()*4-2);
+        }else timer=--remaining?.29+Math.random()*.35:3+Math.random()*8;
+        const power=on?1:.018;
+        lamp.color.setHex(0xf3fbff).multiplyScalar(power);
+        sheet.uniforms.power.value=power;
+        cornerPower.value.setComponent(side<0?0:1,power);
+      }
+      age+=dt;
+      sparks.count=0;
+      if(age>.91)return;
+      for(const [i,v] of velocities.entries()){
+        if(age>.39+i*.03)continue;
+        m.position.set(71.1+v.x*age,warehouseHeight-.16+v.y*age-4.9*age*age,side*9.2+v.z*age);
+        m.scale.set(.024,.07+.15*age,.024);m.rotation.z=v.x/(age*10+1);
+        m.updateMatrix();sparks.setMatrixAt(sparks.count++,m.matrix);
+      }
+      sparks.instanceMatrix.needsUpdate=true;
+    });
+    return {lamp,sheet};
+  }
   const trim=new T.MeshStandardMaterial({color:0x51616a,roughness:.38});
   const drain=new T.MeshStandardMaterial({color:0x101c22});
   function part(mat,x,y,z,w,h,d){
@@ -54,13 +94,14 @@ export function atriumWater(site){
     site.add(m);
   }
   for(const side of [-1,1]){
+    const {lamp:led,sheet:stream}=circuit(side);
     part(trim,73,height-.042,side*10,4.18,.08,4.18);
     part(led,73,height-.09,side*10,4,.024,4);
     for(const back of [true,false]){
       // Endpoints are the inside faces of the two pillars and the shared bend.
       const start=back?5.95:65.8,end=back?13.38:76.38;
       const len=end-start,mid=(start+end)/2;
-      const sheet=new T.Mesh(new T.PlaneGeometry(len,height-.1),water);
+      const sheet=new T.Mesh(new T.PlaneGeometry(len,height-.1),stream);
       sheet.rotation.y=back?-Math.PI/2:side<0?0:Math.PI;
       sheet.position.set(back?76.38:mid,base+height/2,side*(back?mid:13.38));
       site.add(sheet);
@@ -84,6 +125,7 @@ export function atriumWater(site){
   let visited=false;
   return (player,dt)=>{
     water.uniforms.clock.value+=dt;
+    for(const step of circuits)step(dt);
     if(!visited && player.x>shutterX+.45){
       visited=true;
       if(typeof document==='undefined')return;

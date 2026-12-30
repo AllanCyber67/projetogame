@@ -95,11 +95,6 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     response?.deploy();
   }
   const atSecond=()=>Math.abs(player.z-blankZ-4)<32;
-  let returnSide;
-  function investigateReturn(side){
-    returnSide=side;
-    enemies.push(...patrol.investigateReturn(side));
-  }
   // Pause os corpos, rastros e itens de cada piso enquanto ele estiver fora da cena.
   const remains=new Map();
   let current;
@@ -146,7 +141,6 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
       enemies=[...bots,...guards.agents,...watch.agents,...patrol.agents];
     }
     if(upstairs()) {
-      if(returnSide)investigateReturn(returnSide);
       for(const door of hallDoors) door.forced=false;
       for(const door of [...hallDoors,...stalls]) Object.assign(door,{latched:0,angle:0,speed:0,hold:0,manual:false,forced:false,contacts:null});
     }
@@ -424,6 +418,6 @@ export function createWing(scene,camera,solids,player,burst,missionSet) {
     if(wasAlive && !hp.value) burst('ring');
     effects.update(dt,hp.value);
   }
-  const api={investigateReturn,get clerk(){return atSecond() && response?.agents.find(g=>g.clerk);},station,deploy,echo,impact,get arrival(){return patrol.team.requests;},concealed:()=>active().concealed(),get pickups(){return [patrol.sink,...patrol.tableGuns];},push,focus,press,hit,update,respawn,get loot(){return impacts.loot;},hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
+  const api={get clerk(){return atSecond() && response?.agents.find(g=>g.clerk);},station,deploy,echo,impact,get arrival(){return patrol.team.requests;},concealed:()=>active().concealed(),get pickups(){return [patrol.sink,...patrol.tableGuns];},push,focus,press,hit,update,respawn,get loot(){return impacts.loot;},hearShot,hearStep(running){active().hearStep(running);},get combat(){return active().agents.some(g=>g.hp && g.state==="chase" && (g.visible>=3 || g.recoil>0));},get dead(){return hp.value===0;}};
   return api;
 }

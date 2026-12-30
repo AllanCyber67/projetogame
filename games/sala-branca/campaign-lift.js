@@ -1,5 +1,6 @@
+import {serviceDoor} from './service-stairs.js';
 import * as T from '../novo-jogo/vendor/three.module.js';
-import {blueZ,arrivalSides,atriumZ,hallArrival,hallZ,blankZ,hallCenter,hallStops,liftFloors,liftStops} from './room.js';
+import {cardStop,cardLiftZ,blueZ,arrivalSides,atriumZ,hallArrival,hallZ,blankZ,hallCenter,hallStops,liftFloors,liftStops} from './room.js';
 
 const ease=t=>T.MathUtils.smoothstep(t,0,1);
 const coal=0x292927,brass=0xab8760,stone=0xb6aa93,steel=0x827d72;
@@ -25,7 +26,7 @@ function door(parent,s,x) {
   return leaf;
 }
 
-export function station(site,z,closed=z<0,solids=[],withButton=true) {
+export function station(site,z,closed=z<0,solids=[],withButton=true,offline=false) {
   const frame=new T.Group();
   frame.position.z=z;
   site.add(frame);
@@ -50,7 +51,7 @@ export function station(site,z,closed=z<0,solids=[],withButton=true) {
   slab(frame,-35.97,.009,0,.47,.018,3.375,steel);
   slab(frame,-35.92,4.067,0,.17,.42,1.19,steel);
   slab(frame,-35.823,4.067,0,.036,.34,1.11,coal);
-  const signal=new T.MeshBasicMaterial({color:0x544e41});
+  const signal=new T.MeshBasicMaterial({color:offline?0x171b1a:0x544e41});
   for(const s of [-1,1])
     slab(frame,-35.797,4.067,s*.067,.018,.039,.191,signal).rotation.x=s*.76;
   const plate=new T.Group();
@@ -59,7 +60,7 @@ export function station(site,z,closed=z<0,solids=[],withButton=true) {
   if(withButton)frame.add(plate);
   slab(plate,.04,0,0,.09,.7,.38,brass);
   slab(plate,.1,0,0,.04,.64,.33,coal);
-  const ring=new T.MeshBasicMaterial({color:0x692f25});
+  const ring=new T.MeshBasicMaterial({color:offline?0x292a28:0x692f25});
   const outline=new T.MeshBasicMaterial({color:0xffffff});
   function disk(r,x,material) {
     const m=new T.Mesh(new T.CylinderGeometry(r,r,.023,40),material);
@@ -76,7 +77,7 @@ export function station(site,z,closed=z<0,solids=[],withButton=true) {
   slab(plate,.13,.23,0,.02,.026,.17,ring);
   frame.updateWorldMatrix(true,true);
   frame.traverse(m=>{if(m.isMesh && m!==focus) solids.push(m);});
-  return {focus,z,light(on){ring.color.setHex(on?0xff2915:0x692f25);signal.color.setHex(on?0xffcf85:0x544e41);}};
+  return {focus,z,push(t){plate.position.x=-35.715-.019*t;},light(on){ring.color.setHex(on?0xff2915:0x692f25);signal.color.setHex(on?0xffcf85:0x544e41);}};
 }
 
 export function cabin(car,solids) {
@@ -132,19 +133,27 @@ export function cabin(car,solids) {
 const floorSeconds=3, startup=1.2, riseSeconds=4.8;
 
 export function campaignLift(scene,site,camera,player,sound,onArrival,solids,destination=hallZ) {
-  const stations=[station(site,4,false,solids),station(site,-4,false,solids,false)];
+  const stations=[4,-4].map(z=>station(site,z,false,solids));
+  const spare=new T.Group();
+  spare.position.z=-4;site.add(spare);
+  const right=cabin(spare,solids);right.open(0);
   const restricted=new T.Group();
-  restricted.position.z=-4;
+  restricted.rotation.y=Math.PI;
+  restricted.position.z=cardLiftZ;
   site.add(restricted);
+  station(restricted,0,false,solids,false);
   const service=cabin(restricted,solids);
   service.open(0);
   let serviceTime=-1;
+  let lowerDoor,upperDoor,panels;
   function reader(access){
+    panels=access;
+    lowerDoor=serviceDoor(site,access,solids,sound);
     const panel=access.mount(site,{accept:w=>w.cardInHand==='blue',onUnlock(){
       serviceTime=0;sound('doors');
     }});
-    panel.rotation.y=Math.PI/2;
-    panel.position.set(-35.71,1.35,-2.02);
+    panel.rotation.y=-Math.PI/2;
+    panel.position.set(35.71,1.35,cardLiftZ-1.98);
   }
   const car=new T.Group();
   car.position.set(0,0,atriumZ+4);
@@ -159,18 +168,24 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
   const ray=new T.Raycaster();
   let state='idle',time=0,flash=0,arrived=false;
   let arrivalSide=arrivalSides[0];
-  const stopZ=()=>destination===hallZ?hallArrival:destination===blankZ?blankZ+arrivalSide:destination;
-  let buttons=[],otherCar,pressed,returnCar,returnIndex=-1,returning=false;
+  let groundLane=0,buttons=[],pressed,blackout=[],stairs=false;
+  const rides=[controls,right].map((door,i)=>({door,age:-1,stop:liftStops[liftFloors.indexOf(atriumZ-i*8)]}));
+  const stopZ=()=>destination===hallZ?hallArrival-groundLane*6.5:destination===blankZ?blankZ+arrivalSide:destination;
   function landing(room){
     buttons=room.buttons||[];
-    otherCar=room.otherCar;
+    blackout=room.blackout||[];
+    if(destination===blankZ)upperDoor=serviceDoor(room.site,panels,solids,sound,true);
     pressed=null;
   }
   function landingTarget(){
-    if(!buttons.length || player.x< -35.76 || player.x> -32.5)return;
+    if(!buttons.length)return;
     camera.updateMatrixWorld();
     ray.setFromCamera({x:0,y:0},camera);
-    if(ray.ray.direction.x>=0)return;
+    for(const b of blackout){
+      const p=b.focus.getWorldPosition(new T.Vector3());
+      if(camera.position.distanceTo(p)<3 && ray.ray.distanceToPoint(p)<.21)return b;
+    }
+    if(player.x< -35.76 || player.x> -32.5 || ray.ray.direction.x>=0)return;
     const d=(-35.69-camera.position.x)/ray.ray.direction.x;
     if(d<0 || d>3)return;
     const p=ray.ray.at(d,new T.Vector3());
@@ -180,7 +195,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
   const upper=[[47.69,-7.28,1.35],[47.69,3.32,1.35],[18.31,-14.52,11.59]];
   function connect(pair) {
     lifts=pair;
-    if(!returning)for(const car of lifts)car.age=-1;
+    for(const car of lifts)car.age=-1;
   }
   function upperTarget() {
     if(!lifts || state!=='done' || destination!==hallZ) return -1;
@@ -203,7 +218,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     const distance=(-35.69-camera.position.x)/ray.ray.direction.x;
     if(distance<0 || distance>3) return;
     const point=ray.ray.at(distance,new T.Vector3());
-    return stations.find(s=>s.z>0 && Math.abs(point.z-atriumZ-s.z-1.98)<.29 && Math.abs(point.y-1.35)<.31);
+    return stations.find(s=>Math.abs(point.z-atriumZ-s.z-1.98)<.29 && Math.abs(point.y-1.35)<.31);
   }
   function change(next,effect) {
     time=0;
@@ -215,7 +230,6 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     if(button){pressed=button;flash=.34;sound('call');return true;}
     const index=upperTarget();
     if(index>=0) {
-      if(returning){pressed=lifts[index];flash=.34;sound('call');return true;}
       if(index===2 && !pass) {denied=.35;sound('short');return true;}
       if(lifts[index].age<0) {lifts[index].age=0;lifts[index].travel=1.4;sound('call');}
       return true;
@@ -223,26 +237,49 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     const s=target();
     if(!s) return false;
     sound('call');
-    if(state==='idle') change('calling','motor');
-    else flash=.34;
+    const ride=rides[stations.indexOf(s)];
+    if(state==='idle' && ride.age<0){ride.age=0;sound('motor');}
     return true;
   }
-  function descend(source,index){
-    returnCar=source;
-    returnIndex=index;
-    liftStops[liftFloors.indexOf(index<0?hallArrival:blankZ+arrivalSides[index])].top=3.2;
-    change('descending','doors');
-  }
+  let missing=false;
   function step(dt,backup=[],blue=false) {
     time+=dt;
+    const crossing=destination===blankZ && state==='done' && upperDoor.step(dt,player);
+    if(crossing && blue)change('stairs','doors');
+    if(crossing && !blue && !missing){
+      const hint=document.createElement('div');
+      hint.className='place-title';
+      hint.style.cssText='top:72%;font:16px sans-serif;letter-spacing:.05em;text-transform:none';
+      hint.textContent='Pegue o cartão azul do funcionário antes de sair.';
+      document.body.append(hint);
+      hint.onanimationend=()=>hint.remove();
+    }
+    missing=crossing && !blue;
+    if(state==='stairs'){
+      black.style.opacity=ease(time/.65);
+      if(time<.72)return;
+      destination=atriumZ;stairs=true;
+      car.position.z=atriumZ+4;
+      for(const ride of rides){ride.door.open(0);ride.stop.top=3.2;ride.age=-1;}
+      lowerDoor.unlock();
+      Object.assign(player,new player.constructor(),{x:0,z:atriumZ-35.42,eye:1.53});
+      onArrival(atriumZ);
+      change('emerge');
+    }
+    lowerDoor.step(dt,player);
+    if(state==='emerge'){
+      black.style.opacity=1-ease((time-.18)/.72);
+      if(time>.95)change('done');
+      return;
+    }
     if(serviceTime>=0 && serviceTime<.72){
       serviceTime+=dt;
       service.open(ease(serviceTime/.72));
-      if(serviceTime>=.72)liftStops[liftFloors.indexOf(atriumZ-8)].top=-1;
+      if(serviceTime>=.72)cardStop.top=-1;
     }
-    if(state==='done' && destination===atriumZ && serviceTime>=.72 &&
-       player.x< -37.05 && Math.abs(player.z-atriumZ+4)<1.65 && player.y<2){
-      liftStops[liftFloors.indexOf(atriumZ-8)].top=3.2;
+    if(stairs && state==='done' && destination===atriumZ && serviceTime>=.72 &&
+       player.x>37.05 && Math.abs(player.z-atriumZ-cardLiftZ)<1.65 && player.y<2){
+      cardStop.top=3.2;
       change('service','doors');
     }
     if(state==='service'){
@@ -251,7 +288,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
       black.style.opacity=ease((time-.75)/1.45);
       if(time>=2.3){
         destination=blueZ;
-        returnIndex=-1;
+        stairs=false;
         car.position.z=blueZ+4;
         controls.open(0);
         Object.assign(player,new player.constructor(),{x:-38,z:blueZ+4,eye:1.53});
@@ -260,35 +297,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
       }
       return;
     }
-    if(state==='done' && blue && player.x< -37.05 && player.y<2){
-      if(destination===blankZ){
-        const i=arrivalSides.findIndex(s=>Math.abs(player.z-blankZ-4-s)<1.65 &&
-          liftStops[liftFloors.indexOf(blankZ+s)].top<0);
-        if(i>=0)descend(arrivalSides[i]===arrivalSide?controls:otherCar,i);
-      }else if(destination===hallZ && Math.abs(player.z-hallArrival-4)<1.65)descend(controls,-1);
-    }
-    if(state==='descending'){
-      returnCar.open(1-ease(time/.64));
-      if(time>=.64 && time-dt<.64)sound('motor');
-      black.style.opacity=ease((time-.75)/1.45);
-      if(time<2.3)return;
-      returning=true;
-      destination=returnIndex<0?atriumZ:hallZ;
-      if(returnIndex<0)lifts=null;
-      car.position.z=stopZ()+4;
-      controls.open(returnIndex<0?0:1);
-      if(returnIndex>=0)liftStops[liftFloors.indexOf(hallArrival)].top=-1;
-      Object.assign(player,new player.constructor(),{x:returnIndex<0?-38:50,
-        z:returnIndex<0?atriumZ+4:hallCenter+(returnIndex?5.3:-5.3),eye:1.53});
-      onArrival(destination,arrivalSide,true);
-      if(returnIndex>=0){
-        lifts[returnIndex].open(0);
-        hallStops[returnIndex].top=3.2;
-      }
-      change('arrival','chime');
-      return;
-    }
-    if(lifts && state==='done' && !returning) {
+    if(lifts && state==='done') {
       denied=Math.max(0,denied-dt);
       for(const [i,lift] of lifts.entries()) {
         if(backup[i] && lift.age<0) {lift.age=0;lift.travel=5.5;sound('motor');}
@@ -318,7 +327,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
       black.style.opacity=ease((time-.75)/1.45);
       if(time>=2.3) {
         destination=blankZ;
-        arrivalSide=arrivalSides[departing]??arrivalSides[0];
+        arrivalSide=arrivalSides[1-departing]??arrivalSides[0];
         Object.assign(player,new player.constructor(),{x:-38,z:stopZ()+4,eye:1.53});
         car.position.z=stopZ()+4;
         controls.open(0);
@@ -329,10 +338,12 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
       return;
     }
     flash=Math.max(0,flash-dt);
+    for(const b of blackout)b.push(b===pressed?Math.sin(Math.PI*flash/.34):0);
     for(const b of buttons)b.light(b===pressed && flash>0);
-    stations[1].light(serviceTime>=0);
-    stations[0].light(state==='calling'||state==='waiting'||(destination===atriumZ && flash>0));
-    if(returning && destination===hallZ)for(const l of lifts)l.light(l===pressed && flash>0);
+    for(let i=0;i<rides.length;i++){
+      const r=rides[i];
+      stations[i].light(r.age>=0 && r.age<startup+floors*floorSeconds+.42);
+    }
     if(state==='done' && player.y<(destination===hallZ ? -22 : -3)) {
       falling+=dt;
       black.style.opacity=ease((falling-.27)/.96);
@@ -341,48 +352,52 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
         sound('ring');
       }
     }
-    if(state==='calling') {
-      const travel=time-startup;
-      if(travel>=0 && travel<floors*floorSeconds && travel%floorSeconds<dt) sound('motor');
-      if(travel>=floors*floorSeconds) change('waiting','chime');
-    } else if(state==='waiting' && time>.42) change('opening','doors');
-    else if(state==='opening') {
-      controls.open(ease(time/.64));
-      if(time>=.64) {
-        liftStops[0].top=-1;
-        change('open');
+    if(state==='idle'){
+      for(const [i,r] of rides.entries()){
+        if(r.age<0)continue;
+        const travel=r.age-startup;
+        r.age+=dt;
+        const remaining=floors*floorSeconds-travel;
+        if(travel>=0 && remaining>0 && travel%floorSeconds<dt)sound('motor');
+        if(remaining<=0 && remaining>-dt)sound('chime');
+        if(remaining>-.42)continue;
+        if(remaining>-.42-dt)sound('doors');
+        if(remaining>-1.06){r.door.open(ease((-remaining-.42)/.64));continue;}
+        if(r.stop.top>0){r.door.open(1);r.stop.top=-1;}
+        if(player.x< -37.05 && Math.abs(player.z-atriumZ-stations[i].z)<1.65){
+          groundLane=i;
+          r.stop.top=3.2;
+          change('closing','doors');
+          break;
+        }
       }
-    } else if(state==='open' && player.x< -37.05 && Math.abs(player.z-atriumZ-4)<1.7) {
-      liftStops[0].top=3.2;
-      change('closing','doors');
     } else if(state==='closing') {
-      controls.open(1-ease(time/.64));
+      rides[groundLane].door.open(1-ease(time/.64));
       if(time>=.64) change('rising','motor');
     } else if(state==='rising') {
       black.style.opacity=ease((time-1.15)/3.3);
       if(time>=riseSeconds) {
         // Troca de cenário sob o preto, preservando posição e olhar na cabine.
-        const dz=stopZ()-atriumZ;
+        const dz=stopZ()+4-atriumZ-stations[groundLane].z;
         player.z+=dz;
         for(const joint of player.impact?.rig.joints ?? []) {
           joint.pos.z+=dz;
           joint.prev.z+=dz;
         }
         car.position.z=stopZ()+4;
+        controls.open(0);
         car.updateWorldMatrix(true,true);
         arrived=true;
-        onArrival(destination,arrivalSide);
+        onArrival(destination,arrivalSides[1-groundLane]);
         change('arrival','chime');
       }
     } else if(state==='arrival') {
       black.style.opacity=1-ease((time-.14)/.7);
       if(time>1.04) change('exit','doors');
     } else if(state==='exit') {
-      const east=returning && returnIndex>=0;
-      (east?lifts[returnIndex]:controls).open(ease(time/.64));
+      controls.open(ease(time/.64));
       if(time>=.64) {
-        if(east)hallStops[returnIndex].top=-1;
-        else liftStops[liftFloors.indexOf(stopZ())].top=-1;
+        liftStops[liftFloors.indexOf(stopZ())].top=-1;
         change('done');
       }
     }
@@ -390,10 +405,10 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
   function view() {
     if(lifts) {const index=upperTarget();lifts.forEach((l,i)=>l.focus.visible=i===index);}
     const button=landingTarget();
-    for(const b of buttons)b.focus.visible=b===button;
+    for(const b of [...buttons,...blackout])b.focus.visible=b===button;
     const selected=target();
     for(const s of stations) s.focus.visible=s===selected;
-    if(state==='service' || state==='rising' || state==='depart' || state==='descending') {
+    if(state==='service' || state==='rising' || state==='depart') {
       const shake=(.019*Math.exp(-time*1.7)+.005)*ease(time/.14);
       camera.position.y+=shake*(Math.sin(time*49)+.48*Math.sin(time*77));
       camera.rotation.z+=shake*.33*Math.sin(time*32);
@@ -404,24 +419,17 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     flash=falling=0;
     black.style.opacity=0;
     if(!arrived) {
-      liftStops[0].top=3.2;
-      controls.open(0);
-      change('idle');
-      return;
+      for(const r of rides){r.age=-1;r.stop.top=3.2;r.door.open(0);}
+      groundLane=0;change('idle');return;
     }
-    if(lifts && !returning) lifts.forEach((l,i)=>{
+    if(stairs){
+      Object.assign(player,new player.constructor(),{x:0,z:atriumZ-34,eye:1.53});
+      change('done');return;
+    }
+    if(lifts) lifts.forEach((l,i)=>{
       l.age=-1;l.open(0);l.light(false);
       hallStops[i].top=i===2?13.44:3.2;
     });
-    if(returning && returnIndex>=0){
-      hallStops[returnIndex].top=3.2;
-      lifts[returnIndex].open(0);
-      controls.open(1);
-      liftStops[liftFloors.indexOf(hallArrival)].top=-1;
-      Object.assign(player,new player.constructor(),{x:50,z:hallCenter+(returnIndex?5.3:-5.3),eye:1.53});
-      change('arrival');
-      return;
-    }
     departing=-1;
     denied=0;
     liftStops[liftFloors.indexOf(stopZ())].top=3.2;
@@ -434,7 +442,7 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
     arrived=true;
     car.position.z=stopZ()+4;
     car.updateWorldMatrix(true,true);
-    onArrival(floor,arrivalSide);
+    onArrival(floor,floor===hallZ?arrivalSides[1]:arrivalSide);
     restart();
     if(skipArrival) {
       change('done');
@@ -443,5 +451,5 @@ export function campaignLift(scene,site,camera,player,sound,onArrival,solids,des
       Object.assign(player,{x:33,z:floor});
     }
   }
-  return {reader,landing,startAt,connect,press,step,view,restart,get east(){return returning && returnIndex>=0;},get arrived(){return arrived;},get dead(){return dead;}};
+  return {reader,landing,startAt,connect,press,step,view,restart,get stairs(){return stairs;},get arrived(){return arrived;},get dead(){return dead;}};
 }
