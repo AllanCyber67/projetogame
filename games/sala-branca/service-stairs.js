@@ -30,9 +30,9 @@ function sign(parent){
     ctx.stroke();
   }
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
-  part(parent,0x23382f,0,3.29,0,1.7,.87,.07);
-  const face=new T.Mesh(new T.PlaneGeometry(1.66,.83),new T.MeshBasicMaterial({map}));
-  face.position.set(0,3.29,.037);parent.add(face);
+  part(parent,0x23382f,0,3.38,-.08,1.18,.6,.03);
+  const face=new T.Mesh(new T.PlaneGeometry(1.16,.58),new T.MeshBasicMaterial({map}));
+  face.position.set(0,3.38,-.063);parent.add(face);
 }
 export function serviceDoor(site,access,solids,sound,upper=false){
   const root=new T.Group(),doors=[];
